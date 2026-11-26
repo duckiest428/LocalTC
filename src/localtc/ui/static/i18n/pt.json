@@ -742,7 +742,6 @@
 "Recommended language model: Mistral": "Modelo de linguagem recomendado: Mistral",
 "Recommended with an NVIDIA GPU. 2-4 s per call on a CPU.": "Recomendado com uma GPU NVIDIA. 2-4 s por chamada numa CPU.",
 "Recommended without an NVIDIA GPU. About 1 s per call.": "Recomendado sem GPU NVIDIA. Cerca de 1 s por chamada.",
-"Recommended: Mistral, free with your own key": "Recomendado: Mistral, grátis com a tua própria chave",
 "Record every flight with its audio, and show Mark and Export session": "Gravar cada voo com o áudio, e mostrar Marcar e Exportar sessão",
 "Recorded flight": "Voo gravado",
 "Recording": "Gravação",
@@ -1638,5 +1637,7 @@
 "Use {0}, keep {1}": "Usar o {0}, manter o {1}",
 "Use {0}, remove {1}": "Usar o {0}, remover o {1}",
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "O {0} ainda está neste PC ({1} GB). Mantém-no para voltar a ele nas Definições, ou remove-o.",
-"Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Corrê-lo só na CPU: deixa a placa gráfica e a sua memória para o simulador. As respostas demoram várias vezes mais (os tempos limite são duplicados). A partir do próximo voo"
+"Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Corrê-lo só na CPU: deixa a placa gráfica e a sua memória para o simulador. As respostas demoram várias vezes mais (os tempos limite são duplicados). A partir do próximo voo",
+"Optional: a model in the cloud": "Opcional: um modelo na nuvem",
+"Optional: Mistral, free with your own key": "Opcional: Mistral, grátis com a tua própria chave"
 }

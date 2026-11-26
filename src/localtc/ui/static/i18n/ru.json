@@ -742,7 +742,6 @@
 "Recommended language model: Mistral": "Рекомендуемая языковая модель: Mistral",
 "Recommended with an NVIDIA GPU. 2-4 s per call on a CPU.": "Рекомендуется с видеокартой NVIDIA. 2–4 с на вызов на процессоре.",
 "Recommended without an NVIDIA GPU. About 1 s per call.": "Рекомендуется без видеокарты NVIDIA. Около 1 с на вызов.",
-"Recommended: Mistral, free with your own key": "Рекомендуется: Mistral, бесплатно с вашим собственным ключом",
 "Record every flight with its audio, and show Mark and Export session": "Записывать каждый полёт со звуком и показывать «Отметить» и «Экспорт сеанса»",
 "Recorded flight": "Записанный полёт",
 "Recording": "Запись",
@@ -1638,5 +1637,7 @@
 "Use {0}, keep {1}": "Использовать {0}, оставить {1}",
 "Use {0}, remove {1}": "Использовать {0}, удалить {1}",
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "{0} всё ещё на этом ПК ({1} ГБ). Оставьте её, чтобы вернуться к ней в настройках, или удалите.",
-"Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Запускать только на процессоре: видеокарта и её память остаются симулятору. Ответы занимают в несколько раз больше времени (её тайм-ауты удваиваются). Со следующего полёта"
+"Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Запускать только на процессоре: видеокарта и её память остаются симулятору. Ответы занимают в несколько раз больше времени (её тайм-ауты удваиваются). Со следующего полёта",
+"Optional: a model in the cloud": "Необязательно: модель в облаке",
+"Optional: Mistral, free with your own key": "Необязательно: Mistral, бесплатно с вашим собственным ключом"
 }

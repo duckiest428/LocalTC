@@ -742,7 +742,6 @@
 "Recommended language model: Mistral": "推荐的语言模型：Mistral",
 "Recommended with an NVIDIA GPU. 2-4 s per call on a CPU.": "有 NVIDIA 显卡时推荐。在 CPU 上每次通话 2–4 秒。",
 "Recommended without an NVIDIA GPU. About 1 s per call.": "没有 NVIDIA 显卡时推荐。每次通话约 1 秒。",
-"Recommended: Mistral, free with your own key": "推荐：Mistral，使用你自己的密钥免费",
 "Record every flight with its audio, and show Mark and Export session": "录制每次飞行及其音频，并显示“标记”和“导出会话”",
 "Recorded flight": "已录制的航班",
 "Recording": "录像",
@@ -1638,5 +1637,7 @@
 "Use {0}, keep {1}": "使用 {0}，保留 {1}",
 "Use {0}, remove {1}": "使用 {0}，删除 {1}",
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "{0} 仍在这台电脑上（{1} GB）。保留它以便在设置中切换回去，或将其删除。",
-"Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "仅在 CPU 上运行：把显卡及其显存留给模拟器。回答会慢好几倍（超时时间加倍）。从下一次飞行开始生效"
+"Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "仅在 CPU 上运行：把显卡及其显存留给模拟器。回答会慢好几倍（超时时间加倍）。从下一次飞行开始生效",
+"Optional: a model in the cloud": "可选：云端模型",
+"Optional: Mistral, free with your own key": "可选：Mistral，使用你自己的密钥免费"
 }

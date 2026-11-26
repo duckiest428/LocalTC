@@ -1038,7 +1038,7 @@ function componentsPart(m, only = COMPONENT_KINDS) {
 
 const Setup = {
   STEPS: [
-    ["language", "Welcome"], ["model", "Language model"], ["computer", "Your computer"], ["talk", "Talking to ATC"],
+    ["language", "Welcome"], ["computer", "Your computer"], ["talk", "Talking to ATC"],
     ["hear", "Hearing"], ["copilot", "Your copilot"], ["people", "Who flies with you"], ["cabin", "Cabin crew"], ["atc", "ATC"],
     ["flight", "Your flights"], ["traffic", "Traffic"], ["done", "Ready"],
   ],
@@ -1091,15 +1091,17 @@ const Setup = {
   },
   wire_language() { Language.wire("w", () => this.render()); },
 
-  model() {
+  /** Optional, at the end of "Your computer": a model in the cloud, with the pilot's own free Mistral key. */
+  cloud() {
     const st = S.settings.settings, mistral = (S.cloud?.providers || []).find((p) => p.id === "mistral");
     const on = mistral?.has_key && st.cloud?.enabled;
     const link = mistral?.signup || "https://console.mistral.ai/";
     const talking = (st.crew?.language || "") !== "" && st.crew?.enabled !== false && !on;
-    return `<p>ATC and the copilot understand what you say, and word what they say back, with a language model. The one on
+    return `<h3 class="wsub">Optional: a model in the cloud</h3>
+      <p>ATC and the copilot understand what you say, and word what they say back, with a language model. The one on
       this PC works offline but is small enough to run beside the sim; a large one in the cloud understands far more of
       what you say, and its replies sound like people.</p>
-      <div class="wbox"><b>Recommended: Mistral, free with your own key</b>
+      <div class="wbox"><b>Optional: Mistral, free with your own key</b>
         <ol class="small">
           <li>Sign up at <a href="${esc(link)}" target="_blank" rel="noopener">console.mistral.ai</a>: the free plan, no card needed.</li>
           <li>Open <b>API Keys</b> and create a key.</li>
@@ -1115,7 +1117,7 @@ const Setup = {
       <p class="muted small">No key? Press <b>Next</b>: everything works offline with the model on this PC, just more strictly.
         You can add one any time in Quick Settings &rarr; Language models.</p>`;
   },
-  wire_model() {
+  wire_cloud() {
     $("#w-mistral-save").onclick = async () => {
       const key = $("#w-mistral").value.trim();
       if (!key) { toast("Paste the key first", true); return; }
@@ -1144,9 +1146,11 @@ const Setup = {
            ${missing.some((s) => s.kind === "llm") && !m.ollama.running ? '<span class="muted small">The language model comes with Ollama, its engine, installed first.</span>' : ""}
            <div class="row"><button type="button" class="btn primary small" id="w-install">Download now</button><span class="muted small" id="w-jobs"></span></div>`
         : '<span class="ok">&#10003; Everything for this profile is downloaded.</span>'}</div>
-      ${componentsPart(m, ["gpu", "webview2"])}`;
+      ${componentsPart(m, ["gpu", "webview2"])}
+      ${this.cloud()}`;
   },
   wire_computer() {
+    this.wire_cloud();
     $$("[data-wprofile]").forEach((b) => (b.onclick = async () => {
       try {
         await api("models/profile", { profile: b.dataset.wprofile });

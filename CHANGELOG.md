@@ -37,6 +37,9 @@ a new minor version adds features, a patch fixes them.
   shows the logo of whoever has its two letters now (Pan Am's "PA" is airblue's).
 
 ### Changed
+- **The setup's Mistral key is optional, and says so:** it was step 2 of the setup, the second thing a new pilot saw,
+  before they'd heard ATC once. It's now at the end of "Your computer", under "Optional: a model in the cloud", and
+  everything works without it as before. In all ten languages.
 - **No more "how much it leans on it":** the four settings for how much ATC, the copilot, the cabin crew and the ground
   crew lean on the language model are gone. LocalTC decides: the model reads and words what's said, as "Fully LLM"
   did, and everything it says is still checked against the script. A choice saved before is dropped; the copilot's

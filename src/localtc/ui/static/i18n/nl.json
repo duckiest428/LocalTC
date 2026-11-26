@@ -742,7 +742,6 @@
 "Recommended language model: Mistral": "Aanbevolen taalmodel: Mistral",
 "Recommended with an NVIDIA GPU. 2-4 s per call on a CPU.": "Aanbevolen met een NVIDIA-gpu. 2-4 s per oproep op een cpu.",
 "Recommended without an NVIDIA GPU. About 1 s per call.": "Aanbevolen zonder NVIDIA-gpu. Ongeveer 1 s per oproep.",
-"Recommended: Mistral, free with your own key": "Aanbevolen: Mistral, gratis met je eigen sleutel",
 "Record every flight with its audio, and show Mark and Export session": "Elke vlucht met audio opnemen, en Markeren en Sessie exporteren tonen",
 "Recorded flight": "Opgenomen vlucht",
 "Recording": "Opname",
@@ -1638,5 +1637,7 @@
 "Use {0}, keep {1}": "{0} gebruiken, {1} houden",
 "Use {0}, remove {1}": "{0} gebruiken, {1} verwijderen",
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "{0} staat nog op deze pc ({1} GB). Houd het om er in Instellingen naar terug te gaan, of verwijder het.",
-"Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Alleen op de cpu draaien: laat de videokaart en het geheugen aan de simulator. Antwoorden duren meerdere keren langer (de time-outs worden verdubbeld). Vanaf de volgende vlucht"
+"Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Alleen op de cpu draaien: laat de videokaart en het geheugen aan de simulator. Antwoorden duren meerdere keren langer (de time-outs worden verdubbeld). Vanaf de volgende vlucht",
+"Optional: a model in the cloud": "Optioneel: een model in de cloud",
+"Optional: Mistral, free with your own key": "Optioneel: Mistral, gratis met je eigen sleutel"
 }

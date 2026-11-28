@@ -79,6 +79,9 @@ def question_topic(text: str) -> str | None:
 
 
 def _topic(tokens: list[Token]) -> str | None:
+    words = [t.text for t in tokens]
+    if any(a == "cleared" and b in ("down", "up") for a, b in zip(words, words[1:])):
+        return "altitude"  # "what am I cleared down to?": the altitude (it got "unable, that information is not available")
     for i, token in enumerate(tokens):
         pair = (token.text, tokens[i + 1].text) if i + 1 < len(tokens) else None
         if pair in TOPIC_PHRASES:

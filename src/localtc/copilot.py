@@ -55,7 +55,8 @@ STALE_S = 90.0  # anything of the copilot's not said this long after it was mean
 LEVEL_STALE_S = 300.0  # cleared to another level this long ago and still level: checked in as level, not "climbing"
 TREND_S = 30.0  # climbing or descending: the altitude over this long, not the vertical speed of the moment
 UNANSWERED_S = 25.0  # a check-in with no word back from ATC this long: tried once more, then the captain is told
-VFR_AWAY_NM = 8.0  # a VFR flight this far from its airport has been away: coming back in, it calls tower inbound
+VFR_AWAY_NM = 18.0  # a VFR flight this far from its airport has been away: coming back in, it calls tower inbound
+# (Farther than VFR_INBOUND_NM: at 8 it called Pueblo Tower "inbound for landing" 8 miles out on the climb away.)
 VFR_INBOUND_NM = 12.0  # ... from this far out
 DOWNWIND_ACROSS_NM = (0.3, 2.5)  # abeam the runway, this far to the side and flying the other way: on the downwind
 DOWNWIND_HEADING_DEG = 35.0
@@ -558,6 +559,9 @@ class Copilot(CallWords):
         elif phase == "RUNWAY_HOLD" and not ({"takeoff", "line_up"} & st.clearances.keys()):
             if tuned is not None and tuned.controller == "ground" and engine.facility("tower") is not None:
                 return  # ground hands off to tower on its own at the hold short line
+            if [r for r in engine._crossings if r not in engine._crossed] \
+                    or not engine._at_departure_runway(st.assignments.departure_runway or ""):
+                return  # at a runway to cross on the way (Pueblo's 35, on the way to 08R): not ready for departure there
             self._call_once("departure", engine.facility("tower"), t, self._ready_for_departure)
         elif self._vfr() and st.aircraft is not None and not st.aircraft.on_ground:
             self._vfr_calls(t, st.aircraft)
@@ -590,7 +594,7 @@ class Copilot(CallWords):
             return
         if getattr(engine, "_vfr_in_pattern", False):
             return
-        following = vfr is not None and vfr.following and vfr.identified
+        following = vfr is not None and vfr.following  # (with radar's service, asked for: radar hands it back)
         if self._vfr_away and miles <= VFR_INBOUND_NM and "landing" not in st.clearances and not following \
                 and not (on_tower and st.assignments.arrival_runway):  # (tower has it already: "enter left downwind")
             # Back from the local flight, or arriving without flight following: tower, from ten miles out.
@@ -731,15 +735,18 @@ class Copilot(CallWords):
             if runway and (own := self._own("final" if final else "inbound", f, runway=runway,
                                             miles=max(1, round(final.distance_nm)) if final else 0)):
                 return own
-            return f"{f.station}, {cs}, {miles} runway {runway}".rstrip()
+            # (No runway known: "inbound", not "inbound runway None".)
+            return f"{f.station}, {cs}, {miles} runway {runway}" if runway else f"{f.station}, {cs}, {miles}"
         if f.controller == "ground":
             if "taxi_in" in st.clearances or st.assignments.gate:
                 return None  # already given the way in
             runway = st.assignments.arrival_runway
             if (own := self._own("vacated" if runway else "vacated_no_runway", f, runway=runway or "")):
                 return own
-            return f"{f.station}, {cs}, clear of runway {runway}, taxi to parking" if runway else \
-                f"{f.station}, {cs}, clear of the runway, taxi to parking"
+            # An airliner with passengers asks for its gate (a stand, in ICAO words), not "parking".
+            where = "parking" if not self.engine.is_airliner() else "stand" if self.engine.region.icao else "the gate"
+            return f"{f.station}, {cs}, clear of runway {runway}, taxi to {where}" if runway else \
+                f"{f.station}, {cs}, clear of the runway, taxi to {where}"
         if own is None:
             return self._own("with_you", f) or f"{f.station}, {cs}, with you"
         own = st.aircraft or own  # the engine's reading: the flight level up high, whatever the altimeter says

@@ -54,6 +54,39 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **Flight following was never answered with no flight plan loaded:** a flight without a plan is taken for IFR, and
+  "request flight following" got no reply at all, not even "say again". Saying VFR ("VFR departure to the south") or
+  asking for flight following now makes it a VFR flight, and departure or the centre gives the code and radar
+  contact. An IFR flight that asks gets "roger" (it's on radar already).
+- **The airport you name on the way in is your destination:** with no plan, "30 miles west of Claremore, inbound"
+  got "contact Pueblo Tower", the departure airport's, hundreds of miles back. Named in flight, a nearby airport
+  (even one the sim sends only minutes later) becomes the destination, and Airport Ops gives gates there. Landed
+  somewhere with no destination at all, that airport is the arrival, not "the departure airport".
+- **No more far-away controllers:** a frequency shared with a tower far behind (Pueblo Tower's 119.1 near Tulsa)
+  is no longer that tower, nobody sends you to a tower or approach out of radio range, and calling a controller
+  you've left sends you on to one in reach.
+- **Lisbon's centre was missing:** the airspace data had dropped the whole Lisbon FIR (its first listing is
+  military), so a flight out of Faro was sent to its destination's centre, "Scottish Control". It's Lisboa
+  Control now. With no airspace data at all, the first centre is named for where the flight starts, never the
+  destination's.
+- **Crossing a runway on the way out:** holding short of a runway to cross (Pueblo's 35, on the way to 08R), ground
+  sent the flight to tower, and tower cleared the takeoff from there. Ground clears it across first, as you stop
+  at the line, and hands over at the departure runway; the copilot doesn't call "ready for departure" at another
+  runway's line.
+- **Low altitude alerts that weren't:** none for a VFR flight (the minimum vectoring altitude is IFR's), none
+  climbing out of the field just left, and none cleared for the approach and nearly at the field (turning onto the
+  parallel's final at Manchester).
+- **"What am I cleared down to?"** is answered with the altitude, not "unable, that information is not available";
+  and "visibility too low, unable" to a traffic call is taken as no contact, not answered "unable, visibility not
+  available".
+- **An airline LocalTC doesn't know takes the sim's callsign:** with SimBrief's IEA482 and the livery's "ASPRO",
+  ATC says "Aspro 482", as the pilot does, and the flight is an airline's: it had been sent to the general aviation
+  apron at Manchester. An aircraft the size of an airliner is never sent to the GA ramp, and the copilot asks for
+  the gate (a stand, outside the US), not "parking".
+- **The copilot on a VFR flight:** it called the departure airport's tower "inbound for landing" eight miles out on
+  the climb away; it waits until it has really been away. And "inbound runway None" is just "inbound".
+- **The ATIS of an airport off the plan plays:** tuned on the way in to a field you chose in flight (Claremore),
+  its real METAR is fetched now; it had nothing to read.
 - **Airline callsigns that were wrong:** Air Malta (AMC) was called "Afrigiya" (Afriqiyah's is AAW), Tunisair was
   under another airline's code (it's TAR), Batik Air was "Bektas", STARLUX "Starjet" (it's "Starwalker"), Scoot "Go
   Cat" (Tigerair's, before Scoot took its code: "Scooter"), AirAsia "Asian Express" (it's "Red Cap"), Thai AirAsia

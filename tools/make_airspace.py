@@ -136,9 +136,15 @@ def facility_word(icao: str, countries: dict[str, tuple[str, str]]) -> str:
 def centers(boundaries: dict, dat: str) -> list[dict]:
     tables = sections(dat)
     countries = {row[1]: (row[0], row[2] if len(row) > 2 else "") for row in tables["Countries"] if len(row) > 1}
-    names: dict[str, tuple[str, str]] = {}  # boundary id -> (icao, name); the first line for an id wins
+    # boundary id -> (icao, name): the first civil line for an id, else the first. ("LPAM|Lisboa Military||LPPC" comes
+    # before "LPPC|Lisboa||LPPC": Lisbon's whole FIR was dropped as military, and a flight out of Faro was sent to the
+    # destination's centre, Scottish Control.)
+    names: dict[str, tuple[str, str]] = {}
     for row in tables["FIRs"]:
-        if len(row) >= 4 and row[3] and row[3] not in names:
+        if len(row) < 4 or not row[3]:
+            continue
+        held = names.get(row[3])
+        if held is None or ("military" in held[1].lower() and "military" not in row[1].lower()):
             names[row[3]] = (row[0], row[1])
     merged: dict[str, dict] = {}
     whole = {f["properties"]["id"] for f in boundaries["features"]}

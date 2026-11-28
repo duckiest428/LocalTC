@@ -55,6 +55,15 @@ class GateRequestsMixin:
     def request_gate(self, icao: str | None, label: str) -> tuple[bool, str]:
         """A gate asked for at the destination: (approved, why). Approved, it's the one ground sends the flight to."""
         st = self.state
+        here, own = self.tracker.context.airport, st.aircraft
+        if not st.flight.destination and here is not None and own is not None and own.on_ground \
+                and here.icao != st.flight.origin:
+            # No destination ever given (a VFR flight deciding on the way), landed somewhere else: that's the arrival.
+            # It was told "this is the departure airport" at Claremore, with Pueblo 400 miles behind.
+            st.flight.destination = icao = here.icao
+            self.tracker.context_builder.destination = here.icao
+        if not icao and not st.flight.destination:
+            return False, "Gates are given for the arrival: tell ATC where you're landing first."
         if not icao or icao != st.flight.destination:
             return False, "Gates are given for the arrival: this is the departure airport (your stand is where you are)."
         geo = self.geometry(icao)

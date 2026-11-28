@@ -186,7 +186,10 @@ class AtcService:
             return
         self._weather_t = t
         flight = self.engine.state.flight
-        for icao in dict.fromkeys(a for a in (flight.origin, flight.destination) if a):
+        # ... and the airport whose ATIS is tuned: Claremore's was tuned on the way in, with no plan filed, and never
+        # played (no METAR asked for, and none of the sim's weather seen there).
+        tuned = getattr(self.engine, "_atis_tuned", None)
+        for icao in dict.fromkeys(a for a in (flight.origin, flight.destination, tuned) if a):
             try:
                 report = self.weather_source(icao) if self.weather_source is not None else None
                 atis = self.atis_source(icao, max_age_s=ATIS_NEAR_S) if self.atis_source is not None and self._near(icao)                     else self.atis_source(icao) if self.atis_source is not None else None
@@ -194,7 +197,8 @@ class AtcService:
                 log.exception("METAR or ATIS for %s failed", icao)
                 continue
             try:
-                pireps = self.pirep_source(icao) if self.pirep_source is not None else None
+                pireps = self.pirep_source(icao) if self.pirep_source is not None \
+                    and icao in (flight.origin, flight.destination) else None
             except Exception:  # noqa: BLE001 - a nicety, as the weather
                 pireps = None
             if pireps is not None and self._weather_sent.get(f"{icao}/pireps") != (key := str(hash(tuple(r.raw for r in pireps.reports)))):

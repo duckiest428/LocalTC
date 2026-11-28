@@ -385,6 +385,14 @@ CHATTER_REUSE_MAX = 3
 PLACED_HEADING_DEG = 90.0  # heading in towards the final within this of its course: placed for the approach
 FAR_LOCAL_NM = 80.0  # an airport's tower, ground or clearance this far off in the air: not the one on the frequency
 FAR_APPROACH_NM = 200.0  # ... its approach or departure
+AIRLINER_SPAN_M = 28.0  # this wide or wider (an A220, a 737, a 757): parked at a gate, whatever its callsign
+NO_CONTACT_S = 60.0  # a traffic call this recent: "unable" (can't see it) is the answer to it
+NAMED_AIRPORT_NM = 60.0  # an airport named in flight with no destination: this close, it's where the flight is going
+NAMED_WAIT_S = 600.0  # ... and one the sim hasn't sent yet: its data looked for this long after it was named
+# Words of an airport's name other airports have too (with GENERIC_AIRPORT_WORDS): "Claremore Regional" is named by
+# "Claremore".
+SHARED_NAME_WORDS = {"airpark", "city", "downtown", "army", "station", "lake", "north", "south", "east", "west", "valley",
+                     "river", "fort", "saint", "island", "harbor", "harbour", "heliport", "seaplane", "base"}
 STOP_KT = 80.0  # on the takeoff roll below this, tower stops it for an aircraft about to be on the runway ahead
 LANDING_BEHIND_M = 1500.0  # landed traffic ahead this far down the runway as this one crosses the threshold: spaced
 # (about 5,000 ft: between the FAA's 4,500 and 6,000 ft for jets landing behind each other; the positions are seconds old)
@@ -448,6 +456,7 @@ CONTINUE_EVERY_S = 120.0  # "continue, traffic vacating" no more often than this
 OPS_EVERY_S = 30.0  # ``AtcOperations`` (for the maps) this often at least, while the terrain is known
 LOW_ALTITUDE_EVERY_S = 120.0  # "low altitude alert" no more often than this
 LOW_ALTITUDE_FINAL_NM = 10.0  # on the final approach inside this: the procedure's own terrain clearance
+LOW_ALTITUDE_FIELD_NM = 6.0  # this close to the field, cleared for the approach or climbing out of it: no alert
 LOW_ALTITUDE_MARGIN_FT = 300  # this far below the minimum altitude before the alert
 PUSHBACK_LOOK_M = 40.0  # how far along the taxi route to look for the direction the tail should go
 PUSHBACK_BEHIND_DEG = 155.0  # a route point this far round is behind the tail: it doesn't say left or right ...
@@ -945,6 +954,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if isinstance(event, AirportData):
             self.tracker.handle(event)
             self._rebuild_facilities()
+            self._named_arrives(event.airport.icao)
         elif isinstance(event, TerrainGrid):
             self.terrain.add(event)
         elif isinstance(event, CabinIncident):
@@ -982,7 +992,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 self.state.flight.callsign = Callsign.from_sim(event.atc_id, event.airline, event.flight_number, event.atc_type)
             elif self.cfg.callsign and self.state.flight.callsign is not None:
                 # Keep the type for abbreviated callsigns ("Boeing 38B") even when the ident is overridden.
-                self.state.flight.callsign = replace(self.state.flight.callsign, type_name=clean_sim_name(event.atc_type))
+                cs = replace(self.state.flight.callsign, type_name=clean_sim_name(event.atc_type))
+                number = re.fullmatch(r"[A-Z]{3}(\d[0-9A-Z]*)", cs.ident)
+                if not cs.telephony and event.airline.strip() and number is not None:
+                    # An airline code LocalTC doesn't know (SimBrief's IEA482): the livery's own callsign, as the pilot
+                    # says it ("Aspro 482"). Taken for a private flight, it was sent to the GA apron at Manchester.
+                    cs = replace(cs, telephony=event.airline.strip(), flight_number=number.group(1))
+                self.state.flight.callsign = cs
             self._aircraft_title = event.title
             # The type from the sim's model, else from the title (the iniBuilds A330's model is blank: "A330-300 (RR)"
             # is an A333), else what the flight plan said.
@@ -2235,7 +2251,10 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             if (tower := self.facility("tower")) is not None:
                 self._handoff(t, "ground.handoff_tower", st.comms.tuned, tower)
         elif phase is P.RUNWAY_HOLD and self._works_ground(tuned) and "taxi" in st.clearances \
+                and not [r for r in self._crossings if r not in self._crossed] \
                 and self._at_departure_runway(st.assignments.departure_runway or "") and once("handoff_tower"):
+            # (A runway still to cross first: holding short of Pueblo's 35 on the way to 08R isn't being at 08R. It was
+            # sent to tower there, and cleared for takeoff on 08R from 35's hold line.)
             if (tower := self.facility("tower")) is not None:
                 self._handoff(t, "ground.handoff_tower", st.comms.tuned, tower)
         elif self._vfr and self._vfr_monitor(t, own, phase, tuned, once):
@@ -2462,9 +2481,17 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return False  # on the final approach: the procedure's own clearance from the ground
         if "approach" in st.clearances and "VISUAL" in (st.assignments.approach or "").upper():
             return False  # cleared for a visual: the pilot's own clearance from the ground (Las Vegas warned, at 7,000)
+        if self._vfr:
+            return False  # a minimum vectoring altitude is IFR's: VFR keeps clear of the ground by sight (Pueblo, 450 ft up)
         assigned = st.assignments.altitude_ft
         geo = self.geometry(st.flight.destination)
         airport_nm = geo.distance_nm(own.lat, own.lon) if geo is not None else None
+        if "approach" in st.clearances and airport_nm is not None and airport_nm <= LOW_ALTITUDE_FIELD_NM:
+            return False  # cleared for the approach and nearly there, turning onto the final (Manchester's 05R, 1.5 miles out)
+        origin = self.geometry(st.flight.origin)
+        if P(st.phase) is P.DEPARTURE and own.vs_fpm > 0 and origin is not None \
+                and origin.distance_nm(own.lat, own.lon) <= LOW_ALTITUDE_FIELD_NM:
+            return False  # climbing out of the field it just left
         minimum = self.terrain.mva_ft(own.lat, own.lon, airport_nm)
         if assigned is not None and own.alt_indicated_ft >= assigned - LOW_ALTITUDE_MARGIN_FT:
             # Where ATC put it: ATC's own altitude isn't the pilot's to be warned about. Under the minimum, ATC's to put
@@ -4009,7 +4036,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             and own is not None and own.t - self._last_handoff[0] <= LEFT_BEHIND_S
         if facility not in self.facilities and facility.controller in ("center", "departure", "approach") \
                 and facility != st.comms.expected and facility != self._sector and not just_left and pending is None \
-                and (right := st.comms.expected or self._sector or self.current_center()) is not None \
+                and (right := next((f for f in (st.comms.expected, self._sector, self.current_center())
+                                    if f is not None and not self._out_of_reach(f)), None)) is not None \
                 and right.station != facility.station and "emergency" not in st.flags:
             # A controller left behind, called again: sent on to the one working the flight now.
             st.exchanges.append(Exchange(t, "pilot", facility.controller, ev.text, None))
@@ -4636,6 +4664,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             else:
                 self._schedule(t, "common.roger", {}, facility, expects_readback=False)
             return []
+        if intent in ("question", "other", "report_conditions", "report_problem") and self._no_contact(interp, t):
+            return []  # "visibility too low, unable" to a traffic call: no contact, and nothing more to say to it
         if intent == "question":
             return self._answer(interp, facility, t)
         if intent == "request_altitude":
@@ -4657,7 +4687,15 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return []
         if intent in ("other", "report_problem"):  # (a problem it couldn't place: "our managed speed isn't working" went unanswered)
             return self._decline(interp, facility, t)
+        if not self._vfr and self._says_vfr(interp):
+            st.flight.rules = "VFR"
+        if not st.flight.destination and own is not None and not own.on_ground \
+                and (named := self._named_airport(interp.text or "", own, facility)) is not None:
+            self._new_destination(named)  # "30 miles west of Claremore, inbound": where it's going, with no plan filed
         if self._vfr and self._vfr_request(interp, facility, t, own):
+            return []
+        if intent == "request_flight_following":  # an IFR flight is on radar already: it went unanswered
+            self._schedule(t, "common.roger", {}, facility, expects_readback=False)
             return []
         unscripted = {
             "request_direct": self._direct, "request_vectors": self._vectors, "request_runway": self._runway_request,
@@ -4686,6 +4724,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             facility = stage
         if target is not None and facility.controller != target:
             target_facility = self.facility(target)
+            if target_facility is not None and self._out_of_reach(target_facility):
+                target_facility = None  # the departure's tower, hundreds of miles behind: not who to call now
             if target_facility is not None and target_facility.matches(facility.mhz):
                 facility = target_facility  # e.g. ground also works clearance delivery
             elif target_facility is not None:
@@ -4755,6 +4795,67 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 self._schedule(t, "common.say_again", {}, facility)
         # acknowledge: nothing to say
         return []
+
+    def _says_vfr(self, interp: Interpretation) -> bool:
+        """With no plan filed (the rules default to IFR) and no IFR clearance given, a pilot who calls it VFR ("ready to
+        taxi, VFR departure to the south") or asks for flight following is flying VFR. Taken for IFR, every "request
+        flight following" went unanswered."""
+        if self.cfg.route or "ifr" in self.state.clearances:
+            return False
+        words = {tok.text for tok in normalize(interp.text or "")}
+        return interp.intent == "request_flight_following" or bool(interp.values.get("flight_following")) \
+            or "vfr" in words
+
+    def is_airliner(self) -> bool:
+        """An airline's flight, or an aircraft an airline's size: parked at a gate, not on the GA ramp."""
+        span = aircraft_size.wingspan_m(self.state.flight.aircraft_type or self._aircraft_title) or 0.0
+        return self._callsign().is_airline or span >= AIRLINER_SPAN_M
+
+    def _no_contact(self, interp: Interpretation, t: float) -> bool:
+        """The answer to a traffic call just given, as "unable, can't see it": "visibility too low, unable" got "unable,
+        visibility not available"."""
+        traffic = self.state.issued.get("common.traffic")
+        if traffic is None or t - traffic.t > NO_CONTACT_S or (self.state.comms.last_atc_t or 0.0) > traffic.t + 30.0:
+            return False
+        words = {tok.text for tok in normalize(interp.text or "")}
+        return bool(words & {"unable", "negative", "visibility", "clouds", "cloud", "ifr", "imc"}) \
+            and not words & {"request", "requesting", "deviation", "deviate", "descend", "climb", "turn", "heading"}
+
+    def _named_airport(self, text: str, own: OwnshipState, facility: Facility) -> str | None:
+        """An airport around the aircraft the pilot names by a word of its own ("Claremore" of Claremore Regional, not
+        the "Regional" every other field has) or its code: the nearest, if several share it. With no destination,
+        "inbound for Claremore" got "contact Pueblo Tower", the departure's, 400 miles back. One the sim hasn't sent
+        yet (30 miles out, Claremore's came three minutes later) is looked for as it comes (``_named_arrives``)."""
+        called = {w.lower() for f in (facility, *self.facilities) for w in f.station.split()}  # "Denver Center" isn't Denver
+        said = {tok.text for tok in normalize(text) if tok.kind == "word" and len(tok.text) > 3} - called
+        if not said:
+            return None
+        found = [(geo.distance_nm(own.lat, own.lon), icao) for icao, geo in self.tracker.context_builder.airports.items()
+                 if self._names(icao, said)]
+        best = min(found, default=None)
+        if best is not None and best[0] <= NAMED_AIRPORT_NM:
+            return best[1]
+        self._named_wanted = (said, own.t)
+        return None
+
+    def _names(self, icao: str, said: set[str]) -> bool:
+        """``said`` (a call's words) names ``icao``: its code, or a word of its name only it has."""
+        geo = self.geometry(icao)
+        if geo is None:
+            return False
+        words = {w.lower() for w in re.split(r"[\s\-/]+", speech.airport_name(geo.airport.name, icao))}
+        return icao.lower() in said or bool({w for w in words - GENERIC_AIRPORT_WORDS - SHARED_NAME_WORDS if len(w) > 3} & said)
+
+    def _named_arrives(self, icao: str) -> None:
+        """The airport the pilot named, its data come in from the sim since: the destination, if there's still none."""
+        wanted, own = getattr(self, "_named_wanted", None), self.state.aircraft
+        if wanted is None or own is None or own.on_ground or self.state.flight.destination \
+                or own.t - wanted[1] > NAMED_WAIT_S or not self._names(icao, wanted[0]):
+            return
+        geo = self.geometry(icao)
+        if geo is not None and geo.distance_nm(own.lat, own.lon) <= NAMED_AIRPORT_NM:
+            self._named_wanted = None
+            self._new_destination(icao)
 
     # --- unscripted moments: requests off the standard flow ----------------------------------------------
 
@@ -5701,6 +5802,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         worded by the language model from the same facts, or "unable"."""
         st = self.state
         topic = interp.values.get("topic", "other")
+        if topic in ("other", "", None) and (asked := question_topic(interp.text or "")) is not None:
+            topic = asked  # the words say what it's about where the model didn't ("what am I cleared down to?")
         if topic == "frequency":
             named = next((CONTROLLER_WORDS[w] for w in interp.text.lower().replace("?", " ").replace(".", " ").split()
                           if w in CONTROLLER_WORDS and CONTROLLER_WORDS[w] != facility.controller), None)
@@ -7017,8 +7120,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 if graph is not None and gate is not None else None
             if route is None and graph is not None:
                 # No gate (GA, or none free): the nearest parking; for GA the scenery's GA ramp, not an airliner gate.
-                ga = not self._callsign().is_airline
                 span = aircraft_size.wingspan_m(self.state.flight.aircraft_type or self._aircraft_title) or 0.0
+                ga = not self.is_airliner()  # (a 757 is no GA ramp's, whatever its callsign)
                 gate, route = None, graph.parking_route(own.lat, own.lon, kind=GA_PARKING if ga else "", heading=own.hdg_true,
                                                         span_m=span)
                 ramp = ga and route is not None and route.nodes and route.nodes[-1][0] == "parking" and any(
@@ -7460,6 +7563,10 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         somewhere the airspace data doesn't cover."""
         home = ends[0] if ends else None
         area = self.airspace.center_at(home.lat, home.lon) if home is not None else None
+        if area is None and home is not None and home.icao == self.state.flight.origin:
+            # Not the destination's centre: Manchester publishes Scottish Control, and a flight out of Faro was sent
+            # there off its departure.
+            return sector_center(home, tuple(f.mhz for f in self.facilities))
         if area is None:
             return center_facility(ends, self.cfg.center_name, self.cfg.center_mhz)
         return area_center(area.name, ends, self.cfg.center_mhz)
@@ -7505,7 +7612,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if now[0] - seen[0] < CROSSING_TREND_S:
             return None
         self._crossing_seen[runway] = now
-        waiting = own.gs_kt < 1.0 and self.state.phase is not None and P(self.state.phase) is P.TAXI_OUT  # stopped there, for it
+        # Stopped there, for it. (At its hold line the phase is RUNWAY_HOLD: Pueblo's 35 was never crossed, the pilot
+        # waiting five minutes and then turning back.)
+        waiting = own.gs_kt < 1.0 and self.state.phase is not None and P(self.state.phase) in (P.TAXI_OUT, P.RUNWAY_HOLD)
         return runway if waiting or seen[1] - now[1] >= CROSSING_CLOSING_M else None
 
     def _crossing_near(self, own: OwnshipState) -> tuple[str, float] | None:
@@ -7830,9 +7939,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         """An airport's controller far out of radio range of the aircraft in the air: Atlanta Center's 133.5 over
         Georgia isn't O'Hare Tower's 133.5, 500 miles behind."""
         own = self.state.aircraft
-        airport = self.tracker.context_builder.airports.get(facility.airport) if facility.airport else None
-        if own is None or own.on_ground or airport is None:
+        if own is None or own.on_ground or not facility.airport:
             return False
+        airport = self.tracker.context_builder.airports.get(facility.airport)
+        if airport is None:
+            # Gone from the airports around (the sim streams the near ones): far behind. Pueblo Tower's 119.1 near Tulsa
+            # was taken for Pueblo's, not Tulsa Approach on the same frequency, 400 miles off. (None around at all: no
+            # airport data to go by.)
+            return bool(self.tracker.context_builder.airports)
         reach = FAR_APPROACH_NM if facility.controller in ("approach", "departure") else FAR_LOCAL_NM
         return airport.distance_nm(own.lat, own.lon) > reach
 

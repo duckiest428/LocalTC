@@ -35,6 +35,11 @@ a new minor version adds features, a patch fixes them.
 - **Logos for far more airlines, and for gone ones:** the en-route card's logo for any airline flying today with a
   two-letter code, and for about 800 more, defunct ones among them, from Wikimedia Commons. A defunct airline never
   shows the logo of whoever has its two letters now (Pan Am's "PA" is airblue's).
+- **Parked airliners at the gates have their own setting**, beside the static aircraft on the ramps: Auto, Fixed or
+  None, and "Up to" with its own number (5 to 80). Auto fills the gates as busy as the airport is at that hour,
+  counts the real aircraft already at them, and always leaves at least a quarter of the gates free for the arrivals
+  and you; Fixed puts the number chosen there. The ramps and the gates no longer share one limit. The old "parked
+  airliners at the gates too" switch, if it was on, is Auto.
 
 ### Changed
 - **The setup's Mistral key is optional, and says so:** it was step 2 of the setup, the second thing a new pilot saw,

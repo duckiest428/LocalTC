@@ -128,6 +128,7 @@ PARKED_SLOW_KT = 40.0  # ... once off the landing roll
 PARKED_LEAVE_NM = 30.0  # and taken away once the user is this far from the airport again
 PARKED_PER_TICK = 1  # made one a second: the sim loads each model's textures as it comes (all at once stutters)
 LIVE_PER_TICK = 2
+GATES_AUTO_MAX = 0.75  # "auto" leaves a quarter of the gates free at least (the real arrivals, the user's)
 PARKED_MODELS = 10  # an airport's parked aircraft drawn with this many models at most (each one more is memory)
 STATUS_EVERY_S = 5.0
 SHORT_FINAL_NM = 4.0
@@ -278,9 +279,11 @@ class TrafficSettings:
     max_parked: int = 12
     parked_fill: str = "auto"  # or "fixed": max_parked of them, whatever the hour
     atc_control: bool = True
-    # Made-up aircraft only on the cargo and GA ramps: the gates have the real ones (at a gate with its transponder
-    # on, or an arrival on its stand), not a full terminal of guesses at six in the morning.
-    fill_gates: bool = False
+    # Made-up airliners at the gates too, with their own limit: "none" (the gates have the real ones only: at a gate
+    # with its transponder on, or an arrival on its stand), "auto" (as busy as the airport is at that hour, counting the
+    # real ones there, and never every gate: GATES_AUTO_MAX at most), or "fixed" (``max_gates`` of them, the hour aside)
+    gates: str = "none"
+    max_gates: int = 12
     live_delay_s: float = 30.0  # LIVE_DELAY_S
 
 
@@ -623,7 +626,7 @@ class TrafficManager:
             return []
         out: list[Any] = self._gear_commands()
         out += self._live(now)
-        if self.s.parked:
+        if self.s.parked or self.s.gates != "none":
             out += self._parked(now)
         out += self._dedupe()
         out += self._clear_reserved()
@@ -1264,9 +1267,9 @@ class TrafficManager:
         self._gates_here = sum(1 for p in airport.parking if p.kind.startswith("gate"))
         self._ga_standing = Counter()
         taken = [self._spot_latlon(p.spot) for p in self.planes.values() if p.spot is not None and p.spot[0] == icao]
-        spots = []
+        free: dict[bool, list[int]] = {False: [], True: []}  # at a gate or not: the spots nobody's at
         for i, p in enumerate(airport.parking):
-            if not p.kind.startswith(("gate", "ramp") if self.s.fill_gates else ("ramp",)):
+            if not p.kind.startswith(("gate", "ramp")):
                 continue
             if any(haversine_nm(p.lat, p.lon, a, b) * M_PER_NM < max(p.radius_m, 15) for a, b in taken + self.native_spots):
                 continue  # a real one is there, or the sim's own
@@ -1274,24 +1277,43 @@ class TrafficManager:
                 continue
             if self._reserved_at(p.lat, p.lon):
                 continue
-            spots.append(i)
-        rng.shuffle(spots)
-        wanted = len(spots) if self.s.parked_fill == "fixed" else int(round(len(spots) * share))
-        count = min(wanted, self.s.max_parked - sum(1 for p in self.planes.values() if not p.live))
-        # Nearest the user first (what's seen from the gate), and drawn with a few models over and over.
-        if self.own is not None:
-            spots.sort(key=lambda i: haversine_nm(self.own.lat, self.own.lon, airport.parking[i].lat, airport.parking[i].lon))
-        used: dict[tuple[str, str], list[tuple[str, str]]] = {}  # (size, airline) -> the models drawn with
-        for i in spots[:max(0, count)]:
-            spot = airport.parking[i]
-            model = self._parked_model(spot.kind, spot.radius_m, airlines, rng, used)
-            if model is None:
+            free[p.kind.startswith("gate")].append(i)
+        made: list[str] = []
+        for at_gate, fill, most in ((False, self.s.parked_fill if self.s.parked else "none", self.s.max_parked),
+                                    (True, self.s.gates, self.s.max_gates)):
+            spots = free[at_gate]
+            if fill == "none" or not spots:
                 continue
-            plane = Plane(f"parked:{icao}:{i}", 0, model[0], model[1], spot=(icao, i), mode="parked", created_t=now)
-            self.planes[plane.key] = plane
+            rng.shuffle(spots)
+            if fill == "fixed":
+                wanted = len(spots)
+            elif at_gate:  # the share of all the gates, the real ones at them counted, and never every one
+                busy = self._gates_here - len(spots)
+                wanted = int(round(self._gates_here * min(share, GATES_AUTO_MAX))) - busy
+            else:
+                wanted = int(round(len(spots) * share))
+            have = sum(1 for p in self.planes.values() if not p.live and p.spot is not None
+                       and p.spot[0] in self.airports and len(self.airports[p.spot[0]].parking) > p.spot[1]
+                       and self.airports[p.spot[0]].parking[p.spot[1]].kind.startswith("gate") == at_gate)
+            count = min(wanted, most - have)
+            # Nearest the user first (what's seen from the gate), and drawn with a few models over and over.
+            if self.own is not None:
+                spots.sort(key=lambda i: haversine_nm(self.own.lat, self.own.lon, airport.parking[i].lat,
+                                                      airport.parking[i].lon))
+            used: dict[tuple[str, str], list[tuple[str, str]]] = {}  # (size, airline) -> the models drawn with
+            n = 0
+            for i in spots[:max(0, count)]:
+                spot = airport.parking[i]
+                model = self._parked_model(spot.kind, spot.radius_m, airlines, rng, used)
+                if model is None:
+                    continue
+                plane = Plane(f"parked:{icao}:{i}", 0, model[0], model[1], spot=(icao, i), mode="parked", created_t=now)
+                self.planes[plane.key] = plane
+                n += 1
+            made.append(f"{n} at the {'gates' if at_gate else 'ramps'}")
         what = "night" if self._night() else "day"
-        self._did(f"{sum(1 for p in self.planes.values() if not p.live and p.spot and p.spot[0] == icao)} aircraft "
-                  f"parked at {icao}'s {'gates' if self.s.fill_gates else 'ramps'} ({round(share * 100)}% full this {what})")
+        if made:
+            self._did(f"Aircraft parked at {icao}: {', '.join(made)} ({round(share * 100)}% busy this {what})")
 
     def _airlines_at(self, icao: str) -> Counter:
         """The airlines whose aircraft stand at ``icao``'s gates (airlines.py): the live flights to and from it (their

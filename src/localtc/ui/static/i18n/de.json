@@ -662,7 +662,6 @@
 "Page Up": "Bild auf",
 "Paid key": "Bezahlter Schlüssel",
 "Parked": "Geparkt",
-"Parked airliners at the gates too: the gates filled with the airport's airlines (off: the remote stands and ramps only)": "Geparkte Verkehrsflugzeuge auch an den Gates: die Gates mit den Airlines des Flughafens belegt (aus: nur Außenpositionen und Vorfelder)",
 "Passengers": "Passagiere",
 "Paste it here and press": "Füge ihn hier ein und drücke",
 "Paste the key first": "Füge zuerst den Schlüssel ein",
@@ -1639,5 +1638,9 @@
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "{0} ist noch auf diesem PC ({1} GB). Behalte es, um in den Einstellungen dorthin zurückzukehren, oder entferne es.",
 "Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Nur auf der CPU ausführen: lässt die Grafikkarte und ihren Speicher dem Simulator. Antworten dauern um ein Vielfaches länger (seine Zeitlimits werden verdoppelt). Ab dem nächsten Flug",
 "Optional: a model in the cloud": "Optional: ein Modell in der Cloud",
-"Optional: Mistral, free with your own key": "Optional: Mistral, kostenlos mit deinem eigenen Schlüssel"
+"Optional: Mistral, free with your own key": "Optional: Mistral, kostenlos mit deinem eigenen Schlüssel",
+"Parked airliners at the gates": "Geparkte Verkehrsflugzeuge an den Gates",
+"Auto: as busy as the airport is at that hour, never every gate": "Auto: so voll, wie der Flughafen zu dieser Stunde ist, nie jedes Gate",
+"None: the real aircraft only": "Keine: nur die echten Flugzeuge",
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "An den Gates zählt Auto die echten Flugzeuge, die schon dort stehen, und lässt immer ein Viertel der Gates frei für die Ankünfte und dich."
 }

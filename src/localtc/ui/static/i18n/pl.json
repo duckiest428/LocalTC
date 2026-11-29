@@ -662,7 +662,6 @@
 "Page Up": "Page Up",
 "Paid key": "Płatny klucz",
 "Parked": "Zaparkowany",
-"Parked airliners at the gates too: the gates filled with the airport's airlines (off: the remote stands and ramps only)": "Zaparkowane samoloty liniowe także przy bramkach: bramki zajęte przez linie lotniska (wyłączone: tylko stanowiska odległe i płyty)",
 "Passengers": "Pasażerowie",
 "Paste it here and press": "Wklej go tutaj i naciśnij",
 "Paste the key first": "Najpierw wklej klucz",
@@ -1639,5 +1638,9 @@
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "{0} nadal jest na tym komputerze ({1} GB). Zachowaj go, by wrócić do niego w Ustawieniach, albo usuń.",
 "Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Uruchamiaj tylko na procesorze: zostawia kartę graficzną i jej pamięć symulatorowi. Odpowiedzi trwają kilka razy dłużej (limity czasu są podwajane). Od następnego lotu",
 "Optional: a model in the cloud": "Opcjonalnie: model w chmurze",
-"Optional: Mistral, free with your own key": "Opcjonalnie: Mistral, za darmo z własnym kluczem"
+"Optional: Mistral, free with your own key": "Opcjonalnie: Mistral, za darmo z własnym kluczem",
+"Parked airliners at the gates": "Zaparkowane samoloty pasażerskie przy bramkach",
+"Auto: as busy as the airport is at that hour, never every gate": "Auto: tak pełno, jak jest na lotnisku o tej godzinie, nigdy wszystkie bramki",
+"None: the real aircraft only": "Brak: tylko prawdziwe samoloty",
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "Przy bramkach Auto liczy prawdziwe samoloty, które już tam stoją, i zawsze zostawia wolną jedną czwartą bramek dla przylotów i dla ciebie."
 }

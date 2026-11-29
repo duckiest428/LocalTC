@@ -662,7 +662,6 @@
 "Page Up": "Page Up",
 "Paid key": "Платный ключ",
 "Parked": "На стоянке",
-"Parked airliners at the gates too: the gates filled with the airport's airlines (off: the remote stands and ramps only)": "Припаркованные лайнеры и у гейтов: гейты заняты авиакомпаниями аэропорта (выкл.: только удалённые стоянки и перроны)",
 "Passengers": "Пассажиры",
 "Paste it here and press": "Вставьте его сюда и нажмите",
 "Paste the key first": "Сначала вставьте ключ",
@@ -1639,5 +1638,9 @@
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "{0} всё ещё на этом ПК ({1} ГБ). Оставьте её, чтобы вернуться к ней в настройках, или удалите.",
 "Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Запускать только на процессоре: видеокарта и её память остаются симулятору. Ответы занимают в несколько раз больше времени (её тайм-ауты удваиваются). Со следующего полёта",
 "Optional: a model in the cloud": "Необязательно: модель в облаке",
-"Optional: Mistral, free with your own key": "Необязательно: Mistral, бесплатно с вашим собственным ключом"
+"Optional: Mistral, free with your own key": "Необязательно: Mistral, бесплатно с вашим собственным ключом",
+"Parked airliners at the gates": "Припаркованные лайнеры у гейтов",
+"Auto: as busy as the airport is at that hour, never every gate": "Авто: столько, сколько в аэропорту в этот час, но никогда не все гейты",
+"None: the real aircraft only": "Нет: только настоящие самолёты",
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "У гейтов режим «Авто» учитывает уже стоящие там настоящие самолёты и всегда оставляет четверть гейтов свободными для прибывающих и для вас."
 }

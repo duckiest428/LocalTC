@@ -662,7 +662,6 @@
 "Page Up": "Page Up",
 "Paid key": "Betaalde sleutel",
 "Parked": "Geparkeerd",
-"Parked airliners at the gates too: the gates filled with the airport's airlines (off: the remote stands and ramps only)": "Geparkeerde verkeersvliegtuigen ook aan de gates: de gates gevuld met de maatschappijen van de luchthaven (uit: alleen buitenposities en platforms)",
 "Passengers": "Passagiers",
 "Paste it here and press": "Plak hem hier en druk op",
 "Paste the key first": "Plak eerst de sleutel",
@@ -1639,5 +1638,9 @@
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "{0} staat nog op deze pc ({1} GB). Houd het om er in Instellingen naar terug te gaan, of verwijder het.",
 "Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Alleen op de cpu draaien: laat de videokaart en het geheugen aan de simulator. Antwoorden duren meerdere keren langer (de time-outs worden verdubbeld). Vanaf de volgende vlucht",
 "Optional: a model in the cloud": "Optioneel: een model in de cloud",
-"Optional: Mistral, free with your own key": "Optioneel: Mistral, gratis met je eigen sleutel"
+"Optional: Mistral, free with your own key": "Optioneel: Mistral, gratis met je eigen sleutel",
+"Parked airliners at the gates": "Geparkeerde verkeersvliegtuigen bij de gates",
+"Auto: as busy as the airport is at that hour, never every gate": "Auto: zo vol als het vliegveld op dat uur is, nooit elke gate",
+"None: the real aircraft only": "Geen: alleen de echte vliegtuigen",
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "Bij de gates telt Auto de echte vliegtuigen die er al staan en laat altijd een kwart van de gates vrij voor de aankomsten en voor jou."
 }

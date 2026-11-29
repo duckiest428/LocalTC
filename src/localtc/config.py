@@ -308,7 +308,10 @@ class TrafficConfig(_Section):
     # How many: "auto" (as full as the airport is at that hour: its size, the hour there, and how busy the live
     # traffic shows it today, up to ``max_parked``), or "fixed" (``max_parked`` of them, the hour aside)
     parked_fill: Literal["auto", "fixed"] = "auto"
-    fill_gates: bool = False  # the gates filled with made-up aircraft too (off: only the real ones are at the gates)
+    # Parked airliners at the gates too, the airport's airlines: "none" (only the real ones are at the gates), "auto"
+    # (as busy as the airport is at that hour, the real ones counted, never every gate) or "fixed" (``max_gates``)
+    gates: Literal["none", "auto", "fixed"] = "none"
+    max_gates: int = 12
     live_delay_s: float = 30.0  # each real flight shown this far behind, between two positions known
     atc_control: bool = True  # real flights sent around, held short or stopped to give way for the user
     control: str = ""
@@ -664,6 +667,12 @@ def _migrate(data: dict) -> dict:
         # "Realistic" is "auto", and its limit is the pilot's own now: the number saved beside it was the old list's.
         traffic = {k: v for k, v in traffic.items() if k != "max_parked"}
         data = {**data, "traffic": {**traffic, "parked_fill": "auto"}}
+    traffic = data.get("traffic")
+    if isinstance(traffic, dict) and "fill_gates" in traffic:  # a switch once: the gates have their own fill now
+        traffic = {k: v for k, v in traffic.items() if k != "fill_gates"}
+        if data["traffic"]["fill_gates"] is True:
+            traffic.setdefault("gates", "auto")
+        data = {**data, "traffic": traffic}
     # The schedule and NOTAM sources that needed an account of the pilot's own are gone, and their switches with them;
     # so are the traffic's limits, which LocalTC manages itself.
     for section, key in (("traffic", "scheduled"), ("ops", "notams"), ("traffic", "ground_nm"), ("traffic", "taxiing_out"),

@@ -662,7 +662,6 @@
 "Page Up": "Page Up",
 "Paid key": "Betald nyckel",
 "Parked": "Parkerad",
-"Parked airliners at the gates too: the gates filled with the airport's airlines (off: the remote stands and ramps only)": "Parkerade trafikflygplan även vid gaterna: gaterna fyllda med flygplatsens flygbolag (av: bara fjärrplatser och ramper)",
 "Passengers": "Passagerare",
 "Paste it here and press": "Klistra in den här och tryck på",
 "Paste the key first": "Klistra in nyckeln först",
@@ -1639,5 +1638,9 @@
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "{0} finns kvar på den här datorn ({1} GB). Behåll den för att gå tillbaka till den i Inställningar, eller ta bort den.",
 "Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "Kör den bara på processorn: lämnar grafikkortet och dess minne åt simulatorn. Svaren tar flera gånger längre tid (tidsgränserna fördubblas). Från nästa flygning",
 "Optional: a model in the cloud": "Valfritt: en modell i molnet",
-"Optional: Mistral, free with your own key": "Valfritt: Mistral, gratis med din egen nyckel"
+"Optional: Mistral, free with your own key": "Valfritt: Mistral, gratis med din egen nyckel",
+"Parked airliners at the gates": "Parkerade trafikflygplan vid gaterna",
+"Auto: as busy as the airport is at that hour, never every gate": "Auto: så fullt som flygplatsen är vid den timmen, aldrig varje gate",
+"None: the real aircraft only": "Inga: bara de riktiga flygplanen",
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "Vid gaterna räknar Auto de riktiga flygplanen som redan står där och lämnar alltid en fjärdedel av gaterna fria för ankomsterna och dig."
 }

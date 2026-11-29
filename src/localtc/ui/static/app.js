@@ -2304,7 +2304,6 @@ const Settings = {
           <label class="toggle" title="LocalTC's traffic on or off"><input type="checkbox" id="s-traffic" ${st.traffic?.enabled ? "checked" : ""}><span></span></label>
         </div>
         <div id="traffic-opts" class="${st.traffic?.enabled ? "" : "off"}">
-          <label class="check-row"><input type="checkbox" id="s-traffic-gates" ${st.traffic?.fill_gates ? "checked" : ""}> Parked airliners at the gates too: the gates filled with the airport's airlines (off: the remote stands and ramps only)</label>
           <label class="check-row"><input type="checkbox" id="s-traffic-atc" ${st.traffic?.atc_control !== false ? "checked" : ""}> ATC controls them: sent around or held short when you have the runway, stopped to give way to you on the ground</label>
           ${(() => {
             const t = st.traffic || {};
@@ -2315,7 +2314,12 @@ const Settings = {
               ["fixed", "Fixed: always the most below"], ["none", "None"]].map(([v, label]) =>
               `<option value="${v}" ${v === fill ? "selected" : ""}>${label}</option>`).join("")}</select></label>
               <label>Up to<select id="s-traffic-max-parked">${pick(t.max_parked ?? 12, [5, 12, 20, 30, 40, 60, 80])}</select></label></div>
+            <div class="row"><label>Parked airliners at the gates<select id="s-traffic-gates">${[["auto", "Auto: as busy as the airport is at that hour, never every gate"],
+              ["fixed", "Fixed: always the most below"], ["none", "None: the real aircraft only"]].map(([v, label]) =>
+              `<option value="${v}" ${v === (t.gates || "none") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+              <label>Up to<select id="s-traffic-max-gates">${pick(t.max_gates ?? 12, [5, 12, 20, 30, 40, 60, 80])}</select></label></div>
             <span class="hint">Auto goes by the airport's size, the local time there (busy mornings and evenings, a quiet night) and how busy the live traffic shows it today.</span>
+            <span class="hint">At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.</span>
             <span class="hint">LocalTC manages the real aircraft itself: how many by the sim's frame rate, and which by where you are, with arrivals, departures and the gates all kept in. Static aircraft cost frames too: fewer if it suffers. From the next flight.</span>`;
           })()}
         </div>
@@ -2570,8 +2574,12 @@ const Settings = {
     on("#s-humanize", "change", (e) => this.save("atc", "humanize", e.target.checked));
     on("#s-traffic", "change", (e) => { this.save("traffic", "enabled", e.target.checked); $("#traffic-opts")?.classList.toggle("off", !e.target.checked); });
     on("#s-traffic-atc", "change", (e) => this.save("traffic", "atc_control", e.target.checked));
-    on("#s-traffic-gates", "change", (e) => this.save("traffic", "fill_gates", e.target.checked));
-    const parkedLimit = () => { if ($("#s-traffic-max-parked")) $("#s-traffic-max-parked").disabled = val("#s-traffic-parked") === "none"; };
+    const parkedLimit = () => {
+      if ($("#s-traffic-max-parked")) $("#s-traffic-max-parked").disabled = val("#s-traffic-parked") === "none";
+      if ($("#s-traffic-max-gates")) $("#s-traffic-max-gates").disabled = val("#s-traffic-gates") === "none";
+    };
+    on("#s-traffic-gates", "change", (e) => { parkedLimit(); this.save("traffic", "gates", e.target.value); });
+    on("#s-traffic-max-gates", "change", () => this.save("traffic", "max_gates", Number(val("#s-traffic-max-gates"))));
     parkedLimit();
     on("#s-traffic-parked", "change", (e) => {
       const fill = e.target.value;

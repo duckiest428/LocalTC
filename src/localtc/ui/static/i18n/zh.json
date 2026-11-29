@@ -662,7 +662,6 @@
 "Page Up": "Page Up",
 "Paid key": "付费密钥",
 "Parked": "停机",
-"Parked airliners at the gates too: the gates filled with the airport's airlines (off: the remote stands and ramps only)": "登机口也停放客机：登机口由该机场的航空公司占用（关闭：仅远机位和停机坪）",
 "Passengers": "乘客",
 "Paste it here and press": "粘贴到这里，然后按",
 "Paste the key first": "请先粘贴密钥",
@@ -1639,5 +1638,9 @@
 "{0} is still on this PC ({1} GB). Keep it to go back to it in Settings, or remove it.": "{0} 仍在这台电脑上（{1} GB）。保留它以便在设置中切换回去，或将其删除。",
 "Run it on the CPU only: leaves the graphics card and its memory to the sim. Answers take several times longer (its timeouts are doubled). From the next flight": "仅在 CPU 上运行：把显卡及其显存留给模拟器。回答会慢好几倍（超时时间加倍）。从下一次飞行开始生效",
 "Optional: a model in the cloud": "可选：云端模型",
-"Optional: Mistral, free with your own key": "可选：Mistral，使用你自己的密钥免费"
+"Optional: Mistral, free with your own key": "可选：Mistral，使用你自己的密钥免费",
+"Parked airliners at the gates": "停在登机口的客机",
+"Auto: as busy as the airport is at that hour, never every gate": "自动：按该时段机场的繁忙程度，绝不占满所有登机口",
+"None: the real aircraft only": "无：只有真实的飞机",
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "在登机口，“自动”会计入已在那里的真实飞机，并始终留出四分之一的登机口给到达的航班和你。"
 }

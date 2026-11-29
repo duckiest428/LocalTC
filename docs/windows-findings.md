@@ -57,7 +57,7 @@ what's still open.
 - Ground chatter only ever said "push and start" to LocalTC's made-up parked aircraft. Now LocalTC's own aircraft
   are left out of the chatter (``engine.managed_traffic``), and the traffic manager makes the calls as the real
   flights do things, shown 30 s behind the live data (``TrafficSettings.live_delay_s``). Parked made-up aircraft
-  are on the ramps only by default (``fill_gates``).
+  are on the ramps only by default (``[traffic] gates``, "none" by default).
 - Heathrow's taxi route came out as "Y, B, H, A, A6, A, A5, A, A3, A1": the OpenStreetMap names put the link
   taxiways' names on short pieces of A. Pieces under 80 m between two of the same taxiway take its name. A1 (149 m
   from the 27R threshold) is the right holding point for 27R.

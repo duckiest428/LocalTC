@@ -16,7 +16,7 @@ Two machines work on it:
 - Never commit `.DS_Store`, `ios/Info.plist`, `ios/*.xcodeproj/project.pbxproj`, `docs/roadmap.md` or
   `.claude/launch.json` unless asked (the one exception: the Xcode project's `MARKETING_VERSION`, which follows
   LocalTC's version). No git repack, gc or alternates without asking.
-- Commit messages and the CHANGELOG say what changed, never which test flight it came from.
+- Commit messages and the CHANGELOG say what changed, never which test flight it came from, and don't add a Co-Authored-By line to commit messages
 - Three changelogs, one version: `CHANGELOG.md` (the Main App), `CHANGELOG-companion.md` and `CHANGELOG-website.md`;
   the website's changelog page has a tab for each (`tools/release.py check` wants the version in all three and in the
   companion's `MARKETING_VERSION`).

@@ -327,6 +327,9 @@ class TrafficConfig(_Section):
     # Jetways to the parked airliners at the gates (MSFS 2024): each is parked by the sim's own ATC, which docks the
     # jetway, and so the sim picks its gate (one it picks where another aircraft or your gate is: placed as before)
     ai_jetways: bool = True
+    # The sim's own ground vehicles driving between the stands at the airport you're on the ground at, as many as it's
+    # big; one crossing a runway asks the tower first, and never crosses with anyone landing or taking off on it
+    ground_vehicles: bool = False
     live_delay_s: float = 30.0  # each real flight shown this far behind, between two positions known
     atc_control: bool = True  # real flights sent around, held short or stopped to give way for the user
     control: str = ""

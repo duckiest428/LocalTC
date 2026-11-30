@@ -46,6 +46,7 @@ from localtc.sim_api import (
     SetAiVar,
     NudgeVar,
     SpawnAiAircraft,
+    SpawnVehicle,
     RemoveAiAircraft,
     EnumerateModels,
     AiObjectAssigned,
@@ -624,6 +625,12 @@ class SimConnectSource:
                                   airport=command.airport, **extra)
                 except (SimConnectError, AttributeError) as exc:
                     log.warning("Traffic control couldn't create %s: %s", command.tail or command.title, exc)
+            elif isinstance(command, SpawnVehicle):
+                try:
+                    dll.ai_create_object(handle, command.request_id, command.title, lat=command.lat, lon=command.lon,
+                                         heading=command.heading)
+                except (SimConnectError, AttributeError) as exc:
+                    log.info("Traffic: couldn't create the vehicle %s: %s", command.title, exc)
             elif isinstance(command, AiTrack):
                 self._track_ai(dll, handle, command)
             elif isinstance(command, AiLights):

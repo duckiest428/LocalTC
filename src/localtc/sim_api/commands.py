@@ -144,6 +144,17 @@ class SpawnAiAircraft(SimCommand, tag="spawn_ai_aircraft"):
     airport: str = ""  # parked_atc: the airport (ICAO)
 
 
+class SpawnVehicle(SimCommand, tag="spawn_vehicle"):
+    """Put one of the sim's ground vehicles in (traffic/vehicles.py), by its title: moved by ``AiTrack``, taken away by
+    ``RemoveAiAircraft``. The sim answers with ``AiObjectAssigned``."""
+
+    request_id: int
+    title: str
+    lat: float
+    lon: float
+    heading: float = 0.0
+
+
 class RemoveAiAircraft(SimCommand, tag="remove_ai_aircraft"):
     """Take out an aircraft LocalTC created (only those: the sim's own can't be removed)."""
 
@@ -209,4 +220,4 @@ class GroundMarks(SimCommand, tag="ground_marks"):
 
 AnySimCommand = Union[RequestAirportData, RequestArrival, RequestApproaches, SetComFrequency, SelectRadio, SendSimEvent, SetSimVar, SetInputEvent, TurnKnob, NudgeVar, SetAiVar,
                       ClickSequence, WatchVars, AiTrack, AiLights,
-                      SpawnAiAircraft, RemoveAiAircraft, EnumerateModels, GroundMarks]
+                      SpawnAiAircraft, SpawnVehicle, RemoveAiAircraft, EnumerateModels, GroundMarks]

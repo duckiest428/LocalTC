@@ -1665,5 +1665,7 @@
 "Num {0}": "Num {0}",
 "Print Screen": "Print Screen",
 "Right": "Вправо",
-"Up": "Вверх"
+"Up": "Вверх",
+"Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)": "Наземная техника: служебные машины, тягачи, автобусы и грузовики ездят по аэропорту, где вы находитесь; пересекая полосу, сначала спрашивают вышку (MSFS 2024)",
+"Jetways to the parked airliners at the gates (MSFS 2024): the sim parks them, so it picks their gates": "Телетрапы к припаркованным авиалайнерам у гейтов (MSFS 2024): их паркует симулятор, поэтому гейты выбирает он"
 }

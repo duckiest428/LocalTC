@@ -1,0 +1,280 @@
+"""Ground vehicles at the airport the user is on the ground at (``[traffic] ground_vehicles``, off unless turned on):
+the sim's own vehicles (an ops car, a follow-me, a tug, a fuel truck, a bus ...) driving between stands on the
+taxiways, as many as the airport is big. One whose way crosses a runway stops short of it and asks the tower
+("Seattle Tower, Ops 2, request to cross runway 16L"), crosses only once the runway is free (never with the user or
+one of LocalTC's aircraft landing or taking off on it: "Ops 2, hold short runway 16L, traffic landing"), and says when
+it's off ("Ops 2, runway 16L vacated"). What's said is heard on the tower's frequency, as the other flights' calls
+are; the vehicle keeps to its runway rules whether or not anyone hears it.
+
+The titles are MSFS 2024's own (``ASO_...``: every one checked in the sim's list of its ground vehicles); a title the
+sim doesn't have is simply never made.
+"""
+
+import logging
+import math
+import random
+import zlib
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from localtc.sim_api import AiTrack, RemoveAiAircraft, SpawnVehicle
+from localtc.sim_api.geo import haversine_nm
+from localtc.traffic.ground import Follower
+
+if TYPE_CHECKING:  # (the manager imports this module)
+    from localtc.traffic.manager import TrafficManager
+
+log = logging.getLogger(__name__)
+
+# (kind, how it's called on the radio, the sim's titles, its share of the fleet)
+KINDS = (
+    ("ops", "Ops", ("ASO_CarFacillity01_White", "ASO_CarFacillity01_Yellow", "ASO_CarUtility01"), 3),
+    ("follow", "Follow Me", ("ASO_Operation_Truck_Yellow",), 1),
+    ("maintenance", "Maintenance", ("ASO_TruckUtility01", "ASO_TruckFacility01_White"), 2),
+    ("tug", "Tug", ("ASO_Tug01_White", "ASO_Tug02_White", "ASO_Pushback_Blue"), 2),
+    ("catering", "Catering", ("ASO_Catering_Truck_01",), 1),
+    ("bus", "Bus", ("ASO_Shuttle_01", "ASO_Shuttle_01_Gray"), 1),
+    ("fire", "Rescue", ("ASO_Firetruck02",), 1),
+)
+GATES_PER_VEHICLE = 6  # one for every six gates (stands), at least MIN_VEHICLES ...
+MIN_VEHICLES = 2
+MAX_VEHICLES = 10  # ... and never more (each is a model the sim draws)
+SPAWN_EVERY_S = 4.0  # one at a time
+STEP_M = 10.0  # the route's points: one every 10 m (where a runway starts and ends is found on them)
+RUNWAY_MARGIN_M = 45.0  # held this far off a runway's side: its hold line
+WAIT_AT_STAND_S = (45.0, 240.0)  # parked a while at the end of each trip
+CALL_WAIT_S = 20.0  # waited this long for the radio (the tower's frequency busy) before going on by the rules alone
+BUSY_NM = 4.0  # an aircraft of LocalTC's landing or taking off on the runway within this: the runway's busy
+USER_GAP_M = 40.0  # stopped short of the user's aircraft
+
+
+@dataclass
+class Crossing:
+    runway: Any  # RunwayGeometry
+    hold: int  # the point it stops at
+    off: int  # the first point off the runway again
+    asked: bool = False
+    cleared: bool = False
+    asked_t: float = 0.0
+    held: bool = False  # told to hold short (or kept short, not heard)
+    said_vacated: bool = False
+
+
+@dataclass
+class Vehicle:
+    key: str
+    kind: str
+    telephony: str
+    number: int
+    title: str
+    lat: float
+    lon: float
+    hdg: float
+    request_id: int = 0
+    object_id: int | None = None
+    follow: Follower | None = None
+    crossings: list[Crossing] = field(default_factory=list)
+    wait_until: float = 0.0
+    stand: int = -1
+
+    @property
+    def ident(self) -> str:
+        """How it's named to ATC: "VEH:Ops:2" (engine.traffic_call makes "Ops 2" of it)."""
+        return f"VEH:{self.telephony}:{self.number}"
+
+
+class VehicleFleet:
+    def __init__(self, manager: "TrafficManager") -> None:
+        self.m = manager
+        self.icao = ""
+        self.vehicles: dict[str, Vehicle] = {}
+        self.by_request: dict[int, Vehicle] = {}
+        self._spawn_next = 0.0
+
+    # --- the sim's answers --------------------------------------------------------------------------------------
+
+    def on_assigned(self, request_id: int, object_id: int) -> list[Any] | None:
+        """A vehicle the sim made (None: not one of these)."""
+        v = self.by_request.pop(request_id, None)
+        if v is None:
+            return None
+        if self.vehicles.get(v.key) is not v:
+            return [RemoveAiAircraft(object_id=object_id)]  # gone while it was being made
+        v.object_id = object_id
+        return [AiTrack(object_id=object_id, lat=v.lat, lon=v.lon, hdg=v.hdg, gs_kt=0.0, on_ground=True)]
+
+    # --- every second -------------------------------------------------------------------------------------------
+
+    def tick(self, now: float, here: str) -> list[Any]:
+        """``here``: the airport the user is on the ground at ("" none: they all go)."""
+        out: list[Any] = []
+        if here != self.icao:
+            out += self.clear()
+            self.icao = here
+        if not here:
+            return out
+        geo, graph = self.m._geo(here), self.m._graph(here)
+        if geo is None or graph is None:
+            return out
+        wanted = self._how_many(geo)
+        if len(self.vehicles) < wanted and now >= self._spawn_next:
+            self._spawn_next = now + SPAWN_EVERY_S
+            out += self._make(geo, now)
+        for v in list(self.vehicles.values()):
+            if v.object_id is not None:
+                out += self._drive(v, geo, graph, now)
+        return out
+
+    def clear(self) -> list[Any]:
+        out = [RemoveAiAircraft(object_id=v.object_id) for v in self.vehicles.values() if v.object_id is not None]
+        self.vehicles.clear()
+        self.by_request.clear()
+        return out
+
+    # --- the fleet ----------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _how_many(geo) -> int:
+        stands = sum(1 for p in geo.airport.parking if p.kind.startswith(("gate", "ramp")))
+        if stands == 0:
+            return 0
+        return max(MIN_VEHICLES, min(MAX_VEHICLES, round(stands / GATES_PER_VEHICLE)))
+
+    def _make(self, geo, now: float) -> list[Any]:
+        stands = [p for p in geo.airport.parking if p.kind.startswith(("gate", "ramp"))]
+        n = len(self.vehicles)
+        rng = random.Random(zlib.crc32(f"{self.icao}:{n}:{self.m.seed}".encode()))
+        kind, telephony, titles, _ = rng.choices(KINDS, weights=[k[3] for k in KINDS])[0]
+        number = 1 + sum(1 for v in self.vehicles.values() if v.telephony == telephony)
+        stand = rng.choice(stands)
+        # Beside the stand (its nose clear of where an aircraft stands), facing the way it'll drive off
+        side = (stand.heading_true + 90) % 360
+        lat = stand.lat + math.cos(math.radians(side)) * (stand.radius_m + 6) / 111_320
+        lon = stand.lon + math.sin(math.radians(side)) * (stand.radius_m + 6) / (111_320 * math.cos(math.radians(stand.lat)))
+        if self.m.own is not None and haversine_nm(lat, lon, self.m.own.lat, self.m.own.lon) * 1852 < 60:
+            return []  # not right by the user
+        v = Vehicle(key=f"veh:{self.icao}:{n}:{now:.0f}", kind=kind, telephony=telephony, number=number,
+                    title=rng.choice(titles), lat=lat, lon=lon, hdg=stand.heading_true, stand=stand.index,
+                    wait_until=now + rng.uniform(5.0, 60.0))
+        v.request_id = self.m._request()
+        self.vehicles[v.key] = v
+        self.by_request[v.request_id] = v
+        return [SpawnVehicle(request_id=v.request_id, title=v.title, lat=lat, lon=lon, heading=v.hdg)]
+
+    # --- driving ------------------------------------------------------------------------------------------------
+
+    def _trip(self, v: Vehicle, geo, graph, now: float) -> None:
+        """Off to another stand, on the taxiways: its runway crossings found along the way."""
+        rng = random.Random(zlib.crc32(f"{v.key}:{now:.0f}".encode()))
+        stands = [p.index for p in geo.airport.parking if p.kind.startswith(("gate", "ramp")) and p.index != v.stand]
+        if not stands:
+            return
+        to = rng.choice(stands)
+        start = graph.nearest_node(v.lat, v.lon)
+        route = graph.route(start, {("parking", to)}) if start is not None else None
+        if route is None or len(route.nodes) < 2:
+            v.wait_until = now + 60.0
+            return
+        xy = [graph.positions[n] for n in route.nodes if n in graph.positions]
+        dense: list[tuple[float, float]] = []
+        for (ax, ay), (bx, by) in zip(xy, xy[1:]):
+            steps = max(1, int(math.dist((ax, ay), (bx, by)) // STEP_M))
+            dense += [(ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps) for k in range(steps)]
+        dense.append(xy[-1])
+        v.crossings = []
+        i = 0
+        while i < len(dense):
+            runway = next((r for r in geo.runways if r.contains(dense[i], RUNWAY_MARGIN_M)), None)
+            if runway is None:
+                i += 1
+                continue
+            j = i
+            while j < len(dense) and runway.contains(dense[j], RUNWAY_MARGIN_M):
+                j += 1
+            v.crossings.append(Crossing(runway=runway, hold=max(0, i - 1), off=j))
+            i = j
+        points = [geo.frame.to_latlon(*p) for p in dense]
+        v.follow = Follower([(v.lat, v.lon), *points], gs_kt=0.0, exit_index=-1, smooth=False)
+        for c in v.crossings:  # (the vehicle's own position is the path's first point)
+            c.hold, c.off = c.hold + 1, c.off + 1
+        v.stand = to
+
+    def _drive(self, v: Vehicle, geo, graph, now: float) -> list[Any]:
+        out: list[Any] = []
+        if v.follow is None or v.follow.done:
+            if v.follow is not None and v.follow.done:  # there: a while at the stand
+                v.follow = None
+                v.wait_until = now + random.Random(v.key).uniform(*WAIT_AT_STAND_S)
+            if now < v.wait_until:
+                return out
+            self._trip(v, geo, graph, now)
+            if v.follow is None:
+                return out
+        limit: float | None = None
+        index = v.follow.index
+        for c in v.crossings:
+            if c.cleared or index > c.off:
+                if c.cleared and index >= c.off and not c.said_vacated:
+                    c.said_vacated = True
+                    out += self._call(v, "vehicle_vacated", c.runway, now)
+                continue
+            if index >= c.hold - 2:  # at its hold line: not on until it's free and cleared
+                out += self._ask(v, c, now)
+                if not c.cleared:
+                    limit = 0.0
+                    if index >= c.hold:
+                        v.follow.index = c.hold  # (never past the line)
+            break
+        own = self.m.own
+        if own is not None and haversine_nm(v.lat, v.lon, own.lat, own.lon) * 1852 < USER_GAP_M + 30:
+            ahead = math.degrees(math.atan2(own.lon - v.lon, own.lat - v.lat)) % 360
+            if abs((ahead - v.hdg + 180) % 360 - 180) < 60:
+                limit = 0.0  # the user's aircraft in front: waits
+        lat, lon, hdg, gs = v.follow.step(v.lat, v.lon, 1.0, limit_kt=limit)
+        v.lat, v.lon, v.hdg = lat, lon, hdg
+        out.append(AiTrack(object_id=v.object_id, lat=lat, lon=lon, hdg=hdg, gs_kt=gs, on_ground=True,
+                           turn_dps=v.follow.turn_dps))
+        return out
+
+    def _ask(self, v: Vehicle, c: Crossing, now: float) -> list[Any]:
+        """At the hold line: asked, then cleared when the runway is free (and said so on the tower's frequency, or
+        not heard: it waits for the radio a while, then keeps to the rules alone)."""
+        if c.cleared:
+            return []
+        if not c.asked:
+            c.asked, c.asked_t = True, now
+        busy = self._busy(c.runway)
+        if busy:  # told to hold short, once (or not heard), then waits, the runway watched, until it's free
+            if c.held:
+                return []
+            said = self._call(v, "vehicle_hold", c.runway, now, reason=busy)
+            if said or now - c.asked_t >= CALL_WAIT_S:
+                c.held = True
+            return said
+        said = self._call(v, "vehicle_cross", c.runway, now)
+        if said or now - c.asked_t >= CALL_WAIT_S or c.held:
+            c.cleared = True
+        return said
+
+    def _busy(self, runway) -> str:
+        """Why the runway can't be crossed now ("traffic landing", "traffic departing"), or ""."""
+        user = self.m.atc.user_runway()
+        if user is not None and user[0] == self.icao and user[1] in runway.runway.idents:
+            return "traffic landing" if user[2] == "landing" else "traffic departing"
+        airport = self.m.airports.get(self.icao)
+        for plane in self.m.planes.values():
+            if plane.runway is None or plane.runway[0] != self.icao or plane.runway[1] not in runway.runway.idents:
+                continue
+            if plane.mode not in ("approach", "landing", "takeoff", "go_around") or plane.sent is None or airport is None:
+                continue
+            if haversine_nm(plane.sent[0], plane.sent[1], airport.lat, airport.lon) <= BUSY_NM:
+                return "traffic departing" if plane.mode == "takeoff" else "traffic landing"
+        return ""
+
+    def _call(self, v: Vehicle, kind: str, runway, now: float, reason: str = "") -> list[Any]:
+        ident = runway.runway.idents[0] if runway.runway.idents else ""
+        try:
+            return self.m.atc.call(callsign=v.ident, kind=kind, icao=self.icao, runway=ident, destination=reason)
+        except Exception:  # noqa: BLE001 - the radio's words never stop a vehicle
+            log.debug("Vehicle call %s failed", kind, exc_info=True)
+            return []

@@ -7,6 +7,13 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **Ground vehicles** (off unless turned on: Settings, Traffic): the sim's own ops cars, follow-me, maintenance
+  trucks, tugs, catering, buses and a fire truck drive between the stands on the taxiways of the airport you're on
+  the ground at, as many as it's big (two to ten). One whose way crosses a runway stops short of it and asks the
+  tower ("Seattle Tower, Ops 2, request to cross runway 16L"), crosses once it's cleared ("Ops 2, cross runway 16L")
+  and reports it off ("Ops 2, runway 16L vacated"). It never crosses with you, or one of LocalTC's airliners, landing
+  or taking off on that runway: "Ops 2, hold short runway 16L, traffic landing", and it waits. They stop for your
+  aircraft in front of them, and go when you take off. Heard on the tower's frequency, as the other flights are.
 - **Jetways for the parked airliners at the gates (MSFS 2024):** with LocalTC's airliners at the gates (Settings,
   Traffic: gates "auto" or "fixed"), each is parked by the sim's own ATC, so its jetway comes out to it, as the
   sim's own traffic's does; the sim picks the gate, and LocalTC takes that gate as the airliner's. One the sim puts

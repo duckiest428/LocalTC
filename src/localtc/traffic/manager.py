@@ -287,6 +287,7 @@ class TrafficSettings:
     gates: str = "none"
     max_gates: int = 12
     ai_jetways: bool = True  # the made-up airliners at the gates parked by the sim's ATC: jetways (it picks the gate)
+    ground_vehicles: bool = False  # the sim's vehicles driving about the user's airport (vehicles.py)
     live_delay_s: float = 30.0  # LIVE_DELAY_S
 
 
@@ -442,6 +443,9 @@ class TrafficManager:
         self.planes: dict[str, Plane] = {}
         self.by_request: dict[int, Plane] = {}
         self.by_object: dict[int, Plane] = {}
+        from localtc.traffic.vehicles import VehicleFleet
+
+        self.vehicles = VehicleFleet(self)  # the ground vehicles ([traffic] ground_vehicles)
         self._jetway_undo: list[Plane] = []  # parked by the sim's ATC where it can't stay: made again by LocalTC
         self._gear_again: list[Plane] = []  # gear seen up that should be down: told again on the next tick
         self.airports: dict[str, Airport] = {}
@@ -566,6 +570,8 @@ class TrafficManager:
         self.picker = ModelPicker(list(models))
 
     def on_assigned(self, ev: AiObjectAssigned, now: float) -> list[Any]:
+        if (made := self.vehicles.on_assigned(ev.request_id, ev.object_id)) is not None:
+            return made
         plane = self.by_request.pop(ev.request_id, None)
         if plane is None:
             return []
@@ -615,6 +621,7 @@ class TrafficManager:
         if on:
             return []
         out = [RemoveAiAircraft(object_id=p.object_id) for p in self.planes.values() if p.object_id is not None]
+        out += self.vehicles.clear()
         self.planes.clear()
         self.by_object.clear()
         self.by_request.clear()
@@ -641,6 +648,7 @@ class TrafficManager:
             return []
         out: list[Any] = self._gear_commands()
         out += self._jetway_undone()
+        out += self.vehicles.tick(now, self._vehicles_at() if self.s.ground_vehicles else "")
         out += self._live(now)
         if self.s.parked or self.s.gates != "none":
             out += self._parked(now)
@@ -1273,6 +1281,15 @@ class TrafficManager:
         size = 1.0 if gates >= 60 else 0.85 if gates >= 20 else 0.6 if gates else 0.4
         busy = min(1.1, 0.85 + 0.25 * (live_here / max(gates, 1)) * 4) if gates else 1.0
         return max(0.1, min(0.95, base * size * busy))
+
+    def _vehicles_at(self) -> str:
+        """The airport the ground vehicles drive about: the one the user is on the ground at."""
+        own = self.own
+        if own is None or not own.on_ground:
+            return ""
+        near = min(((haversine_nm(own.lat, own.lon, a.lat, a.lon), icao) for icao, a in self.airports.items()),
+                   default=None)
+        return near[1] if near is not None and near[0] <= PARKED_AROUND_NM else ""
 
     def _parked_airports(self) -> list[str]:
         """The airport the user is on the ground at, slowed down, if it has gates: none while flying."""

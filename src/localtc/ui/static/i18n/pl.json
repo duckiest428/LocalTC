@@ -1665,5 +1665,7 @@
 "Num {0}": "Num {0}",
 "Print Screen": "Print Screen",
 "Right": "W prawo",
-"Up": "W górę"
+"Up": "W górę",
+"Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)": "Pojazdy naziemne: samochody operacyjne, ciągniki, autobusy i ciężarówki jeżdżące po lotnisku, na którym jesteś; ten, który przecina pas, najpierw pyta wieżę (MSFS 2024)",
+"Jetways to the parked airliners at the gates (MSFS 2024): the sim parks them, so it picks their gates": "Rękawy dla zaparkowanych samolotów pasażerskich przy bramkach (MSFS 2024): parkuje je symulator, więc to on wybiera ich bramki"
 }

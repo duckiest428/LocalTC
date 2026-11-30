@@ -175,7 +175,9 @@ ONLINE_TELL_AGAIN_S = 600.0  # a controller the pilot was told of and didn't cal
 # The calls to LocalTC's real flights (``traffic_call``), and the controller who makes each.
 TRAFFIC_CALLS = {"clearance": "clearance", "pushback": "ground", "taxi_out": "ground", "taxi_in": "ground", "cross": "ground",
                  "lineup": "tower", "takeoff": "tower", "land": "tower", "go_around": "tower", "hold_short": "tower",
-                 "vacate": "tower", "handoff_departure": "tower"}
+                 "vacate": "tower", "handoff_departure": "tower",
+                 # the ground vehicles (traffic/vehicles.py): a runway crossed with the tower
+                 "vehicle_cross": "tower", "vehicle_hold": "tower", "vehicle_vacated": "tower"}
 DEPARTURE_PHASES = {P.PARKED, P.PUSHBACK, P.TAXI_OUT, P.RUNWAY_HOLD, P.TAKEOFF, P.DEPARTURE, P.CRUISE}
 PHONETIC_LETTERS = {"alpha": "A", "alfa": "A", "bravo": "B", "charlie": "C", "delta": "D", "echo": "E", "foxtrot": "F",
                     "golf": "G", "hotel": "H", "india": "I", "juliet": "J", "juliett": "J", "kilo": "K", "lima": "L",
@@ -358,6 +360,12 @@ ROLLING_ONTO_S = 30.0  # rolling onto the departure runway within this long: it 
 OWED_READBACK_S = 60.0  # the pilot's readback waited for this long before ATC talks to the other flights
 # The calls to LocalTC's traffic that can't wait for the pilot's readback (a go-around, a hold short for this flight).
 URGENT_TRAFFIC_CALLS = ("go_around", "hold_short")
+def _vehicle_callsign(ident: str) -> Callsign:
+    """A ground vehicle's callsign from the traffic's "VEH:Ops:2": "Ops 2" on the radio."""
+    _, telephony, number = (ident.split(":") + ["", ""])[:3]
+    return Callsign(ident=f"{telephony.upper().replace(' ', '')}{number}", telephony=telephony, flight_number=number)
+
+
 def menu_position(own: OwnshipState) -> bool:
     """The sim's placeholder position, not an aircraft: 0 N 0 E while it loads, 0 N 90 E in its menu."""
     return abs(own.lat) < 0.01 and (abs(own.lon) < 0.01 or abs(own.lon - 90.0) < 0.01)
@@ -2584,7 +2592,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if facility is None or want is None or facility.controller != want \
                 or (facility.airport or "").upper() != icao.upper():
             return []
-        callsign = Callsign.named(ident)
+        vehicle = ident.startswith("VEH:")
+        callsign = _vehicle_callsign(ident) if vehicle else Callsign.named(ident)
         if not callsign.ident:
             return []
         geo = self.geometry(icao)
@@ -2621,7 +2630,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             text, spoken = first  # they call first: "O'Hare Ground, United 1921, request pushback"
             out.append(RadioChatter(t=round(at, 1), station=facility.station, frequency_mhz=facility.mhz, speaker="pilot",
                                     callsign=shown, text=text, spoken=spoken, controller=facility.controller,
-                                    locale=self._voice_locale(facility, "pilot", callsign.ident), ident=callsign.ident))
+                                    locale=self._locale(facility) if vehicle else
+                                    self._voice_locale(facility, "pilot", callsign.ident), ident=callsign.ident))
             at += self._speech_s(spoken) + CHATTER_TURN_S
         out.append(RadioChatter(t=round(at, 1), station=facility.station, frequency_mhz=facility.mhz,
                                 speaker="atc", callsign=shown, text=atc.text, spoken=atc.spoken,
@@ -2638,7 +2648,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             spoken = self.library.pilot_readback(iid, slots)
             out.append(RadioChatter(t=round(at, 1), station=facility.station, frequency_mhz=facility.mhz, speaker="pilot",
                                     callsign=shown, text=spoken[:1].upper() + spoken[1:], spoken=spoken,
-                                    controller=facility.controller, locale=self._voice_locale(facility, "pilot", callsign.ident), ident=callsign.ident))
+                                    controller=facility.controller,
+                                    locale=self._locale(facility) if vehicle else
+                                    self._voice_locale(facility, "pilot", callsign.ident), ident=callsign.ident))
             at += self._speech_s(spoken) + CHATTER_TURN_S
         self._radio_busy_until = max(self._radio_busy_until, at)
         return self._paced(out)
@@ -2646,7 +2658,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
     def _traffic_request(self, kind: str, facility: Facility, callsign: Callsign, shown: str, slots: dict[str, Any],
                          rng: random.Random) -> tuple[str, str] | None:
         """What another flight says first, when it's its call to make (most of the time), or None: the controller's."""
-        if kind not in ("clearance", "pushback", "taxi_out", "taxi_in", "takeoff", "land"):
+        if kind not in ("clearance", "pushback", "taxi_out", "taxi_in", "takeoff", "land", "vehicle_cross", "vehicle_hold",
+                        "vehicle_vacated"):
             return None
         if kind in ("takeoff", "land") and rng.random() >= PILOT_FIRST:
             return None  # tower calls them now and then; a clearance, a push and a taxi are always asked for first
@@ -2661,6 +2674,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             "takeoff": (f"holding short runway {runway}, ready for departure",
                         f"holding short runway {speech.runway(runway)}, ready for departure"),
             "land": (f"final runway {runway}", f"final runway {speech.runway(runway)}"),
+            "vehicle_cross": (f"request to cross runway {runway}", f"request to cross runway {speech.runway(runway)}"),
+            "vehicle_hold": (f"request to cross runway {runway}", f"request to cross runway {speech.runway(runway)}"),
+            "vehicle_vacated": (f"runway {runway} vacated", f"runway {speech.runway(runway)} vacated"),
         }[kind]
         if kind in ("takeoff", "land") and not runway:
             return None
@@ -2673,6 +2689,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         route on the taxiways from where it is, no runway)."""
         if kind == "go_around":
             return "tower.go_around_traffic", {"altitude": int(round((elev + 3000) / 100) * 100)}
+        if kind == "vehicle_cross":
+            return ("ground.cross_runway", {"runway": runway}) if runway else None
+        if kind == "vehicle_hold":  # why: in ``destination`` ("traffic landing")
+            words = destination or "traffic on the runway"
+            return ("tower.hold_short_traffic", {"hold_short": runway, "message": Phrase(words, words)}) if runway else None
+        if kind == "vehicle_vacated":
+            return "common.roger", {}
         if kind == "hold_short":
             # For the runway this flight has: landing on it, or taking off from it.
             landing = own is not None and not own.on_ground

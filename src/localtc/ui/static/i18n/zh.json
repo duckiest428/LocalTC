@@ -1665,5 +1665,7 @@
 "Num {0}": "小键盘 {0}",
 "Print Screen": "截屏键",
 "Right": "右",
-"Up": "上"
+"Up": "上",
+"Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)": "地面车辆：运行车、牵引车、摆渡车和卡车在你所在的机场行驶；穿越跑道前会先询问塔台（MSFS 2024）",
+"Jetways to the parked airliners at the gates (MSFS 2024): the sim parks them, so it picks their gates": "停在登机口的客机配廊桥（MSFS 2024）：由模拟器停放，因此登机口由它选择"
 }

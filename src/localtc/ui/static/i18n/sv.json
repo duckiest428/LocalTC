@@ -1665,5 +1665,7 @@
 "Num {0}": "Num {0}",
 "Print Screen": "Print Screen",
 "Right": "Höger",
-"Up": "Upp"
+"Up": "Upp",
+"Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)": "Markfordon: driftbilar, dragtruckar, bussar och lastbilar som kör runt på flygplatsen där du är; den som korsar en bana frågar tornet först (MSFS 2024)",
+"Jetways to the parked airliners at the gates (MSFS 2024): the sim parks them, so it picks their gates": "Flygbryggor till de parkerade trafikflygplanen vid gaterna (MSFS 2024): simulatorn parkerar dem och väljer därför deras gater"
 }

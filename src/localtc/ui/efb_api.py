@@ -1,7 +1,7 @@
 """The EFB's routes for the app's EFB tab, and its commands from the companion (on the local network, or through the
 account): the briefing, the plan and its fuel and weights, the airports' runways, procedures and gates, the charts,
-the checklists, the scratchpad, the documents, Airport Ops and the achievements. Works before a flight is running
-(the briefing, the plan, the charts, the documents); the rest joins in once one is.
+the checklists, the scratchpad, the documents, Airport Ops, achievements, Airline Operations and Careers. Works before
+a flight is running (the briefing, the plan, the charts, the documents); the rest joins in once one is.
 
 Everything the EFB shows that changes during a flight goes out as one "efb" message to the page and the phone
 (``state``), so both stay in step.
@@ -22,6 +22,8 @@ from localtc.efb import perf
 from localtc.efb.achievements import Achievements, FlightFacts, facts_from_recording
 from localtc.efb.airport_ops import GSX_VARS, AirportOps
 from localtc.efb.scratchpad import Scratchpad
+from localtc.ops.airline import AirlineOperations
+from localtc.ops.careers import CAREER_BY_ID, MISSION_BY_ID, Career
 from localtc.ui.server import HttpError, Raw
 
 log = logging.getLogger(__name__)
@@ -34,6 +36,7 @@ CHECKLIST_SAYS = {"pause": "hold the checklist", "resume": "resume the checklist
                   "check": "checked"}
 EXTRAS_EVERY_S = 900.0
 EXTRAS_CHECK_S = 15.0  # how often the flight's airports are looked at: fetched as soon as they're known or change
+BRIEFING_NOTAMS = 40  # in the phone's copy of a briefing (the app asks for all of them)
 COMMANDS = ("checklist", "scratchpad", "gate", "ops_note", "briefing", "charts", "chart")
 
 
@@ -50,12 +53,18 @@ class EfbRoutes:
         self.docs_dir = folder / "documents" if folder is not None else None
         self.scratchpad = Scratchpad(folder / "scratchpad.json" if folder is not None else None)
         self.achievements = Achievements(folder / "achievements.json" if folder is not None else None)
+        self.airline = AirlineOperations(folder / "airline-operations.db" if folder is not None else None,
+                                         in_memory=folder is None)
+        self.career = Career(folder / "career.db" if folder is not None else None, in_memory=folder is None)
         self.ops: AirportOps | None = None
         self.facts: FlightFacts | None = None
         self.checklist: dict | None = None  # the copilot's checklist as it stands (``ChecklistState``)
         self.atc_ops: dict | None = None  # ATC's conditions, hold, routing (``AtcOperations``)
         self.hazards: list[dict] = []  # the SIGMETs, TFRs and areas ATC routes around (``OpsSnapshot`` "hazards")
         self.new_achievements: list[dict] = []
+        self._career_flights: list | None = None
+        self._runtime: dict[str, Any] = {"simulator": "", "sim_version": "", "source_kind": "",
+                                         "aircraft_type": "", "aircraft_title": "", "position": None}
         self._chartfox = None
         self._push_at = 0.0
         self.extras: dict = {"briefings": {}, "charts": {}}  # the flight's airports' briefings and chart lists
@@ -91,6 +100,17 @@ class EfbRoutes:
             (get, "efb/doc"): self.api_doc,
             (post, "efb/docs/open"): self.api_docs_open,
             (get, "efb/achievements"): self.api_achievements,
+            (get, "operations"): self.api_operations,
+            (post, "operations/dispatch"): self.api_dispatch,
+            (post, "operations/accept"): self.api_dispatch_accept,
+            (post, "operations/message"): self.api_company_message,
+            (post, "operations/profile"): self.api_company_profile,
+            (get, "career"): self.api_career,
+            (post, "career/select"): self.api_career_select,
+            (post, "career/mission/select"): self.api_career_mission_select,
+            (post, "career/mission/start"): self.api_career_mission_start,
+            (post, "career/start"): self.api_career_start,
+            (post, "career/abandon"): self.api_career_abandon,
             (get, "data/keys"): self.api_keys,
             (post, "data/keys"): self.api_keys_set,
         }
@@ -105,9 +125,34 @@ class EfbRoutes:
 
     def flight_started(self, live) -> None:
         engine = live.engine
+        plan = self.c.plan
+        plan_data = _plan_data(plan)
+        if plan_data is not None:
+            plan_data.update({"rules": getattr(plan, "rules", "IFR"), "cruise_ft": getattr(plan, "cruise_ft", 0)})
+        try:
+            previous_flights = self.c.pilot.logbook.flights(limit=1)
+            logbook_baseline = {"logbook_baseline_known": True,
+                                "previous_flight_id": previous_flights[0].id if previous_flights else None}
+        except Exception:  # noqa: BLE001 - missions fail closed if the logbook baseline cannot be read
+            log.debug("Career logbook baseline unavailable", exc_info=True)
+            logbook_baseline = {"logbook_baseline_known": False, "previous_flight_id": None}
+        self._runtime.update({"simulator": live.session.sim_product, "sim_version": live.session.sim_version,
+                              "source_kind": live.session.source_kind, "aircraft_type": "",
+                              "aircraft_title": "", "position": None, "flight_plan": plan_data,
+                              **logbook_baseline,
+                              "recording": str(live.recording) if live.recording is not None else ""})
+        mission_dispatch_id = self.career.active_dispatch_id()
+        self.airline.flight_started(plan_data, mission_dispatch_id)
+        self.career.set_airports(self.c.airports)
+        mission_started = self.career.flight_started({**self._runtime, "flight_plan": plan_data})
+        if not mission_started and mission_dispatch_id:
+            self.airline.record_mission_result(
+                {"dispatch_id": mission_dispatch_id, "status": "failed", "objectives": []})
+        if self.career.state().get("active_mission"):
+            asyncio.create_task(self._load_mission_airports(plan))
+        self._publish_features()
         self.ops = AirportOps(engine)
         self.ops.listeners.append(lambda s: self.push())
-        plan = self.c.plan
         self.facts = FlightFacts(flight=str(getattr(live, "recording", "") or time.time()),
                                  callsign=getattr(plan, "callsign", "") or "", aircraft=getattr(plan, "aircraft", "") or "",
                                  origin=getattr(plan, "origin", "") or "", destination=getattr(plan, "destination", "") or "")
@@ -116,13 +161,19 @@ class EfbRoutes:
         if self._extras_task is not None:
             self._extras_task.cancel()
         self._extras_task = asyncio.ensure_future(self._extras_loop())
-        if live.source is not None:  # Airport Ops reads GSX's L:vars (beside the copilot's own)
+        if live.crew is None and live.source is not None:
+            # No copilot to watch GSX's L:vars along with its own: Airport Ops asks for them itself.
             from localtc.sim_api import WatchVars
 
-            asyncio.ensure_future(live.source.send(WatchVars(names=tuple(GSX_VARS.values()), owner="efb")))
+            asyncio.ensure_future(live.source.send(WatchVars(names=tuple(GSX_VARS.values()))))
         self.push(force=True)
 
     def flight_ended(self, record=None) -> None:
+        self.airline.flight_ended(record)
+        result = self.career.flight_ended(record, self._runtime.get("flight_plan"))
+        if result is not None:
+            self.airline.record_mission_result(result)
+        self._publish_features(refresh_stats=True)
         facts = self.facts
         if facts is not None:
             if record is not None:
@@ -145,8 +196,22 @@ class EfbRoutes:
 
     def observe(self, ev) -> None:
         """Every bus event: the flight's facts, Airport Ops, the checklist and ATC's operations."""
-        from localtc.sim_api import AtcOperations, ChecklistState, OpsSnapshot
+        from localtc.sim_api import AtcOperations, ChecklistState, FlightArrived, OpsSnapshot
 
+        from localtc.sim_api import AircraftIdentity, AirportData, OwnshipState
+
+        operations_changed = self.airline.observe(ev)
+        if isinstance(ev, OwnshipState):
+            self._runtime["position"] = {"lat": ev.lat, "lon": ev.lon, "alt_ft": ev.alt_msl_ft,
+                                         "on_ground": ev.on_ground, "ground_speed_kt": ev.gs_kt}
+        elif isinstance(ev, AircraftIdentity):
+            self._runtime.update({"aircraft_type": ev.atc_type, "aircraft_title": ev.title,
+                                  "aircraft_model": ev.atc_model})
+        career_changed = self.career.observe(ev, self.c.airports)
+        if isinstance(ev, FlightArrived):
+            career_changed = True
+        if operations_changed or career_changed:
+            self._publish_features()
         if self.facts is not None:
             self.facts.observe(ev)
         if self.ops is not None:
@@ -174,6 +239,139 @@ class EfbRoutes:
             except ValueError:
                 return
             self.push()
+
+    async def _load_mission_airports(self, plan) -> None:
+        airports = dict(self.c.airports)
+        if plan is not None:
+            for icao in (getattr(plan, "origin", ""), getattr(plan, "destination", "")):
+                if icao and icao not in airports:
+                    airport = await asyncio.to_thread(self.c.cache.get, icao)
+                    if airport is not None:
+                        airports[icao] = airport
+        self.career.set_airports(airports)
+        self._publish_features()
+
+    def _publish_features(self, *, refresh_stats: bool = False) -> None:
+        """Keep the operations and career pages current while the EFB's existing stream is connected."""
+        self.plan_changed()
+        if refresh_stats or self._career_flights is None:
+            try:
+                self._career_flights = self.c.pilot.logbook.flights(limit=5000)
+            except Exception:  # noqa: BLE001 - a not-yet-created logbook shouldn't affect flight events
+                log.debug("Career statistics unavailable", exc_info=True)
+                self._career_flights = []
+        self.c.publish("career", self.career.state(self._career_flights, self._runtime))
+
+    def plan_changed(self) -> None:
+        self.c.publish("operations", self.airline.state(_plan_data(self.c.plan)))
+
+    async def api_operations(self, args: dict) -> dict:
+        return self.airline.state(_plan_data(self.c.plan))
+
+    async def api_dispatch(self, args: dict) -> dict:
+        try:
+            dispatch_id = self.airline.create_dispatch(_plan_data(self.c.plan))
+        except ValueError as exc:
+            raise HttpError(400, str(exc)) from None
+        self._publish_features()
+        return {"id": dispatch_id}
+
+    async def api_dispatch_accept(self, args: dict) -> dict:
+        dispatch_id = str(args.get("id") or "")
+        try:
+            self.airline.accept_dispatch(dispatch_id)
+        except ValueError as exc:
+            raise HttpError(409, str(exc)) from None
+        self._publish_features()
+        return {"ok": True}
+
+    async def api_company_message(self, args: dict) -> dict:
+        try:
+            self.airline.send_message(str(args.get("subject") or ""), str(args.get("body") or ""),
+                                      str(args.get("dispatch_id") or ""))
+        except ValueError as exc:
+            raise HttpError(400, str(exc)) from None
+        self._publish_features()
+        return {"ok": True}
+
+    async def api_company_profile(self, args: dict) -> dict:
+        try:
+            profile = self.airline.set_profile(str(args.get("company") or ""), str(args.get("pilot") or ""))
+        except ValueError as exc:
+            raise HttpError(400, str(exc)) from None
+        self._publish_features()
+        return profile
+
+    async def api_career(self, args: dict) -> dict:
+        flights = await asyncio.to_thread(self.c.pilot.logbook.flights, limit=5000)
+        self._career_flights = flights
+        return self.career.state(flights, self._runtime)
+
+    async def api_career_select(self, args: dict) -> dict:
+        try:
+            self.career.select_career(str(args.get("id") or ""))
+        except ValueError as exc:
+            raise HttpError(409, str(exc)) from None
+        self._publish_features()
+        return await self.api_career({})
+
+    async def api_career_mission_select(self, args: dict) -> dict:
+        try:
+            briefing = self.career.select_mission(str(args.get("id") or ""))
+        except ValueError as exc:
+            raise HttpError(409, str(exc)) from None
+        self._publish_features()
+        return {"briefing": briefing, "career": self.career.state(self._career_flights or [], self._runtime)}
+
+    async def api_career_mission_start(self, args: dict) -> dict:
+        if self.c.live is not None or (self.c._task is not None and not self.c._task.done()):
+            raise HttpError(409, "Stop the current flight before starting a career mission.")
+        mission_id = self.career.selected_mission()
+        mission = MISSION_BY_ID.get(mission_id or "")
+        if mission is None or mission.career_id != self.career.selected_career():
+            raise HttpError(409, "Select a mission in the current career before starting.")
+        briefing = self.career.briefing(mission.id)
+        flight_fields = briefing["flight_plan"]
+        from localtc.flightplan import FlightPlanError, manual_plan
+
+        try:
+            plan = manual_plan(callsign=flight_fields["callsign"], origin=flight_fields["origin"],
+                               destination=flight_fields["destination"], alternate=flight_fields["alternate"],
+                               cruise=flight_fields["cruise_ft"], aircraft=flight_fields["aircraft"],
+                               rules=flight_fields["rules"])
+        except FlightPlanError as exc:
+            raise HttpError(400, f"Mission flight plan is invalid: {exc}") from None
+        plan_data = msgspec.to_builtins(plan)
+        dispatch_id = None
+        if mission.dispatch:
+            try:
+                dispatch_id = self.airline.create_dispatch(plan_data, mission_id=mission.id,
+                                                           mission_title=mission.title)
+                self.airline.accept_dispatch(dispatch_id)
+            except ValueError as exc:
+                raise HttpError(400, str(exc)) from None
+        try:
+            self.career.begin_mission(mission.id, plan_data, dispatch_id)
+            await self.c.api_plan({"plan": plan_data, "start": True})
+        except (ValueError, HttpError) as exc:
+            self.career.abort_start(str(exc))
+            self.airline.cancel_dispatch(dispatch_id, "Mission flight start failed")
+            if isinstance(exc, HttpError):
+                raise
+            raise HttpError(409, str(exc)) from None
+        self._publish_features()
+        return {"ok": True, "mission": mission.id, "dispatch_id": dispatch_id, "briefing": briefing}
+
+    async def api_career_start(self, args: dict) -> dict:
+        return await self.api_career_mission_start(args)
+
+    async def api_career_abandon(self, args: dict) -> dict:
+        if self.c.live is not None or (self.c._task is not None and not self.c._task.done()):
+            raise HttpError(409, "A mission cannot be abandoned while its simulator flight is starting or running.")
+        dispatch_id = self.career.abandon_mission()
+        self.airline.cancel_dispatch(dispatch_id, "Career mission abandoned before flight")
+        self._publish_features()
+        return {"ok": True}
 
     def state(self) -> dict:
         """What the EFB shows that changes with the flight (for the page and the phone)."""
@@ -272,7 +470,7 @@ class EfbRoutes:
         return self.state()
 
     async def api_briefing(self, args: dict) -> dict:
-        """An airport's briefing: its METAR and TAF, the ATIS ATC gives and
+        """An airport's briefing: its METAR, TAF and NOTAMs (and what ATC works to of them), the ATIS ATC gives and
         where it's from, each with its age."""
         from localtc.app import ops_data
 
@@ -473,17 +671,6 @@ class EfbRoutes:
         except ValueError as exc:
             raise HttpError(400, str(exc)) from None
 
-    async def api_ground(self, args: dict) -> dict:
-        """The phone asking the ground crew: the same checks as the pilot's voice."""
-        ground = getattr(self.live, "ground", None) if self.live is not None else None
-        if ground is None:
-            raise HttpError(409, "The ground crew isn't on (Settings → Ground crew)")
-        try:
-            await ground.from_phone(str(args.get("do", "")), str(args.get("service", "")), str(args.get("direction", "")))
-        except ValueError as exc:
-            raise HttpError(400, str(exc)) from None
-        return {"ok": True}
-
     # --- charts -----------------------------------------------------------------------------------------------
 
     async def api_charts(self, args: dict) -> dict:
@@ -588,7 +775,7 @@ class EfbRoutes:
             log.debug("Milestones not worked out", exc_info=True)
         return self.achievements.to_json()
 
-    # --- the data services' keys (Settings > Real-world data) ----------------------------------------------------------
+    # --- the data services' keys (EFB > Data) ----------------------------------------------------------
 
     async def api_keys(self, args: dict) -> dict:
         from localtc.app import ops_data
@@ -618,8 +805,6 @@ class EfbRoutes:
             return await self.api_gate(cmd)
         if action == "ops_note":
             return await self.api_ops_note(cmd)
-        if action == "ground":
-            return await self.api_ground(cmd)
         if action == "briefing":
             return await self.api_briefing(cmd)
         if action == "charts":
@@ -639,9 +824,20 @@ class EfbRoutes:
         raise HttpError(400, f"unknown EFB command {action!r}")
 
 
+def _plan_data(plan) -> dict | None:
+    if plan is None:
+        return None
+    return {name: getattr(plan, name, "") or "" for name in
+            ("callsign", "aircraft", "origin", "destination", "alternate", "route")}
+
+
 def trim_briefing(b: dict) -> dict:
     """A briefing small enough to go to the phone with the rest of the EFB."""
     out = dict(b)
+    notams = dict(out.get("notams") or {})
+    notams["items"] = [{k: n.get(k) for k in ("id", "text", "works_to", "in_force", "start", "end")} | {"text": str(n.get("text", ""))[:300]}
+                       for n in (notams.get("items") or [])[:BRIEFING_NOTAMS]]
+    out["notams"] = notams
     return out
 
 

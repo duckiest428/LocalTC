@@ -94,7 +94,7 @@ function setState(st) {
   const radioMode = st.copilot_mode === "assist" ? "reads back and changes frequencies" : "works the whole radio";
   $("#sw-copilot").title = st.copilot && st.copilot !== "off" ? `Copilot on: ${radioMode}` : `Copilot off: ${radioMode}`;
   $("#sw-atc").classList.toggle("on", !st.muted);
-  $("#devbar").hidden = !st.dev_mode;
+  document.querySelectorAll(".devbar").forEach((bar) => { bar.hidden = !st.dev_mode; });
   Online.render();
   $("#btn-coffee").hidden = !!st.coffee_clicked;
   if (st.language && st.language !== I18n.lang) I18n.set(st.language);
@@ -1617,12 +1617,16 @@ $("#plan-start").onclick = () => Flight.save(true);
 const Dev = {
   event() {},  // raw events arrive here in dev mode; the log file has them too
 };
-$("#btn-note").onclick = async () => {
-  const text = $("#note-text").value.trim();
-  try { await api("dev/note", { text }); $("#note-text").value = ""; toast("Marked in the recording"); } catch (e) { fail(e); }
-};
-$("#note-text").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-note").click(); });
-$("#btn-export").onclick = () => exportSession();
+// The dev Mark box: under the ATC log and on the Live Map (each its own).
+document.querySelectorAll(".devbar").forEach((bar) => {
+  const input = bar.querySelector(".note-text"), mark = bar.querySelector(".note-mark");
+  mark.onclick = async () => {
+    const text = input.value.trim();
+    try { await api("dev/note", { text }); input.value = ""; toast("Marked in the recording"); } catch (e) { fail(e); }
+  };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") mark.click(); });
+  bar.querySelector(".note-export").onclick = () => exportSession();
+});
 async function exportSession(session) {
   try {
     toast("Packing the session ...");

@@ -116,11 +116,11 @@
         </div>
       </div>
 
-      <div class="devbar" id="devbar" hidden>
+      <div class="devbar" hidden>
         <span class="devtag">DEV</span>
-        <input id="note-text" type="text" placeholder="Mark this moment: what went wrong?" maxlength="300">
-        <button class="btn small" id="btn-note">Mark</button>
-        <button class="btn small" id="btn-export" title="Zip this flight's recording, logs and settings to send in">Export session</button>
+        <input class="note-text" type="text" placeholder="Mark this moment: what went wrong?" maxlength="300">
+        <button class="btn small note-mark">Mark</button>
+        <button class="btn small note-export" title="Zip this flight's recording, logs and settings to send in">Export session</button>
       </div>
     </section>
 
@@ -147,6 +147,13 @@
       <div class="maplegend" id="map-legend"></div>
       <!-- The flight's frequencies: each airspace, its frequency and who works it (LocalTC, or VATSIM / IVAO top-down) -->
       <div class="mapfreqs" id="map-freqs" hidden></div>
+      <!-- The dev Mark box, here too (and in the map's pop-out) -->
+      <div class="devbar mapdev" hidden>
+        <span class="devtag">DEV</span>
+        <input class="note-text" type="text" placeholder="Mark this moment: what went wrong?" maxlength="300">
+        <button class="btn small note-mark">Mark</button>
+        <button class="btn small note-export" title="Zip this flight's recording, logs and settings to send in">Export session</button>
+      </div>
     </section>
 
     <!-- EFB (efb.js): briefing, plan and fuel, airport and gates, charts, checklists, scratchpad, Ops, documents -->

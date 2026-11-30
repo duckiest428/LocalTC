@@ -149,6 +149,7 @@ class AppController:
         self._network_shown = False  # the network's pilots are on the Live Map (``_network_traffic``)
         self.account_prompt = False
         self.model_move: dict | None = None  # the new language model to ask about, once (models.model_move)
+        self.voice_update: dict | None = None  # new voices to ask about at the start (models.voice_update)
         self._notes: str | None = None  # this version's CHANGELOG section, read once for "what's new"
         self.traffic_control: dict | None = None  # EXPERIMENTAL traffic control's last status  # show the one-time account suggestion (after the third flight)
         self._task: asyncio.Task | None = None
@@ -207,6 +208,7 @@ class AppController:
             (post, "radio/mute"): self.api_mute,
             (post, "account/prompt"): self.api_account_prompt,
             (post, "models/move"): self.api_model_move,
+            (post, "voices/update"): self.api_voice_update,
             (get, "settings"): self.api_settings,
             (post, "settings"): self.api_save_settings,
             (get, "models"): self.api_models,
@@ -249,6 +251,7 @@ class AppController:
         loop.call_later(3.0, lambda: asyncio.ensure_future(self.pilot.recover(self._recording_now())))
         loop.call_later(4.0, lambda: asyncio.ensure_future(self.pilot.refresh_sharing()))  # Live Flights' choices
         loop.call_later(2.0, lambda: asyncio.ensure_future(self._ask_model_move()))
+        loop.call_later(2.5, lambda: asyncio.ensure_future(self._ask_voice_update()))
         self._discord_task = loop.create_task(self._discord_loop())
         if self.cfg.ui.updates != "off":
             loop.call_later(5.0, lambda: asyncio.ensure_future(self.updates.check()))  # after the window is up
@@ -399,7 +402,7 @@ class AppController:
             "version": __version__, "update": self.updates.view(), "update_skipped": self.cfg.ui.update_skipped,
             "coffee_clicked": self.cfg.ui.coffee_clicked,
             "account_prompt": self.account_prompt, "traffic_control": self.traffic_control,
-            "model_move": self.model_move,
+            "model_move": self.model_move, "voice_update": self.voice_update,
             "welcome": not self.cfg.ui.welcome_seen,
             # A new install: the setup guide (in place of the welcome notes, which it holds). Never on an install
             # that has seen the welcome already.
@@ -469,6 +472,28 @@ class AppController:
             asyncio.create_task(self._move_model(move, remove=choice == "remove"))
         self._push_state()
         return {"model": self.cfg.llm.model}
+
+    async def _ask_voice_update(self) -> None:
+        """New voices LocalTC has for what's on this PC (models.voice_update): asked at the start until they're in."""
+        try:
+            self.voice_update = await asyncio.to_thread(models.voice_update, self.cfg)
+        except Exception as exc:  # noqa: BLE001 - a question not asked spoils nothing
+            log.info("Couldn't check for new voices: %s", exc)
+            return
+        if self.voice_update is not None:
+            self._push_state()
+
+    async def api_voice_update(self, args: dict) -> dict:
+        """The answer to ``voice_update``: "install" (downloaded now, Quick Settings shows them coming) or "later"
+        (asked again at the next start)."""
+        choice = str(args.get("choice") or "")
+        if choice not in ("install", "later"):
+            raise HttpError(400, f"unknown choice {choice!r}")
+        update, self.voice_update = self.voice_update, None
+        if choice == "install" and update is not None:
+            await self.api_install({"kinds": update["kinds"]})
+        self._push_state()
+        return {"jobs": self.jobs}
 
     async def _move_model(self, move: dict, *, remove: bool) -> None:
         """The new model downloaded if it isn't there, then the old one removed if asked: never before the new one is
@@ -1502,15 +1527,12 @@ class AppController:
         if lang is not None and lang.voices:
             pack = {"code": lang.code, "native": lang.native, "english": lang.english,
                     "installed": all(installed(v, voices_dir) for v in lang.voices),
-                    "size_mb": sum(VOICE_MB.get(v.rsplit("-", 1)[-1], 63) for v in lang.voices),
-                    "voices": [{"sex": sex, "name": who.partition("#")[0].split("-")[1].capitalize()}
-                               for sex, who in (("F", lang.woman), ("M", lang.man))
-                               if who and (sex == "F" or who != lang.woman)]}  # (one voice for both: once)
+                    "size_mb": lang.size_mb, "count": len(lang.voices),
+                    "voices": [{"sex": sex, "name": lang.voice_for(sex)[0].split("-")[1].capitalize()}
+                               for sex in ("F", "M")
+                               if sex == "F" or lang.voice_for("M") != lang.voice_for("F")],  # (one voice for both: once)
+                    "kokoro": lang.kokoro}  # the voice library speaks it: the pack is only its stand-in
         from localtc.tts.accents import ACCENTS
-        from localtc.tts.library import NATIVE
-
-        if pack is not None:
-            pack["kokoro"] = lang.code in NATIVE  # the voice library speaks it: no pack needed
         library = {"package": kokoro.available(), "installed": kokoro.installed(voices_dir or default_voices_dir(),
                                                                                 t.kokoro_model),
                    "model": t.kokoro_model,
@@ -2040,6 +2062,7 @@ def _language_preview(cfg: Config, lang, sex: str) -> float:
     """The copilot's voice of ``sex`` in ``lang`` saying its line: the voice library's where it speaks the language
     (and is downloaded), else the language's Piper pack (downloaded first, when it isn't yet)."""
     from localtc.dsp.radio import intercom_effect
+    from localtc.languages import KOKORO
     from localtc.tts.kokoro import KokoroVoices
     from localtc.tts.persona import persona_for
     from localtc.tts.synth import PiperSynth
@@ -2048,7 +2071,7 @@ def _language_preview(cfg: Config, lang, sex: str) -> float:
     t = cfg.tts
     voices = KokoroVoices(Path(t.voices_dir) if t.voices_dir else default_voices_dir(), model=t.kokoro_model,
                           rate=1.0, threads=t.kokoro_threads)
-    if voices.speaks(lang.code) and not voices.ready():
+    if lang.pool(sex)[0].startswith(KOKORO) and not voices.ready():
         speech = voices.synthesize(lang.sample, persona_for("pilot", "copilot", sex=sex, language=lang.code))
     else:
         name, speaker = lang.voice_for(sex)
@@ -2088,7 +2111,6 @@ def _cabin_preview(cfg: Config, who) -> float:
     return round(speech.seconds, 1)
 
 
-VOICE_MB = {"x_low": 25, "low": 60, "medium": 63}  # a Piper voice's download by its quality, about
 
 
 class _PiperStandIn:

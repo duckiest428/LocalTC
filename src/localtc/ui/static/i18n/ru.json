@@ -919,9 +919,7 @@
 "The copilot as it is: calm, plain and by the book. Its voice is yours to choose.": "Второй пилот как есть: спокойный, простой и по инструкции. Голос выбираете вы.",
 "The copilot beside you.": "Второй пилот рядом с вами.",
 "The copilot talks with me in my language": "Второй пилот говорит со мной на моём языке",
-"The copilot talks with you in it with the voice library's voices.": "Второй пилот говорит с тобой на нём голосами библиотеки.",
 "The copilot's voices": "Голоса второго пилота",
-"The copilot's voices when it talks with you in your language (its voice setting picks between them).": "Голоса второго пилота, когда он говорит с вами на вашем языке (между ними выбирает его настройка голоса).",
 "The download failed: {0}": "Загрузка не удалась: {0}",
 "The files are too big together: up to 25 MB.": "Файлы вместе слишком большие: не более 25 МБ.",
 "The flight plan's off-block time, and how far off it is by the sim's clock: + late, - to go": "Плановое время начала движения и разница по часам симулятора: + опоздание, - осталось",
@@ -1642,5 +1640,15 @@
 "Parked airliners at the gates": "Припаркованные лайнеры у гейтов",
 "Auto: as busy as the airport is at that hour, never every gate": "Авто: столько, сколько в аэропорту в этот час, но никогда не все гейты",
 "None: the real aircraft only": "Нет: только настоящие самолёты",
-"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "У гейтов режим «Авто» учитывает уже стоящие там настоящие самолёты и всегда оставляет четверть гейтов свободными для прибывающих и для вас."
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "У гейтов режим «Авто» учитывает уже стоящие там настоящие самолёты и всегда оставляет четверть гейтов свободными для прибывающих и для вас.",
+"A new voice in {0}, for your copilot, ATC and the cabin crew when they speak it": "Новый голос ({0}) для второго пилота, диспетчеров и бортпроводников, когда они говорят на этом языке",
+"Downloading the new voices ...": "Загружаются новые голоса ...",
+"Install ({0} MB)": "Установить ({0} МБ)",
+"It's a {0} MB download, once. Until then the voices you have stand in.": "Это загрузка {0} МБ, один раз. До тех пор говорят голоса, которые у вас есть.",
+"LocalTC has new voices for what's on this PC:": "В LocalTC есть новые голоса для того, что установлено на этом ПК:",
+"New voices": "Новые голоса",
+"The LocalTC voice library: its new voices": "Библиотека голосов LocalTC: её новые голоса",
+"{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "Новых голосов ({1}): {0}, для второго пилота, диспетчеров и бортпроводников, когда они говорят на этом языке",
+"Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "Свои голоса для второго пилота, диспетчеров и бортпроводников, когда они говорят на нём: у каждого свой голос.",
+"{0} voices not downloaded": "Не загружено голосов: {0}"
 }

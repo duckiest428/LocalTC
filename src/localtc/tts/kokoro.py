@@ -11,8 +11,9 @@ Kokoro is the LocalTC voice library: every person on the radio speaks English wi
 from (``accents.py``: the English phonemes moved onto their language's sounds) in voices of their region
 (``library.py``: Kokoro's own French, Spanish, Italian, Portuguese, Hindi, Japanese and Mandarin voices, and blends
 of two for the rest). Stations are cast from the pool of their accent and sex (``persona.Casting``): no two people
-share a voice while another is free, and each person's pitch moves it a little more their own. The copilot talking
-with you in your language speaks it with Kokoro where Kokoro speaks it well (``library.NATIVE``).
+share a voice while another is free, and each person's pitch moves it a little more their own. Someone talking in
+another language (the copilot in yours, ATC in it where you choose, the cabin crew) speaks it with Kokoro where the
+language's voices are Kokoro's (``languages.py``: ``"kokoro:<voice>"``), reading it as it's written.
 """
 
 import hashlib
@@ -25,7 +26,7 @@ from typing import Any
 import numpy as np
 
 from localtc.tts.accents import Accent, accent_for, accented
-from localtc.tts.library import NATIVE, voices_for
+from localtc.tts.library import voices_for
 from localtc.tts.persona import Casting, Persona
 from localtc.tts.providers import TtsError
 from localtc.tts.synth import Speech
@@ -176,8 +177,26 @@ class KokoroVoices:
         return lang, self.casting.cast(persona, pool)
 
     def speaks(self, language: str) -> bool:
-        """Kokoro speaks the copilot's ``language`` well enough itself (library.NATIVE); else that language's Piper."""
-        return language.split("-")[0].lower() in NATIVE
+        """Kokoro speaks ``language`` well enough itself (some of its voices in languages.py are Kokoro's); else
+        that language's Piper."""
+        from localtc.languages import language as language_of
+
+        lang = language_of(language)
+        return lang is not None and lang.kokoro
+
+    def takes(self, persona: Persona) -> bool:
+        """It speaks for ``persona``: in English, or in another language with one of its own voices of it."""
+        return not persona.foreign or bool(self.foreign_voice(persona))
+
+    @staticmethod
+    def foreign_voice(persona: Persona) -> str:
+        """The Kokoro voice of the persona's language it was cast ("" one of Piper's: Piper speaks it)."""
+        from localtc.languages import KOKORO, language
+
+        spec = persona.voice
+        if not spec and (lang := language(persona.language)) is not None and lang.pool(persona.sex):
+            spec = lang.pool(persona.sex)[0]  # (not cast by a chain: the copilot's, the first)
+        return spec.removeprefix(KOKORO) if spec.startswith(KOKORO) else ""
 
     def phonemes(self, text: str, persona: Persona) -> str:
         """The line's phonemes as the persona says them: its English, in its accent."""
@@ -185,8 +204,8 @@ class KokoroVoices:
         return accented(self.engine.tokenizer.phonemize(text, lang), accent)
 
     def synthesize(self, text: str, persona: Persona) -> Speech:
-        if persona.foreign and not self.speaks(persona.language):
-            raise TtsError("unavailable", f"Kokoro doesn't speak {persona.language} well")  # the next voice: Piper's
+        if persona.foreign and not self.foreign_voice(persona):
+            raise TtsError("unavailable", f"a Piper voice speaks {persona.language}")  # the next voice: Piper's
         if why := self.ready():
             raise TtsError("unavailable", why)
         self.load()
@@ -195,11 +214,12 @@ class KokoroVoices:
         # its formants moved), so two people cast the same voice still don't sound like one.
         shift = 1.0 + PITCH * persona.pitch
         speed = float(np.clip(self.rate * persona.pace / shift, 0.6, 1.8))
-        if persona.foreign:  # the copilot in your language: Kokoro's voice for it, reading it as it's written
-            espeak, voices = NATIVE[persona.language.split("-")[0].lower()]
-            # The cabin crew and the ramp keep their own voice in the other language: Swiss's purser read the
-            # German PA in the copilot's German voice, the English in their own, one after the other.
-            voice = voices["F" if persona.sex == "F" else "M"] if persona.role == "copilot" else self.voice_for(persona)[1]
+        if persona.foreign:  # another language: the voice of it they were cast, reading it as it's written
+            from localtc.languages import language
+
+            espeak, voice = language(persona.language).espeak, self.foreign_voice(persona)
+            if voice == "*":  # their own (the cabin crew, the ramp): the same person in both languages
+                voice = self.voice_for(persona)[1]
             # (At its natural pace, as Piper's packs: ATC's brisk rate made another language hard to follow.)
             speed = float(np.clip(persona.pace / shift, 0.6, 1.8))
             audio, rate = self.engine.create(text, self.style(voice), speed=speed, lang=espeak)

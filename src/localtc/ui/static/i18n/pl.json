@@ -919,9 +919,7 @@
 "The copilot as it is: calm, plain and by the book. Its voice is yours to choose.": "Drugi pilot taki, jaki jest: spokojny, prosty i zgodny z procedurami. Głos wybierasz ty.",
 "The copilot beside you.": "Drugi pilot obok ciebie.",
 "The copilot talks with me in my language": "Drugi pilot rozmawia ze mną w moim języku",
-"The copilot talks with you in it with the voice library's voices.": "Drugi pilot rozmawia z tobą w tym języku głosami z biblioteki.",
 "The copilot's voices": "Głosy drugiego pilota",
-"The copilot's voices when it talks with you in your language (its voice setting picks between them).": "Głosy drugiego pilota, gdy rozmawia z tobą w twoim języku (jego ustawienie głosu wybiera między nimi).",
 "The download failed: {0}": "Pobieranie nie powiodło się: {0}",
 "The files are too big together: up to 25 MB.": "Pliki są razem zbyt duże: do 25 MB.",
 "The flight plan's off-block time, and how far off it is by the sim's clock: + late, - to go": "Planowany czas off-block i różnica według zegara symulatora: + spóźnienie, - pozostało",
@@ -1642,5 +1640,15 @@
 "Parked airliners at the gates": "Zaparkowane samoloty pasażerskie przy bramkach",
 "Auto: as busy as the airport is at that hour, never every gate": "Auto: tak pełno, jak jest na lotnisku o tej godzinie, nigdy wszystkie bramki",
 "None: the real aircraft only": "Brak: tylko prawdziwe samoloty",
-"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "Przy bramkach Auto liczy prawdziwe samoloty, które już tam stoją, i zawsze zostawia wolną jedną czwartą bramek dla przylotów i dla ciebie."
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "Przy bramkach Auto liczy prawdziwe samoloty, które już tam stoją, i zawsze zostawia wolną jedną czwartą bramek dla przylotów i dla ciebie.",
+"A new voice in {0}, for your copilot, ATC and the cabin crew when they speak it": "Nowy głos w języku {0} dla twojego drugiego pilota, ATC i personelu pokładowego, gdy nim mówią",
+"Downloading the new voices ...": "Pobieranie nowych głosów ...",
+"Install ({0} MB)": "Zainstaluj ({0} MB)",
+"It's a {0} MB download, once. Until then the voices you have stand in.": "To jednorazowe pobranie {0} MB. Do tego czasu mówią głosy, które masz.",
+"LocalTC has new voices for what's on this PC:": "LocalTC ma nowe głosy do tego, co jest na tym komputerze:",
+"New voices": "Nowe głosy",
+"The LocalTC voice library: its new voices": "Biblioteka głosów LocalTC: jej nowe głosy",
+"{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "Nowe głosy w języku {1} ({0}) dla twojego drugiego pilota, ATC i personelu pokładowego, gdy nim mówią",
+"Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "Własne głosy dla twojego drugiego pilota, ATC i personelu pokładowego, gdy nim mówią: każdy ma swój głos.",
+"{0} voices not downloaded": "Nie pobrano głosów: {0}"
 }

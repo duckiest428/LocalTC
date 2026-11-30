@@ -24,6 +24,7 @@ import re
 import statistics
 import threading
 import time
+import zlib
 from collections import Counter, OrderedDict, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -33,7 +34,7 @@ import numpy as np
 
 from localtc.markup import unmarked
 from localtc.tts.accents import accent_for
-from localtc.tts.persona import Persona
+from localtc.tts.persona import Casting, Persona
 from localtc.tts.synth import Speech
 from localtc.tts.voices import DEFAULT_VOICE, SPEAKERS, delivery_for, sex_of, speaker_for
 
@@ -121,6 +122,7 @@ class ProviderState:
     rtf: deque = field(default_factory=lambda: deque(maxlen=50))
 
 
+OWN_VOICE = "kokoro:*"  # the voice library's voice of the person's own accent, reading the other language
 KEEP_CHARS = 48  # a line this short ("Gear up", "V1") is kept once made ...
 KEEP_LINES = 200  # ... this many of them
 
@@ -141,6 +143,28 @@ class VoiceChain:
         self.last_via = ""  # who spoke the last line ("" none: text only)
         self.text_only = 0  # lines nobody could speak
         self._kept: OrderedDict[tuple[str, Persona], Speech] = OrderedDict()  # the short lines said before
+        self._tongues: dict[str, Casting] = {}  # each other language's voices handed out (in_language)
+
+    def in_language(self, persona: Persona) -> Persona:
+        """A persona speaking another language, cast one of its voices (languages.py): the copilot the first of its
+        sex, everyone else (the controllers, the cabin crew, the ramp) from the rest, no two sharing one while
+        another is free."""
+        from localtc.languages import language
+
+        if not persona.foreign or persona.voice or (lang := language(persona.language)) is None:
+            return persona
+        pool = list(lang.pool(persona.sex))
+        if not pool:
+            return persona
+        if persona.role in ("cabin", "ground_crew") and lang.kokoro:
+            # Their own voice in the other language too, where the voice library speaks it: Swiss's purser read the
+            # German PA in another voice than the English one, one after the other, two people.
+            voice = OWN_VOICE
+        elif persona.role == "copilot" or len(pool) == 1:
+            voice = pool[0]
+        else:
+            voice = self._tongues.setdefault(lang.code, Casting()).cast(dataclasses.replace(persona, pick=None), pool[1:])
+        return dataclasses.replace(persona, voice=voice)
 
     @property
     def selected(self) -> Any:
@@ -151,11 +175,16 @@ class VoiceChain:
         there: the cloud's after all)."""
         providers = [p for p in self.providers if getattr(p, "local", True)] if local else self.providers
         text = unmarked(text)  # ("*shaken, not stirred*" was read as "asterisk shaken ...")
+        persona = self.in_language(persona)
         key = (text, persona)
         if len(text) <= KEEP_CHARS and (kept := self._kept.get(key)) is not None:
             return dataclasses.replace(kept, audio=kept.audio.copy(), latency_ms=0.0)
         for provider in providers or self.providers:
             st = self.states[provider.id]
+            if not getattr(provider, "takes", lambda _: True)(persona):
+                # Not its voice (another language's Piper voice): the next one's, and no failure (it rested the
+                # library for everyone, English ATC too, after a German line).
+                continue
             if self._resting(provider, st):
                 continue
             st.calls += 1
@@ -295,23 +324,29 @@ class PiperVoices:
         self._spoken: dict[str, Any] = {}  # each language's voices, loaded once
         self._fetching: set[str] = set()
 
-    def voice_of(self, code: str, sex: str) -> tuple[Any, int | None]:
-        """The voice of the copilot's language and sex from its pack (languages.py), loaded once, and its speaker. Not
-        downloaded yet: the pack is fetched meanwhile, and this line is text only (an English voice reading German was
-        no use)."""
-        from localtc.languages import language
+    def voice_of(self, code: str, sex: str, spec: str = "", who: str = "") -> tuple[Any, int | None]:
+        """A voice of the language ``code`` (languages.py), loaded once, and its speaker: ``spec`` (one of its Piper
+        voices, "" its first of ``sex``), or, for one of the voice library's or one not downloaded, another of its
+        Piper voices on this PC of the same sex (the same one each time for the same voice). None on this PC yet:
+        the pack is fetched meanwhile, and this line is text only (an English voice reading German was no use)."""
+        from localtc.languages import KOKORO, language, piper_voice
         from localtc.tts.voices import installed, voice_path
 
         lang = language(code)
         if lang is None or not lang.voices:
             raise TtsError("unavailable", f"no Piper voice for {code}")
-        name, speaker = lang.voice_for(sex)
+        own = lang.piper_pool(sex)
+        if not spec or spec.startswith(KOKORO):  # (the voice library's: one of the pack's stands in)
+            spec = own[zlib.crc32((spec + who).encode()) % len(own)] if spec else own[0]
+        here = [v for v in (spec, *own, *(piper_voice(v)[0] for v in lang.voices))
+                if piper_voice(v)[0] in self._spoken or installed(piper_voice(v)[0], self.voices_dir)]
+        if not here:
+            if lang.code not in self._fetching:
+                self._fetching.add(lang.code)
+                threading.Thread(target=self._fetch, args=(lang,), daemon=True, name="piper-voice").start()
+            raise TtsError("unavailable", f"the {lang.english} voices are downloading")
+        name, speaker = piper_voice(here[0])
         if name not in self._spoken:
-            if not all(installed(v, self.voices_dir) for v in lang.voices):
-                if lang.code not in self._fetching:
-                    self._fetching.add(lang.code)
-                    threading.Thread(target=self._fetch, args=(lang,), daemon=True, name="piper-voice").start()
-                raise TtsError("unavailable", f"the {lang.english} voices are downloading")
             from localtc.tts.synth import PiperSynth
 
             # (At its natural pace: ATC's brisk rate made the smaller voices of a language hard to follow.)
@@ -319,11 +354,12 @@ class PiperVoices:
         return self._spoken[name], speaker
 
     def _fetch(self, lang: Any) -> None:
-        from localtc.tts.voices import download
+        from localtc.tts.voices import download, installed
 
         try:
             for voice in lang.voices:
-                download(voice, self.voices_dir)
+                if not installed(voice, self.voices_dir):
+                    download(voice, self.voices_dir)
         except Exception as exc:  # noqa: BLE001 - a pack that can't be fetched: text only, as now
             log.warning("Couldn't download the %s voices: %s", lang.english, exc)
         finally:
@@ -347,13 +383,15 @@ class PiperVoices:
 
     def synthesize(self, text: str, persona: Persona) -> Speech:
         if persona.foreign:  # the copilot in the pilot's language: that language's voice, at its own pace
-            synth, speaker = self.voice_of(persona.language, persona.sex)
+            synth, speaker = self.voice_of(persona.language, persona.sex, persona.voice,
+                                          persona.key if persona.voice == OWN_VOICE else "")
             if persona.language.split("-")[0].lower() == "ru":  # Latin names ("Aeroflot") in letters its voice reads
                 from localtc.languages import cyrillic
 
                 text = re.sub(r"[A-Za-z]+", lambda m: cyrillic(m.group(0)), text)
             speech = synth.synthesize(text, speaker)
-            return Speech(speech.audio, speech.rate, speech.latency_ms, "piper", synth.voice_file.stem)
+            return Speech(speech.audio, speech.rate, speech.latency_ms, "piper",
+                          synth.voice_file.stem + (f"#{speaker}" if speaker is not None else ""))
         speaker = self.speaker(persona)
         how = delivery_for(persona.key, persona.manner)
         noise_scale, noise_w = how.noise_scale, how.noise_w

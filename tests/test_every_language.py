@@ -462,9 +462,10 @@ def test_the_copilot_works_in_every_language_with_no_model(code):
 
 
 def test_polish_is_spoken_by_its_own_pack():
-    from localtc.tts.library import NATIVE
+    from localtc.languages import LANGUAGES
 
-    assert "pl" not in NATIVE
+    pl = LANGUAGES["pl"]  # the copilot's voices: Polish ones (the library's Spanish voices read it worse)
+    assert not pl.pool("F")[0].startswith("kokoro:") and not pl.pool("M")[0].startswith("kokoro:")
 
 
 

@@ -304,6 +304,37 @@ def model_move(cfg, state) -> dict | None:
             "old_gb": round((state.sizes.get(FORMER_LLM) or 2_019_000_000) / 1e9, 1)}
 
 
+def voice_update(cfg) -> dict | None:
+    """New voices for what this PC already has, to ask about at the start: the voice pack of the language spoken (the
+    copilot's, or ATC's) with voices LocalTC has added since it was downloaded (some of its voices here, not all), and
+    the voice library's files, when a new LocalTC carries new ones (an older model or voices file in its folder, not
+    the current one). None: nothing new. Asked at every start until they're in (a pack never downloaded isn't new: it's
+    downloaded when it's first needed, or from Quick Settings)."""
+    from localtc.languages import language, radio_language, voice_mb
+    from localtc.tts.voices import default_voices_dir, installed
+
+    voices_dir = Path(cfg.tts.voices_dir) if cfg.tts.voices_dir else default_voices_dir()
+    kinds, mb, parts = [], 0, []
+    lang = language(cfg.crew.language) or language(radio_language(cfg))
+    if cfg.tts.enabled and lang is not None:
+        missing = [v for v in lang.voices if not installed(v, voices_dir)]
+        if missing and len(missing) < len(lang.voices):
+            kinds.append("voice_lang")
+            mb += sum(voice_mb(v) for v in missing)
+            parts.append({"kind": "voice_lang", "language": lang.native, "english": lang.english, "count": len(missing)})
+    if cfg.tts.enabled and cfg.tts.provider == "library":
+        from localtc.tts import kokoro
+
+        folder = voices_dir / "kokoro"
+        wanted = (kokoro.MODELS.get(cfg.tts.kokoro_model, kokoro.MODELS["fp32"]), kokoro.VOICES_FILE)
+        if not kokoro.available() and not kokoro.installed(voices_dir, cfg.tts.kokoro_model) and folder.is_dir()                 and any(f.suffix in (".onnx", ".bin") for f in folder.iterdir()):
+            kinds.append("kokoro")
+            mb += sum(kokoro.FILES[n][0] for n in wanted if not ((folder / n).is_file()
+                                                                and (folder / n).stat().st_size == kokoro.FILES[n][0])) // 2**20
+            parts.append({"kind": "kokoro"})
+    return {"kinds": kinds, "mb": mb, "parts": parts} if kinds else None
+
+
 def _ollama(cfg):
     from localtc.llm import OllamaBackend
 

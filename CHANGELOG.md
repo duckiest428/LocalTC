@@ -41,6 +41,18 @@ a new minor version adds features, a patch fixes them.
   and you; Fixed puts the number chosen there. The ramps and the gates no longer share one limit. The old "parked
   airliners at the gates too" switch, if it was on, is Auto.
 
+- **Every language has voices of its own for everyone who speaks it:** the copilot, ATC (when it answers in your
+  language), the cabin crew and the ramp each speak with a voice of that language, and no two of them share one while
+  another is free. Each language had two voices, one woman's and one man's. They now have two to seven, chosen by
+  Whisper reading LocalTC's own radio calls back through the radio. German speaks with Thorsten, Kerstin and two other
+  German men (the voice library's British voice had read it, and Whisper lost a quarter of its words); Mandarin has men's voices
+  (both sexes had been Huayan's woman's voice); Polish has a clearer man; French, Spanish, Italian and Portuguese mix
+  the voice library's voices with more native ones. Where the voice library speaks the language, a cabin crew member
+  keeps their own voice in it, so a PA in two languages is one person.
+- **New voices are offered when LocalTC adds them:** a pilot who has a language's voices, or the voice library, is asked
+  at the start whether to download the new ones (with their size). "Later" asks again at the next start, and the
+  voices already there stand in meanwhile. In all ten languages.
+
 ### Changed
 - **The setup's Mistral key is optional, and says so:** it was step 2 of the setup, the second thing a new pilot saw,
   before they'd heard ATC once. It's now at the end of "Your computer", under "Optional: a model in the cloud", and

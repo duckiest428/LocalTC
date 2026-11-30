@@ -140,49 +140,43 @@ the language on three ATC lines (the share it gave English: how foreign it sound
 - **Piper's pinyin Mandarin voices** (chaowen, xiao_ya): need `piper-tts[zh]` (g2pW and Hugging Face's tokenizers),
   far bigger than the voice. Mandarin has huayan (espeak's pronunciation) for both of the copilot's sexes.
 
-## The copilot in your language
+## Speaking your language
 
-When the copilot talks with you in your language (`[crew] language`, chosen with the window's), what it says to you in
-conversation is spoken by the voice library where Kokoro speaks the language well, and by that language's own Piper
-voices elsewhere ([languages.py](../src/localtc/languages.py)). ATC, the callouts, the checklists and the radio calls
-stay in aviation English, in the voices above (in the accent of the copilot's language). The words aren't put into
-aviation English (a German voice reads "4000" its own way), and they're spoken at the voice's own pace (1.0), not
-ATC's brisker one.
+When the copilot talks with you in your language (`[crew] language`), ATC answers in it (`[atc] language`), or the
+cabin crew and the ramp speak it, each person has a voice of that language
+([languages.py](../src/localtc/languages.py) `women`, `men`, best first). The copilot speaks with the first of its
+sex; the controllers, the cabin crew and the ramp are cast from the rest (`VoiceChain.in_language`), no two sharing
+one while another is free. Where the voice library speaks the language, the cabin crew and the ramp keep their own
+accent's voice in it, so a purser reading a PA in two languages is one person. A voice is the library's
+(`kokoro:<voice>`, reading the language through espeak) or a Piper voice native to it; when the library can't speak,
+the pack's Piper voice of the same sex stands in. The words aren't put into aviation English, and they're spoken at
+the voice's own pace (1.0).
 
-Kokoro was trained on nine languages but speaks others from espeak's phonemes; Whisper small reading a copilot's line
-back decided which (`library.NATIVE`, 2026-11-01; the error is per word):
+Chosen 2026-11-29 by Whisper small reading LocalTC's own lines back in the language, seven of ATC's through the radio,
+a PA and two of the copilot's (the error per word, through the language's lexicon to English; "quick": two of the ATC
+lines), with how sure Whisper was of the language and each voice's pitch:
 
-| Language | The library's woman | The library's man | Whisper's error (woman, man) | Else |
-|---|---|---|---|---|
-| Deutsch | ff_siwis+if_sara | bm_george | 0.11, 0.11 | |
-| Français | ff_siwis | em_alex | 0.11, - | |
-| Español | ef_dora | em_alex | 0.00, 0.00 | |
-| Italiano | if_sara | im_nicola | 0.00, 0.00 | |
-| Português | pf_dora | pm_alex | 0.24, 0.12 | |
-| Polski | ef_dora | em_alex | 0.07, 0.14 | |
-| Nederlands | | | 0.16, and not heard as Dutch | Piper |
-| Svenska | | | 0.35-0.59 | Piper |
-| Русский | | | 0.36-0.50 | Piper |
-| 中文 | | | 0.66 (Kokoro's Mandarin needs its own pronunciation, misaki, not espeak's) | Piper |
-
-The Piper packs: the stand-in where the library speaks the language, the voice where it doesn't.
-
-| Language | Woman | Man | Download |
+| Language | Women | Men | Left out |
 |---|---|---|---|
-| Deutsch | de_DE-kerstin-low | de_DE-thorsten-medium | about 120 MB |
-| Français | fr_FR-siwis-medium | fr_FR-tom-medium | about 125 MB |
-| Español | es_ES-sharvard-medium (speaker F) | the same file, speaker M | 73 MB |
-| Italiano | it_IT-paola-medium | it_IT-riccardo-x_low | about 90 MB |
-| Português | pt_PT-tugão-medium (the only European Portuguese voice) | the same | 63 MB |
-| Nederlands | nl_BE-nathalie-medium | nl_NL-pim-medium | about 125 MB |
-| Polski | pl_PL-gosia-medium | pl_PL-darkman-medium | about 125 MB |
-| Svenska | sv_SE-lisa-medium | sv_SE-nst-medium | about 125 MB |
-| Русский | ru_RU-irina-medium | ru_RU-ruslan-medium | about 125 MB |
-| 中文 | zh_CN-huayan-medium | the same | 63 MB |
+| Deutsch | kerstin-medium 0.16, the library's siwis+sara 0.09 and sara 0.12 (accented) | thorsten-medium 0.06, pavoque 0.11, karlsson 0.13 | kerstin-low 0.21, ramona 0.39; the library's British and American voices (0.18-0.85, not heard as German) |
+| Français | the library's siwis 0.32, upmc (F) 0.39 | tom 0.36, upmc (M) 0.38, gilles 0.39, the library's em_alex 0.42 | siwis-medium (the library's siwis is the same woman); em_santa, pm_alex, im_nicola 0.45-0.52 |
+| Español | the library's ef_dora 0.11, es_MX claude 0.12, the library's pf_dora 0.08, sharvard (F) 0.27 | the library's em_alex 0.10, em_santa 0.08, sharvard (M) 0.17 | es_MX ald 0.31, davefx 0.39, es_AR daniela 0.61 |
+| Italiano | the library's if_sara 0.08, serena 0.07, paola 0.20 | the library's im_nicola 0.08, em_alex 0.06, riccardo 0.39 | |
+| Português | the library's pf_dora 0.26, ef_dora 0.29 | pt_BR cadu 0.25, the library's pm_alex 0.32, faber 0.32, pm_santa 0.34 | tugão 0.53 (the only European Portuguese voice), jeff 0.65 |
+| Nederlands | nathalie 0.24 | pim 0.16, ronnie 0.23, flemishguy 0.21 | alex 0.26, rdh 0.36; the library (0.74-0.82, not heard as Dutch) |
+| Polski | gosia 0.21 (quick), the library's ef_dora 0.27 (quick) | mc_speech 0.17, darkman 0.24, the library's em_alex 0.23 (quick) | bass 0.54 |
+| Svenska | lisa 0.55, alma 0.58 | nst 0.56 | (Whisper small hears Swedish ATC poorly whoever speaks it) |
+| Русский | irina 0.19 (quick) | ruslan 0.34, denis 0.41 (quick) | dmitri (its pitch a woman's) |
+| 中文 | huayan 0.57 (quick) | the library's zm_yunjian 0.58, zm_yunxi 0.55 (quick) | the library's women 0.69-0.71 |
 
-The sexes were checked by each voice's pitch reading a line of its language (2026-10-29). The voices are fetched by
-LocalTC itself (`voices.download`: the address quoted, each file written beside its place and moved there whole), as
-piper's own downloader can't ask for "tugão".
+Piper's multi-speaker MLS voices (German 236 speakers, French 125, Dutch 52) were screened by pitch and then by
+Whisper on two lines, and the best of them did well (0.15-0.20), but every one of them babbled on a whole ATC line
+(Whisper heard up to four times the words): none is used.
+
+When LocalTC adds voices to a language (or new files to the voice library), a pilot who has the older ones is asked
+at the start whether to download the new ones (`models.voice_update`, the window's "New voices"); until then the
+voices on the PC stand in. The voices are fetched by LocalTC itself (`voices.download`: the address quoted, each file
+written beside its place and moved there whole), as piper's own downloader can't ask for "tugão".
 
 ## Commands
 

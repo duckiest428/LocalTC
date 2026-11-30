@@ -919,9 +919,7 @@
 "The copilot as it is: calm, plain and by the book. Its voice is yours to choose.": "原汁原味的副驾驶：冷静、朴实、照章办事。声音由你选择。",
 "The copilot beside you.": "你身边的副驾驶。",
 "The copilot talks with me in my language": "副驾驶用我的语言与我交谈",
-"The copilot talks with you in it with the voice library's voices.": "副驾驶会用语音库的语音和你用这种语言交谈。",
 "The copilot's voices": "副驾驶的声音",
-"The copilot's voices when it talks with you in your language (its voice setting picks between them).": "副驾驶用你的语言和你交谈时的声音（由它的声音设置在其中选择）。",
 "The download failed: {0}": "下载失败：{0}",
 "The files are too big together: up to 25 MB.": "文件总大小过大：最多 25 MB。",
 "The flight plan's off-block time, and how far off it is by the sim's clock: + late, - to go": "飞行计划的撤轮挡时间，以及按模拟器时钟的差值：+ 晚点，- 剩余",
@@ -1642,5 +1640,15 @@
 "Parked airliners at the gates": "停在登机口的客机",
 "Auto: as busy as the airport is at that hour, never every gate": "自动：按该时段机场的繁忙程度，绝不占满所有登机口",
 "None: the real aircraft only": "无：只有真实的飞机",
-"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "在登机口，“自动”会计入已在那里的真实飞机，并始终留出四分之一的登机口给到达的航班和你。"
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "在登机口，“自动”会计入已在那里的真实飞机，并始终留出四分之一的登机口给到达的航班和你。",
+"A new voice in {0}, for your copilot, ATC and the cabin crew when they speak it": "{0}的一个新声音，供副驾驶、ATC 和客舱机组说这种语言时使用",
+"Downloading the new voices ...": "正在下载新声音……",
+"Install ({0} MB)": "安装（{0} MB）",
+"It's a {0} MB download, once. Until then the voices you have stand in.": "一次性下载 {0} MB。在此之前，由你已有的声音代替。",
+"LocalTC has new voices for what's on this PC:": "LocalTC 为这台电脑上已有的内容提供了新声音：",
+"New voices": "新声音",
+"The LocalTC voice library: its new voices": "LocalTC 声音库：它的新声音",
+"{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "{1}的 {0} 个新声音，供副驾驶、ATC 和客舱机组说这种语言时使用",
+"Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "这种语言自己的声音，供副驾驶、ATC 和客舱机组说它时使用：每人一个自己的声音。",
+"{0} voices not downloaded": "{0} 个声音未下载"
 }

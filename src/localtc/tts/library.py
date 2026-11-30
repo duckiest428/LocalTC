@@ -6,8 +6,9 @@ the nearest voices carry the accent's sounds: a blend of two ("a+b", 60 % a) is 
 regions more people than Kokoro has speakers. Every voice here was heard through the radio by Whisper
 (``localtc tts accents``).
 
-The copilot talking with you in your language (``languages.py``) speaks it with Kokoro where Kokoro speaks it well
-(``NATIVE``: measured by Whisper small reading it back) and with that language's Piper voices elsewhere.
+Someone talking in another language (the copilot in yours, ATC in it, the cabin crew) speaks it with the voices
+``languages.py`` gives it: Kokoro's where Kokoro speaks it well (measured by Whisper small reading it back), else
+that language's Piper voices.
 """
 
 from localtc.tts.accents import Accent
@@ -71,16 +72,6 @@ VOICES: dict[str, dict[str, tuple[str, ...]]] = {
               "M": ("em_alex", "em_santa+am_michael", "em_alex+pm_santa", "em_santa", "em_alex+am_eric",
                     "pm_santa+am_puck", "em_alex+am_onyx")},
 }
-
-# The copilot in your language, by Kokoro: its voices for that language and espeak's name for it (others: Piper).
-NATIVE: dict[str, tuple[str, dict[str, str]]] = {
-    "de": ("de", {"F": "ff_siwis+if_sara", "M": "bm_george"}),
-    "fr": ("fr-fr", {"F": "ff_siwis", "M": "em_alex"}),
-    "es": ("es", {"F": "ef_dora", "M": "em_alex"}),
-    "it": ("it", {"F": "if_sara", "M": "im_nicola"}),
-    "pt": ("pt", {"F": "pf_dora", "M": "pm_alex"}),
-}
-
 
 def voices_for(accent: Accent | None, sex: str) -> tuple[str, ...]:
     """The voices a person of ``accent`` and ``sex`` ("F"/"M") is cast from; None: Kokoro's American English."""

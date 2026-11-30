@@ -109,6 +109,7 @@ function setState(st) {
     if (st.whats_new && !S.whatsNew) { S.whatsNew = true; Popups.want("whatsnew"); }
     if (st.account_prompt && !S.accountAsked) { S.accountAsked = true; Popups.want("account"); }
     if (st.model_move && !S.modelAsked) { S.modelAsked = true; Popups.want("model"); }
+    if (st.voice_update && !S.voicesAsked) { S.voicesAsked = true; Popups.want("voices"); }
     UpdatePopup.update(st.update);
   }
   $("#btn-ptt").classList.toggle("off", !st.voice);
@@ -902,8 +903,9 @@ $("#dlg-language").addEventListener("close", () => {
 
 const Popups = {
   // The order they come in when more than one is due: the setup (a new install), the language (once), the welcome
-  // notes (once), what's new (after an update), the new language model (once), the account (after the third flight).
-  ORDER: ["setup", "language", "welcome", "whatsnew", "model", "update", "account"],
+  // notes (once), what's new (after an update), the new language model (once), new voices (until they're in), the
+  // account (after the third flight).
+  ORDER: ["setup", "language", "welcome", "whatsnew", "model", "voices", "update", "account"],
   wanted: new Set(),
   want(id) { this.wanted.add(id); this.next(); },
   drop(...ids) { ids.forEach((id) => this.wanted.delete(id)); },
@@ -925,6 +927,7 @@ const Popups = {
       },
       update: () => (UpdatePopup.due() ? UpdatePopup.open() : this.next()),
       model: () => (S.state?.model_move ? ModelMove.open(S.state.model_move) : this.next()),
+      voices: () => (S.state?.voice_update ? VoiceUpdate.open(S.state.voice_update) : this.next()),
       account: () => (S.state?.account_prompt ? $("#dlg-account").showModal() : this.next()),
     })[id]();
   },
@@ -952,6 +955,30 @@ $("#dlg-model").addEventListener("close", () => {
   api("models/move", { choice }).then(() => {
     toast(choice === "old" ? "Staying with Llama 3.2 3B" : choice === "remove" ? "Qwen3 1.7B it is: Llama 3.2 3B goes once it's in"
       : "Qwen3 1.7B it is: Llama 3.2 3B kept");
+  }).catch(fail);
+});
+
+/* ---------- New voices: added to LocalTC since this PC downloaded its own (controller.api_voice_update) ---------- */
+
+const VoiceUpdate = {
+  open(u) {
+    const items = u.parts.map((x) => x.kind === "kokoro"
+      ? "<li>The LocalTC voice library: its new voices</li>"
+      : `<li>${x.count === 1 ? `A new voice in ${esc(x.language)}, for your copilot, ATC and the cabin crew when they speak it`
+        : `${x.count} new voices in ${esc(x.language)}, for your copilot, ATC and the cabin crew when they speak it`}</li>`).join("");
+    $("#vu-body").innerHTML = `<p>LocalTC has new voices for what's on this PC:</p><ul class="benefits">${items}</ul>
+      <p>It's a ${u.mb} MB download, once. Until then the voices you have stand in.</p>
+      <div class="row welcome-go"><button class="btn primary" value="install">Install (${u.mb} MB)</button>
+        <button class="btn" value="later">Later</button></div>`;
+    $("#dlg-voices").showModal();
+  },
+};
+// Install: downloaded now (Quick Settings > Voices shows them coming). Later, or closed: asked again at the next start.
+$("#dlg-voices").addEventListener("close", () => {
+  const choice = $("#dlg-voices").returnValue === "install" ? "install" : "later";
+  if (S.state) S.state.voice_update = null;
+  api("voices/update", { choice }).then(() => {
+    if (choice === "install") toast("Downloading the new voices ...");
   }).catch(fail);
 });
 
@@ -1920,15 +1947,13 @@ const Settings = {
       : !lib.installed ? `<button class="btn small primary" id="s-kokoro-get" ${kjob?.state === "running" ? "disabled" : ""}>Download (${lib.size_mb} MB)</button>`
       : state("kokoro") || '<span class="mstatus ok">&#10003; Downloaded</span>';
     this.accent ??= lib.here || "fr";
-    const langRow = !lang ? "" : lang.kokoro && lib.installed
-      ? `<div class="voice-row"><div><b translate="no">${esc(lang.native)}</b> <span class="muted small">The copilot talks with
-          you in it with the voice library's voices.</span></div>
-          <div>${["F", "M"].map((sex) => `<button class="btn small" data-preview-lang="${sex}">&#9654; ${sex === "F" ? "Woman" : "Man"}</button>`).join(" ")}</div></div>`
-      : `<div class="voice-row"><div><b translate="no">${esc(lang.native)}</b> <span class="muted small">The copilot's voices
-          when it talks with you in your language (its voice setting picks between them).</span></div>
-          <div>${lang.installed ? lang.voices.map((x) => `<button class="btn small" data-preview-lang="${x.sex}" translate="no">&#9654; ${esc(x.name)}</button>`).join(" ")
-            + ' <span class="mstatus ok">&#10003; installed</span>'
-            : `<span class="mstatus missing">not downloaded</span> <button class="btn small" data-install="voice_lang" ${ljob?.state === "running" ? "disabled" : ""}>Download (${lang.size_mb} MB)</button>`}</div></div>
+    // The language's own voices: the copilot speaks with the best of its sex, ATC and the cabin crew with the rest
+    // (the voice library's where it speaks the language well, the pack's Piper voices beside them and in their place).
+    const langRow = !lang ? "" : `<div class="voice-row"><div><b translate="no">${esc(lang.native)}</b> <span class="muted small">Its own
+          voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.</span></div>
+          <div>${["F", "M"].map((sex) => `<button class="btn small" data-preview-lang="${sex}" ${lang.installed || (lang.kokoro && lib.installed) ? "" : "disabled"}>&#9654; ${sex === "F" ? "Woman" : "Man"}</button>`).join(" ")}
+            ${lang.installed ? '<span class="mstatus ok">&#10003; installed</span>'
+            : `<span class="mstatus missing">${lang.count} voices not downloaded</span> <button class="btn small" data-install="voice_lang" ${ljob?.state === "running" ? "disabled" : ""}>Download (${lang.size_mb} MB)</button>`}</div></div>
         <div class="progress" id="p-voice_lang" hidden><div></div></div>`;
     return `<p class="sub-h">Voices</p>
       <div class="voice-list">

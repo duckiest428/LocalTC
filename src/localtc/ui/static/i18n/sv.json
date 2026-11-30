@@ -919,9 +919,7 @@
 "The copilot as it is: calm, plain and by the book. Its voice is yours to choose.": "Andrepiloten som den är: lugn, rak och enligt boken. Rösten väljer du.",
 "The copilot beside you.": "Andrepiloten bredvid dig.",
 "The copilot talks with me in my language": "Andrepiloten pratar med mig på mitt språk",
-"The copilot talks with you in it with the voice library's voices.": "Andrepiloten pratar med dig på det med röstbibliotekets röster.",
 "The copilot's voices": "Andrepilotens röster",
-"The copilot's voices when it talks with you in your language (its voice setting picks between them).": "Andrepilotens röster när den pratar med dig på ditt språk (dess röstinställning väljer mellan dem).",
 "The download failed: {0}": "Nedladdningen misslyckades: {0}",
 "The files are too big together: up to 25 MB.": "Filerna är för stora tillsammans: högst 25 MB.",
 "The flight plan's off-block time, and how far off it is by the sim's clock: + late, - to go": "Färdplanens off-block-tid och skillnaden enligt simulatorns klocka: + försenad, - kvar",
@@ -1642,5 +1640,15 @@
 "Parked airliners at the gates": "Parkerade trafikflygplan vid gaterna",
 "Auto: as busy as the airport is at that hour, never every gate": "Auto: så fullt som flygplatsen är vid den timmen, aldrig varje gate",
 "None: the real aircraft only": "Inga: bara de riktiga flygplanen",
-"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "Vid gaterna räknar Auto de riktiga flygplanen som redan står där och lämnar alltid en fjärdedel av gaterna fria för ankomsterna och dig."
+"At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.": "Vid gaterna räknar Auto de riktiga flygplanen som redan står där och lämnar alltid en fjärdedel av gaterna fria för ankomsterna och dig.",
+"A new voice in {0}, for your copilot, ATC and the cabin crew when they speak it": "En ny röst på {0}, för din andrepilot, flygledningen och kabinpersonalen när de talar det",
+"Downloading the new voices ...": "Laddar ner de nya rösterna ...",
+"Install ({0} MB)": "Installera ({0} MB)",
+"It's a {0} MB download, once. Until then the voices you have stand in.": "Det är en nedladdning på {0} MB, en gång. Till dess talar rösterna du har.",
+"LocalTC has new voices for what's on this PC:": "LocalTC har nya röster för det som finns på den här datorn:",
+"New voices": "Nya röster",
+"The LocalTC voice library: its new voices": "LocalTC:s röstbibliotek: dess nya röster",
+"{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "{0} nya röster på {1}, för din andrepilot, flygledningen och kabinpersonalen när de talar det",
+"Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "Egna röster, för din andrepilot, flygledningen och kabinpersonalen när de talar det: var och en sin egen röst.",
+"{0} voices not downloaded": "{0} röster inte nedladdade"
 }

@@ -563,10 +563,11 @@ def test_abbreviations_are_said_as_letters_not_the_phonetic_alphabet():
 
 def test_no_whispering_kokoro_voice():
     """af_nicole whispers: a pilot on the radio with it sounded awful."""
-    from localtc.tts.library import NATIVE, VOICES
+    from localtc.languages import LANGUAGES
+    from localtc.tts.library import VOICES
 
     assert not any("af_nicole" in voice for pools in VOICES.values() for pool in pools.values() for voice in pool)
-    assert not any("af_nicole" in voice for _, voices in NATIVE.values() for voice in voices.values())
+    assert not any("af_nicole" in voice for lang in LANGUAGES.values() for voice in (*lang.women, *lang.men))
 
 
 # --- the copilot in the pilot's language ---------------------------------------------------------------------------
@@ -579,7 +580,8 @@ def test_every_language_has_a_voice_pack_of_its_own():
     for lang in LANGUAGES.values():
         if lang.code == "en":
             continue
-        assert lang.woman and lang.man and lang.sample, lang.code
+        assert lang.women and lang.men and lang.sample and lang.espeak, lang.code
+        assert lang.piper_pool("F") and lang.piper_pool("M"), lang.code  # Piper stands in for the library's
         for voice in lang.voices:
             assert voice.split("-")[0].split("_")[0] == lang.code, voice  # a voice of that language, not English
         packs.add(lang.voices)
@@ -606,23 +608,30 @@ def test_the_copilot_in_another_language_speaks_with_its_packs_voice_of_its_sex(
     piper = PiperVoices(english, voices_dir=tmp_path)
     woman = piper.synthesize("Hola", persona_for("", "copilot", sex="F", language="es"))
     man = piper.synthesize("Hola", persona_for("", "copilot", sex="M", language="es"))
-    assert woman.voice == man.voice == "es_ES-sharvard-medium" and loaded == ["es_ES-sharvard-medium"]  # one file, two speakers
-    assert piper._spoken["es_ES-sharvard-medium"].said == [("Hola", 1), ("Hola", 0)]
+    # (Spanish: the library's voices first; Piper stands in with the pack's first of each sex.)
+    assert woman.voice == "es_MX-claude-high" and man.voice == "es_ES-sharvard-medium#0"
+    assert piper._spoken["es_ES-sharvard-medium"].said == [("Hola", 0)]
     assert piper.synthesize("Hallo", persona_for("", "copilot", sex="M", language="de")).voice == "de_DE-thorsten-medium"
+    assert piper.synthesize("Hallo", persona_for("", "copilot", sex="F", language="de")).voice == "de_DE-kerstin-medium"
     assert english.said == []  # never the English voice reading another language
     with pytest.raises(TtsError):  # and Kokoro steps aside for Piper where it doesn't speak the language well
         KokoroVoices(Path("/x"), engine=FakeKokoro()).synthesize("Hej", persona_for("", "copilot", language="sv"))
+    with pytest.raises(TtsError):  # nor where the copilot's own voice is Piper's (German)
+        KokoroVoices(Path("/x"), engine=FakeKokoro()).synthesize("Hallo", persona_for("", "copilot", sex="M", language="de"))
 
 
 def test_the_voice_library_speaks_the_copilots_language_where_kokoro_speaks_it_well():
     engine = FakeKokoro()
     voices = KokoroVoices(Path("/x"), engine=engine)
-    speech = voices.synthesize("Hallo, ich bin dein Copilot.", persona_for("", "copilot", sex="F", language="de"))
-    assert engine.calls[-1][:2] == ("Hallo, ich bin dein Copilot.", "de") and speech.voice == "ff_siwis+if_sara"
-    assert voices.speaks("fr") and not voices.speaks("pl") and not voices.speaks("ru") and not voices.speaks("zh")
+    speech = voices.synthesize("Ciao, sono il tuo copilota.", persona_for("", "copilot", sex="F", language="it"))
+    assert engine.calls[-1][:2] == ("Ciao, sono il tuo copilota.", "it") and speech.voice == "if_sara"
+    speech = voices.synthesize("你好", persona_for("", "copilot", sex="M", language="zh"))
+    assert engine.calls[-1][1] == "cmn" and speech.voice == "zm_yunjian"  # Mandarin's men: the library's
+    assert voices.speaks("fr") and not voices.speaks("nl") and not voices.speaks("ru") and not voices.speaks("sv")
 
 
 def test_a_language_not_downloaded_yet_is_fetched_meanwhile_and_the_line_is_text(monkeypatch, tmp_path):
+    from localtc.languages import LANGUAGES
     from localtc.tts import voices
 
     fetched = []
@@ -632,7 +641,143 @@ def test_a_language_not_downloaded_yet_is_fetched_meanwhile_and_the_line_is_text
         piper.synthesize("Bonjour", persona_for("", "copilot", sex="F", language="fr"))
     assert exc.value.kind == "unavailable"
     for _ in range(50):
-        if len(fetched) == 2:
+        if len(fetched) == len(LANGUAGES["fr"].voices):
             break
         time.sleep(0.02)
-    assert fetched == ["fr_FR-siwis-medium", "fr_FR-tom-medium"]  # the whole pack, both voices
+    assert fetched == list(LANGUAGES["fr"].voices)  # the whole pack, every voice
+
+
+# --- each language's voices: the copilot the best, everyone else their own ----------------------------------------
+
+
+class Recorder:
+    """A provider that says every line, and remembers the voice each persona was cast."""
+
+    id, name, local = "kokoro", "Recorder", True
+
+    def __init__(self) -> None:
+        self.cast: dict[str, str] = {}
+
+    def ready(self) -> str:
+        return ""
+
+    def synthesize(self, text, persona):
+        self.cast[persona.key] = persona.voice
+        return Speech(tone(0.4, 24000), 24000, 1.0, self.id, persona.voice)
+
+
+def test_everyone_speaking_another_language_has_a_voice_of_their_own():
+    from localtc.languages import LANGUAGES
+
+    for code in ("de", "fr", "nl", "pl", "ru"):
+        lang, rec = LANGUAGES[code], Recorder()
+        chain = VoiceChain([rec])
+        chain.speak("Hallo", persona_for("", "copilot", sex="M", language=code))
+        stations = ["Tower", "Ground", "Radar", "Approach", "Delivery"][:len(lang.pool("M")) - 1]
+        for station in stations:
+            chain.speak("Hallo", persona_for(f"City {station}", sex="M", language=code))
+        assert rec.cast["pilot"] == lang.pool("M")[0], code  # the copilot: the best of its sex
+        given = [rec.cast[f"City {s}"] for s in stations]
+        assert len(set(given)) == len(given) and lang.pool("M")[0] not in given, (code, given)  # no two alike
+        chain.speak("Hallo again", persona_for(f"City {stations[0]}", sex="M", language=code))
+        assert rec.cast[f"City {stations[0]}"] == given[0]  # and each keeps theirs
+
+
+def test_the_cabin_crew_keep_their_own_voice_where_the_library_speaks_the_language():
+    from localtc.tts.library import VOICES
+    from localtc.tts.providers import OWN_VOICE
+
+    rec = Recorder()
+    chain = VoiceChain([rec])
+    chain.speak("Mesdames et messieurs", persona_for("purser", "cabin", sex="F", language="fr", locale="fr-FR"))
+    assert rec.cast["purser"] == OWN_VOICE
+    engine = FakeKokoro()
+    purser = chain.in_language(persona_for("purser", "cabin", sex="F", language="fr", locale="fr-FR"))
+    speech = KokoroVoices(Path("/x"), engine=engine).synthesize("Mesdames et messieurs", purser)
+    assert engine.calls[-1][1] == "fr-fr" and speech.voice in VOICES["fr"]["F"]  # their French accent's voice, as in English
+
+
+def test_the_voice_library_speaks_only_its_own_voices_of_a_language_and_piper_stands_in(monkeypatch, tmp_path):
+    import dataclasses
+
+    from localtc.languages import KOKORO, LANGUAGES
+    from localtc.tts import synth as synth_module
+
+    lang = next(lang for lang in LANGUAGES.values() if lang.kokoro)
+    library = next(v for v in lang.pool("F") + lang.pool("M") if v.startswith(KOKORO))
+    sex = "F" if library in lang.pool("F") else "M"
+    engine = FakeKokoro()
+    who = dataclasses.replace(persona_for("City Tower", sex=sex, language=lang.code), voice=library)
+    assert KokoroVoices(Path("/x"), engine=engine).synthesize("x", who).voice == library.removeprefix(KOKORO)
+    assert engine.calls[-1][1] == lang.espeak
+
+    class Synth(FakeSynth):
+        def __init__(self, path, rate=1.0):
+            super().__init__()
+            self.voice_file = Path(path)
+
+    monkeypatch.setattr(synth_module, "PiperSynth", Synth)
+    for voice in lang.voices:
+        (tmp_path / f"{voice}.onnx").write_bytes(b"x")
+        (tmp_path / f"{voice}.onnx.json").write_text("{}")
+    stand_in = PiperVoices(FakeSynth(), voices_dir=tmp_path).synthesize("x", who)
+    assert stand_in.voice in lang.piper_pool(sex)  # the library's voice stood in for by one of its sex
+    piper_only = next((v for v in lang.pool(sex) if not v.startswith(KOKORO)), None)
+    if piper_only:
+        with pytest.raises(TtsError):  # and a Piper voice of the language is Piper's to speak
+            KokoroVoices(Path("/x"), engine=engine).synthesize("x", dataclasses.replace(who, voice=piper_only))
+
+
+def test_new_voices_of_a_language_on_this_pc_are_offered(tmp_path):
+    from localtc import models
+    from localtc.config import Config
+    from localtc.languages import LANGUAGES
+
+    cfg = Config()
+    cfg.tts.voices_dir, cfg.tts.provider, cfg.crew.language = str(tmp_path), "piper", "de"
+    lang = LANGUAGES["de"]
+    assert models.voice_update(cfg) is None  # never downloaded: not new, it comes when first needed
+    for voice in lang.voices[:1]:
+        (tmp_path / f"{voice}.onnx").write_bytes(b"x")
+        (tmp_path / f"{voice}.onnx.json").write_text("{}")
+    update = models.voice_update(cfg)
+    assert update["kinds"] == ["voice_lang"] and update["parts"][0]["count"] == len(lang.voices) - 1 and update["mb"] > 0
+    for voice in lang.voices:
+        (tmp_path / f"{voice}.onnx").write_bytes(b"x")
+        (tmp_path / f"{voice}.onnx.json").write_text("{}")
+    assert models.voice_update(cfg) is None  # all in
+
+
+def test_a_new_voice_library_is_offered_where_an_older_one_is(tmp_path):
+    from localtc import models
+    from localtc.config import Config
+    from localtc.tts import kokoro
+
+    cfg = Config()
+    cfg.tts.voices_dir, cfg.tts.provider, cfg.crew.language = str(tmp_path), "library", ""
+    if kokoro.available():
+        pytest.skip(kokoro.available())
+    assert models.voice_update(cfg) is None  # none at all: the setup downloads it, nothing new
+    (tmp_path / "kokoro").mkdir()
+    (tmp_path / "kokoro" / "voices-v0.9.bin").write_bytes(b"x")
+    update = models.voice_update(cfg)
+    assert update["kinds"] == ["kokoro"] and update["mb"] > 300
+
+
+def test_a_line_in_a_piper_voice_of_a_language_never_rests_the_voice_library():
+    """Kokoro stepping aside for a German line in Piper's voice was a failure: it rested 30 s, English ATC too."""
+
+    class Library(Recorder):
+        def takes(self, persona):
+            return not persona.foreign or persona.voice.startswith("kokoro:")
+
+    class Pack(Recorder):
+        id, name = "piper", "Pack"
+
+    library, pack = Library(), Pack()
+    chain = VoiceChain([library, pack])
+    chain.speak("Hallo", persona_for("", "copilot", sex="M", language="de"))  # Thorsten: Piper's
+    assert pack.cast["pilot"] == "de_DE-thorsten-medium" and "pilot" not in library.cast
+    assert chain.states["kokoro"].failures == {} and chain.states["kokoro"].until == 0
+    chain.speak("Lufthansa four two one, cleared to land", persona_for("Frankfurt Tower"))
+    assert "Frankfurt Tower" in library.cast  # English: the library at once

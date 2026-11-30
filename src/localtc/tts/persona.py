@@ -32,6 +32,7 @@ class Persona:
     piper_speaker: int | None = None  # the Piper speaker chosen for it (the copilot's, from the settings)
     expressive: float | None = None  # 0 flat to 1 lively where a provider can (a copilot's personality); None: the role's
     language: str = ""  # the copilot talking in the pilot's language ("de"): a voice of that language; "" English
+    voice: str = ""  # in another language, the voice of it it was cast (languages.Language.women/men; "" not yet)
 
     @property
     def foreign(self) -> bool:

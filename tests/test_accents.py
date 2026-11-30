@@ -5,7 +5,7 @@ import pytest
 from localtc.atc_core.region import ACCENTS as REGION_LOCALES
 from localtc.atc_core.region import accent, airline_accent
 from localtc.tts.accents import ACCENTS, accent_for, accented
-from localtc.tts.library import NATIVE, SAMPLES, VOICES, sample, voices_for
+from localtc.tts.library import SAMPLES, VOICES, sample, voices_for
 from localtc.tts.persona import persona_for
 
 # Kokoro v1.0's voices (voices-v1.0.bin).
@@ -52,8 +52,14 @@ def test_every_accent_has_women_and_men_and_a_sample_and_every_voice_is_kokoros(
                 assert all((p[:2] in WOMEN) == (sex == "F") for p in parts), (accent_id, sex, voice)  # never a blend across sexes
         station, locale, _ = SAMPLES[accent_id]
         assert accent_for(locale).id == accent_id and station.endswith("Tower")
-    for code, (_, voices) in NATIVE.items():
-        assert all(p in KOKORO for v in voices.values() for p in v.split("+")), code
+    from localtc.languages import KOKORO as LIBRARY, LANGUAGES
+
+    for lang in LANGUAGES.values():  # the languages' own voices of the library: Kokoro's, of their sex
+        for sex, pool in (("F", lang.women), ("M", lang.men)):
+            for v in pool:
+                if v.startswith(LIBRARY):
+                    parts = v.removeprefix(LIBRARY).split("+")
+                    assert all(p in KOKORO and (p[:2] in WOMEN) == (sex == "F") for p in parts), (lang.code, v)
 
 
 def test_the_english_speaking_worlds_own_english_is_left_as_it_is():

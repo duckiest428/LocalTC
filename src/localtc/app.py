@@ -1102,17 +1102,22 @@ def voice_chain(cfg: Config, piper: object | None):
 
 
 def _warm_language(chain, code: str, sex: str) -> None:
-    """The voice of the copilot's language loaded at the start, not at its first line: loading took 8 s, the line ran
-    out of time for it, and Piper was rested for 30 s. Not where the voice library speaks it: Piper's pack is only
-    its stand-in there."""
-    if any(p.id == "kokoro" and p.speaks(code) and not p.ready() for p in chain.providers):
+    """The Piper voices of the language spoken loaded at the start, not at their first line: loading took 8 s, the line
+    ran out of time for it, and Piper was rested for 30 s. The copilot's first."""
+    from localtc.languages import language
+
+    if (lang := language(code)) is None:
         return
+    want = "F" if sex == "female" else "M"
     for p in chain.providers:
-        if p.id == "piper":
+        if p.id != "piper":
+            continue
+        for voice in dict.fromkeys((lang.voice_for(want)[0], *lang.voices)):
             try:
-                p.voice_of(code, "F" if sex == "female" else "M")
+                p.voice_of(code, want, voice)
             except Exception as exc:  # noqa: BLE001 - downloading, or none for the language: as at the line itself
-                log.info("The %s copilot voice isn't loaded yet (%s)", code, exc)
+                log.info("The %s voices aren't loaded yet (%s)", code, exc)
+                return
 
 
 def _warm_kokoro(chain) -> None:
@@ -1170,8 +1175,11 @@ async def start_tts(cfg: Config, bus: EventBus) -> VoiceOutput | None:
 
     who = copilot_personality(cfg.crew.personality)  # the copilot's voice: its personality's, or the setting's
     voice_sex, voice_pick = who.voice_sex(cfg.crew.voice_sex), who.voice_pick(cfg.crew.voice_pick)
-    if cfg.crew.language not in ("", "en"):
-        threading.Thread(target=_warm_language, args=(chain, cfg.crew.language, voice_sex), daemon=True,
+    from localtc.languages import language, radio_language
+
+    spoken = language(cfg.crew.language) or language(radio_language(cfg))
+    if spoken is not None:
+        threading.Thread(target=_warm_language, args=(chain, spoken.code, voice_sex), daemon=True,
                          name="piper-language").start()
     copilot_voice = crew_speaker(voice_sex, voice_pick, synth.speakers, t.voice) if synth else None
     sex = {"female": "F", "male": "M"}.get(voice_sex, "")

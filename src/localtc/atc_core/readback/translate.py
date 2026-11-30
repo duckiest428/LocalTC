@@ -13,7 +13,7 @@ put together ("douze trente-quatre" is 1234).
 import re
 from functools import lru_cache
 
-from localtc.atc_core.phraseology.tongues import ICAO_LETTERS, Tongue, plain, tongue
+from localtc.atc_core.phraseology.tongues import ICAO_LETTERS, Tongue, asking, plain, tongue
 
 JOIN = "+"  # a connector between two parts of a number ("vingt et un", "fünfundzwanzig")
 
@@ -255,7 +255,8 @@ def _lexicon(code: str) -> tuple[tuple[re.Pattern, str], ...]:
     assert tg is not None
     spaced = tg.code != "zh"
     end = r"(?![^\W_])" if spaced else ""
-    return tuple((re.compile(f"(?:{plain(pattern)}){end}" if spaced else pattern), english) for pattern, english in tg.lexicon)
+    rules = (*asking.BEFORE.get(tg.code, ()), *tg.lexicon, *asking.AFTER.get(tg.code, ()))
+    return tuple((re.compile(f"(?:{plain(pattern)}){end}" if spaced else pattern), english) for pattern, english in rules)
 
 
 def _words(rules: tuple[tuple[re.Pattern, str], ...], text: str, *, spaced: bool) -> str:

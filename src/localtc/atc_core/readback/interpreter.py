@@ -23,9 +23,11 @@ from localtc.atc_core.readback.intents import (
     REQUEST_WORDS,
     IntentMatch,
     match_intents,
+    requested,
     resolve,
 )
 from localtc.atc_core.readback.normalize import Token, normalize
+from localtc.atc_core.readback.paraphrase import plainly
 from localtc.atc_core.readback.questions import asks, question_topic
 from localtc.atc_core.values import Callsign
 
@@ -145,10 +147,9 @@ class GrammarInterpreter:
     def interpret(self, text: str, pending: PendingReadback | None, context: InterpretContext) -> Interpretation:
         tokens = normalize(text)
         callsign_heard = bool(ELEMENTS["callsign"](tokens, context.callsign))
-        matches = match_intents(tokens)
-        chosen, ambiguous = resolve(matches)
+        chosen, ambiguous = requested(tokens, context.station_role, context.phase)
         if chosen is not None and chosen.intent == "request_ifr_clearance" and asks(text) \
-                and not _has_any(tokens, *CLEARANCE_ASKED):
+                and not _has_any(tokens, *CLEARANCE_ASKED) and not _has_any(plainly(tokens), *CLEARANCE_ASKED):
             # "Cleveland Clearance, Frontier 3916, any bad weather en route?", "San Francisco Clearance, is there any
             # restricted airspace around?": the station's name, and a question for it; nobody asked for a clearance.
             chosen, ambiguous = None, False

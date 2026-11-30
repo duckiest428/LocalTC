@@ -7,6 +7,18 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **ATC understands requests said your own way, without the language model:** "can I get push", "any chance of
+  higher", "is direct BLAKO available", "permission to take off", "we'd like to go up to 38,000", "can we get a
+  shortcut to BLAKO", "we're on the go", "tally ho", "come again", "how do you hear me", "give us two minutes", and
+  what speech-to-text makes of words ("taxy", "clearence", "request decent", "push bag"). A call too short for that
+  ("Delta 123, ready") is read by who you're talking to and when: ready for departure to the tower at the runway, the
+  clearance to delivery, the taxi to ground once pushed back. In every language LocalTC hears ("können wir höher?",
+  "on peut décoller ?", "¿podemos rodar?", "possiamo salire?", "mogen we hoger?", "czy możemy kołować?", "podemos
+  decolar?", "можно взлетать?", "kan vi få högre?", "可以直飞BLAKO吗"). Of 303 English calls said loosely, 221 had
+  been understood, now all; of 531 in the other nine languages, 257 before and all now; of 80 more written afterwards
+  only to check (never tuned to), 45 before and all now. "We don't need vectors", "we don't want to hold" and "not an emergency" ask for
+  nothing (they had asked for vectors, a hold and declared one). The copilot hears "drop the gear", "raise the gear",
+  "slow to 180 knots", "put 118.7 in the standby", "brakes off" and "call ground for taxi".
 - **Pop a view out:** the button at the end of the tabs puts the view you're on (ATC, the Live Map, the EFB, any of
   them) in a window of its own, so ATC and the map are both in sight on the taxi and wherever it's busy. The window
   has the view alone, edge to edge, as the sim's toolbar window has it; the map opens where yours is (the same

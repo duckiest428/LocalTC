@@ -129,7 +129,6 @@ PAGE = """<!DOCTYPE html>
   }})();
 </script>
 <script src="nav.js" defer></script>
-<script src="notice.js" defer></script>
 </body>
 </html>
 """

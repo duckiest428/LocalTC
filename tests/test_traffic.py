@@ -19,7 +19,7 @@ from localtc.sim_api import (
 )
 from localtc.sim_bridge.motion import Track, advance
 from localtc.traffic.feed import Flight, FlightBook, LiveFeed, parse
-from localtc.traffic.manager import AtcLink, TrafficManager, TrafficSettings
+from localtc.traffic.manager import PARKED_EVERY_S, AtcLink, TrafficManager, TrafficSettings
 from localtc.traffic.models import ModelPicker
 from localtc.traffic.models import parse as parse_model
 
@@ -191,7 +191,7 @@ def test_one_at_a_gate_stands_on_the_sims_spot_and_its_transponder_off_leaves_it
 def parked(m: TrafficManager, now: float = NOW) -> list[SpawnAiAircraft]:
     out = []
     for i in range(5):
-        out += m.tick(now + i)
+        out += m.tick(now + i * PARKED_EVERY_S)  # (one made each time)
     return of(SpawnAiAircraft, out)
 
 

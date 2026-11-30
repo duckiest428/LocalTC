@@ -126,7 +126,8 @@ FINAL_CALL_NM = 6.0  # an arrival is cleared to land this far out
 PARKED_AROUND_NM = 5.0
 PARKED_SLOW_KT = 40.0  # ... once off the landing roll
 PARKED_LEAVE_NM = 30.0  # and taken away once the user is this far from the airport again
-PARKED_PER_TICK = 1  # made one a second: the sim loads each model's textures as it comes (all at once stutters)
+PARKED_PER_TICK = 1  # made one at a time: the sim loads each model's textures as it comes (all at once stutters)
+PARKED_EVERY_S = 3.0  # and one every 3 s: ten in ten seconds held a 757's frame rate at 7 while they loaded
 LIVE_PER_TICK = 2
 GATES_AUTO_MAX = 0.75  # "auto" leaves a quarter of the gates free at least (the real arrivals, the user's)
 PARKED_MODELS = 10  # an airport's parked aircraft drawn with this many models at most (each one more is memory)
@@ -439,6 +440,7 @@ class TrafficManager:
         self.airports: dict[str, Airport] = {}
         self._geometry: dict[str, AirportGeometry] = {}
         self.parked_at: set[str] = set()  # airports filled with parked aircraft
+        self._parked_next = 0.0  # when the next parked aircraft may be made
         self.native = 0
         self.native_spots: list[tuple[float, float]] = []  # the sim's own aircraft standing about
         self.recent: deque[str] = deque(maxlen=6)
@@ -1251,8 +1253,9 @@ class TrafficManager:
                 self.parked_at.add(icao)
                 self._plan_parked(icao, now)
             for plane in mine:
-                if plane.object_id is None and plane.request_id not in self.by_request and made < PARKED_PER_TICK:
+                if plane.object_id is None and plane.request_id not in self.by_request and made < PARKED_PER_TICK                         and now >= self._parked_next:
                     made += 1
+                    self._parked_next = now + PARKED_EVERY_S
                     out += self._create_parked(plane, airport)
         return out
 

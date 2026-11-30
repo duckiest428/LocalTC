@@ -157,6 +157,12 @@ async def cloud_model(cfg: Config, source: SimSource):
         return local
     services = list(dict.fromkeys(r.provider.name for r in found))
     log.info("Cloud language models: %s%s", ", ".join(services), ", then the local model" if local is not None else "")
+    if services == ["Pollinations"]:
+        # The one needing no key answers once every 45 s: about every other call fell to the local model (or to
+        # nothing), and the call waited for Pollinations first.
+        log.warning("The cloud has only Pollinations, which answers once every 45 seconds: most calls in a busy moment "
+                    "go to the %s. A free Mistral key (Settings > Cloud, no card needed) answers every call.",
+                    "local model instead, on this PC" if local is not None else "script instead", extra=CONSOLE)
     return CloudBackend(found, fallback=local)
 
 
@@ -441,18 +447,25 @@ async def local_model(cfg: Config, source: SimSource, *, behind_cloud: bool = Fa
     if not status.has(llm.model):
         say("Ollama has no model %r: using the grammar only. Run: ollama pull %s", llm.model, llm.model)
         return None
-    if behind_cloud:
-        # Only a last resort behind the cloud: not loaded (a minute of the CPU and 2.4 GB) until a call needs it.
-        log.info("Local language model %s behind the cloud: loaded only if every cloud service fails", llm.model)
-        return backend
-    # Loaded somewhere else than asked (CPU only switched on or off since): out, so it loads again where it should.
     placed = await asyncio.to_thread(backend.placement)
-    if placed is not None and placed.gpu == llm.cpu_only and not _WARMING.locked():
+    if behind_cloud:
+        # Only a last resort behind the cloud: not loaded (a minute of the CPU and 2.4 GB) until a call needs it,
+        # and then on the CPU: loaded onto the graphics card mid-flight, it took the memory the sim was using (the sim
+        # froze within a second and closed a minute later). Already on the card, it stays there.
+        backend.cpu_only = llm.cpu_only or placed is None or not placed.gpu
+        log.info("Local language model %s behind the cloud: loaded only if every cloud service fails%s", llm.model,
+                 ", on the CPU" if backend.cpu_only and placed is None else "")
+        return backend
+    backend.cpu_only = await asyncio.to_thread(_on_the_cpu, llm, placed, status.sizes.get(llm.model)
+                                               or status.sizes.get(f"{llm.model}:latest") or 0)
+    # Loaded somewhere else than it should be (CPU only switched on or off since, the card's room changed): out, so it
+    # loads again where it should.
+    if placed is not None and placed.gpu == backend.cpu_only and not _WARMING.locked():
         log.info("Language model is loaded %s; reloading it %s", "on the graphics card" if placed.gpu else "on the CPU",
-                 "on the CPU only" if llm.cpu_only else "where Ollama puts it")
+                 "on the CPU only" if backend.cpu_only else "where Ollama puts it")
         await asyncio.to_thread(backend.unload)
     # A daemon thread, not the default executor: exit mustn't wait for a slow first load.
-    wait_s = llm.timeout_s * (2.0 if llm.cpu_only else 1.0)  # as build_engine sets it
+    wait_s = llm.timeout_s * (2.0 if backend.cpu_only else 1.0)  # as build_engine sets it
     threading.Thread(target=warm_up, args=(backend, status), kwargs={"wait_s": wait_s, "patience_s": llm.patience_s,
                                                                   "beyond_facts": llm.beyond_facts},
                      name="llm-warm-up", daemon=True).start()
@@ -461,6 +474,31 @@ async def local_model(cfg: Config, source: SimSource, *, behind_cloud: bool = Fa
 
 
 _WARMING = threading.Lock()  # held while a warm-up loads the model
+
+
+def _on_the_cpu(llm: LlmConfig, placed, model_bytes: int) -> bool:
+    """Where the model should load: on the CPU when asked to, or when the graphics card hasn't the room for it and the
+    sim's reserve (``[llm] vram_check``: a model loaded into the memory the sim was about to need froze the sim, and a
+    warm-up on a full card held it at 7 fps). Already on the card: it stays (no new load). Can't tell: the card."""
+    if llm.cpu_only:
+        return True
+    if placed is not None and placed.gpu or not llm.vram_check or not _local_ollama(llm.base_url):
+        return False
+    from localtc.llm import vram
+
+    found = vram.card()
+    room = vram.room_for(model_bytes, found)
+    if room is False and found is not None:
+        log.warning("The language model goes on the CPU: the graphics card has %.1f GB free of %.1f GB, and the model "
+                    "needs %.1f GB with %.1f GB left for the sim. Answers take longer. Frees up when the sim uses less "
+                    "(lower texture and terrain settings), or keep it on the card anyway: [llm] vram_check = false.",
+                    found.free / vram.GB, found.total / vram.GB, vram.need(model_bytes) / vram.GB,
+                    vram.reserve(found.total) / vram.GB, extra=CONSOLE)
+        return True
+    if found is not None:
+        log.info("Graphics card %s: %.1f GB free of %.1f GB, room for the language model", found.name,
+                 found.free / vram.GB, found.total / vram.GB)
+    return False
 
 
 def warm_up(backend, status=None, timeout_s: float = 180.0, *, wait_s: float | None = None,
@@ -535,7 +573,8 @@ def build_engine(cfg: Config, backend=None):  # noqa: C901
 
     llm = cfg.llm
     interpreter = phraser = None
-    slower = 2.0 if llm.cpu_only and getattr(backend, "cpu_only", False) else 1.0  # a CPU answers in about twice the time
+    # A CPU answers in about twice the time (the model put there by the setting or for want of room on the card).
+    slower = 2.0 if not getattr(backend, "rich", False) and getattr(backend, "cpu_only", False) is True else 1.0
     timeout_s = llm.timeout_s * slower
     budget_s = max(llm.budget_s, llm.timeout_s) * slower  # (a budget shorter than one call would cut every call short)
     if getattr(backend, "rich", False):  # the cloud: the call's time is shared out among its services
@@ -719,7 +758,8 @@ async def run_session(
                 from localtc.crew.personalities import get as copilot_personality
 
                 crew_backend = copilot_model(cfg, backend)
-                crew_wait = max(cfg.crew.timeout_s * (2.0 if cfg.llm.cpu_only else 1.0),
+                on_cpu = not getattr(crew_backend, "rich", False) and getattr(crew_backend, "cpu_only", False) is True
+                crew_wait = max(cfg.crew.timeout_s * (2.0 if on_cpu else 1.0),
                                 cfg.cloud.timeout_s if getattr(crew_backend, "rich", False) else 0.0)
                 crew_model = (CrewModel(crew_backend, mode="off" if cfg.crew.llm == "off" else cfg.crew.mode,
                                         timeout_s=crew_wait,

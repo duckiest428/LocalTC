@@ -75,6 +75,7 @@ cpu_only = false              # true: the model on the CPU only, leaving the gra
 cpu_threads = 0               # CPU threads for the model; 0: Ollama's choice
 sim_first = true              # Ollama below the sim's priority on the graphics card and CPU: no stutter at each call, answers a little later
 num_batch = 128               # with sim_first: tokens of a prompt read at once (Ollama's own: 512); smaller, shorter bursts
+vram_check = true             # on the graphics card only with 1.5 GB (or a sixth of it) left for the sim; else the CPU
 replay = "recorded"           # in replays: "recorded" answers, "live" model, or "off"
 
 [session]

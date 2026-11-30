@@ -276,6 +276,10 @@ class LlmConfig(_Section):
     # stuttered the sim on a card it kept busy. The same answers, a little later.
     sim_first: bool = True
     num_batch: int = 128
+    # Before the model loads on the graphics card with the sim on: is there room for it and 1.5 GB (or a sixth of the
+    # card) still free for the sim? If not, it goes on the CPU (a model loaded into the memory the sim was about to
+    # need froze the sim). Off: Ollama puts on the card what fits, as before.
+    vram_check: bool = True
     replay: Literal["recorded", "live", "off"] = "recorded"  # model answers during a replay
 
 

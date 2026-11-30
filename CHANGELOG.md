@@ -59,6 +59,18 @@ a new minor version adds features, a patch fixes them.
   on the graphics card and the CPU (as Windows schedules them), and reads each prompt in smaller pieces, so its work
   fits between the sim's frames. The answers are the same; one may come a moment later. `[llm] sim_first = false`
   puts it back as it was.
+- **The language model only goes on the graphics card with room left for the sim:** before it loads with the sim on,
+  LocalTC looks at the card's free video memory. If the model wouldn't leave the sim at least 1.5 GB (or a sixth of
+  the card), it goes on the CPU, and the log says how much was free. A model loaded into the memory the sim was about
+  to need froze the sim within a second, and it closed a minute later; a warm-up on a full card held a 757 at 7 fps.
+  A model already on the card stays there. `[llm] vram_check = false` leaves it to Ollama, as before.
+- **The local model behind the cloud loads on the CPU:** it's only loaded when every cloud service fails, which is
+  mid-flight, the worst moment to put 2 GB on the sim's graphics card. Its waits are doubled to match.
+- **Parked airliners come one every 3 seconds** (one a second before): the sim loads each model's textures as it
+  arrives, and ten in ten seconds held the frame rate down while they did.
+- **Pollinations alone says so:** with no other cloud service set up, the log says at the start that it answers once
+  every 45 seconds, so most calls in a busy moment go to the local model, and that a free Mistral key answers every
+  call.
 - **The setup's Mistral key is optional, and says so:** it was step 2 of the setup, the second thing a new pilot saw,
   before they'd heard ATC once. It's now at the end of "Your computer", under "Optional: a model in the cloud", and
   everything works without it as before. In all ten languages.

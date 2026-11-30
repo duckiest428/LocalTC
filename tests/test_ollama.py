@@ -169,3 +169,52 @@ def test_in_a_flight_the_model_stays_loaded_whatever_the_setting(setting, in_fli
     from localtc.app import _in_flight_keep_alive
 
     assert _in_flight_keep_alive(setting) == in_flight
+
+
+def test_the_sim_first_reads_prompts_in_small_pieces_and_lowers_ollama(server, monkeypatch):
+    from localtc.llm import priority
+
+    lowered = []
+    monkeypatch.setattr(priority, "yield_to_sim", lambda *, cpu=True: lowered.append(cpu) or 0)
+    OllamaBackend(base_url=server["url"], sim_first=True).complete(request(), timeout_s=5)
+    OllamaBackend(base_url=server["url"], sim_first=True, cpu_only=True).complete(request(), timeout_s=5)
+    OllamaBackend(base_url=server["url"]).complete(request(), timeout_s=5)
+    (_, first), (_, cpu), (_, plain) = server["requests"]
+    assert first["options"]["num_batch"] == 128 and cpu["options"]["num_batch"] == 128
+    assert "num_batch" not in plain["options"]  # Ollama's own 512
+    # Below the sim on the card each time; on the CPU too, unless the model's whole work is there.
+    assert lowered == [True, False]
+
+
+def test_the_sim_first_leaves_an_ollama_elsewhere_alone(server, monkeypatch):
+    from localtc.llm import priority
+
+    lowered = []
+    monkeypatch.setattr(priority, "yield_to_sim", lambda *, cpu=True: lowered.append(cpu) or 0)
+    OllamaBackend(base_url="http://192.0.2.7:1", sim_first=True).yield_to_sim()
+    assert lowered == []
+
+
+def test_a_call_that_loaded_the_model_lowers_its_new_runner(server, monkeypatch):
+    from localtc.llm import priority
+
+    lowered = []
+    monkeypatch.setattr(priority, "yield_to_sim", lambda *, cpu=True: lowered.append(cpu) or 0)
+    server["load_ns"] = 3_000_000_000
+    backend = OllamaBackend(base_url=server["url"], sim_first=True)
+    backend.loading = True
+    backend.complete(request(), timeout_s=5)
+    assert len(lowered) == 2  # before, and after it loaded
+
+
+def test_priority_finds_processes_by_name_and_never_fails():
+    import sys
+
+    from localtc.llm import priority
+
+    if sys.platform != "win32":
+        assert priority.processes() == [] and priority.yield_to_sim() == 0
+        return
+    me = priority.processes(("python.exe", "pythonw.exe"))
+    assert me  # this test's own
+    assert priority.processes(("no such program.exe",)) == []

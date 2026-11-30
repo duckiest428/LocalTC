@@ -54,6 +54,11 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **The language model gives the sim the graphics card first:** each call had the sim stutter, the model's
+  work on the card at the sim's own priority and the sim's frames waiting behind it. Ollama now works below the sim
+  on the graphics card and the CPU (as Windows schedules them), and reads each prompt in smaller pieces, so its work
+  fits between the sim's frames. The answers are the same; one may come a moment later. `[llm] sim_first = false`
+  puts it back as it was.
 - **The setup's Mistral key is optional, and says so:** it was step 2 of the setup, the second thing a new pilot saw,
   before they'd heard ATC once. It's now at the end of "Your computer", under "Optional: a model in the cloud", and
   everything works without it as before. In all ten languages.

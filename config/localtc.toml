@@ -73,6 +73,8 @@ keep_alive = "1h"             # how long the model stays loaded after a flight (
 num_ctx = 3072                # the model's working memory, in tokens: a call needs up to about 2,100; more is memory for nothing
 cpu_only = false              # true: the model on the CPU only, leaving the graphics card to the sim (much slower, timeouts doubled); from the next flight
 cpu_threads = 0               # CPU threads for the model; 0: Ollama's choice
+sim_first = true              # Ollama below the sim's priority on the graphics card and CPU: no stutter at each call, answers a little later
+num_batch = 128               # with sim_first: tokens of a prompt read at once (Ollama's own: 512); smaller, shorter bursts
 replay = "recorded"           # in replays: "recorded" answers, "live" model, or "off"
 
 [session]

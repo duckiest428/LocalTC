@@ -106,7 +106,8 @@ def ollama_backend(llm: LlmConfig):
     from localtc.llm import OllamaBackend
 
     return OllamaBackend(model=llm.model, base_url=llm.base_url, keep_alive=_in_flight_keep_alive(llm.keep_alive),
-                         num_ctx=llm.num_ctx, cpu_only=llm.cpu_only, cpu_threads=llm.cpu_threads)
+                         num_ctx=llm.num_ctx, cpu_only=llm.cpu_only, cpu_threads=llm.cpu_threads,
+                         sim_first=llm.sim_first, num_batch=llm.num_batch)
 
 
 def _in_flight_keep_alive(setting: str) -> str:

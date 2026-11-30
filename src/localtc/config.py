@@ -271,6 +271,11 @@ class LlmConfig(_Section):
     # AMD's cards too.)
     cpu_only: bool = False
     cpu_threads: int = 0  # CPU threads for the model; 0: Ollama's choice (every physical core)
+    # The sim first: Ollama (on this PC) works below the sim's priority on the graphics card and the CPU, and reads a
+    # prompt num_batch tokens at a time (Ollama's own: 512), so its bursts fit between the sim's frames: each call
+    # stuttered the sim on a card it kept busy. The same answers, a little later.
+    sim_first: bool = True
+    num_batch: int = 128
     replay: Literal["recorded", "live", "off"] = "recorded"  # model answers during a replay
 
 

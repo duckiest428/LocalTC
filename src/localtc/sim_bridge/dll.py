@@ -107,6 +107,9 @@ class SimConnectDll:
              [c_void_p, c_char_p, c_char_p, c_char_p, ctypes.c_int, c_char_p, ctypes.c_double, ctypes.c_int, c_uint32]),
             ("enroute", ("SimConnect_AICreateEnrouteATCAircraft",),
              [c_void_p, c_char_p, c_char_p, ctypes.c_int, c_char_p, ctypes.c_double, ctypes.c_int, c_uint32]),
+            ("parked_atc_ex1", ("SimConnect_AICreateParkedATCAircraft_EX1",),
+             [c_void_p, c_char_p, c_char_p, c_char_p, c_char_p, c_uint32]),
+            ("parked_atc", ("SimConnect_AICreateParkedATCAircraft",), [c_void_p, c_char_p, c_char_p, c_char_p, c_uint32]),
             ("remove", ("SimConnect_AIRemoveObject",), [c_void_p, c_uint32, c_uint32]),
             ("object", ("SimConnect_AICreateSimulatedObject",), [c_void_p, c_char_p, InitPosition, c_uint32]),
             ("models", ("SimConnect_EnumerateSimObjectsAndLiveries",), [c_void_p, c_uint32, ctypes.c_int]),
@@ -205,10 +208,19 @@ class SimConnectDll:
     def ai_create(self, handle: int, kind: str, request_id: int, title: str, livery: str, tail: str, *,
                   flight_number: int = -1, lat: float = 0, lon: float = 0, alt_ft: float = 0, heading: float = 0,
                   on_ground: bool = True, airspeed_kt: float = 0, plan: str = "", plan_position: float = 0,
-                  ex1: bool = True) -> None:
-        """An AI aircraft: ``parked`` (still, where it's put) or ``enroute`` (flying ``plan`` under the sim's AI).
-        ``ex1`` False: without the livery, by the older calls (MSFS 2020 ignores the newer ones)."""
-        if kind == "enroute":
+                  ex1: bool = True, airport: str = "") -> None:
+        """An AI aircraft: ``parked`` (still, where it's put), ``parked_atc`` (parked by the sim's ATC at ``airport``, on
+        a stand it picks: its jetway docks) or ``enroute`` (flying ``plan`` under the sim's AI). ``ex1`` False:
+        without the livery, by the older calls (MSFS 2020 ignores the newer ones)."""
+        if kind == "parked_atc":
+            if ex1 and "parked_atc_ex1" in self._ai:
+                hr = self._ai["parked_atc_ex1"](handle, title.encode(), livery.encode(), tail.encode(), airport.encode(),
+                                                request_id)
+            elif "parked_atc" in self._ai:
+                hr = self._ai["parked_atc"](handle, title.encode(), tail.encode(), airport.encode(), request_id)
+            else:
+                raise SimConnectError("this SimConnect can't park AI aircraft")
+        elif kind == "enroute":
             if ex1 and "enroute_ex1" in self._ai:
                 hr = self._ai["enroute_ex1"](handle, title.encode(), livery.encode(), tail.encode(), flight_number,
                                              plan.encode(), plan_position, 0, request_id)

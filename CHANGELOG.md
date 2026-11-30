@@ -7,6 +7,14 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **Jetways for the parked airliners at the gates (MSFS 2024):** with LocalTC's airliners at the gates (Settings,
+  Traffic: gates "auto" or "fixed"), each is parked by the sim's own ATC, so its jetway comes out to it, as the
+  sim's own traffic's does; the sim picks the gate, and LocalTC takes that gate as the airliner's. One the sim puts
+  on another aircraft's stand, on your gate or by you is placed by LocalTC as before, without a jetway, and so is one
+  the sim finds no stand for. Taken away, its jetway goes back. Seen in the sim at Seattle: the jetways docked to
+  LocalTC's airliners (an aircraft LocalTC puts on a stand itself, as the live traffic's are, gets none: the sim
+  docks jetways only to the aircraft its ATC parks, and only where it parks them). `[traffic] ai_jetways = false`
+  turns it off; MSFS 2020 places them as before.
 - **ATC says things more than one way, and as its country does:** the clearance has four to five wordings in the
   US and with ICAO (the squawk before the frequency, "maintain" or "climb to", "initial climb"), and taxi, takeoff,
   landing, handoffs, check-ins, descents and approaches have more; each controller has a habit and now and then

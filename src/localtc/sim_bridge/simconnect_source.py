@@ -609,6 +609,8 @@ class SimConnectSource:
             elif isinstance(command, SetAiVar):
                 self._set_ai_var(dll, handle, command)
             elif isinstance(command, SpawnAiAircraft):
+                if command.kind == "parked_atc" and (self._sim_major < MSFS_2024 or not command.airport):
+                    command = replace(command, kind="parked")  # (MSFS 2020: placed where it was meant to be)
                 if command.kind == "parked":
                     self._ai_spawned[command.request_id] = command
                     if len(self._ai_spawned) > 200:  # never answered: forgotten
@@ -619,7 +621,7 @@ class SimConnectSource:
                                   flight_number=command.flight_number, lat=command.lat, lon=command.lon,
                                   alt_ft=command.alt_ft, heading=command.heading, on_ground=command.on_ground,
                                   airspeed_kt=command.airspeed_kt, plan=command.plan, plan_position=command.plan_position,
-                                  **extra)
+                                  airport=command.airport, **extra)
                 except (SimConnectError, AttributeError) as exc:
                     log.warning("Traffic control couldn't create %s: %s", command.tail or command.title, exc)
             elif isinstance(command, AiTrack):

@@ -300,9 +300,9 @@ class SimConnectWire:
     def ai_create(self, handle: int, kind: str, request_id: int, title: str, livery: str, tail: str, *,
                   flight_number: int = -1, lat: float = 0, lon: float = 0, alt_ft: float = 0, heading: float = 0,
                   on_ground: bool = True, airspeed_kt: float = 0, plan: str = "", plan_position: float = 0,
-                  pitch: float = 0, bank: float = 0, ex1: bool = True) -> None:
+                  pitch: float = 0, bank: float = 0, ex1: bool = True, airport: str = "") -> None:
         """An AI aircraft: ``parked`` (non-ATC: still where it's put, or moved by LocalTC), ``enroute`` (flying
-        ``plan`` under the sim's AI), or ``parked_atc`` (at a gate of ``plan``, an airport ICAO, by the sim).
+        ``plan`` under the sim's AI), or ``parked_atc`` (at a gate of ``airport`` (or ``plan``), an airport ICAO, by the sim).
         ``ex1`` False: the calls before MSFS 2024's, without the livery (MSFS 2020, which ignores the newer ones; its
         title is the livery)."""
         head = _s(title, 256) + (_s(livery, 256) if ex1 else b"") + _s(tail, 12)
@@ -312,7 +312,7 @@ class SimConnectWire:
                                  + struct.pack("<diI", plan_position, 0, request_id))
         elif kind == "parked_atc":
             self._c(handle).send(AI_CREATE_PARKED_ATC_EX1 if ex1 else AI_CREATE_PARKED_ATC,
-                                 head + _s(plan, 5) + struct.pack("<I", request_id))
+                                 head + _s(airport or plan, 5) + struct.pack("<I", request_id))
         else:
             self._c(handle).send(AI_CREATE_NON_ATC_EX1 if ex1 else AI_CREATE_NON_ATC, head + struct.pack(
                 "<6dIII", lat, lon, alt_ft, pitch, bank, heading, int(on_ground), int(airspeed_kt), request_id))

@@ -324,6 +324,9 @@ class TrafficConfig(_Section):
     # (as busy as the airport is at that hour, the real ones counted, never every gate) or "fixed" (``max_gates``)
     gates: Literal["none", "auto", "fixed"] = "none"
     max_gates: int = 12
+    # Jetways to the parked airliners at the gates (MSFS 2024): each is parked by the sim's own ATC, which docks the
+    # jetway, and so the sim picks its gate (one it picks where another aircraft or your gate is: placed as before)
+    ai_jetways: bool = True
     live_delay_s: float = 30.0  # each real flight shown this far behind, between two positions known
     atc_control: bool = True  # real flights sent around, held short or stopped to give way for the user
     control: str = ""

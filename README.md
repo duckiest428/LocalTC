@@ -1,13 +1,13 @@
 # _https://buymeacoffee.com/petey1_
 
 <p align="center">
-  <img src="docs/images/banner.svg" alt="LocalTC: air traffic control and a copilot for Microsoft Flight Simulator 2020 and 2024" width="100%">
+  <img src="docs/images/banner.svg" alt="LocalTC: air traffic control and a copilot for Microsoft Flight Simulator 2024" width="100%">
 </p>
 
 <p align="center">
   <a href="https://github.com/duckiest428/LocalTC/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/duckiest428/LocalTC?style=for-the-badge&color=2fbf71&label=release"></a>
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white">
-  <img alt="MSFS 2020 and 2024" src="https://img.shields.io/badge/MSFS-2020%20%7C%202024-1f6feb?style=for-the-badge">
+  <img alt="MSFS 2024" src="https://img.shields.io/badge/MSFS-2024-1f6feb?style=for-the-badge">
   <img alt="Free forever" src="https://img.shields.io/badge/price-free%20forever-2fbf71?style=for-the-badge">
   <a href="LICENSE"><img alt="AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-555?style=for-the-badge"></a>
 </p>
@@ -32,7 +32,7 @@
 
 # ✈️ For pilots
 
-**LocalTC gives Microsoft Flight Simulator 2020 and 2024 air traffic control you can actually talk to.** Press your
+**LocalTC gives Microsoft Flight Simulator 2024 air traffic control you can actually talk to.** Press your
 push-to-talk key, make your call the way a real pilot would, and a controller answers, from clearance delivery
 to the gate. Every station is a different person with their own voice. You get a first officer on the intercom
 too.
@@ -60,17 +60,17 @@ It runs on your own PC, works offline, and costs nothing. There's no subscriptio
 <tr>
 <td valign="top">
 <h3>🧑‍✈️ A copilot beside you</h3>
-<p>Callouts, warnings for turbulence, wind shear, ice and fuel, and the arrival's restrictions, all over the intercom. Hand it the radios and it flies the comms for you. Behind the door, a cabin crew makes the announcements in the airline's own languages and brings you a coffee when you ask.</p>
+<p>Callouts, warnings for turbulence, wind shear, ice and fuel, and the arrival's restrictions, all over the intercom. Hand it the radios and it flies the comms for you.</p>
 </td>
 <td valign="top">
 <h3>📻 It sounds like a radio</h3>
-<p>Static, squelch and a voice for each station that stays the same all flight. Other aircraft talk on the frequency. Every controller with the accent of where they are, from the <a href="docs/voices.md">LocalTC voice library</a> on your PC.</p>
+<p>Static, squelch and a voice for each station that stays the same all flight. Other aircraft talk on the frequency. An optional more natural voice, <a href="docs/voices.md">Kokoro</a>, on your PC too.</p>
 </td>
 </tr>
 <tr>
 <td valign="top">
 <h3>🗺️ A live map that explains ATC</h3>
-<p>Your aircraft, the route, AI traffic, the airports around you, and who controls which airspace. You can see where each handoff will happen before it does. VFR mode shows terrain and airspace classes.</p>
+<p>Your aircraft, the route, AI traffic, and who controls which airspace. You can see where each handoff will happen before it does. VFR mode shows terrain and airspace classes.</p>
 </td>
 <td valign="top">
 <h3>📒 Logbook, replays and Wrapped</h3>
@@ -95,6 +95,16 @@ It runs on your own PC, works offline, and costs nothing. There's no subscriptio
 <td valign="top">
 <h3>🌦️ The real world, optional</h3>
 <p>SIGMETs, the weather radar, real NOTAMs, TFRs and restricted areas on the map and worked to by ATC, each with where it's from and how old it is. Free sources; some want a free key of your own.</p>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<h3>🛫 Airline operations and missions</h3>
+<p>Create and accept dispatches from a filed plan, follow their status through a flight, and review ACARS entries for simulator phases, readbacks and arrivals. Five career paths offer 25 ordered missions with a briefing-defined route, aircraft category, objectives and (where relevant) an automatically accepted dispatch. Selecting a mission prepares its flight plan; LocalTC does not reposition the simulator. Completion and XP require a live MSFS session, simulator aircraft and departure telemetry, a parked arrival, and a completed LocalTC logbook record. Dispatches, messages and mission history are stored locally; sending to an external virtual airline requires a service integration.</p>
+</td>
+<td valign="top">
+<h3>🧭 Career progression</h3>
+<p>Choose Airline, Cargo, General Aviation, Flight Training or Exploration; complete each track's previous mission to unlock the next. Review the scenario and live objective evidence before and during the flight, earn XP only for verified completions, and review career history and flight hours from your LocalTC logbook.</p>
 </td>
 </tr>
 </table>
@@ -148,7 +158,7 @@ script: every number, runway and route.
    When LocalTC opens, its setup guide picks the right speech and language models for your PC and downloads
    them once. After that, flights work offline.
 3. **Open LocalTC** from the desktop, press **New Flight** to import your **SimBrief** plan (or type one in), load
-   up in MSFS 2020 or 2024, and press **Start**. Hold **Right Ctrl** and call clearance.
+   up in MSFS 2024, and press **Start**. Hold **Right Ctrl** and call clearance.
 
 > [!TIP]
 > New to talking to ATC? **Getting Started**, at the bottom of the app, walks you through your first flight call
@@ -158,7 +168,7 @@ script: every number, runway and route.
 
 | | |
 |---|---|
-| 🖥️ **System** | Windows 10 or 11 with Microsoft Flight Simulator 2020 or 2024 |
+| 🖥️ **System** | Windows 10 or 11 with Microsoft Flight Simulator 2024 |
 | 🎧 **Audio** | A microphone and speakers or a headset |
 | 💾 **Disk** | About 3 GB for the speech and language models (downloaded once) |
 | ⚡ **Hardware** | Any PC that runs MSFS. An NVIDIA card makes speech recognition faster and more accurate. |
@@ -168,15 +178,14 @@ Updates are checked once a day and install with one click, never during a flight
 
 ## 🔊 Voices
 
-**The LocalTC voice library**: every controller speaks English with the accent of where they are. French at Charles
-de Gaulle, German in Frankfurt, Japanese at Haneda, Indian in Delhi, Arabic in Dubai, Australian in Sydney: 33
-accents, with every country in one of them. The other crews sound like their airline (an Air France crew is French at
-JFK too). It runs on your PC (Kokoro-82M, a 337 MB download with the other models); until it's downloaded, Piper
-speaks, with the same accents.
+| | Where it runs | Sound | Speed | Cost |
+|---|---|---|---|---|
+| **Piper** (default) | your PC | clear radio voices, 904 speakers | instant | free |
+| **Kokoro** | your PC | more natural | a second or two per call | free (337 MB download) |
 
-Hear any accent in **Quick Settings → Models → Voices**. The copilot talking with you in your language speaks it with
-the library's voices (German, French, Spanish, Italian, Portuguese, Polish) or that language's own (Dutch, Swedish,
-Russian, Chinese: a woman's and a man's, downloaded once).
+Choose in **Quick Settings → Models → Voices**, with a preview of each. If Kokoro can't speak a line, Piper does.
+The copilot talking with you in your language has that language's own voices (a woman's and a man's, downloaded
+once).
 More in [docs/voices.md](docs/voices.md).
 
 ## 🔐 Privacy
@@ -225,9 +234,6 @@ gate; engaging the autopilot and V/S can only be checked in flight and haven't b
 | Boeing 787-9 (HorizonSim) / 787-10 (stock) | ✅ | ✅ | ✅ | ✅ |
 | FSLabs A319 / A320 / A321 | ✅ | ✅ | ✅ (clicks the FCU knobs, V/S too) | COM ✅ (RMP 1); squawk not yet seen powered |
 
-**In MSFS 2020** the same was checked with the Asobo A320neo (stock): lights, flaps, the FCU's speed, heading and
-altitude knobs, squawk and both COM frequencies ✅ (2026-10-31).
-
 The copilot works its own side: the radios, transponder, its own altimeter, and the gear, flaps and FCU when you ask.
 The parking brake, the speedbrake lever (spoilers), the thrust, engaging the autopilot and the exterior lights are
 yours: asked for one, it says "Your side." and leaves it.
@@ -257,8 +263,8 @@ wrong, and **Export session** zips everything up to send through **Support & fee
 </details>
 
 > [!NOTE]
-> **Not there yet:** ground services (GSX and the like), a proper cabin crew, airline operations (dispatch,
-> ACARS), careers and missions, shared ATC in multiplayer, and other sims.
+> **Not there yet:** ground services (GSX and the like), a proper cabin crew, shared ATC in multiplayer, and other
+> sims. Airline operations and career missions are available locally; external virtual-airline delivery is not.
 
 <p align="center"><sub>Made for simmers who want the radio to feel real. ☕ <a href="https://buymeacoffee.com/petey1">Buy me a coffee</a></sub></p>
 
@@ -327,7 +333,7 @@ tabs, settings and airport lookup all work, and **Start** is what needs MSFS.
 | **Logbook** | Every live flight, kept on this computer: date, callsign, route, air and block time, the landing rate, and totals (hours, airports, distance, readbacks right). A map shows every airport and route flown; click a route to find its flights, or a flight to see its route. **Replay** rewatches a flight: the aircraft moving on the map with the whole radio transcript in step, a timeline to scrub, and speeds up to 64× (skipping the quiet stretches). |
 
 - **New Flight**: import your latest **SimBrief** plan (username or Pilot ID), or type one in (**Manual**). Then **Save and start flight**.
-- **Start / Stop** (top right) connects to MSFS (2020 or 2024, whichever is running) and runs ATC.
+- **Start / Stop** (top right) connects to MSFS 2024 and runs ATC.
 - **Talk**: hold your push-to-talk key (Right Ctrl by default) or the headset button next to the text box. You can also type a call and press Enter.
 - **ATC** switch: ATC's voice on or off (text only). **Copilot** switch: the copilot works the radio with ATC.
 - **Support & feedback** (Quick Settings): write to the developer from the app, signed in to the account. It's emailed on, and the answer comes to the account's address. The website's [Dashboard](https://localtc.tech/dashboard#support) has a Support section too.
@@ -376,7 +382,7 @@ Settings save as you change them, to `%LOCALAPPDATA%\LocalTC\settings.toml`. Onl
 ```
 src/localtc/
   sim_api/     Event types, SimSource interface, session clock, unit decoding (pure; any OS)
-  sim_bridge/  Live MSFS 2020 / 2024 bridge over SimConnect (ctypes; Windows only at runtime)
+  sim_bridge/  Live MSFS 2024 bridge over SimConnect (ctypes; Windows only at runtime)
   bus/         In-process async pub/sub
   recorder/    Bus events -> timestamped JSONL + WAV sidecars
   replay/      ReplaySource: plays a recording through the SimSource interface
@@ -396,7 +402,7 @@ src/localtc/
   copilot.py   the copilot: reads back, changes frequencies, makes calls
   scenario.py  offline scripted-pilot scenarios
   stt/         microphone, push-to-talk, Whisper
-  tts/ dsp/    the voices (the voice library: Kokoro and its accents; Piper), the radio effect, audio out
+  tts/ dsp/    the voices (Piper, Kokoro), the radio effect, audio out
   ui/          the app: local HTTP/SSE server, controller, static page (HTML/CSS/JS, Leaflet)
   flightplan.py  SimBrief import and typed flight plans
   models.py    model catalog, hardware profiles, downloads
@@ -431,7 +437,7 @@ uv sync --extra dev
 ```bash
 localtc replay tests/fixtures/pattern_short --speed 4     # play back a recording (any OS)
 localtc inspect tests/fixtures/pattern_short              # summarize a recording
-localtc record --print                                    # record a live session (Windows + MSFS 2020 or 2024)
+localtc record --print                                    # record a live session (Windows + MSFS 2024)
 localtc run --source replay --no-record --print           # run with config/localtc.toml
 
 # ATC (Phase 1)
@@ -454,13 +460,13 @@ Pick the source in `config/localtc.toml` (`[source] kind = "live" | "replay"`) o
 
 ## Language model (Phase 2)
 
-1. Install [Ollama](https://ollama.com/download) and pull the model: `ollama pull qwen3:1.7b` (before 0.6.1, `llama3.2:3b`). It runs locally; nothing leaves the machine.
+1. Install [Ollama](https://ollama.com/download) and pull the model: `ollama pull llama3.2:3b`. It runs locally; nothing leaves the machine.
 2. `localtc llm check`: is Ollama running, is the model installed, how fast does it answer.
 3. `localtc llm eval`: runs the seeded edge cases (`src/localtc/llm/eval_cases.toml`) against your model and shows what it got right, what it got wrong and how long it took.
 
 Without Ollama, LocalTC logs a warning and runs on the grammar alone, exactly as in Phase 1. `--no-llm` does the same on purpose.
 
-With qwen3:1.7b the edge cases (54 of them, several from real flights) take about 0.5 s per call on a graphics card and about 2 s on an idle CPU (llama3.2:3b, the model before it, passed 53 of 54 at 3 s). A CPU the sim is using is several times slower: the model runs on the graphics card unless `[llm] cpu_only` is on. If `llm check` shows slower answers on your machine, raise `[llm] timeout_s` and `budget_s`. Keep `base_url` on `127.0.0.1`: on Windows, `localhost` tries IPv6 first and adds about 2 s to every call.
+With llama3.2:3b on a CPU the edge cases (54 of them, several from real flights) pass 54/54, at about 2 s per call (median; the p95 is about 4 s including retries). If `llm check` shows slower answers on your machine, raise `[llm] timeout_s` and `budget_s`. Keep `base_url` on `127.0.0.1`: on Windows, `localhost` tries IPv6 first and adds about 2 s to every call.
 
 **The grammar decides, the model only listens.** Every call goes to the grammar first. The model is asked only when the grammar can't place the call confidently among the ones expected right now, and it answers with a small JSON form: the kind of call, the intent, and the values the pilot said. It never talks to the pilot, never issues a clearance and never picks an instruction: the engine (the state machine) acts on the form exactly as on the grammar's reading. "Say again" only comes once the model couldn't make the call out either.
 
@@ -506,11 +512,7 @@ When a flight starts, each keyed service's `/models` list is read and models it 
 
 **Controllers with personalities** (`[atc] personalities`, on by default). Each station is a controller of its own, picked from the station's name (`atc_core/personality.py`: the role narrows the kind, the name picks one, so Denver Center is the same person every flight and in every replay): calm, formal, friendly, strict, hurried, dry or conversational. The kind sets their acknowledgement and "say again", how often they greet and sign off and with what, how a repeated mistake is corrected (`firmer`: "negative, I say again ..."), their sentence length and habits of speech, and their voice (pace and expressiveness on top of the role's). How busy the frequency is (transmissions in the last five minutes, traffic within 15 nm) makes any of them terser and quicker. The language model gets the controller's description (`LlmRequest.persona`, not part of the replay key) for the words it chooses; the same checks hold every value, runway, route, frequency and readback. The log names each controller as the flight meets them.
 
-**CPU or graphics card** (`[llm] cpu_only`, off by default): on, the model runs on the CPU and leaves the graphics card and its memory to the sim; its timeouts are doubled to match. Turn it on (Quick Settings → ATC) on a machine with no video memory to spare.
-
-**The sim first** (`[llm] sim_first`, on by default): LocalTC lowers Ollama's processes on this PC below the sim on the graphics card (Windows' GPU scheduling priority, the one OBS raises to record over a game) and on the CPU (not with `cpu_only`, where the model's whole work is), and has it read each prompt `num_batch` tokens at a time (128; Ollama's own is 512). A call was a burst of work at the sim's priority, and the sim's frames waited behind it; now Ollama's work fills the gaps between them. The answers are the same; a call can take a little longer, and ATC's wait follows how long calls take. Ollama starts a new process each time it loads a model: LocalTC lowers it at its next call (`llm/priority.py`).
-
-**Room on the card** (`[llm] vram_check`, on by default): before the model loads with the sim running, LocalTC reads the graphics card's free video memory (`llm/vram.py`: DXGI for its size, Windows' GPU Adapter Memory counters for what every program uses). If the model (its size on disk plus 0.45 GB of context) wouldn't leave the sim 1.5 GB, or a sixth of the card if that's more, it loads on the CPU instead and the log says why. Ollama on its own fills whatever is free at that moment, which is what the sim was about to use. A model already on the card stays. The local model behind the cloud always loads on the CPU, since it only loads mid-flight.
+**CPU or graphics card** (`[llm] cpu_only`, on by default): the model runs on the CPU and leaves the graphics card and its memory to the sim; its timeouts are doubled to match. Turn it off (Quick Settings → ATC) on a machine with video memory to spare.
 
 **Standard pressure.** "We're on STD", "set to standard", "QNE" and "29.92" are understood. Up in the flight levels ATC reads your altitude as the flight level (pressure altitude), whatever the sim's altimeter setting says. Some airliners keep their own STD while the sim's setting stays on the local one, and that is not an altitude deviation.
 
@@ -556,7 +558,7 @@ localtc run ... --no-tts                          # text only
 
 ATC talks through **Piper** (the `piper-tts` package ships prebuilt wheels for Windows, macOS and Linux, so there's no separate binary to install). The voice is `en_US-libritts_r-medium`: one 80 MB download (`localtc setup`, or automatically on the first flight) with 904 speakers. Every station gets its own speaker, and the same one every time: Phoenix Tower never sounds like Phoenix Approach. The pool is the 40 speakers Whisper understood best reading ATC phraseology over the radio (`tools/pick_speakers.py`). Synthesis takes about 0.3 s for a 10 s clearance.
 
-**The voice library** (Quick Settings → Models → Voices; [docs/voices.md](docs/voices.md)): Kokoro-82M, on your PC, more natural than Piper, slower: a 337 MB download, about 0.2-0.3 s of CPU work per second of speech. Each region's accent is LocalTC's own (`tts/accents.py`): espeak's English phonemes moved onto the sounds of the speaker's language, then spoken by voices of that language where Kokoro has them (`tts/library.py`). The words are put into aviation English first, the same for either voice, and each station is the same person whichever voice speaks. Until it's downloaded, or if it can't speak a line, Piper does, with the same accents; with neither, ATC is text.
+**Kokoro, optional** (Quick Settings → Models → Voices; [docs/voices.md](docs/voices.md)): Kokoro-82M, on your PC, more natural, slower: a 337 MB download, about 0.2-0.3 s of CPU work per second of speech. The words are put into aviation English first, the same for either voice, and each station is the same person whichever voice speaks. If Kokoro can't speak a line, Piper does; with neither, ATC is text.
 
 **Radio effect** (`[tts] radio_effect`, `static`): band-pass 300-3000 Hz, radio-style compression with light overdrive, slow carrier fading, hiss, and a squelch burst at the end of each transmission. The copilot's calls are spoken too (`[tts] copilot`) in a pilot voice, band-limited but without static.
 
@@ -615,7 +617,7 @@ And ATC starts things too (`[atc] unscripted`, on by default):
 - **Taxiway names** come from the sim's scenery, which is sometimes wrong. With real gate names on, OpenStreetMap's taxiways name the ones the scenery leaves unnamed, and replace the scenery's name where a different real taxiway runs right along it (an airport's taxiways renamed since the scenery was made); names spelled out ("Charlie", "Delta3") are said as letters. A numbered taxiway ("A4") that the data has in two unconnected places, leading to different runways, isn't named. To correct an airport, put an `airport_fixes.toml` in the LocalTC data folder (next to `settings.toml`): rename a stretch of taxiway, or say which taxiway a runway's holding point is on. The format is in `src/localtc/atc_core/airport/airport_fixes.toml`, which ships Montreal's.
 - **Gates** (`[atc] real_gates`, Quick Settings → ATC → "Real gate names", on by default): ground sends you to gates by the airport's real names ("Gate E9"), even where the scenery numbers its stands differently ("GATE 88"), and an international arrival goes to a gate that takes international flights. The names come from OpenStreetMap, downloaded once per airport the first time a flight plan names it, and kept for 60 days (`%LOCALAPPDATA%\LocalTC\gates`). Without a connection, or where OpenStreetMap has no gates, ATC uses the scenery's names.
 - **ATIS source** (`[atc] atis_source`, Quick Settings → ATC): "hybrid" (default; "real" is the same) or "sim"; see below. **The destinations' weather**: the sim gives only the weather where the aircraft is, so in hybrid mode LocalTC fetches the departure's and the destination's latest METAR from aviationweather.gov (the US National Weather Service's free public service; only the airport codes are sent), every half hour while flying. ATC answers weather questions about a far airport from it and picks the runway and approach to expect from it; close in, the sim's own weather there takes over. Offline, ATC says a far airport's weather isn't available. The reports are recorded with the flight, so its replay decides the same way.
-- **Real ATIS** ("hybrid" and "real"): US airports' digital ATIS from atis.info; elsewhere the airport's own digital ATIS from ATIS.guru (about 560 airports in 68 countries) (its runways, approaches and notes; the weather is the real METAR's, and the network's own notes, "submit your TOBT at vats.im", aren't read out). Only the airport codes are sent. Its letter and runways in use, spoken in LocalTC's words. A real report wins over the sim's weather however old it is: the ATIS is the real ATIS, else LocalTC's from the real METAR, and the sim's weather only where there's no real report at all; a real runway with a tailwind in the sim's wind isn't used. Each ATIS shows its source and age ("VATSIM ATIS 2150Z, 12 min old").
+- **Real ATIS** ("hybrid" and "real"): US airports' digital ATIS from atis.info; elsewhere the ATIS of a VATSIM controller on at the airport, when there is one, from VATSIM's public data feed (its runways, approaches and notes; the weather is the real METAR's, and the network's own notes, "submit your TOBT at vats.im", aren't read out). Only the airport codes are sent. Its letter and runways in use, spoken in LocalTC's words. A real report wins over the sim's weather however old it is: the ATIS is the real ATIS, else LocalTC's from the real METAR, and the sim's weather only where there's no real report at all; a real runway with a tailwind in the sim's wind isn't used. Each ATIS shows its source and age ("VATSIM ATIS 2150Z, 12 min old").
 - **Runways** (`[atc] enforce_fpln_runways`, Quick Settings → ATC → "Enforce FPLN runway assignments", off by default): off, ATC gives the runways in use, from each airport's ATIS (or the best for the wind), whatever the flight plan says, as real controllers do. On, it gives the flight plan's departure and arrival runways (SimBrief's `plan_rwy`, or typed in), where the airport has them. A runway you ask for ("request runway 34R") wins either way.
 - **Other traffic on the frequency** (`[atc] chatter`): now and then, when it's quiet, you hear the controller with other flights. "Westjet 452, runway 06L, cleared to land, wind 060 at 6", and the readback. They use the airport's own runway in use, wind and real taxi routes, and airlines that fly there. Nothing is behind them: no traffic is simulated, and nothing is for you to answer. They show dimmed in the radio log and never step on your own exchanges. Tower and ground are busiest; centres are quieter.
 - **Callsigns** (`[atc] callsign_check`): a call with another flight's callsign ("Westjet 452", or your airline with another number) isn't answered as yours: "station calling Montreal Ground, say again your callsign". One digit off on a first call ("Air Canada 797" for 779) gets the same. Speech-to-text slips are fine ("Canada 779", "Air Canada 79"), and so is a readback without the callsign.
@@ -631,7 +633,7 @@ And ATC starts things too (`[atc] unscripted`, on by default):
 
 The copilot answers these too ("looking", "loud and clear").
 
-`localtc llm eval` had 48 cases then, including the new requests: all 48 passed with llama3.2:3b, at about 1.2-1.7 s per call.
+`localtc llm eval` has 48 cases, including the new requests: all 48 pass with llama3.2:3b, at about 1.2-1.7 s per call.
 
 ## Readback strictness
 
@@ -659,7 +661,7 @@ It tunes COM1 through SimConnect (`COM_RADIO_SET_HZ`). Two-decimal frequency nam
 
 A second key talks to the copilot instead of ATC (`[voice] intercom_key`, Right Alt by default, or a yoke button
 with `intercom_joystick`; Quick Settings → Copilot). It hears you on the same microphone and answers in a dry
-headset voice, never over the radio. The **IC** button holds the intercom from the app, and **COPILOT** sends typed
+headset voice, never over the radio. The **IC** button holds the intercom from the app, and **CREW** sends typed
 words to the copilot instead of transmitting them.
 
 It works the aircraft through SimConnect and says so once the sim shows it ("Flaps 2."), or that it didn't take:
@@ -718,28 +720,8 @@ never talks over ATC or you; safety calls cut in.
 
 **Aircraft profiles** (`src/localtc/crew/profiles/*.toml`, and your own in `%LOCALAPPDATA%\LocalTC\profiles`, which win)
 name the flap detents, the placard speeds, and any action an add-on wants sent another way: its own key event, or an
-L:var, the autobrake's positions and whether it has reversers. The stock A320neo has one; everything else gets the sim's standard key events. Add-on aircraft that
+L:var (MSFS 2024), the autobrake's positions and whether it has reversers. The stock A320neo has one; everything else gets the sim's standard key events. Add-on aircraft that
 ignore those (PMDG, Fenix) need a profile of their own; until then the copilot says when a command didn't take.
-
-### The cabin crew
-
-`[cabin]` (Settings → Cabin crew; the setup guide asks): a cabin manager who follows the flight from what the aircraft
-does, on airline flights and in airliners. Boarding music and the welcome at the gate; boarding complete on the
-interphone when you switch the beacon on; the doors armed; the welcome (the flight time, the airline's loyalty members,
-who's running the cabin) and the safety demonstration with the aircraft's own exits during the taxi; "cabin secure for
-takeoff"; the seatbelt sign announced when you switch it off and back on; a call before the service, then the trolley;
-the descent with the destination's local time, weather and a word about the city; "cabin secure for landing"; the
-welcome to the city, the doors to manual, the goodbye. Each crew member words them their own way, and for the moment:
-night or morning, a delay, a full or half-empty cabin, the weather, a short or long flight, a bumpy one. The crew is the airline's:
-names and English from its country, and the announcements in its languages (Air Canada English and French, Lufthansa
-German and English) with English repeated when `english_too` is on. `crew` picks who leads the cabin: claire
-(polished), jamie (cheerful), grace (warm), daniel (brisk), sophie (the storyteller), or auto.
-
-On the intercom, start with "cabin", "cabin crew", "purser" or their name: "cabin, a coffee please, white, one sugar",
-"cabin, how many on board?", "cabin, prepare for landing", "cabin, turbulence in five minutes", "cabin, we've got a
-twenty minute delay", "cabin, tell the passengers we're number two for departure". Words starting "Ladies and
-gentlemen" are your own announcement. The copilot never answers what's for the cabin. The crew's announcements,
-calls, chimes and music have their own slider on the mixer (Cabin).
 
 ## Live bridge setup (Windows)
 
@@ -748,22 +730,16 @@ calls, chimes and music have their own slider on the mixer (Cabin).
    instead, set `live.connection = "dll"`; it's then found in this order:
    1. `live.dll_path` in the config
    2. `LOCALTC_SIMCONNECT_DLL`
-   3. `%MSFS2024_SDK%\SimConnect SDK\lib\SimConnect.dll` (or `%MSFS_SDK%`, MSFS 2020's)
-   4. `C:\MSFS 2024 SDK\SimConnect SDK\lib\SimConnect.dll`, then `C:\MSFS SDK\...` (the installers' default locations)
+   3. `%MSFS2024_SDK%\SimConnect SDK\lib\SimConnect.dll` (or `%MSFS_SDK%`)
+   4. `C:\MSFS 2024 SDK\SimConnect SDK\lib\SimConnect.dll` (the installer's default location)
    5. `.\SimConnect.dll`
 2. **Connection.** The default local named pipe needs no setup. If connecting fails, check `SimConnect.xml`:
-   - Steam: `%APPDATA%\Microsoft Flight Simulator 2024\` (MSFS 2020: `%APPDATA%\Microsoft Flight Simulator\`)
-   - MS Store: `%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\` (MSFS 2020:
-     `Microsoft.FlightSimulator_8wekyb3d8bbwe`)
+   - Steam: `%APPDATA%\Microsoft Flight Simulator 2024\`
+   - MS Store: `%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\`
    - If a leftover `simconnect_ws.exe` is still running after the sim closed, end it in Task Manager.
 3. **Mute the built-in ATC.** SimConnect can't disable it. In MSFS, set Sound → Character voices to 0 and turn off ATC subtitles and assistance.
 
-On connect, LocalTC logs the sim version (major 12 = MSFS 2024, 11 = MSFS 2020), shows it in the status, and saves it in
-each recording header. Both sims answer the same client; what MSFS 2020 hasn't, LocalTC does another way: its AI
-aircraft are made by the calls before 2024's (a 2020 title is the model and livery in one), its installed aircraft (for
-LocalTC's traffic) are read from its packages' `aircraft.cfg`, and the taxi guidance's package goes in its Community
-folder as in 2024's. The few variables 2020 doesn't know (`AMBIENT IN SMOKE`, `LIVERY NAME`, the approaches'
-`IS_RNPAR`) only lose themselves.
+On connect, LocalTC logs the sim version (major 12 = MSFS 2024, 11 = MSFS 2020) and saves it in each recording header.
 
 ## ATC (Phase 1)
 
@@ -829,7 +805,7 @@ Event types live in `src/localtc/sim_api/events.py`. Their `type` tags are part 
 
 **macOS: `No module named 'localtc'`.** If the project is in an iCloud-synced folder such as `~/Desktop`, macOS can mark the editable install's `.pth` file as hidden, and Python 3.12.13+ skips hidden `.pth` files. Tests aren't affected, because pytest adds `src` to the path itself. For the CLI, either move the project outside the synced folder, run `chflags nohidden .venv/lib/python3*/site-packages/*.pth`, or prefix commands with `PYTHONPATH=src`.
 
-`tests/windows/` runs the SimSource contract against the live sim. It only runs on Windows with MSFS 2020 or 2024 running and `LOCALTC_LIVE_SIM=1`.
+`tests/windows/` runs the SimSource contract against the live sim. It only runs on Windows with MSFS 2024 running and `LOCALTC_LIVE_SIM=1`.
 
 ## Releasing
 
@@ -862,13 +838,6 @@ and JetBrains Mono typefaces bundled with [the website](site/fonts/) under the S
 The airspace outlines in [`src/localtc/atc_core/airspace/`](src/localtc/atc_core/airspace/README.md) come
 from the VATSIM community's VATSpy Data Project and SimAware TRACON Project and are CC BY-SA 4.0.
 Real gate names are © OpenStreetMap contributors, available under the Open Database License (ODbL).
-The cabin's boarding music is "Airport Lounge", "Lobby Time", "Local Forecast - Elevator", "Bossa Antigua", "Smooth
-Lovin" and "Easy Lemon" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/); its chime is "Airplane Chime Sound Effect"
-by Sharelk (CC0, Wikimedia Commons). The Live Map's airports are OurAirports' (public domain).
-The world's airlines (their ICAO and IATA codes, callsigns, names and countries,
-[`src/localtc/atc_core/airlines.tsv.gz`](tools/make_airlines.py)) are from Wikipedia's "List of airline codes", CC BY-SA
-4.0; which logo is an airline's is Wikidata's (CC0), and a logo shown for an airline no logo service has is fetched from
-Wikimedia Commons under that file's own licence.
 
 
 _Shamelessly vibecoded_

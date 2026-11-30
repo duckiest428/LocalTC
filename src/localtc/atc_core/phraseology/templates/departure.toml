@@ -35,8 +35,11 @@ pilot_readback = "Direct {fix}, {callsign_short}."
 [[template]]
 id = "departure.handoff_center"
 controller = "departure"
-text = ["{callsign}, contact {station} {frequency}.",
-        "{callsign}, contact {station} on {frequency}.",
-        "{callsign}, contact {station} {frequency}, good day."]
+text = [
+    "{callsign}, contact {station} {frequency}.",
+    "{callsign}, contact {station} on {frequency}.",
+    "{callsign}, contact {station} {frequency}, good day.",
+    "{callsign}, contact {station} {frequency}, have a good flight.",
+]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."

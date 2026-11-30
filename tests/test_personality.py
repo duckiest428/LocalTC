@@ -78,7 +78,7 @@ def test_wording_habit_is_stable_with_a_little_drift():
     rng = random.Random(1)
     picks = [pers.wording("Denver Center", "center.radar_contact", 3, rng) for _ in range(200)]
     usual = max(set(picks), key=picks.count)
-    assert picks.count(usual) > 150  # the habit, nearly every time
+    assert picks.count(usual) > 120  # the habit, most of the time
 
 
 def test_in_a_flight_the_controller_shapes_the_words_and_the_prompt():

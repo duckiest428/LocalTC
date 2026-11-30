@@ -1,0 +1,54 @@
+# China's English (and Hong Kong's, Macau's, Taiwan's), over the ICAO templates: region.DIALECTS "cn".
+# "Initial altitude", "radar identified", "climb and maintain": the words change, what's read back never does.
+
+[[template]]
+id = "clearance.ifr"
+more = [
+    "{callsign}, cleared to {destination} airport, flight planned route{runway_note}, initial altitude {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_at_cruise"
+more = [
+    "{callsign}, cleared to {destination} airport, flight planned route{runway_note}, initial altitude {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid"
+more = [
+    "{callsign}, cleared to {destination} airport via the {procedure} departure, flight planned route{runway_note}, initial altitude {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid_at_cruise"
+more = [
+    "{callsign}, cleared to {destination} airport via the {procedure} departure, flight planned route{runway_note}, initial altitude {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "center.checkin_ack"
+more = ["{callsign}, {station}, radar identified."]
+
+[[template]]
+id = "center.radar_contact"
+more = ["{callsign}, {station}, radar identified, climb and maintain {altitude}."]
+
+[[template]]
+id = "departure.radar_contact"
+more = ["{callsign}, {station}, radar identified, climb and maintain {altitude}."]
+
+[[template]]
+id = "common.climb"
+more = ["{callsign}, climb and maintain {altitude}."]
+
+[[template]]
+id = "common.descend"
+more = ["{callsign}, descend and maintain {altitude}."]
+
+[[template]]
+id = "common.contact"
+more = ["{callsign}, contact {station} {frequency}, good day."]
+
+[[template]]
+id = "ground.taxi_out"
+more = ["{callsign}, taxi to runway {runway} via {taxi_route}."]

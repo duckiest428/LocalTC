@@ -1,0 +1,46 @@
+# Canada's English (NAV CANADA), over the FAA templates: region.DIALECTS "ca". "Cleared to the Vancouver airport",
+# "radar identified". The words change, what's read back never does.
+
+[[template]]
+id = "clearance.ifr"
+more = [
+    "{callsign}, cleared to the {destination} airport, flight planned route{runway_note}, climb and maintain {altitude}, expect {cruise} {minutes} minutes after departure, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_at_cruise"
+more = [
+    "{callsign}, cleared to the {destination} airport, flight planned route{runway_note}, climb and maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid"
+more = [
+    "{callsign}, cleared to the {destination} airport via the {procedure} departure, flight planned route{runway_note}, climb and maintain {altitude}, expect {cruise} {minutes} minutes after departure, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid_at_cruise"
+more = [
+    "{callsign}, cleared to the {destination} airport via the {procedure} departure, flight planned route{runway_note}, climb and maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "center.checkin_ack"
+more = ["{callsign}, {station}, radar identified."]
+
+[[template]]
+id = "center.radar_contact"
+more = ["{callsign}, {station}, radar identified, climb and maintain {altitude}."]
+
+[[template]]
+id = "departure.radar_contact"
+more = ["{callsign}, {station}, identified, climb and maintain {altitude}."]
+
+[[template]]
+id = "departure.radar_contact_only"
+more = ["{callsign}, {station}, identified."]
+
+[[template]]
+id = "common.contact"
+more = ["{callsign}, contact {station} {frequency}, good day."]

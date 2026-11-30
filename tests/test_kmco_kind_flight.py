@@ -280,7 +280,7 @@ def test_ils_32r_is_the_ils_32_where_there_is_only_a_32():
 
 def test_an_rnav_sid_is_rnav_to_its_first_fix(recorded):
     takeoff = next(line for line in atc(recorded.lines) if "cleared for takeoff" in line)
-    assert "RNAV to FACTS, runway 36R, cleared for takeoff" in takeoff and "heading" not in takeoff
+    assert "RNAV to FACTS" in takeoff and "runway 36R" in takeoff and "cleared for takeoff" in takeoff and "heading" not in takeoff
 
 
 # --- the arrival: fly the STAR, no vectors off it; the go-around handed to tower again -----------------------------

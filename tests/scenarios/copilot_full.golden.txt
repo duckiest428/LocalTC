@@ -1,18 +1,18 @@
 [     0.0] PHASE     - -> PARKED (initial state)
 [     1.0] TUNE      COM1 127.25
 [     5.0] PILOT     127.25: Paine Clearance, N172LT, IFR to Boeing Field, ready to copy
-[     7.0] ATC       Paine Clearance 127.25: N172LT, clearance on request, stand by.
-[    22.0] ATC       Paine Clearance 127.25: Cessna 2LT, cleared to Boeing Field as filed, expect runway 34L, climb and maintain 5,000, departure frequency 124.675, squawk 3260.
+[     7.0] ATC       Paine Clearance 127.25: N172LT, stand by for your clearance.
+[    22.0] ATC       Paine Clearance 127.25: Cessna 2LT, cleared to Boeing Field as filed, expect runway 34L. Climb and maintain 5,000. Departure frequency 124.675, squawk 3260.
 [    26.0] PILOT     127.25: Cleared to Boeing Field as filed, climb and maintain five thousand, departure one two four point six seven five, squawk three two six zero, Cessna two lima tango.
 [    26.0] READBACK  clearance.ifr_at_cruise correct
-[    29.0] ATC       Paine Clearance 127.25: Cessna 2LT, readback correct. When ready for push and start, contact Paine Ground on 121.8, good day.
+[    29.0] ATC       Paine Clearance 127.25: Cessna 2LT, that's correct, contact Paine Ground 121.8 when ready to go, good day.
 [    34.0] TUNE      COM1 121.8
 [    39.0] PILOT     121.8: Paine Ground, N172LT, ready to taxi, with information Oscar
 [    41.0] ATC       Paine Ground 121.8: N172LT, taxi to runway 34L at A1 via C, A, A1.
 [    44.0] PILOT     121.8: Runway three four left at alpha one, taxi via charlie, alpha, alpha one, Cessna two lima tango.
 [    44.0] READBACK  ground.taxi_out_at correct
 [    92.0] PHASE     PARKED -> TAXI_OUT (started moving)
-[   301.0] ATC       Paine Ground 121.8: Cessna 2LT, contact Paine Tower 120.2.
+[   301.0] ATC       Paine Ground 121.8: Cessna 2LT, contact Paine Tower 120.2, have a good flight.
 [   304.0] PILOT     121.8: Paine Tower one two zero point two, Cessna two lima tango.
 [   304.0] READBACK  ground.handoff_tower correct
 [   313.0] TUNE      COM1 120.2
@@ -23,7 +23,7 @@
 [   354.0] PHASE     TAXI_OUT -> RUNWAY_HOLD (holding short)
 [   426.0] PHASE     RUNWAY_HOLD -> TAKEOFF (takeoff roll)
 [   439.0] PHASE     TAKEOFF -> DEPARTURE (airborne)
-[   478.0] ATC       Paine Tower 120.2: Cessna 2LT, contact Seattle Departure 124.675, good day.
+[   478.0] ATC       Paine Tower 120.2: Cessna 2LT, contact Seattle Departure on 124.675, good day.
 [   481.0] PILOT     120.2: Seattle Departure one two four point six seven five, Cessna two lima tango.
 [   481.0] READBACK  tower.handoff_departure correct
 [   489.0] TUNE      COM1 124.675
@@ -35,7 +35,7 @@
 [   843.0] ATC       Seattle Departure 124.675: Cessna 2LT, descend at pilot's discretion, maintain 3,000, expect ILS runway 14R approach, Boeing altimeter 29.92.
 [   847.0] PILOT     124.675: Pilot's discretion, descend and maintain three thousand, Cessna two lima tango.
 [   847.0] READBACK  center.descend_pd correct
-[  1070.0] ATC       Seattle Departure 124.675: Cessna 2LT, contact Seattle Center 125.1, good day.
+[  1070.0] ATC       Seattle Departure 124.675: Cessna 2LT, contact Seattle Center on 125.1, have a good flight.
 [  1073.0] PILOT     124.675: Seattle Center one two five point one, Cessna two lima tango.
 [  1073.0] READBACK  departure.handoff_center correct
 [  1081.0] TUNE      COM1 125.1
@@ -44,7 +44,7 @@
 [  1095.0] PILOT     125.1: Descend and maintain three thousand, Cessna two lima tango.
 [  1095.0] READBACK  center.checkin_descend correct
 [  1362.0] PHASE     CRUISE -> ARRIVAL (sustained descent)
-[  1362.0] ATC       Seattle Center 125.1: Cessna 2LT, contact Seattle Approach 119.2, have a good flight.
+[  1362.0] ATC       Seattle Center 125.1: Cessna 2LT, contact Seattle Approach 119.2, good day.
 [  1366.0] PILOT     125.1: Seattle Approach one one niner point two, Cessna two lima tango.
 [  1366.0] READBACK  center.handoff_approach correct
 [  1376.0] TUNE      COM1 119.2
@@ -62,11 +62,11 @@
 [  1914.0] TUNE      COM1 120.6
 [  1921.0] PILOT     120.6: Boeing Tower, N172LT, 9 mile final runway 14R
 [  1923.0] ATC       Boeing Tower 120.6: Cessna 2LT, runway 14R, continue, I'll call your clearance.
-[  2068.0] ATC       Boeing Tower 120.6: Cessna 2LT, runway 14R, cleared to land, wind 130 at 3.
+[  2068.0] ATC       Boeing Tower 120.6: Cessna 2LT, runway 14R, wind 130 at 3, cleared to land.
 [  2071.0] PILOT     120.6: Cleared to land runway one four right, Cessna two lima tango.
 [  2071.0] READBACK  tower.land correct
 [  2241.0] PHASE     APPROACH -> LANDING (short final runway 14R)
-[  2330.0] ATC       Boeing Tower 120.6: Cessna 2LT, contact Boeing Ground 121.9, good day.
+[  2330.0] ATC       Boeing Tower 120.6: Cessna 2LT, contact Boeing Ground on 121.9 when clear of the runway, good day.
 [  2333.0] PILOT     120.6: Boeing Ground one two one point niner, Cessna two lima tango.
 [  2333.0] READBACK  tower.exit_contact_ground correct
 [  2340.0] TUNE      COM1 121.9

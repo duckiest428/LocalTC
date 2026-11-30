@@ -286,12 +286,18 @@ pilot_readback = "飞越{fix}{altitude}, 自行决定, {callsign_short}。"
 
 [[template]]
 id = "clearance.ifr"
-text = ["{callsign}, 可以按计划飞往{destination}{runway_note}, 上升到{altitude}保持, 预计起飞后{minutes}分钟上升到{cruise}, 离场频率{frequency}, 应答机{squawk}。"]
+text = [
+    "{callsign}, 可以按计划飞往{destination}{runway_note}, 上升到{altitude}保持, 预计起飞后{minutes}分钟上升到{cruise}, 离场频率{frequency}, 应答机{squawk}。",
+    "{callsign}, 可以按计划飞往{destination}{runway_note}, 上升到{altitude}保持, 预计起飞后{minutes}分钟上升到{cruise}, 应答机{squawk}, 离场频率{frequency}。",
+]
 pilot_readback = "可以按计划飞往{destination}, 上升到{altitude}保持, 预计起飞后{minutes}分钟{cruise}, 离场频率{frequency}, 应答机{squawk}, {callsign_short}。"
 
 [[template]]
 id = "clearance.ifr_at_cruise"
-text = ["{callsign}, 可以按计划飞往{destination}{runway_note}, 上升到{altitude}保持, 离场频率{frequency}, 应答机{squawk}。"]
+text = [
+    "{callsign}, 可以按计划飞往{destination}{runway_note}, 上升到{altitude}保持, 离场频率{frequency}, 应答机{squawk}。",
+    "{callsign}, 可以按计划飞往{destination}{runway_note}, 上升到{altitude}保持, 应答机{squawk}, 离场频率{frequency}。",
+]
 pilot_readback = "可以按计划飞往{destination}, 上升到{altitude}保持, 离场频率{frequency}, 应答机{squawk}, {callsign_short}。"
 
 [[template]]
@@ -300,12 +306,18 @@ text = ["{callsign}, 请报告目的地和申请的高度。"]
 
 [[template]]
 id = "clearance.ifr_sid"
-text = ["{callsign}, 可以飞往{destination}, {procedure}离场, 然后按计划{runway_note}, 上升到{altitude}保持, 预计起飞后{minutes}分钟上升到{cruise}, 离场频率{frequency}, 应答机{squawk}。"]
+text = [
+    "{callsign}, 可以飞往{destination}, {procedure}离场, 然后按计划{runway_note}, 上升到{altitude}保持, 预计起飞后{minutes}分钟上升到{cruise}, 离场频率{frequency}, 应答机{squawk}。",
+    "{callsign}, 可以飞往{destination}, {procedure}离场, 然后按计划{runway_note}, 上升到{altitude}保持, 预计起飞后{minutes}分钟上升到{cruise}, 应答机{squawk}, 离场频率{frequency}。",
+]
 pilot_readback = "可以飞往{destination}, {procedure}离场, 然后按计划, 上升到{altitude}保持, 预计起飞后{minutes}分钟{cruise}, 离场频率{frequency}, 应答机{squawk}, {callsign_short}。"
 
 [[template]]
 id = "clearance.ifr_sid_at_cruise"
-text = ["{callsign}, 可以飞往{destination}, {procedure}离场, 然后按计划{runway_note}, 上升到{altitude}保持, 离场频率{frequency}, 应答机{squawk}。"]
+text = [
+    "{callsign}, 可以飞往{destination}, {procedure}离场, 然后按计划{runway_note}, 上升到{altitude}保持, 离场频率{frequency}, 应答机{squawk}。",
+    "{callsign}, 可以飞往{destination}, {procedure}离场, 然后按计划{runway_note}, 上升到{altitude}保持, 应答机{squawk}, 离场频率{frequency}。",
+]
 pilot_readback = "可以飞往{destination}, {procedure}离场, 然后按计划, 上升到{altitude}保持, 离场频率{frequency}, 应答机{squawk}, {callsign_short}。"
 
 [[template]]

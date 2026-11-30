@@ -1,0 +1,40 @@
+# East and Southeast Asia's English (Japan, Korea, Singapore, Malaysia, Indonesia, Thailand, Vietnam, the
+# Philippines), over the ICAO templates: region.DIALECTS "asia". The words change, what's read back never does.
+
+[[template]]
+id = "clearance.ifr"
+more = [
+    "{callsign}, cleared to {destination} airport, flight planned route{runway_note}, maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, ATC clears you to {destination}, flight planned route{runway_note}, climb and maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_at_cruise"
+more = [
+    "{callsign}, cleared to {destination} airport, flight planned route{runway_note}, maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid"
+more = [
+    "{callsign}, cleared to {destination} airport via the {procedure} departure, flight planned route{runway_note}, maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, ATC clears you to {destination} via the {procedure} departure, flight planned route{runway_note}, climb and maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid_at_cruise"
+more = [
+    "{callsign}, cleared to {destination} airport via the {procedure} departure, flight planned route{runway_note}, maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "center.checkin_ack"
+more = ["{callsign}, {station}, radar contact."]
+
+[[template]]
+id = "common.contact"
+more = ["{callsign}, contact {station} {frequency}, good day."]
+
+[[template]]
+id = "ground.taxi_out"
+more = ["{callsign}, runway {runway}, taxi via {taxi_route}."]

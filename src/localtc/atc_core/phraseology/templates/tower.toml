@@ -1,9 +1,12 @@
 [[template]]
 id = "tower.takeoff"
 controller = "tower"
-text = ["{callsign}, runway {runway}, fly runway heading, cleared for takeoff.",
-        "{callsign}, fly runway heading, runway {runway}, cleared for takeoff.",
-        "{callsign}, runway {runway}, cleared for takeoff, fly runway heading."]
+text = [
+    "{callsign}, runway {runway}, fly runway heading, cleared for takeoff.",
+    "{callsign}, fly runway heading, runway {runway}, cleared for takeoff.",
+    "{callsign}, runway {runway}, cleared for takeoff, fly runway heading.",
+    "{callsign}, runway heading, runway {runway}, cleared for takeoff.",
+]
 readback = { required = ["runway", "cleared_for_takeoff"] }
 pilot_readback = "Runway heading, runway {runway}, cleared for takeoff, {callsign_short}."
 
@@ -12,14 +15,21 @@ pilot_readback = "Runway heading, runway {runway}, cleared for takeoff, {callsig
 [[template]]
 id = "tower.takeoff_rnav"
 controller = "tower"
-text = ["{callsign}, RNAV to {fix}, runway {runway}, cleared for takeoff."]
+text = [
+    "{callsign}, RNAV to {fix}, runway {runway}, cleared for takeoff.",
+    "{callsign}, runway {runway}, RNAV to {fix}, cleared for takeoff.",
+]
 readback = { required = ["runway", "cleared_for_takeoff"] }
 pilot_readback = "RNAV to {fix}, runway {runway}, cleared for takeoff, {callsign_short}."
 
 [[template]]
 id = "tower.takeoff_sid"
 controller = "tower"
-text = ["{callsign}, runway {runway}, cleared for takeoff."]
+text = [
+    "{callsign}, runway {runway}, cleared for takeoff.",
+    "{callsign}, cleared for takeoff runway {runway}.",
+    "{callsign}, runway {runway}, cleared for takeoff, have a good flight.",
+]
 readback = { required = ["runway", "cleared_for_takeoff"] }
 pilot_readback = "Runway {runway}, cleared for takeoff, {callsign_short}."
 
@@ -42,18 +52,24 @@ pilot_readback = "Holding short runway {hold_short}, {callsign_short}."
 [[template]]
 id = "tower.handoff_departure"
 controller = "tower"
-text = ["{callsign}, contact {station} {frequency}.",
-        "{callsign}, contact {station} {frequency}, good day.",
-        "{callsign}, contact {station} on {frequency}."]
+text = [
+    "{callsign}, contact {station} {frequency}.",
+    "{callsign}, contact {station} {frequency}, good day.",
+    "{callsign}, contact {station} on {frequency}.",
+    "{callsign}, contact {station} {frequency}, have a good flight.",
+]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."
 
 [[template]]
 id = "tower.land"
 controller = "tower"
-text = ["{callsign}, runway {runway}, wind {wind}, cleared to land.",
-        "{callsign}, wind {wind}, runway {runway}, cleared to land.",
-        "{callsign}, runway {runway}, cleared to land, wind {wind}."]
+text = [
+    "{callsign}, runway {runway}, wind {wind}, cleared to land.",
+    "{callsign}, wind {wind}, runway {runway}, cleared to land.",
+    "{callsign}, runway {runway}, cleared to land, wind {wind}.",
+    "{callsign}, wind {wind}, cleared to land runway {runway}.",
+]
 readback = { required = ["runway", "cleared_to_land"] }
 pilot_readback = "Cleared to land runway {runway}, {callsign_short}."
 

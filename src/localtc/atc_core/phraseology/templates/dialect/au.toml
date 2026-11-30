@@ -1,0 +1,46 @@
+# Australia and New Zealand's English (Airservices, Airways NZ), over the ICAO templates: region.DIALECTS "au".
+# "G'day", "track direct", "ready": the words change, what's read back never does.
+
+[[template]]
+id = "clearance.readback_correct_ground"
+more = ["{callsign}, readback correct, contact {station} {frequency} when ready to taxi."]
+
+[[template]]
+id = "ground.taxi_out"
+more = ["{callsign}, via {taxi_route}, taxi to holding point runway {runway}."]
+
+[[template]]
+id = "center.checkin_ack"
+more = ["{callsign}, {station}, g'day, identified.", "{callsign}, g'day, identified."]
+
+[[template]]
+id = "center.radar_contact"
+more = ["{callsign}, {station}, g'day, identified, climb to {altitude}."]
+
+[[template]]
+id = "departure.radar_contact"
+more = ["{callsign}, {station}, g'day, identified, climb to {altitude}."]
+
+[[template]]
+id = "common.contact"
+more = ["{callsign}, contact {station} {frequency}, g'day."]
+
+[[template]]
+id = "tower.handoff_departure"
+more = ["{callsign}, contact {station} {frequency}, g'day."]
+
+[[template]]
+id = "center.handoff_center"
+more = ["{callsign}, contact {station} {frequency}, g'day."]
+
+[[template]]
+id = "tower.land"
+more = ["{callsign}, wind {wind}, runway {runway}, cleared to land."]
+
+[[template]]
+id = "common.direct"
+more = ["{callsign}, track direct {fix}.", "{callsign}, recleared direct {fix}."]
+
+[[template]]
+id = "common.pirep"
+more = ["{callsign}, thanks for that, no worries."]

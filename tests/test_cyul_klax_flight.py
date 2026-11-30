@@ -167,7 +167,7 @@ def test_the_climb_goes_up_in_steps(copilot):
     the centre's step, then the cruise."""
     ups = []
     for line in atc(copilot.lines):
-        if (m := re.search(r"climb and maintain (FL(\d{3})|(\d{1,2}),(\d{3}))", line)) is not None:
+        if (m := re.search(r"(?:climb and maintain|climb,? maintain|climb to|climb|maintain) (FL(\d{3})|(\d{1,2}),(\d{3}))", line)) is not None:
             feet = int(m.group(2)) * 100 if m.group(2) else int(m.group(3) + m.group(4))
             if feet > 5000:
                 ups.append(feet)

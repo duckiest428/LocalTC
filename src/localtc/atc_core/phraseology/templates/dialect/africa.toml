@@ -1,0 +1,22 @@
+# Africa's English (where much is procedural, the radar not everywhere), over the ICAO templates:
+# region.DIALECTS "africa". The words change, what's read back never does.
+
+[[template]]
+id = "clearance.ifr"
+more = [
+    "{callsign}, cleared to {destination}, flight planned route{runway_note}, climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid"
+more = [
+    "{callsign}, cleared to {destination} via the {procedure} departure, flight planned route{runway_note}, climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+]
+
+[[template]]
+id = "common.contact"
+more = ["{callsign}, contact {station} {frequency}, good day.", "{callsign}, contact {station} on {frequency}, have a nice flight."]
+
+[[template]]
+id = "ground.taxi_out"
+more = ["{callsign}, taxi via {taxi_route}, holding point runway {runway}."]

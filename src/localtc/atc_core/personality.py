@@ -151,17 +151,25 @@ def workload(transmissions_5min: int, traffic_nearby: int) -> str:
     return "busy" if score >= 8 else "quiet" if score <= 2 else "normal"
 
 
-STYLE_DRIFT = 0.35  # how often a controller says it another (equally correct) way than usual: a habit, not a script
+STYLE_DRIFT = 0.45  # how often a controller says it another (equally correct) way than usual: a habit, not a script
 
 
-def wording(station: str, instruction_id: str, n: int, rng) -> int:
-    """Which of ``n`` correct wordings of an instruction this controller uses: the same one nearly every time
-    (it's their habit, and Montreal Ground sounds unlike Denver Ground), now and then another."""
+def wording(station: str, instruction_id: str, n: int, rng=None, *, seed: int | None = None, count: int = 0) -> int:
+    """Which of ``n`` correct wordings of an instruction this controller uses: the same one most of the time
+    (it's their habit, and Montreal Ground sounds unlike Denver Ground), now and then another.
+
+    With ``seed`` (the flight's) the now-and-then is decided by the station, the instruction and how many times
+    it's been said (``count``), not drawn from a shared stream, so a template given more wordings changes only its
+    own lines, never what follows it."""
     if n <= 1:
         return 0
+    habit = zlib.crc32(f"{station.lower()}|{instruction_id}".encode()) % n
+    if seed is not None:
+        roll = zlib.crc32(f"{seed}|{station.lower()}|{instruction_id}|{count}".encode())
+        return (roll // 1000) % n if roll % 1000 < STYLE_DRIFT * 1000 else habit
     if rng is not None and rng.random() < STYLE_DRIFT:
         return rng.randrange(n)
-    return zlib.crc32(f"{station.lower()}|{instruction_id}".encode()) % n
+    return habit
 
 
 def part_of_day(zulu_s: float | None, lon: float) -> str | None:

@@ -1,8 +1,12 @@
 [[template]]
 id = "ground.taxi_out"
 controller = "ground"
-text = ["{callsign}, runway {runway}, taxi via {taxi_route}.",
-        "{callsign}, taxi to runway {runway} via {taxi_route}."]
+text = [
+    "{callsign}, runway {runway}, taxi via {taxi_route}.",
+    "{callsign}, taxi to runway {runway} via {taxi_route}.",
+    "{callsign}, taxi runway {runway} via {taxi_route}.",
+    "{callsign}, taxi via {taxi_route}, runway {runway}.",
+]
 readback = { required = ["runway"], optional = ["taxi_route"] }
 pilot_readback = "Runway {runway}, taxi via {taxi_route}, {callsign_short}."
 
@@ -10,16 +14,23 @@ pilot_readback = "Runway {runway}, taxi via {taxi_route}, {callsign_short}."
 [[template]]
 id = "ground.taxi_out_at"
 controller = "ground"
-text = ["{callsign}, runway {runway} at {hold_point}, taxi via {taxi_route}.",
-        "{callsign}, taxi to runway {runway} at {hold_point} via {taxi_route}."]
+text = [
+    "{callsign}, runway {runway} at {hold_point}, taxi via {taxi_route}.",
+    "{callsign}, taxi to runway {runway} at {hold_point} via {taxi_route}.",
+    "{callsign}, taxi via {taxi_route}, runway {runway} at {hold_point}.",
+]
 readback = { required = ["runway"], optional = ["taxi_route"] }
 pilot_readback = "Runway {runway} at {hold_point}, taxi via {taxi_route}, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_out_hold_short"
 controller = "ground"
-text = ["{callsign}, runway {runway}, taxi via {taxi_route}, hold short runway {hold_short}.",
-        "{callsign}, taxi to runway {runway} via {taxi_route}, hold short of runway {hold_short}."]
+text = [
+    "{callsign}, runway {runway}, taxi via {taxi_route}, hold short runway {hold_short}.",
+    "{callsign}, taxi to runway {runway} via {taxi_route}, hold short of runway {hold_short}.",
+    "{callsign}, taxi runway {runway} via {taxi_route}, hold short runway {hold_short}.",
+    "{callsign}, runway {runway}, taxi via {taxi_route}, hold short of runway {hold_short}.",
+]
 readback = { required = ["runway", "hold_short"], optional = ["taxi_route"] }
 pilot_readback = "Runway {runway}, taxi via {taxi_route}, hold short runway {hold_short}, {callsign_short}."
 
@@ -40,16 +51,23 @@ pilot_readback = "Holding position, {callsign_short}."
 [[template]]
 id = "ground.handoff_tower"
 controller = "ground"
-text = ["{callsign}, contact {station} {frequency}.",
-        "{callsign}, contact {station} on {frequency}."]
+text = [
+    "{callsign}, contact {station} {frequency}.",
+    "{callsign}, contact {station} on {frequency}.",
+    "{callsign}, contact {station} {frequency}, have a good flight.",
+]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_in"
 controller = "ground"
-text = ["{callsign}, taxi to parking via {taxi_route}.",
-        "{callsign}, taxi via {taxi_route} to parking."]
+text = [
+    "{callsign}, taxi to parking via {taxi_route}.",
+    "{callsign}, taxi via {taxi_route} to parking.",
+    "{callsign}, taxi to parking via {taxi_route}, welcome in.",
+    "{callsign}, via {taxi_route}, taxi to parking.",
+]
 readback = { optional = ["taxi_route"] }
 pilot_readback = "Taxi to parking via {taxi_route}, {callsign_short}."
 
@@ -72,7 +90,11 @@ pilot_readback = "Taxi to the GA ramp via {taxi_route}, hold short runway {hold_
 [[template]]
 id = "ground.taxi_to_gate"
 controller = "ground"
-text = ["{callsign}, taxi to {gate} via {taxi_route}.", "{callsign}, {gate}, taxi via {taxi_route}."]
+text = [
+    "{callsign}, taxi to {gate} via {taxi_route}.",
+    "{callsign}, {gate}, taxi via {taxi_route}.",
+    "{callsign}, taxi to {gate} via {taxi_route}, welcome in.",
+]
 readback = { optional = ["taxi_route"] }
 pilot_readback = "Taxi to {gate} via {taxi_route}, {callsign_short}."
 
@@ -118,24 +140,40 @@ text = ["{callsign}, taxi to parking."]
 [[template]]
 id = "ground.pushback"
 controller = "ground"
-text = ["{callsign}, push and start approved, tail {turn}.", "{callsign}, push and start at your discretion, tail {turn}."]
+text = [
+    "{callsign}, push and start approved, tail {turn}.",
+    "{callsign}, push and start at your discretion, tail {turn}.",
+    "{callsign}, push and start approved, tail {turn}, advise ready to taxi.",
+]
 
 [[template]]
 id = "ground.pushback_straight"
 controller = "ground"
-text = ["{callsign}, push and start approved.", "{callsign}, push and start at your discretion."]
+text = [
+    "{callsign}, push and start approved.",
+    "{callsign}, push and start at your discretion.",
+    "{callsign}, push and start approved, advise ready to taxi.",
+]
 
 # Start-up without a push (a GA ramp, a stand the aircraft taxis out of): "request engine start".
 [[template]]
 id = "ground.startup"
 controller = "ground"
-text = ["{callsign}, start up approved, advise ready to taxi.", "{callsign}, start at your discretion, advise ready to taxi."]
+text = [
+    "{callsign}, start up approved, advise ready to taxi.",
+    "{callsign}, start at your discretion, advise ready to taxi.",
+    "{callsign}, start up approved, call me ready to taxi.",
+]
 
 # A runway the taxi route crosses: the clearance to cross it comes as the aircraft reaches it.
 [[template]]
 id = "ground.cross_runway"
 controller = "ground"
-text = ["{callsign}, cross runway {runway}.", "{callsign}, cross runway {runway}, remain this frequency."]
+text = [
+    "{callsign}, cross runway {runway}.",
+    "{callsign}, cross runway {runway}, remain this frequency.",
+    "{callsign}, cross runway {runway}, continue as cleared.",
+]
 readback = { required = ["runway"] }
 pilot_readback = "Cross runway {runway}, {callsign_short}."
 

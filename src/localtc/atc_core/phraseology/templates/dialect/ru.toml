@@ -1,0 +1,34 @@
+# Russia's and the CIS's English, over the ICAO templates: region.DIALECTS "ru". "Goodbye" at every handoff, the
+# departure's frequency for after the takeoff. The words change, what's read back never does.
+
+[[template]]
+id = "clearance.ifr_sid"
+more = [
+    "{callsign}, cleared to {destination}, {procedure} departure{runway_note}, climb {altitude}, squawk {squawk}, after departure contact departure {frequency}.",
+]
+
+[[template]]
+id = "clearance.ifr"
+more = [
+    "{callsign}, cleared to {destination}, flight planned route{runway_note}, climb {altitude}, squawk {squawk}, after departure contact departure {frequency}.",
+]
+
+[[template]]
+id = "common.contact"
+more = ["{callsign}, contact {station} on {frequency}, goodbye."]
+
+[[template]]
+id = "tower.handoff_departure"
+more = ["{callsign}, contact {station} {frequency}, goodbye."]
+
+[[template]]
+id = "center.checkin_ack"
+more = ["{callsign}, {station}, radar contact."]
+
+[[template]]
+id = "ground.taxi_out"
+more = ["{callsign}, taxi via {taxi_route}, holding point runway {runway}."]
+
+[[template]]
+id = "common.descend"
+more = ["{callsign}, descend {altitude}."]

@@ -1,0 +1,71 @@
+# Continental Europe's English (spoken as a second language, short and to the point), over the ICAO templates:
+# region.DIALECTS "eu". The words change, what's read back never does.
+
+[[template]]
+id = "clearance.ifr"
+more = [
+    "{callsign}, cleared to {destination}{runway_note}, climb {altitude}, squawk {squawk}, departure {frequency}.",
+]
+
+[[template]]
+id = "clearance.ifr_at_cruise"
+more = [
+    "{callsign}, cleared to {destination}{runway_note}, climb {altitude}, squawk {squawk}, departure {frequency}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid"
+more = [
+    "{callsign}, cleared to {destination}, {procedure} departure{runway_note}, climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, cleared to {destination}, {procedure} departure{runway_note}, initial climb {altitude}, squawk {squawk}, departure {frequency}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid_at_cruise"
+more = [
+    "{callsign}, cleared to {destination}, {procedure} departure{runway_note}, climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+]
+
+[[template]]
+id = "ground.taxi_out"
+more = ["{callsign}, taxi holding point runway {runway} via {taxi_route}."]
+
+[[template]]
+id = "common.contact"
+more = ["{callsign}, contact {station} {frequency}, bye bye.", "{callsign}, {station} {frequency}, goodbye."]
+
+[[template]]
+id = "tower.handoff_departure"
+more = ["{callsign}, contact {station} {frequency}, bye bye."]
+
+[[template]]
+id = "departure.handoff_center"
+more = ["{callsign}, contact {station} {frequency}, bye."]
+
+[[template]]
+id = "center.handoff_center"
+more = ["{callsign}, {station} {frequency}, goodbye."]
+
+[[template]]
+id = "center.checkin_ack"
+more = ["{callsign}, {station}, radar contact."]
+
+[[template]]
+id = "center.descend"
+more = ["{callsign}, descend {altitude}, expect {approach} approach."]
+
+[[template]]
+id = "approach.speed"
+more = ["{callsign}, reduce speed {speed} knots."]
+
+[[template]]
+id = "common.direct"
+more = ["{callsign}, direct {fix}."]
+
+[[template]]
+id = "common.readback_correct"
+more = ["{callsign}, correct."]
+
+[[template]]
+id = "tower.land"
+more = ["{callsign}, wind {wind}, runway {runway} cleared to land."]

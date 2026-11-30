@@ -288,12 +288,18 @@ pilot_readback = "Kreuzen {fix} in {altitude}, nach eigenem Ermessen, {callsign_
 
 [[template]]
 id = "clearance.ifr"
-text = ["{callsign}, Freigabe nach {destination} wie aufgegeben{runway_note}, steigen Sie {altitude}, erwarten Sie {cruise} {minutes} Minuten nach dem Abflug, Abflugfrequenz {frequency}, Transponder {squawk}."]
+text = [
+    "{callsign}, Freigabe nach {destination} wie aufgegeben{runway_note}, steigen Sie {altitude}, erwarten Sie {cruise} {minutes} Minuten nach dem Abflug, Abflugfrequenz {frequency}, Transponder {squawk}.",
+    "{callsign}, Freigabe nach {destination} wie aufgegeben{runway_note}, steigen Sie {altitude}, erwarten Sie {cruise} {minutes} Minuten nach dem Abflug, Transponder {squawk}, Abflugfrequenz {frequency}.",
+]
 pilot_readback = "Freigabe nach {destination} wie aufgegeben, steigen {altitude}, erwarten {cruise} {minutes} Minuten nach dem Abflug, Abflug {frequency}, Transponder {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_at_cruise"
-text = ["{callsign}, Freigabe nach {destination} wie aufgegeben{runway_note}, steigen Sie {altitude}, Abflugfrequenz {frequency}, Transponder {squawk}."]
+text = [
+    "{callsign}, Freigabe nach {destination} wie aufgegeben{runway_note}, steigen Sie {altitude}, Abflugfrequenz {frequency}, Transponder {squawk}.",
+    "{callsign}, Freigabe nach {destination} wie aufgegeben{runway_note}, steigen Sie {altitude}, Transponder {squawk}, Abflugfrequenz {frequency}.",
+]
 pilot_readback = "Freigabe nach {destination} wie aufgegeben, steigen {altitude}, Abflug {frequency}, Transponder {squawk}, {callsign_short}."
 
 [[template]]
@@ -302,12 +308,18 @@ text = ["{callsign}, nennen Sie Ihren Zielflughafen und die gewünschte Flughöh
 
 [[template]]
 id = "clearance.ifr_sid"
-text = ["{callsign}, Freigabe nach {destination}, Abflugstrecke {procedure}, dann wie aufgegeben{runway_note}, steigen Sie {altitude}, erwarten Sie {cruise} {minutes} Minuten nach dem Abflug, Abflugfrequenz {frequency}, Transponder {squawk}."]
+text = [
+    "{callsign}, Freigabe nach {destination}, Abflugstrecke {procedure}, dann wie aufgegeben{runway_note}, steigen Sie {altitude}, erwarten Sie {cruise} {minutes} Minuten nach dem Abflug, Abflugfrequenz {frequency}, Transponder {squawk}.",
+    "{callsign}, Freigabe nach {destination}, Abflugstrecke {procedure}, dann wie aufgegeben{runway_note}, steigen Sie {altitude}, erwarten Sie {cruise} {minutes} Minuten nach dem Abflug, Transponder {squawk}, Abflugfrequenz {frequency}.",
+]
 pilot_readback = "Freigabe nach {destination}, Abflugstrecke {procedure}, dann wie aufgegeben, steigen {altitude}, erwarten {cruise} {minutes} Minuten nach dem Abflug, Abflug {frequency}, Transponder {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_sid_at_cruise"
-text = ["{callsign}, Freigabe nach {destination}, Abflugstrecke {procedure}, dann wie aufgegeben{runway_note}, steigen Sie {altitude}, Abflugfrequenz {frequency}, Transponder {squawk}."]
+text = [
+    "{callsign}, Freigabe nach {destination}, Abflugstrecke {procedure}, dann wie aufgegeben{runway_note}, steigen Sie {altitude}, Abflugfrequenz {frequency}, Transponder {squawk}.",
+    "{callsign}, Freigabe nach {destination}, Abflugstrecke {procedure}, dann wie aufgegeben{runway_note}, steigen Sie {altitude}, Transponder {squawk}, Abflugfrequenz {frequency}.",
+]
 pilot_readback = "Freigabe nach {destination}, Abflugstrecke {procedure}, dann wie aufgegeben, steigen {altitude}, Abflug {frequency}, Transponder {squawk}, {callsign_short}."
 
 [[template]]

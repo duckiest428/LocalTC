@@ -288,12 +288,18 @@ pilot_readback = "Korsar {fix} på {altitude}, efter vårt gottfinnande, {callsi
 
 [[template]]
 id = "clearance.ifr"
-text = ["{callsign}, klar till {destination} enligt färdplan{runway_note}, stig till {altitude}, räkna med {cruise} {minutes} minuter efter avgång, utflygningsfrekvens {frequency}, transponder {squawk}."]
+text = [
+    "{callsign}, klar till {destination} enligt färdplan{runway_note}, stig till {altitude}, räkna med {cruise} {minutes} minuter efter avgång, utflygningsfrekvens {frequency}, transponder {squawk}.",
+    "{callsign}, klar till {destination} enligt färdplan{runway_note}, stig till {altitude}, räkna med {cruise} {minutes} minuter efter avgång, transponder {squawk}, utflygningsfrekvens {frequency}.",
+]
 pilot_readback = "Klar till {destination} enligt färdplan, stiger till {altitude}, räknar med {cruise} {minutes} minuter efter avgång, utflygning {frequency}, transponder {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_at_cruise"
-text = ["{callsign}, klar till {destination} enligt färdplan{runway_note}, stig till {altitude}, utflygningsfrekvens {frequency}, transponder {squawk}."]
+text = [
+    "{callsign}, klar till {destination} enligt färdplan{runway_note}, stig till {altitude}, utflygningsfrekvens {frequency}, transponder {squawk}.",
+    "{callsign}, klar till {destination} enligt färdplan{runway_note}, stig till {altitude}, transponder {squawk}, utflygningsfrekvens {frequency}.",
+]
 pilot_readback = "Klar till {destination} enligt färdplan, stiger till {altitude}, utflygning {frequency}, transponder {squawk}, {callsign_short}."
 
 [[template]]
@@ -302,12 +308,18 @@ text = ["{callsign}, ange destination och önskad nivå."]
 
 [[template]]
 id = "clearance.ifr_sid"
-text = ["{callsign}, klar till {destination}, utflygning {procedure}, sedan enligt färdplan{runway_note}, stig till {altitude}, räkna med {cruise} {minutes} minuter efter avgång, utflygningsfrekvens {frequency}, transponder {squawk}."]
+text = [
+    "{callsign}, klar till {destination}, utflygning {procedure}, sedan enligt färdplan{runway_note}, stig till {altitude}, räkna med {cruise} {minutes} minuter efter avgång, utflygningsfrekvens {frequency}, transponder {squawk}.",
+    "{callsign}, klar till {destination}, utflygning {procedure}, sedan enligt färdplan{runway_note}, stig till {altitude}, räkna med {cruise} {minutes} minuter efter avgång, transponder {squawk}, utflygningsfrekvens {frequency}.",
+]
 pilot_readback = "Klar till {destination}, utflygning {procedure}, sedan enligt färdplan, stiger till {altitude}, räknar med {cruise} {minutes} minuter efter avgång, utflygning {frequency}, transponder {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_sid_at_cruise"
-text = ["{callsign}, klar till {destination}, utflygning {procedure}, sedan enligt färdplan{runway_note}, stig till {altitude}, utflygningsfrekvens {frequency}, transponder {squawk}."]
+text = [
+    "{callsign}, klar till {destination}, utflygning {procedure}, sedan enligt färdplan{runway_note}, stig till {altitude}, utflygningsfrekvens {frequency}, transponder {squawk}.",
+    "{callsign}, klar till {destination}, utflygning {procedure}, sedan enligt färdplan{runway_note}, stig till {altitude}, transponder {squawk}, utflygningsfrekvens {frequency}.",
+]
 pilot_readback = "Klar till {destination}, utflygning {procedure}, sedan enligt färdplan, stiger till {altitude}, utflygning {frequency}, transponder {squawk}, {callsign_short}."
 
 [[template]]

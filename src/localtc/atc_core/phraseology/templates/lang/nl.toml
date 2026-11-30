@@ -288,12 +288,18 @@ pilot_readback = "Kruisen {fix} op {altitude}, naar eigen inzicht, {callsign_sho
 
 [[template]]
 id = "clearance.ifr"
-text = ["{callsign}, vrijgegeven naar {destination} volgens vliegplan{runway_note}, klim naar {altitude}, verwacht {cruise} {minutes} minuten na vertrek, vertrekfrequentie {frequency}, transponder {squawk}."]
+text = [
+    "{callsign}, vrijgegeven naar {destination} volgens vliegplan{runway_note}, klim naar {altitude}, verwacht {cruise} {minutes} minuten na vertrek, vertrekfrequentie {frequency}, transponder {squawk}.",
+    "{callsign}, vrijgegeven naar {destination} volgens vliegplan{runway_note}, klim naar {altitude}, verwacht {cruise} {minutes} minuten na vertrek, transponder {squawk}, vertrekfrequentie {frequency}.",
+]
 pilot_readback = "Vrijgegeven naar {destination} volgens vliegplan, klimmen naar {altitude}, verwachten {cruise} {minutes} minuten na vertrek, vertrek {frequency}, transponder {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_at_cruise"
-text = ["{callsign}, vrijgegeven naar {destination} volgens vliegplan{runway_note}, klim naar {altitude}, vertrekfrequentie {frequency}, transponder {squawk}."]
+text = [
+    "{callsign}, vrijgegeven naar {destination} volgens vliegplan{runway_note}, klim naar {altitude}, vertrekfrequentie {frequency}, transponder {squawk}.",
+    "{callsign}, vrijgegeven naar {destination} volgens vliegplan{runway_note}, klim naar {altitude}, transponder {squawk}, vertrekfrequentie {frequency}.",
+]
 pilot_readback = "Vrijgegeven naar {destination} volgens vliegplan, klimmen naar {altitude}, vertrek {frequency}, transponder {squawk}, {callsign_short}."
 
 [[template]]
@@ -302,12 +308,18 @@ text = ["{callsign}, meld uw bestemming en het gewenste niveau."]
 
 [[template]]
 id = "clearance.ifr_sid"
-text = ["{callsign}, vrijgegeven naar {destination}, vertrekroute {procedure}, daarna volgens vliegplan{runway_note}, klim naar {altitude}, verwacht {cruise} {minutes} minuten na vertrek, vertrekfrequentie {frequency}, transponder {squawk}."]
+text = [
+    "{callsign}, vrijgegeven naar {destination}, vertrekroute {procedure}, daarna volgens vliegplan{runway_note}, klim naar {altitude}, verwacht {cruise} {minutes} minuten na vertrek, vertrekfrequentie {frequency}, transponder {squawk}.",
+    "{callsign}, vrijgegeven naar {destination}, vertrekroute {procedure}, daarna volgens vliegplan{runway_note}, klim naar {altitude}, verwacht {cruise} {minutes} minuten na vertrek, transponder {squawk}, vertrekfrequentie {frequency}.",
+]
 pilot_readback = "Vrijgegeven naar {destination}, vertrekroute {procedure}, daarna volgens vliegplan, klimmen naar {altitude}, verwachten {cruise} {minutes} minuten na vertrek, vertrek {frequency}, transponder {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_sid_at_cruise"
-text = ["{callsign}, vrijgegeven naar {destination}, vertrekroute {procedure}, daarna volgens vliegplan{runway_note}, klim naar {altitude}, vertrekfrequentie {frequency}, transponder {squawk}."]
+text = [
+    "{callsign}, vrijgegeven naar {destination}, vertrekroute {procedure}, daarna volgens vliegplan{runway_note}, klim naar {altitude}, vertrekfrequentie {frequency}, transponder {squawk}.",
+    "{callsign}, vrijgegeven naar {destination}, vertrekroute {procedure}, daarna volgens vliegplan{runway_note}, klim naar {altitude}, transponder {squawk}, vertrekfrequentie {frequency}.",
+]
 pilot_readback = "Vrijgegeven naar {destination}, vertrekroute {procedure}, daarna volgens vliegplan, klimmen naar {altitude}, vertrek {frequency}, transponder {squawk}, {callsign_short}."
 
 [[template]]

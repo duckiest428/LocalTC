@@ -76,7 +76,7 @@ def ownship(t: float) -> OwnshipState:
 def test_the_runway_to_cross_is_named_by_the_end_on_this_side(flight):
     """ "Hold short of 19R is correct, but on this side it's 01L." """
     taxi = next(line for line in flight if "San Francisco Ground" in line and "taxi via" in line)
-    assert "hold short runway 01L" in taxi, taxi
+    assert re.search(r"hold short (?:of )?runway 01L", taxi), taxi
 
 
 def test_a_readback_naming_the_other_end_is_the_same_runway():

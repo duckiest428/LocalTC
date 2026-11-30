@@ -190,6 +190,9 @@ class AtcConfig(_Section):
     # Controllers and the other pilots sound like people: now and then an "uh" in what's said (never in the radio
     # log's words, inside a number, or in anything urgent).
     humanize: bool = True
+    # The controllers speak their country's English: a British controller says "cheers" and "QNH" where an American
+    # says "altimeter", an Australian "g'day", an Indian "kindly". The words change, never what's to be read back.
+    regional_wording: bool = True
     # Which shift is on: the app moves it on when a flight starts 5 hours or more after the last one ended, so the
     # controllers (and their voices) are new people then and the same through a flight and its replay. 0: the first.
     shift: int = 0

@@ -74,7 +74,7 @@ def test_scripted_turns_what_the_model_read_back_into_the_script():
     out = say(engine, own, garbled, mhz=121.0)
     assert [e.purpose for e in out if isinstance(e, LlmExchange)] == ["understand"]  # never asked for words
     [reply] = [o for o in out if isinstance(o, AtcTransmission)]
-    assert reply.text == "DP69, taxi to runway 06L at C via G, C." and reply.worded_by == "template"
+    assert reply.text == f"DP69, {TAXI}." and reply.worded_by == "template"
     [decision] = [o for o in out if isinstance(o, AtcDecision)]
     assert (decision.trigger, decision.used, decision.model) == ("hesitation", "model", "request ready_to_taxi atis=X")
 
@@ -148,7 +148,7 @@ def test_when_the_model_cant_answer_ATC_says_so_instead_of_answering_something_e
 
 # --- wording the reply --------------------------------------------------------------------------------------------------
 
-TAXI = "taxi to runway 06L at C via G, C"
+TAXI = "runway 06L at C, taxi via G, C"
 REWORDED = '{"reply":"runway 06L at C, taxi via G and C"}'
 
 

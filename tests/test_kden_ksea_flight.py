@@ -5,6 +5,7 @@ got right, an aircraft stopped on the taxiway ahead, and a gate that could not b
 
 import gzip
 import json
+import re
 from pathlib import Path
 
 import msgspec
@@ -84,7 +85,7 @@ def test_denvers_atis_on_125_6_is_not_seattle_approach():
 
 
 def test_readback_correct_then_contact_ground(copilot):
-    delivery = next(line for line in atc(copilot) if "Denver Clearance" in line and "readback correct" in line)
+    delivery = next(line for line in atc(copilot) if "Denver Clearance" in line and re.search(r"readback correct|that's correct", line))
     assert "contact Denver Ground" in delivery and "120.15" in delivery
 
 

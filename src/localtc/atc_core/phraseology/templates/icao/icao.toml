@@ -7,37 +7,64 @@
 [[template]]
 id = "clearance.ifr"
 # (No "expect FL390 20 minutes after departure": that's the FAA's. Europe's clearance gives the first level only.)
-text = ["{callsign}, cleared to {destination}, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}."]
+text = [
+    "{callsign}, cleared to {destination}, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination}, flight planned route{runway_note}, climb to {altitude}, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, cleared to {destination}, flight planned route{runway_note}, initial climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, cleared to {destination} as filed{runway_note}, climb {altitude}, departure {frequency}, squawk {squawk}.",
+]
 pilot_readback = "Cleared to {destination}, flight planned route, climb to {altitude}, departure {frequency}, squawk {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_at_cruise"
-text = ["{callsign}, cleared to {destination}, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}."]
+text = [
+    "{callsign}, cleared to {destination}, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination}, flight planned route{runway_note}, climb to {altitude}, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, cleared to {destination}, flight planned route{runway_note}, initial climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+]
 pilot_readback = "Cleared to {destination}, flight planned route, climb to {altitude}, departure {frequency}, squawk {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_sid"
-text = ["{callsign}, cleared to {destination} via the {procedure} departure, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}."]
+text = [
+    "{callsign}, cleared to {destination} via the {procedure} departure, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination}, {procedure} departure, flight planned route{runway_note}, climb to {altitude}, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, cleared to {destination} via the {procedure} departure, flight planned route{runway_note}, initial climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, cleared to {destination}, {procedure} departure{runway_note}, climb {altitude}, squawk {squawk}, departure {frequency}.",
+]
 pilot_readback = "Cleared to {destination} via the {procedure} departure, flight planned route, climb to {altitude}, departure {frequency}, squawk {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_sid_at_cruise"
-text = ["{callsign}, cleared to {destination} via the {procedure} departure, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}."]
+text = [
+    "{callsign}, cleared to {destination} via the {procedure} departure, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination}, {procedure} departure, flight planned route{runway_note}, climb to {altitude}, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, cleared to {destination} via the {procedure} departure, flight planned route{runway_note}, initial climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+]
 pilot_readback = "Cleared to {destination} via the {procedure} departure, flight planned route, climb to {altitude}, departure {frequency}, squawk {squawk}, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_out"
-text = ["{callsign}, taxi to holding point runway {runway} via {taxi_route}."]
+text = [
+    "{callsign}, taxi to holding point runway {runway} via {taxi_route}.",
+    "{callsign}, taxi via {taxi_route}, holding point runway {runway}.",
+    "{callsign}, taxi holding point runway {runway} via {taxi_route}.",
+]
 pilot_readback = "Taxi to holding point runway {runway} via {taxi_route}, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_out_at"
-text = ["{callsign}, taxi to holding point {hold_point} runway {runway} via {taxi_route}."]
+text = [
+    "{callsign}, taxi to holding point {hold_point} runway {runway} via {taxi_route}.",
+]
 pilot_readback = "Holding point {hold_point} runway {runway} via {taxi_route}, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_out_hold_short"
-text = ["{callsign}, taxi to holding point runway {runway} via {taxi_route}, hold short of runway {hold_short}."]
+text = [
+    "{callsign}, taxi to holding point runway {runway} via {taxi_route}, hold short of runway {hold_short}.",
+    "{callsign}, taxi via {taxi_route}, holding point runway {runway}, hold short of runway {hold_short}.",
+]
 pilot_readback = "Holding point runway {runway} via {taxi_route}, hold short of runway {hold_short}, {callsign_short}."
 
 [[template]]
@@ -51,15 +78,25 @@ text = ["{callsign}, push back and start up approved, tail {turn}.", "{callsign}
 
 [[template]]
 id = "ground.pushback_straight"
-text = ["{callsign}, push back and start up approved."]
+text = [
+    "{callsign}, push back and start up approved.",
+    "{callsign}, start up and push back approved.",
+]
 
 [[template]]
 id = "ground.startup"
-text = ["{callsign}, start up approved, report ready for taxi."]
+text = [
+    "{callsign}, start up approved, report ready for taxi.",
+    "{callsign}, start up approved, call me for taxi.",
+]
 
 [[template]]
 id = "ground.taxi_in"
-text = ["{callsign}, taxi to the apron via {taxi_route}."]
+text = [
+    "{callsign}, taxi to the apron via {taxi_route}.",
+    "{callsign}, via {taxi_route}, taxi to the apron.",
+    "{callsign}, taxi to the stand via {taxi_route}.",
+]
 pilot_readback = "Taxi to the apron via {taxi_route}, {callsign_short}."
 
 [[template]]
@@ -74,7 +111,9 @@ pilot_readback = "Taxi to the general aviation apron via {taxi_route}, hold shor
 
 [[template]]
 id = "ground.taxi_to_gate"
-text = ["{callsign}, taxi to {gate} via {taxi_route}."]  # (the gate says what it is: "Gate A3", "Stand 214")
+text = [
+    "{callsign}, taxi to {gate} via {taxi_route}.",
+]  # (the gate says what it is: "Gate A3", "Stand 214")
 pilot_readback = "{gate} via {taxi_route}, {callsign_short}."
 
 [[template]]
@@ -83,7 +122,10 @@ text = ["{callsign}, taxi to the apron."]
 
 [[template]]
 id = "tower.takeoff"
-text = ["{callsign}, runway {runway}, cleared for takeoff."]
+text = [
+    "{callsign}, runway {runway}, cleared for takeoff.",
+    "{callsign}, cleared for takeoff runway {runway}.",
+]
 pilot_readback = "Runway {runway}, cleared for takeoff, {callsign_short}."
 
 [[template]]
@@ -107,7 +149,11 @@ text = ["{callsign}, vacate when able, contact {station} {frequency}."]
 
 [[template]]
 id = "departure.radar_contact"
-text = ["{callsign}, {station}, identified, climb to {altitude}."]
+text = [
+    "{callsign}, {station}, identified, climb to {altitude}.",
+    "{callsign}, {station}, radar contact, climb to {altitude}.",
+    "{callsign}, identified, climb {altitude}.",
+]
 pilot_readback = "Climb to {altitude}, {callsign_short}."
 
 [[template]]
@@ -122,12 +168,19 @@ pilot_readback = "Direct {fix}, {callsign_short}."
 
 [[template]]
 id = "center.radar_contact"
-text = ["{callsign}, {station}, identified, climb to {altitude}."]
+text = [
+    "{callsign}, {station}, identified, climb to {altitude}.",
+    "{callsign}, {station}, radar contact, climb to {altitude}.",
+    "{callsign}, identified, climb {altitude}.",
+]
 pilot_readback = "Climb to {altitude}, {callsign_short}."
 
 [[template]]
 id = "center.checkin_level"
-text = ["{callsign}, {station}, identified, maintain {altitude}."]
+text = [
+    "{callsign}, {station}, identified, maintain {altitude}.",
+    "{callsign}, {station}, radar contact, maintain {altitude}.",
+]
 
 [[template]]
 id = "center.checkin_ack"
@@ -135,7 +188,10 @@ text = ["{callsign}, {station}, identified.", "{callsign}, identified.", "{calls
 
 [[template]]
 id = "center.checkin_climb"
-text = ["{callsign}, {station}, identified, climb to {altitude}."]
+text = [
+    "{callsign}, {station}, identified, climb to {altitude}.",
+    "{callsign}, {station}, radar contact, climb {altitude}.",
+]
 pilot_readback = "Climb to {altitude}, {callsign_short}."
 
 [[template]]
@@ -144,7 +200,11 @@ text = ["{callsign}, {station}, identified, continue climb to {altitude}."]
 
 [[template]]
 id = "center.descend"
-text = ["{callsign}, descend to {altitude}, expect {approach} approach."]
+text = [
+    "{callsign}, descend to {altitude}, expect {approach} approach.",
+    "{callsign}, descend {altitude}, expect {approach} approach.",
+    "{callsign}, descend to {altitude}, expect the {approach} approach.",
+]
 pilot_readback = "Descend to {altitude}, {callsign_short}."
 
 [[template]]
@@ -158,7 +218,10 @@ text = ["{callsign}, descend via the {procedure} arrival, expect {approach} appr
 
 [[template]]
 id = "approach.descend"
-text = ["{callsign}, {station}, descend to {altitude}, expect {approach} approach."]
+text = [
+    "{callsign}, {station}, descend to {altitude}, expect {approach} approach.",
+    "{callsign}, {station}, descend {altitude}, expect {approach} approach.",
+]
 pilot_readback = "Descend to {altitude}, expect {approach}, {callsign_short}."
 
 [[template]]
@@ -168,12 +231,18 @@ pilot_readback = "Climb to {altitude}, {callsign_short}."
 
 [[template]]
 id = "common.climb"
-text = ["{callsign}, climb to {altitude}."]
+text = [
+    "{callsign}, climb to {altitude}.",
+    "{callsign}, climb {altitude}.",
+]
 pilot_readback = "Climb to {altitude}, {callsign_short}."
 
 [[template]]
 id = "common.descend"
-text = ["{callsign}, descend to {altitude}."]
+text = [
+    "{callsign}, descend to {altitude}.",
+    "{callsign}, descend {altitude}.",
+]
 pilot_readback = "Descend to {altitude}, {callsign_short}."
 
 [[template]]

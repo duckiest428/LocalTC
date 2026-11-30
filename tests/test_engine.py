@@ -66,7 +66,7 @@ def test_no_destination_asks_for_it():
 def test_say_again_repeats_the_last_instruction():
     engine, own = parked_engine(destination="KBFI", cruise_ft=12000)
     (clearance,) = transmissions(say(engine, own, 5, "Paine Clearance, 172LT, IFR to Boeing Field, ready to copy"))
-    assert re.search(r"climb and maintain \d,000, expect 12,000", clearance.text), clearance.text
+    assert re.search(r"maintain \d,000, expect 12,000", clearance.text), clearance.text
     (repeat,) = transmissions(say(engine, own, 20, "say again for 2LT"))
     assert repeat.instruction_id == "clearance.ifr" and repeat.text.startswith("Cessna 2LT, I say again, cleared to Boeing Field")
 

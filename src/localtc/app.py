@@ -70,6 +70,7 @@ def engine_config(flight: FlightConfig, atc: AtcConfig):
         strict_callsign=atc.strict_callsign,
         callsign_check=atc.callsign_check,
         personalities=atc.personalities,
+        regional_wording=atc.regional_wording,
         humanize=atc.humanize,
         shift=atc.shift,
         radio_range=atc.radio_range,

@@ -1,0 +1,66 @@
+# South Asia's English (India, Pakistan, Sri Lanka, Bangladesh, Nepal), over the ICAO templates: region.DIALECTS
+# "in". "ATC clears", "kindly", "have a pleasant flight": the words change, what's read back never does.
+
+[[template]]
+id = "clearance.ifr"
+more = [
+    "{callsign}, ATC clears you to {destination}, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_at_cruise"
+more = [
+    "{callsign}, ATC clears you to {destination}, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid"
+more = [
+    "{callsign}, ATC clears you to {destination} via the {procedure} departure, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid_at_cruise"
+more = [
+    "{callsign}, ATC clears you to {destination} via the {procedure} departure, flight planned route{runway_note}, climb to {altitude}, departure frequency {frequency}, squawk {squawk}.",
+]
+
+[[template]]
+id = "common.contact"
+more = ["{callsign}, contact {station} {frequency}, have a pleasant flight.", "{callsign}, kindly contact {station} on {frequency}."]
+
+[[template]]
+id = "tower.handoff_departure"
+more = ["{callsign}, contact {station} {frequency}, have a pleasant flight."]
+
+[[template]]
+id = "tower.exit_vacate"
+more = ["{callsign}, vacate {side} via {exit}, contact {station} {frequency}."]
+
+[[template]]
+id = "ground.taxi_out"
+more = ["{callsign}, kindly taxi to holding point runway {runway} via {taxi_route}."]
+
+[[template]]
+id = "ground.startup"
+more = ["{callsign}, start up approved, call for taxi."]
+
+[[template]]
+id = "common.readback_correct"
+more = ["{callsign}, readback is correct."]
+
+[[template]]
+id = "common.roger"
+more = ["{callsign}, roger, thank you."]
+
+[[template]]
+id = "approach.speed"
+more = ["{callsign}, kindly reduce speed to {speed} knots."]
+
+[[template]]
+id = "common.descend"
+more = ["{callsign}, descend and maintain {altitude}."]
+
+[[template]]
+id = "common.say_again"
+more = ["{callsign}, say again your message."]

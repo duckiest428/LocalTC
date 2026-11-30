@@ -39,7 +39,8 @@ class TemplateFile(msgspec.Struct, kw_only=True, forbid_unknown_fields=True):
 
 class Rewording(msgspec.Struct, kw_only=True, forbid_unknown_fields=True):
     id: str
-    text: list[str] = []
+    text: list[str] = []  # the wordings, in place of the template's
+    more: list[str] = []  # more wordings, after the template's (or ``text``'s): a dialect's own ways of saying it
     pilot_readback: str = ""
 
 
@@ -82,7 +83,8 @@ class TemplateLibrary:
         self.validate()
 
     @classmethod
-    def load(cls, *extra_dirs: str | Path, style: str = "faa", language: str = "") -> "TemplateLibrary":
+    def load(cls, *extra_dirs: str | Path, style: str = "faa", language: str = "",
+             dialect: str = "") -> "TemplateLibrary":
         """Built-in templates plus any ``*.toml`` in ``extra_dirs`` (later files override ids).
 
         ``style="icao"`` lays ``templates/icao/*.toml`` over the FAA templates: the same ids, reworded. An
@@ -90,7 +92,10 @@ class TemplateLibrary:
         in both, so the engine and the readback checks don't depend on the style.
 
         ``language`` ("fr"): ``templates/lang/<language>.toml`` laid over them the same way, every template in that
-        language (each one rendered in it, its numbers and names as it says them: ``tongues``)."""
+        language (each one rendered in it, its numbers and names as it says them: ``tongues``).
+
+        ``dialect`` ("uk"): ``templates/dialect/<dialect>.toml`` after the ICAO layer, a country's English: its own
+        wordings in place of the style's or (``more``) beside them. Never with a ``language``, which words them all."""
         files: list[tuple[str, bytes]] = []
         package = resources.files("localtc.atc_core.phraseology") / "templates"
         for entry in sorted(package.iterdir(), key=lambda e: e.name):
@@ -102,6 +107,8 @@ class TemplateLibrary:
                 if entry.name.endswith(".toml"):
                     overlay.append((f"icao/{entry.name}", entry.read_bytes()))
         language = language if tongues.tongue(language) is not None else ""
+        if dialect and not language and (entry := package / "dialect" / f"{dialect}.toml").is_file():
+            overlay.append((f"dialect/{dialect}.toml", entry.read_bytes()))
         if language:
             entry = package / "lang" / f"{language}.toml"
             overlay.append((f"lang/{language}.toml", entry.read_bytes()))
@@ -129,7 +136,8 @@ class TemplateLibrary:
                     raise TemplateError(f"{name}: {change.id} rewords a template that doesn't exist")
                 base = templates[change.id]
                 templates[change.id] = msgspec.structs.replace(
-                    base, text=change.text or base.text, pilot_readback=change.pilot_readback or base.pilot_readback)
+                    base, text=[*(change.text or base.text), *change.more],
+                    pilot_readback=change.pilot_readback or base.pilot_readback)
                 if name.startswith("lang/") and change.text:
                     reworded.add(change.id)
             fragments.update(parsed.fragments)

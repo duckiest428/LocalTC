@@ -7,6 +7,16 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **ATC says things more than one way, and as its country does:** the clearance has four to five wordings in the
+  US and with ICAO (the squawk before the frequency, "maintain" or "climb to", "initial climb"), and taxi, takeoff,
+  landing, handoffs, check-ins, descents and approaches have more; each controller has a habit and now and then
+  says it another way. The English is the country's: Britain's "cheers", "surface wind" and "localiser",
+  Australia's "g'day" and "track direct", India's "ATC clears you" and "kindly", China's "initial altitude" and
+  "radar identified", Canada's "cleared to the Vancouver airport", Russia's "goodbye", and their own in Europe,
+  the Middle East, Asia, Latin America and Africa. The clearances have more wordings in all nine other languages
+  too. Every wording carries what's to be read back, checked for each one. `[atc] regional_wording = false` keeps
+  the FAA's and ICAO's words alone. "Initial altitude 6,000" read back is understood, and in German "rollen Sie
+  auf Piste 27R und warten Sie" and in Polish "pas 21, zajmij i czekaj" are line up and wait.
 - **Play again everyone who spoke:** the radio log's play buttons are on the ATIS, the cabin crew's announcements and
   calls, and the ramp's (on the interphone and on its frequency) too, as well as ATC, the copilot and you. The ATIS and
   an announcement are kept whole (ATC's calls up to 20 s), and each plays again at its own volume in the mixer.

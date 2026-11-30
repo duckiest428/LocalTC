@@ -1,0 +1,91 @@
+# The United Kingdom and Ireland's English (CAP 413), over the ICAO templates: region.DIALECTS "uk".
+# A dialect adds its ways of saying a thing (``more``) beside the style's; what's read back never changes.
+
+[[template]]
+id = "clearance.ifr_sid"
+more = [
+    "{callsign}, cleared to {destination} via the {procedure} departure{runway_note}, climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+]
+
+[[template]]
+id = "clearance.ifr_sid_at_cruise"
+more = [
+    "{callsign}, cleared to {destination} via the {procedure} departure{runway_note}, climb {altitude}, squawk {squawk}, departure frequency {frequency}.",
+]
+
+[[template]]
+id = "clearance.readback_correct_ground"
+more = ["{callsign}, readback correct, contact {station} {frequency} for start."]
+
+[[template]]
+id = "ground.taxi_out"
+more = ["{callsign}, taxi to holding point runway {runway} via {taxi_route}, cheers."]
+
+[[template]]
+id = "ground.pushback"
+more = ["{callsign}, start and push approved, tail {turn}."]
+
+[[template]]
+id = "ground.pushback_straight"
+more = ["{callsign}, start and push approved."]
+
+[[template]]
+id = "tower.takeoff"
+more = ["{callsign}, runway {runway}, cleared for take off."]
+
+[[template]]
+id = "tower.land"
+more = ["{callsign}, runway {runway}, cleared to land, surface wind {wind}.",
+        "{callsign}, surface wind {wind}, runway {runway}, cleared to land."]
+
+[[template]]
+id = "tower.exit_contact_ground"
+more = ["{callsign}, vacate when able, contact {station} {frequency}, cheers."]
+
+[[template]]
+id = "tower.handoff_departure"
+more = ["{callsign}, contact {station} {frequency}, cheers."]
+
+[[template]]
+id = "common.contact"
+more = ["{callsign}, contact {station} {frequency}, cheers.", "{callsign}, contact {station} {frequency}, bye bye."]
+
+[[template]]
+id = "departure.handoff_center"
+more = ["{callsign}, contact {station} {frequency}, bye."]
+
+[[template]]
+id = "center.handoff_center"
+more = ["{callsign}, contact {station} on {frequency}, cheers."]
+
+[[template]]
+id = "center.checkin_ack"
+more = ["{callsign}, {station}, roger, identified."]
+
+[[template]]
+id = "center.radar_contact"
+more = ["{callsign}, {station}, identified, climb {altitude}."]
+
+[[template]]
+id = "common.climb"
+more = ["{callsign}, climb {altitude}."]
+
+[[template]]
+id = "common.descend"
+more = ["{callsign}, descend {altitude}."]
+
+[[template]]
+id = "common.roger"
+more = ["{callsign}, roger, cheers."]
+
+[[template]]
+id = "approach.intercept_cleared"
+more = ["{callsign}, turn {turn} heading {heading}, maintain {altitude} until established on the localiser, cleared {approach} approach."]
+
+[[template]]
+id = "approach.speed"
+more = ["{callsign}, reduce speed {speed} knots."]
+
+[[template]]
+id = "approach.vectors"
+more = ["{callsign}, fly heading {heading}, vectoring for the {approach} approach."]

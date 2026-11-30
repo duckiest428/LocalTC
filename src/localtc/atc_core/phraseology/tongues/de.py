@@ -14,6 +14,7 @@ LEXICON = (
     (r"(\d+) minuten nach (?:dem )?(?:abflug|start)", r"\1 minutes after departure"),
     (r"minuten nach (?:dem )?(?:abflug|start)", "minutes after departure"),
     # the runway
+    (r"(?:rollen sie|rollen wir|wir rollen) auf (?:die )?piste ([^ ]+) und warten(?: sie| wir)?", r"line up and wait runway "),
     (r"(?:rollen sie |rollen wir |wir rollen )?(?:auf|aufrollen) und warten|aufrollen warten|aufrollen|in position rollen und warten",
      "line up and wait"),
     (r"frei zum start|start frei|startfreigabe|frei fur den start", "cleared for takeoff"),

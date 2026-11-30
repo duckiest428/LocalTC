@@ -37,6 +37,25 @@ template of its own. For example, `clearance.ifr_at_cruise` is the IFR clearance
 minutes after departure", used when the cruise altitude is the initial altitude. The engine picks between
 them. Scenario rules written for `on = "clearance.ifr"` also fire for `clearance.ifr_*` variants.
 
+## Wordings, habits and each country's English
+
+A template's `text` has several wordings, all saying the same thing with the same values. The first is the
+textbook one (the language model rewords it, and its key phrases are checked against the model's words). Each
+station has a habit (`personality.wording`: the same wording most of the time, another now and then), decided
+from the flight's seed, the station, the instruction and how many times it has been said, so adding a wording
+changes only that template's lines.
+
+Over the FAA's or ICAO's templates a **dialect** (`templates/dialect/<code>.toml`, chosen by the airport's or
+FIR's prefix in `region.DIALECTS`) adds a country's own ways of saying things: `more = [...]` beside the style's
+wordings (or `text` in their place). "uk" (CAP 413's "cheers", "surface wind", "localiser"), "au" ("g'day",
+"track direct"), "in" ("ATC clears you", "kindly"), "cn" ("initial altitude", "radar identified"), "ca" ("cleared
+to the Vancouver airport"), "eu", "ru", "me", "asia", "latam", "africa". `[atc] regional_wording = false` turns
+them off. In another language the language's own file words everything, without a dialect.
+
+Every wording must carry what's read back as well as the first one does: `tests/test_dialects.py` reads each
+wording of each template, in every dialect and language, as the grammar reads a readback. A wording may not
+need a slot the first doesn't. Avoid "via {taxi_route} to ...": "D to" is heard as "D2".
+
 ## Slots
 
 Every `{name}` must be a slot in `phraseology/slots.py` (`SLOTS`). Each slot has a type that knows its

@@ -3,6 +3,9 @@ id = "clearance.ifr"
 controller = "clearance"
 text = [
     "{callsign}, cleared to {destination} airport as filed{runway_note}, climb and maintain {altitude}, expect {cruise} {minutes} minutes after departure, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination} airport as filed{runway_note}. Climb and maintain {altitude}, expect {cruise} {minutes} minutes after departure. Departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination} airport as filed{runway_note}, climb and maintain {altitude}, expect {cruise} {minutes} minutes after departure, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, you're cleared to {destination} airport as filed{runway_note}, maintain {altitude}, expect {cruise} {minutes} minutes after departure, departure frequency {frequency}, squawk {squawk}.",
 ]
 readback = { required = ["altitude", "squawk"], optional = ["frequency", "destination", "cruise"] }
 pilot_readback = "Cleared to {destination} as filed, climb and maintain {altitude}, expect {cruise} {minutes} minutes after, departure {frequency}, squawk {squawk}, {callsign_short}."
@@ -14,6 +17,9 @@ id = "clearance.ifr_at_cruise"
 controller = "clearance"
 text = [
     "{callsign}, cleared to {destination} airport as filed{runway_note}, climb and maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination} airport as filed{runway_note}. Climb and maintain {altitude}. Departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination} airport as filed{runway_note}, climb and maintain {altitude}, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, you're cleared to {destination} airport as filed{runway_note}, maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
 ]
 readback = { required = ["altitude", "squawk"], optional = ["frequency", "destination"] }
 pilot_readback = "Cleared to {destination} as filed, climb and maintain {altitude}, departure {frequency}, squawk {squawk}, {callsign_short}."
@@ -22,7 +28,10 @@ ack = "readback_correct"
 [[template]]
 id = "clearance.say_destination"
 controller = "clearance"
-text = ["{callsign}, say destination and requested altitude."]
+text = [
+    "{callsign}, say destination and requested altitude.",
+    "{callsign}, say your destination and requested altitude.",
+]
 
 # Departing on a SID from the flight plan: it is named, and the rest of the route is "as filed".
 [[template]]
@@ -30,6 +39,9 @@ id = "clearance.ifr_sid"
 controller = "clearance"
 text = [
     "{callsign}, cleared to {destination} airport via the {procedure} departure, then as filed{runway_note}, climb and maintain {altitude}, expect {cruise} {minutes} minutes after departure, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination} airport, {procedure} departure, then as filed{runway_note}. Climb and maintain {altitude}, expect {cruise} {minutes} minutes after departure. Departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination} airport via the {procedure} departure, then as filed{runway_note}, climb and maintain {altitude}, expect {cruise} {minutes} minutes after departure, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, you're cleared to {destination} airport via the {procedure} departure, then as filed{runway_note}, maintain {altitude}, expect {cruise} {minutes} minutes after departure, departure frequency {frequency}, squawk {squawk}.",
 ]
 readback = { required = ["altitude", "squawk"], optional = ["frequency", "destination", "cruise", "procedure"] }
 pilot_readback = "Cleared to {destination} via the {procedure} departure, then as filed, climb and maintain {altitude}, expect {cruise} {minutes} minutes after, departure {frequency}, squawk {squawk}, {callsign_short}."
@@ -40,6 +52,9 @@ id = "clearance.ifr_sid_at_cruise"
 controller = "clearance"
 text = [
     "{callsign}, cleared to {destination} airport via the {procedure} departure, then as filed{runway_note}, climb and maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination} airport, {procedure} departure, then as filed{runway_note}. Climb and maintain {altitude}. Departure frequency {frequency}, squawk {squawk}.",
+    "{callsign}, cleared to {destination} airport via the {procedure} departure, then as filed{runway_note}, climb and maintain {altitude}, squawk {squawk}, departure frequency {frequency}.",
+    "{callsign}, you're cleared to {destination} airport via the {procedure} departure, then as filed{runway_note}, maintain {altitude}, departure frequency {frequency}, squawk {squawk}.",
 ]
 readback = { required = ["altitude", "squawk"], optional = ["frequency", "destination", "procedure"] }
 pilot_readback = "Cleared to {destination} via the {procedure} departure, then as filed, climb and maintain {altitude}, departure {frequency}, squawk {squawk}, {callsign_short}."
@@ -49,7 +64,11 @@ ack = "readback_correct"
 [[template]]
 id = "clearance.readback_correct_ground"
 controller = "clearance"
-text = ["{callsign}, readback correct, contact {station} {frequency} when ready.",
-        "{callsign}, readback correct. When ready for push and start, contact {station} on {frequency}."]
+text = [
+    "{callsign}, readback correct, contact {station} {frequency} when ready.",
+    "{callsign}, readback correct. When ready for push and start, contact {station} on {frequency}.",
+    "{callsign}, readback correct, contact {station} on {frequency} when you're ready.",
+    "{callsign}, that's correct, contact {station} {frequency} when ready to go.",
+]
 readback = { optional = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."

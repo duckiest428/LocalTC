@@ -1,7 +1,11 @@
 [[template]]
 id = "center.checkin"
 controller = "center"
-text = ["{callsign}, {station}, roger."]
+text = [
+    "{callsign}, {station}, roger.",
+    "{callsign}, {station}, good day.",
+    "{callsign}, roger.",
+]
 
 # The new controller already has the flight: it reads back what it has rather than starting over.
 [[template]]
@@ -43,7 +47,10 @@ text = ["{callsign}, {station}, radar contact, continue climb, maintain {altitud
 [[template]]
 id = "center.checkin_descending"
 controller = "center"
-text = ["{callsign}, {station}, roger, continue descent to {altitude}."]
+text = [
+    "{callsign}, {station}, roger, continue descent to {altitude}.",
+    "{callsign}, {station}, roger, descend and maintain {altitude}.",
+]
 
 [[template]]
 id = "center.checkin_descend"
@@ -60,7 +67,10 @@ text = ["{callsign}, {station}, roger, descend via the {procedure} arrival."]
 [[template]]
 id = "center.descend"
 controller = "center"
-text = ["{callsign}, descend and maintain {altitude}, expect {approach} approach."]
+text = [
+    "{callsign}, descend and maintain {altitude}, expect {approach} approach.",
+    "{callsign}, descend and maintain {altitude}, expect the {approach} approach.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Descend and maintain {altitude}, {callsign_short}."
 
@@ -75,7 +85,10 @@ pilot_readback = "Pilot's discretion, descend and maintain {altitude}, {callsign
 [[template]]
 id = "center.descend_via"
 controller = "center"
-text = ["{callsign}, descend via the {procedure} arrival, expect {approach} approach."]
+text = [
+    "{callsign}, descend via the {procedure} arrival, expect {approach} approach.",
+    "{callsign}, descend via the {procedure} arrival, expect the {approach} approach.",
+]
 readback = { required = ["descend_via"], optional = ["procedure"] }
 pilot_readback = "Descend via the {procedure} arrival, {callsign_short}."
 
@@ -106,14 +119,21 @@ pilot_readback = "Continue descent {altitude}, {procedure} arrival, {callsign_sh
 [[template]]
 id = "center.maintain"
 controller = "center"
-text = ["{callsign}, maintain {altitude}, expect {approach} approach."]
+text = [
+    "{callsign}, maintain {altitude}, expect {approach} approach.",
+    "{callsign}, maintain {altitude} for now, expect {approach} approach.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Maintain {altitude}, {callsign_short}."
 
 [[template]]
 id = "center.handoff_approach"
 controller = "center"
-text = ["{callsign}, contact {station} {frequency}."]
+text = [
+    "{callsign}, contact {station} {frequency}.",
+    "{callsign}, contact {station} {frequency}, good day.",
+    "{callsign}, contact {station} on {frequency}.",
+]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."
 
@@ -121,8 +141,12 @@ pilot_readback = "{station} {frequency}, {callsign_short}."
 [[template]]
 id = "center.handoff_center"
 controller = "center"
-text = ["{callsign}, contact {station} {frequency}.", "{callsign}, contact {station} on {frequency}, good day.",
-        "{callsign}, contact {station} {frequency}, have a good one."]
+text = [
+    "{callsign}, contact {station} {frequency}.",
+    "{callsign}, contact {station} on {frequency}, good day.",
+    "{callsign}, contact {station} {frequency}, have a good one.",
+    "{callsign}, contact {station} {frequency}, so long.",
+]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."
 

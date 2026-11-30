@@ -288,12 +288,18 @@ pilot_readback = "Passons {fix} à {altitude}, à notre discrétion, {callsign_s
 
 [[template]]
 id = "clearance.ifr"
-text = ["{callsign}, autorisé à destination de {destination} selon le plan de vol déposé{runway_note}, montez et maintenez {altitude}, prévoyez {cruise} {minutes} minutes après le départ, fréquence départ {frequency}, transpondeur {squawk}."]
+text = [
+    "{callsign}, autorisé à destination de {destination} selon le plan de vol déposé{runway_note}, montez et maintenez {altitude}, prévoyez {cruise} {minutes} minutes après le départ, fréquence départ {frequency}, transpondeur {squawk}.",
+    "{callsign}, autorisé à destination de {destination} selon le plan de vol déposé{runway_note}, montez et maintenez {altitude}, prévoyez {cruise} {minutes} minutes après le départ, transpondeur {squawk}, fréquence départ {frequency}.",
+]
 pilot_readback = "Autorisés à destination de {destination} selon le plan de vol, montons et maintenons {altitude}, prévoyons {cruise} {minutes} minutes après le départ, départ {frequency}, transpondeur {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_at_cruise"
-text = ["{callsign}, autorisé à destination de {destination} selon le plan de vol déposé{runway_note}, montez et maintenez {altitude}, fréquence départ {frequency}, transpondeur {squawk}."]
+text = [
+    "{callsign}, autorisé à destination de {destination} selon le plan de vol déposé{runway_note}, montez et maintenez {altitude}, fréquence départ {frequency}, transpondeur {squawk}.",
+    "{callsign}, autorisé à destination de {destination} selon le plan de vol déposé{runway_note}, montez et maintenez {altitude}, transpondeur {squawk}, fréquence départ {frequency}.",
+]
 pilot_readback = "Autorisés à destination de {destination} selon le plan de vol, montons et maintenons {altitude}, départ {frequency}, transpondeur {squawk}, {callsign_short}."
 
 [[template]]
@@ -302,12 +308,18 @@ text = ["{callsign}, indiquez votre destination et le niveau demandé."]
 
 [[template]]
 id = "clearance.ifr_sid"
-text = ["{callsign}, autorisé à destination de {destination}, départ {procedure}, puis selon le plan de vol{runway_note}, montez et maintenez {altitude}, prévoyez {cruise} {minutes} minutes après le départ, fréquence départ {frequency}, transpondeur {squawk}."]
+text = [
+    "{callsign}, autorisé à destination de {destination}, départ {procedure}, puis selon le plan de vol{runway_note}, montez et maintenez {altitude}, prévoyez {cruise} {minutes} minutes après le départ, fréquence départ {frequency}, transpondeur {squawk}.",
+    "{callsign}, autorisé à destination de {destination}, départ {procedure}, puis selon le plan de vol{runway_note}, montez et maintenez {altitude}, prévoyez {cruise} {minutes} minutes après le départ, transpondeur {squawk}, fréquence départ {frequency}.",
+]
 pilot_readback = "Autorisés à destination de {destination}, départ {procedure}, puis selon le plan de vol, montons et maintenons {altitude}, prévoyons {cruise} {minutes} minutes après le départ, départ {frequency}, transpondeur {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_sid_at_cruise"
-text = ["{callsign}, autorisé à destination de {destination}, départ {procedure}, puis selon le plan de vol{runway_note}, montez et maintenez {altitude}, fréquence départ {frequency}, transpondeur {squawk}."]
+text = [
+    "{callsign}, autorisé à destination de {destination}, départ {procedure}, puis selon le plan de vol{runway_note}, montez et maintenez {altitude}, fréquence départ {frequency}, transpondeur {squawk}.",
+    "{callsign}, autorisé à destination de {destination}, départ {procedure}, puis selon le plan de vol{runway_note}, montez et maintenez {altitude}, transpondeur {squawk}, fréquence départ {frequency}.",
+]
 pilot_readback = "Autorisés à destination de {destination}, départ {procedure}, puis selon le plan de vol, montons et maintenons {altitude}, départ {frequency}, transpondeur {squawk}, {callsign_short}."
 
 [[template]]

@@ -17,6 +17,7 @@ LEXICON = (
     (r"minut(?:y)? po (?:odlocie|starcie)", "minutes after departure"),
     # the runway
     (r"(?:zajmij|zajmujemy|zajmujac) (?:pas|pasa)?(?: (\d+\w?))? i (?:czekaj|czekamy|oczekuj|oczekujemy)", r"line up and wait runway \1"),
+    (r"(?:zajmij|zajmujemy|zajmujac) i (?:czekaj|czekamy|oczekuj|oczekujemy)", "line up and wait"),
     (r"(?:zajmij|zajmujemy) " + _PAS, "line up and wait runway"),
     (r"(?:zezwalam na|zezwolenie na|zezwolono na) start|start (?:zezwolony|dozwolony)", "cleared for takeoff"),
     (r"(?:zezwalam na|zezwolenie na|zezwolono na) ladowanie|ladowanie (?:zezwolone|dozwolone)", "cleared to land"),

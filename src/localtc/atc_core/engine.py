@@ -564,6 +564,7 @@ class EngineConfig:
     personalities: bool = True
     # People, not scripts: now and then an "uh" in the spoken words (disfluency.py); the app turns it on.
     humanize: bool = False
+    regional_wording: bool = True  # each country's English (region.DIALECTS, templates/dialect/)
     shift: int = 0  # which shift is on ([atc] shift): other controllers at every station after a 5-hour break
     seed: int = 0  # 0 = derived from the callsign
     thresholds: PhaseThresholds = field(default_factory=PhaseThresholds)
@@ -764,6 +765,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._pireps_t = 0.0
         self.own_reports: list = []  # this flight's own PIREPs
         self.push_hold = None  # a push held at the gate (sequencing.PushHold)
+        self._said_count: dict[str, int] = {}  # how many times each instruction has been worded (its next wording)
         self._variant: dict[str, int] = {}  # the wording last used for each instruction: a repeat says it another way
         self.conditions = ConditionBook()  # the conditions on its clearances (atc_core/conditions.py)
         self._wake_departures: dict[str, tuple[float, str, str]] = {}  # runway: (when, category, type) of a heavy's takeoff
@@ -855,7 +857,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         """The templates in the current region's wording, FAA or ICAO, in the language ATC speaks with the pilot."""
         style = self.region.style
         if not self.radio_language:
-            return self.libraries[style]
+            dialect = self.region.dialect if self.cfg.regional_wording else ""
+            if not dialect:
+                return self.libraries[style]
+            key = f"{style}/{dialect}"
+            if key not in self.libraries:
+                self.libraries[key] = TemplateLibrary.load(style=style, dialect=dialect)
+            return self.libraries[key]
         key = f"{style}:{self.radio_language}"
         if key not in self.libraries:
             self.libraries[key] = TemplateLibrary.load(style=style, language=self.radio_language)
@@ -947,7 +955,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         code = code or st.flight.origin or st.flight.destination
         found = regions.region_for(code)
         if self.cfg.transition_ft:
-            found = regions.Region(found.style, self.cfg.transition_ft)
+            found = regions.Region(found.style, self.cfg.transition_ft, found.dialect)
         return found
 
     def _handle(self, event: BusEvent) -> list[BusEvent]:
@@ -7495,7 +7503,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             item.note, item.lead = self._own_words(item.note), self._own_words(item.lead)
 
         def choose(n: int) -> int:
-            habit = personality.wording(facility.station, item.instruction_id, n, self._voice_rng)
+            said = self._said_count.get(item.instruction_id, 0)
+            self._said_count[item.instruction_id] = said + 1
+            habit = personality.wording(facility.station, item.instruction_id, n, seed=self.cfg.seed or 0, count=said)
             if item.repeat and n > 1:
                 habit = (self._variant.get(item.instruction_id, habit) + 1) % n  # asked again: another way of saying it
             self._variant[item.instruction_id] = habit

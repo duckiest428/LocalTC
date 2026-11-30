@@ -288,12 +288,18 @@ pilot_readback = "Пересекаем {fix} на {altitude}, по нашему 
 
 [[template]]
 id = "clearance.ifr"
-text = ["{callsign}, разрешено до {destination} по плану{runway_note}, набирайте {altitude}, рассчитывайте {cruise} через {minutes} минут после вылета, частота вылета {frequency}, код ответчика {squawk}."]
+text = [
+    "{callsign}, разрешено до {destination} по плану{runway_note}, набирайте {altitude}, рассчитывайте {cruise} через {minutes} минут после вылета, частота вылета {frequency}, код ответчика {squawk}.",
+    "{callsign}, разрешено до {destination} по плану{runway_note}, набирайте {altitude}, рассчитывайте {cruise} через {minutes} минут после вылета, код ответчика {squawk}, частота вылета {frequency}.",
+]
 pilot_readback = "Разрешили до {destination} по плану, набираем {altitude}, рассчитываем {cruise} {minutes} минут после вылета, вылет {frequency}, код {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_at_cruise"
-text = ["{callsign}, разрешено до {destination} по плану{runway_note}, набирайте {altitude}, частота вылета {frequency}, код ответчика {squawk}."]
+text = [
+    "{callsign}, разрешено до {destination} по плану{runway_note}, набирайте {altitude}, частота вылета {frequency}, код ответчика {squawk}.",
+    "{callsign}, разрешено до {destination} по плану{runway_note}, набирайте {altitude}, код ответчика {squawk}, частота вылета {frequency}.",
+]
 pilot_readback = "Разрешили до {destination} по плану, набираем {altitude}, вылет {frequency}, код {squawk}, {callsign_short}."
 
 [[template]]
@@ -302,12 +308,18 @@ text = ["{callsign}, сообщите пункт назначения и зап�
 
 [[template]]
 id = "clearance.ifr_sid"
-text = ["{callsign}, разрешено до {destination}, схема вылета {procedure}, далее по плану{runway_note}, набирайте {altitude}, рассчитывайте {cruise} через {minutes} минут после вылета, частота вылета {frequency}, код ответчика {squawk}."]
+text = [
+    "{callsign}, разрешено до {destination}, схема вылета {procedure}, далее по плану{runway_note}, набирайте {altitude}, рассчитывайте {cruise} через {minutes} минут после вылета, частота вылета {frequency}, код ответчика {squawk}.",
+    "{callsign}, разрешено до {destination}, схема вылета {procedure}, далее по плану{runway_note}, набирайте {altitude}, рассчитывайте {cruise} через {minutes} минут после вылета, код ответчика {squawk}, частота вылета {frequency}.",
+]
 pilot_readback = "Разрешили до {destination}, схема вылета {procedure}, далее по плану, набираем {altitude}, рассчитываем {cruise} {minutes} минут после вылета, вылет {frequency}, код {squawk}, {callsign_short}."
 
 [[template]]
 id = "clearance.ifr_sid_at_cruise"
-text = ["{callsign}, разрешено до {destination}, схема вылета {procedure}, далее по плану{runway_note}, набирайте {altitude}, частота вылета {frequency}, код ответчика {squawk}."]
+text = [
+    "{callsign}, разрешено до {destination}, схема вылета {procedure}, далее по плану{runway_note}, набирайте {altitude}, частота вылета {frequency}, код ответчика {squawk}.",
+    "{callsign}, разрешено до {destination}, схема вылета {procedure}, далее по плану{runway_note}, набирайте {altitude}, код ответчика {squawk}, частота вылета {frequency}.",
+]
 pilot_readback = "Разрешили до {destination}, схема вылета {procedure}, далее по плану, набираем {altitude}, вылет {frequency}, код {squawk}, {callsign_short}."
 
 [[template]]

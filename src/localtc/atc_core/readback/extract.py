@@ -192,8 +192,9 @@ def altitudes(tokens: list[Token], expected: Any = None) -> list[int]:
         for i in _find_phrase(tokens, (word, "to")) + _find_phrase(tokens, (word,))
     ] + [  # "climbing to 8,000", "descending to 6,000", "down to 4,000": the readback as pilots say it
         i for phrase in (("climbing", "to"), ("descending", "to"), ("down", "to")) for i in _find_phrase(tokens, phrase)
-    ] + [  # VFR limits: "at or below 4,500" (FAA), "not above 3,000 feet" (ICAO)
-        i for phrase in (("at", "or", "below"), ("not", "above")) for i in _find_phrase(tokens, phrase)
+    ] + [  # VFR limits: "at or below 4,500" (FAA), "not above 3,000 feet" (ICAO); China's "initial altitude 6,000"
+        i for phrase in (("at", "or", "below"), ("not", "above"), ("initial", "altitude"))
+        for i in _find_phrase(tokens, phrase)
     ]
     if expected is not None:
         # "Descending 6,500", "climbing one two thousand", "out of 4,000 for 8,000": the altitude given, said as

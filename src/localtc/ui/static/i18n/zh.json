@@ -1650,5 +1650,20 @@
 "The LocalTC voice library: its new voices": "LocalTC 声音库：它的新声音",
 "{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "{1}的 {0} 个新声音，供副驾驶、ATC 和客舱机组说这种语言时使用",
 "Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "这种语言自己的声音，供副驾驶、ATC 和客舱机组说它时使用：每人一个自己的声音。",
-"{0} voices not downloaded": "{0} 个声音未下载"
+"{0} voices not downloaded": "{0} 个声音未下载",
+"Backspace": "退格键",
+"Down": "下",
+"Key {0}": "按键 {0}",
+"Left": "左",
+"Left Win": "左 Win",
+"Num *": "小键盘 *",
+"Num +": "小键盘 +",
+"Num -": "小键盘 -",
+"Num .": "小键盘 .",
+"Num /": "小键盘 /",
+"Num Lock": "数字锁定",
+"Num {0}": "小键盘 {0}",
+"Print Screen": "截屏键",
+"Right": "右",
+"Up": "上"
 }

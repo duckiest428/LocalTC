@@ -11,18 +11,51 @@ from collections.abc import Callable
 log = logging.getLogger(__name__)
 
 
+# Other names for the keys pynput knows: the app's own ("shift_l" for Left Shift, which pynput calls "shift").
+ALIASES = {"shift_l": "shift", "cmd_l": "cmd", "win": "cmd", "escape": "esc", "return": "enter", "del": "delete",
+           "ins": "insert", "pgup": "page_up", "pgdn": "page_down", "print": "print_screen", "prtsc": "print_screen"}
+# The numeric keypad's keys by Windows' virtual-key codes: "num_5", "num_add" (with Num Lock on or off, the same key).
+NUMPAD = {**{f"num_{d}": 0x60 + d for d in range(10)}, "num_multiply": 0x6A, "num_add": 0x6B,
+          "num_subtract": 0x6D, "num_decimal": 0x6E, "num_divide": 0x6F}
+
+
+def _vk_of_char(char: str) -> int | None:
+    """The Windows virtual-key code of the key that types ``char`` in this keyboard layout ("1" on QWERTY and the
+    "&" key on AZERTY are both VK 0x31); None elsewhere or where no key types it."""
+    import sys
+
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+
+        scan_of = ctypes.windll.user32.VkKeyScanW
+        scan_of.argtypes, scan_of.restype = [ctypes.c_wchar], ctypes.c_short
+        scan = scan_of(char)
+    except Exception:  # noqa: BLE001 - no layout to ask: matched by the character alone
+        return None
+    return None if scan == -1 or scan & 0xFF == 0xFF else scan & 0xFF
+
+
 def parse_key(name: str):
-    """ "ctrl_r", "f13", "scroll_lock", "caps_lock", or a single character like "t"."""
+    """ "ctrl_r", "f13", "scroll_lock", "num_5", "vk_186", or a single character: a letter, a digit or a sign ("t", "1",
+    ";"). A character is matched by its key (its virtual-key code) as well as by what it types, so it works with
+    Shift or Ctrl held and in any keyboard layout."""
     from pynput import keyboard
 
-    name = name.strip().lower()
+    name = ALIASES.get(name.strip().lower(), name.strip().lower())
     if len(name) == 1:
-        return keyboard.KeyCode.from_char(name)
+        vk = _vk_of_char(name)
+        return keyboard.KeyCode(vk=vk, char=name) if vk is not None else keyboard.KeyCode.from_char(name)
+    if name in NUMPAD:
+        return keyboard.KeyCode.from_vk(NUMPAD[name])
+    if name.startswith("vk_") and name[3:].isdigit() and 0 < int(name[3:]) < 255:
+        return keyboard.KeyCode.from_vk(int(name[3:]))
     try:
         return keyboard.Key[name]
     except KeyError:
-        raise ValueError(f"unknown push-to-talk key {name!r}; use e.g. ctrl_r, alt_r, f13, scroll_lock, or a letter") \
-            from None
+        raise ValueError(f"unknown push-to-talk key {name!r}; use e.g. ctrl_r, alt_r, f13, scroll_lock, num_0, or a "
+                         "letter, digit or sign") from None
 
 
 MODIFIERS = ("alt", "ctrl", "shift", "cmd")
@@ -46,7 +79,7 @@ class KeyboardPtt:
         self.key_name = key
         self.what = what
         self._on_cancel = on_cancel
-        self._modifier = key.strip().lower().startswith(MODIFIERS)
+        self._modifier = ALIASES.get(key.strip().lower(), key.strip().lower()).startswith(MODIFIERS)
         self._combo = False
         self._on_down, self._on_up = on_down, on_up
         self._held = False
@@ -65,8 +98,13 @@ class KeyboardPtt:
             self._listener.stop()
 
     def _matches(self, key) -> bool:
-        return key == self.key or _same_vk(key, self.key) or (hasattr(key, "char") and hasattr(self.key, "char") and key.char
-                                                              and self.key.char and key.char.lower() == self.key.char)
+        """The key held: by its key code where both have one (the top row's "1" isn't the keypad's, and a letter
+        is the same key with Shift or Ctrl held), else by its name or the character it types."""
+        held, own = (getattr(getattr(k, "value", k), "vk", None) for k in (key, self.key))
+        if held is not None and own is not None:
+            return held == own
+        return key == self.key or bool(getattr(key, "char", None) and getattr(self.key, "char", None)
+                                       and key.char.lower() == self.key.char)
 
     def _press(self, key) -> None:
         if self._matches(key):

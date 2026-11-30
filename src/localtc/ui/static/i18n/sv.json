@@ -1650,5 +1650,20 @@
 "The LocalTC voice library: its new voices": "LocalTC:s röstbibliotek: dess nya röster",
 "{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "{0} nya röster på {1}, för din andrepilot, flygledningen och kabinpersonalen när de talar det",
 "Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "Egna röster, för din andrepilot, flygledningen och kabinpersonalen när de talar det: var och en sin egen röst.",
-"{0} voices not downloaded": "{0} röster inte nedladdade"
+"{0} voices not downloaded": "{0} röster inte nedladdade",
+"Backspace": "Backsteg",
+"Down": "Ned",
+"Key {0}": "Tangent {0}",
+"Left": "Vänster",
+"Left Win": "Vänster Win",
+"Num *": "Num *",
+"Num +": "Num +",
+"Num -": "Num -",
+"Num .": "Num .",
+"Num /": "Num /",
+"Num Lock": "Num Lock",
+"Num {0}": "Num {0}",
+"Print Screen": "Print Screen",
+"Right": "Höger",
+"Up": "Upp"
 }

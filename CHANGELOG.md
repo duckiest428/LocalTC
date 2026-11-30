@@ -110,6 +110,10 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **Any key can be the push-to-talk, intercom or cabin key**, not only a letter: a digit, a sign (";", "-", "/"),
+  the keypad's keys, the arrows, Enter, Backspace, Left Shift (which had been refused), Print Screen, the media keys,
+  and any other key by its code. A key is matched by the key itself, so it works with Shift or Ctrl held and in any
+  keyboard layout ("1" on an AZERTY keyboard), and the keypad's 1 isn't the top row's.
 - **No "climb" at FL360 after "descend via":** the arrival's lowest altitude, under the terrain's minimum there, made
   ATC "put right" a level the flight was nowhere near, and a flight still at FL360 heard "climb and maintain 6,000",
   then 7,000. The arrival's own altitudes keep it clear, as an approach's do, and a level under the minimum is now

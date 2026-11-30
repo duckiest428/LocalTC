@@ -1650,5 +1650,20 @@
 "The LocalTC voice library: its new voices": "Библиотека голосов LocalTC: её новые голоса",
 "{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "Новых голосов ({1}): {0}, для второго пилота, диспетчеров и бортпроводников, когда они говорят на этом языке",
 "Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "Свои голоса для второго пилота, диспетчеров и бортпроводников, когда они говорят на нём: у каждого свой голос.",
-"{0} voices not downloaded": "Не загружено голосов: {0}"
+"{0} voices not downloaded": "Не загружено голосов: {0}",
+"Backspace": "Backspace",
+"Down": "Вниз",
+"Key {0}": "Клавиша {0}",
+"Left": "Влево",
+"Left Win": "Левый Win",
+"Num *": "Num *",
+"Num +": "Num +",
+"Num -": "Num -",
+"Num .": "Num .",
+"Num /": "Num /",
+"Num Lock": "Num Lock",
+"Num {0}": "Num {0}",
+"Print Screen": "Print Screen",
+"Right": "Вправо",
+"Up": "Вверх"
 }

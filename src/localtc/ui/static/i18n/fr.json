@@ -1650,5 +1650,20 @@
 "The LocalTC voice library: its new voices": "La bibliothèque de voix LocalTC : ses nouvelles voix",
 "{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "{0} nouvelles voix en {1}, pour ton copilote, l'ATC et l'équipage de cabine quand ils le parlent",
 "Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "Ses propres voix, pour ton copilote, l'ATC et l'équipage de cabine quand ils le parlent : chacun une voix à lui.",
-"{0} voices not downloaded": "{0} voix non téléchargées"
+"{0} voices not downloaded": "{0} voix non téléchargées",
+"Backspace": "Retour arrière",
+"Down": "Bas",
+"Key {0}": "Touche {0}",
+"Left": "Gauche",
+"Left Win": "Win gauche",
+"Num *": "Pavé *",
+"Num +": "Pavé +",
+"Num -": "Pavé -",
+"Num .": "Pavé .",
+"Num /": "Pavé /",
+"Num Lock": "Verr Num",
+"Num {0}": "Pavé {0}",
+"Print Screen": "Impr écran",
+"Right": "Droite",
+"Up": "Haut"
 }

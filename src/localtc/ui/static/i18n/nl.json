@@ -1650,5 +1650,20 @@
 "The LocalTC voice library: its new voices": "De LocalTC-stemmenbibliotheek: de nieuwe stemmen",
 "{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "{0} nieuwe stemmen in het {1}, voor je copiloot, ATC en het cabinepersoneel als ze het spreken",
 "Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "Eigen stemmen, voor je copiloot, ATC en het cabinepersoneel als ze het spreken: ieder een eigen stem.",
-"{0} voices not downloaded": "{0} stemmen niet gedownload"
+"{0} voices not downloaded": "{0} stemmen niet gedownload",
+"Backspace": "Backspace",
+"Down": "Omlaag",
+"Key {0}": "Toets {0}",
+"Left": "Links",
+"Left Win": "Win links",
+"Num *": "Num *",
+"Num +": "Num +",
+"Num -": "Num -",
+"Num .": "Num .",
+"Num /": "Num /",
+"Num Lock": "Num Lock",
+"Num {0}": "Num {0}",
+"Print Screen": "Print Screen",
+"Right": "Rechts",
+"Up": "Omhoog"
 }

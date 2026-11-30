@@ -1641,25 +1641,41 @@ const KEYS = {
   ControlRight: "ctrl_r", ControlLeft: "ctrl_l", AltRight: "alt_r", AltLeft: "alt_l", ShiftRight: "shift_r", ShiftLeft: "shift_l",
   CapsLock: "caps_lock", ScrollLock: "scroll_lock", Pause: "pause", Insert: "insert", Home: "home", End: "end",
   PageUp: "page_up", PageDown: "page_down", Delete: "delete", Space: "space", Tab: "tab", ContextMenu: "menu",
-  MetaRight: "cmd_r", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\",
-  Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/",
+  MetaRight: "cmd_r", MetaLeft: "cmd", Enter: "enter", NumpadEnter: "enter", Backspace: "backspace", NumLock: "num_lock",
+  PrintScreen: "print_screen", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+  MediaPlayPause: "media_play_pause", MediaStop: "media_stop", MediaTrackNext: "media_next",
+  MediaTrackPrevious: "media_previous", AudioVolumeMute: "media_volume_mute", AudioVolumeUp: "media_volume_up",
+  AudioVolumeDown: "media_volume_down",
+  NumpadAdd: "num_add", NumpadSubtract: "num_subtract", NumpadMultiply: "num_multiply", NumpadDivide: "num_divide",
+  NumpadDecimal: "num_decimal",
 };
+// Any key: a named one, a function key, the keypad's, a character as this keyboard types it (a letter, a digit, a
+// sign: matched by its key whatever the layout, Shift or Ctrl), else the key's own code ("vk_186").
 function keyName(e) {
   if (KEYS[e.code]) return KEYS[e.code];
   let m = /^F(\d{1,2})$/.exec(e.code);
-  if (m && Number(m[1]) <= 20) return `f${m[1]}`;
+  if (m && Number(m[1]) <= 24) return `f${m[1]}`;
+  m = /^Numpad(\d)$/.exec(e.code);
+  if (m) return `num_${m[1]}`;
+  if (e.key && [...e.key].length === 1 && e.key.trim()) return e.key.toLowerCase();
   m = /^Key([A-Z])$/.exec(e.code);
   if (m) return m[1].toLowerCase();
   m = /^Digit(\d)$/.exec(e.code);
   if (m) return m[1];
+  if (e.keyCode > 0 && e.keyCode < 255) return `vk_${e.keyCode}`;
   return null;
 }
 function keyLabel(name) {
   const labels = { ctrl_r: "Right Ctrl", ctrl_l: "Left Ctrl", alt_r: "Right Alt", alt_l: "Left Alt", shift_r: "Right Shift",
     shift_l: "Left Shift", caps_lock: "Caps Lock", scroll_lock: "Scroll Lock", page_up: "Page Up", page_down: "Page Down",
-    cmd_r: "Right Win", menu: "Menu", space: "Space", tab: "Tab" };
+    cmd_r: "Right Win", cmd: "Left Win", menu: "Menu", space: "Space", tab: "Tab", enter: "Enter", backspace: "Backspace",
+    num_lock: "Num Lock", print_screen: "Print Screen", up: "Up", down: "Down", left: "Left", right: "Right",
+    num_add: "Num +", num_subtract: "Num -", num_multiply: "Num *", num_divide: "Num /", num_decimal: "Num ." };
   if (!name) return "none";
-  return labels[name] || (name.length === 1 ? name.toUpperCase() : name.replace(/^f(\d+)$/, "F$1").replace(/_/g, " "));
+  if (labels[name]) return labels[name];
+  if (/^num_\d$/.test(name)) return `Num ${name.slice(4)}`;
+  if (/^vk_\d+$/.test(name)) return `Key ${name.slice(3)}`;
+  return name.length === 1 ? name.toUpperCase() : name.replace(/^f(\d+)$/, "F$1").replace(/_/g, " ");
 }
 
 /* ---------- Logbook ---------- */

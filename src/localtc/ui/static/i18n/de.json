@@ -1650,5 +1650,20 @@
 "The LocalTC voice library: its new voices": "Die LocalTC-Stimmenbibliothek: ihre neuen Stimmen",
 "{0} new voices in {1}, for your copilot, ATC and the cabin crew when they speak it": "{0} neue Stimmen auf {1}, für deinen Copiloten, die Flugsicherung und die Kabinenbesatzung, wenn sie es sprechen",
 "Its own voices, for your copilot, ATC and the cabin crew when they speak it: each a voice of their own.": "Eigene Stimmen für deinen Copiloten, die Flugsicherung und die Kabinenbesatzung, wenn sie es sprechen: jeder mit einer eigenen Stimme.",
-"{0} voices not downloaded": "{0} Stimmen nicht heruntergeladen"
+"{0} voices not downloaded": "{0} Stimmen nicht heruntergeladen",
+"Backspace": "Rücktaste",
+"Down": "Unten",
+"Key {0}": "Taste {0}",
+"Left": "Links",
+"Left Win": "Win links",
+"Num *": "Num *",
+"Num +": "Num +",
+"Num -": "Num -",
+"Num .": "Num ,",
+"Num /": "Num /",
+"Num Lock": "Num-Lock",
+"Num {0}": "Num {0}",
+"Print Screen": "Druck",
+"Right": "Rechts",
+"Up": "Oben"
 }

@@ -216,7 +216,11 @@ GONE = {("TWA", "Trans World Airlines"), ("JAI", "Jet Airways"), ("TCX", "Thomas
         ("GOW", "GoAir"), ("AMC", "Air Malta"), ("MNO", "Mango"), ("DLH", "Deutsche Luft Hansa"),
         ("AIJ", "Interjet"), ("ONE", "Avianca Brasil")}
 # Not in the lists: (ICAO, IATA, callsign, name, home prefix, "1" defunct, article).
-EXTRA = [("VRG", "RG", "Varig", "Varig", "SB", "1", "Varig")]
+EXTRA = [("VRG", "RG", "Varig", "Varig", "SB", "1", "Varig"),
+         ("SJV", "IU", "Prosper", "Super Air Jet", "WA", "0", "Super Air Jet"),
+         ("SQS", "SI", "Susi Air", "Susi Air", "WA", "0", "Susi Air")]
+# A two-letter code the lists have wrong: (ICAO, name) -> the right one.
+IATA_FIX = {("CTV", "Citilink"): "QG"}
 # Flying, though the lists have them gone.
 ALIVE = {("SDM", "Rossiya")}
 # A code two airlines flying today have in the lists: the one it's heard as.
@@ -276,6 +280,7 @@ def build(pages: list[str], countries_csv: str, sparql: dict | None = None) -> l
             cs = spoken(re.sub(r"[^\w' -]", " ", cs), {icao, iata}) if cs else ""
             if cs and " " not in cs and cs.lower() in said:
                 cs = ""
+            iata = IATA_FIX.get((icao, name), iata)
             rows.append((icao, iata, cs, name, home_of.get(clean(country).lower(), ""), "1" if dead else "0", title))
     rows += [r for r in EXTRA if r[0] not in {o[0] for o in rows}]
     # A code held by more than one: the one flying today first; then the one with a callsign.

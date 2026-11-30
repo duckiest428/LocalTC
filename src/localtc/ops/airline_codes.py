@@ -16,7 +16,9 @@ IATA_TO_ICAO = {
     "JJ": "TAM", "G3": "GLO", "AD": "AZU", "AV": "AVA", "CM": "CMP", "AR": "ARG", "MX": "MXA", "FX": "FDX",
     "5X": "UPS", "PO": "PAC", "CV": "CLX", "LD": "AHK", "MM": "APJ", "BC": "SKY", "7C": "JJA", "LJ": "JNA", "BX": "ABL", "RS": "ASV", "ZE": "ESR", "RF": "EOK", "TW": "TWB", "ZG": "TZP",
     "OO": "SKW", "9E": "EDV", "YX": "RPA", "MQ": "ENY", "OH": "JIA", "YV": "ASH", "ZW": "AWI", "PT": "PDT",
-    "QX": "QXE", "C5": "UCA", "G7": "GJS", "CP": "CPZ", "MW": "MUA",
+    "QX": "QXE", "C5": "UCA",
+    "ID": "BTK", "JT": "LNI", "QG": "CTV", "QZ": "AWQ", "SJ": "SJY", "IU": "SJV", "IW": "WON", "IN": "NIH", "8B": "TNU",
+    "G7": "GJS", "CP": "CPZ", "MW": "MUA",
 }
 
 

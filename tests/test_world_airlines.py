@@ -147,3 +147,16 @@ def test_the_logo_comes_from_the_service_or_commons(monkeypatch):
     assert asked[1].startswith("https://commons.wikimedia.org/wiki/Special:FilePath/") and "Pan" in asked[1]
     asyncio.run(AppController.api_logo(page, {"icao": "PAA"}))
     assert len(asked) == 2  # (kept for the session)
+
+
+@pytest.mark.parametrize("code, said", [("GIA", "Indonesia"), ("BTK", "Batik"), ("LNI", "Lion Inter"),
+                                        ("SJV", "Prosper"), ("CTV", "Supergreen"), ("SJY", "Sriwijaya"),
+                                        ("WON", "Wings Abadi"), ("SQS", "Susi Air")])
+def test_indonesias_airlines_are_called_by_their_callsigns(code, said):
+    assert airlines.split(f"{code}123")[1] == said
+    assert airlines.code_for(said) == code
+
+
+def test_indonesias_airlines_have_their_logos_and_cabins():
+    assert iata_for("CTV") == "QG" and iata_for("AWQ") == "QZ" and iata_for("SJV") == "IU"
+    assert airline_of("SJV123")[1].name == "Super Air Jet"

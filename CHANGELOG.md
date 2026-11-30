@@ -7,6 +7,11 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **Indonesia's airlines:** Super Air Jet ("Prosper") and Susi Air are new; Garuda ("Indonesia"), Batik, Lion Air
+  ("Lion Inter"), Citilink ("Supergreen"), Sriwijaya, Wings Air, NAM Air, TransNusa, Pelita, Indonesia AirAsia and
+  Trigana keep their callsigns. Their aircraft stand at the gates in Jakarta, Surabaya, Bali, Medan, Makassar, Batam
+  and Bali's neighbours across Indonesia, the cabin crew knows them, and Citilink shows its logo (it had been given
+  Indonesia AirAsia's code).
 - **ATC understands requests said your own way, without the language model:** "can I get push", "any chance of
   higher", "is direct BLAKO available", "permission to take off", "we'd like to go up to 38,000", "can we get a
   shortcut to BLAKO", "we're on the go", "tally ho", "come again", "how do you hear me", "give us two minutes", and

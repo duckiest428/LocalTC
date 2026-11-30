@@ -31,6 +31,9 @@ HUBS: dict[str, tuple[str, ...]] = {
     "SAEZ": ("ARG",), "MPTO": ("CMP",),
     "KLGA": ("AAL",), "KSTL": ("SWA",), "KCVG": ("UAL",), "KIND": ("UAL",), "KSMF": ("UAL",), "KONT": ("UAL",),
     "YBBN": ("QFA", "VOZ"), "YBCS": ("QFA", "VOZ"), "YBHM": ("QFA", "VOZ"), "YBNA": ("QFA", "VOZ"), "YBAS": ("QFA", "VOZ"),
+    "WIII": ("GIA", "BTK", "LNI", "CTV", "SJV", "SJY"), "WARR": ("LNI", "CTV", "BTK", "GIA", "SJV"),
+    "WADD": ("GIA", "BTK", "LNI", "CTV", "AWQ", "SJV"), "WIMM": ("LNI", "GIA", "BTK", "CTV", "SJV", "AWQ"),
+    "WAAA": ("LNI", "GIA", "BTK", "WON", "SJV"), "WIDD": ("LNI", "BTK", "CTV", "SJV"), "WAHI": ("BTK", "CTV", "LNI", "GIA"),
     "SPJC": ("TAM", "GLO"), "SPIM": ("LAN",), "SPZO": ("AVA",), "SPQU": ("ARG",), "SPHI": ("CMP",),
 }
 # country's own airlines
@@ -43,6 +46,7 @@ COUNTRY: dict[str, tuple[str, ...]] = {
     "RK": ("KAL", "AAR", "JJA", "JNA", "TWB"), "RC": ("EVA", "CAL"), "WS": ("SIA",), "VT": ("THA",), "Z": ("CCA", "CES", "CSN"), "VI": ("AIC", "IGO"),
     "VA": ("AIC", "IGO"), "Y": ("QFA", "VOZ"), "NZ": ("ANZ",), "SB": ("TAM", "GLO"), "SC": ("LAN",), "SK": ("AVA",),
     "SA": ("ARG",), "MP": ("CMP",),
+    "WI": ("GIA", "LNI", "BTK", "CTV", "SJV", "SJY", "WON"), "WA": ("LNI", "GIA", "WON", "BTK", "SJV", "TGN"),
 }
 ROUTE_WEIGHT = 3.0  # a flight to or from here (its route known)
 NEAR_WEIGHT = 1.0  # one close by, its route not known

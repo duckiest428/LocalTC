@@ -51,7 +51,7 @@ TELEPHONY: dict[str, str] = {
     "GEC": "Lufthansa Cargo", "DHK": "World Express", "BCI": "Blue Islands", "LOF": "Trans States",
     "AHY": "Azal", "KZR": "Astanaline", "BRU": "Belarus Avia", "EZS": "Topswiss", "EJU": "Alpine",
     # Eastern Europe, Russia, Central Asia
-    "AFL": "Aeroflot", "AZA": "Alitalia", "BTK": "Batik", "CSA": "CSA", "ELY": "El Al", "FPO": "Askair",
+    "AFL": "Aeroflot", "AZA": "Alitalia", "CSA": "CSA", "ELY": "El Al", "FPO": "Askair",
 "PBD": "Pobeda", "SBI": "Siberian", "SVR": "Sverdlovsk", "SWG": "Sunwing",
     "UTA": "Utair", "AUI": "Ukraine International", "TSO": "Transoviet",
     # Middle East
@@ -73,6 +73,10 @@ TELEPHONY: dict[str, str] = {
     "PTA": "Parata Air",
     "AKX": "Air Asia", "AXM": "Red Cap", "SEJ": "Spicejet", "AIQ": "Thai Asia", "AXB": "Express India",
     "PIA": "Pakistan", "ALK": "Srilankan",
+    # Indonesia
+    "GIA": "Indonesia", "BTK": "Batik", "LNI": "Lion Inter", "CTV": "Supergreen", "SJY": "Sriwijaya", "SJV": "Prosper",
+    "WON": "Wings Abadi", "NIH": "Nam", "TNU": "Transnusa", "PAS": "Pelita", "AWQ": "Wagon Air", "SQS": "Susi Air",
+    "TGN": "Trigana",
     # Oceania
     "ANZ": "New Zealand", "JST": "Jetstar", "QFA": "Qantas", "FJI": "Fiji",
     # Cargo and charter often seen in the sim

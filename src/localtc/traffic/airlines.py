@@ -8,7 +8,7 @@ just off counts one. The hubs and the countries are a small list of the big ones
 
 from collections import Counter
 
-# The airlines based at the big airports (ICAO codes), the main one first.
+# Airline hubs
 HUBS: dict[str, tuple[str, ...]] = {
     "KATL": ("DAL",), "KDFW": ("AAL",), "KORD": ("UAL", "AAL"), "KDEN": ("UAL", "SWA", "FFT"), "KLAX": ("UAL", "AAL", "DAL", "SWA", "ASA"),
     "KJFK": ("JBU", "DAL", "AAL"), "KEWR": ("UAL",), "KSFO": ("UAL", "ASA"), "KSEA": ("ASA", "DAL"), "KIAH": ("UAL",),
@@ -29,8 +29,11 @@ HUBS: dict[str, tuple[str, ...]] = {
     "ZSPD": ("CES",), "ZGGG": ("CSN",), "VIDP": ("AIC", "IGO"), "VABB": ("AIC", "IGO"), "YSSY": ("QFA", "VOZ"),
     "YMML": ("QFA", "VOZ"), "NZAA": ("ANZ",), "SBGR": ("TAM", "GLO"), "SCEL": ("LAN",), "SKBO": ("AVA",),
     "SAEZ": ("ARG",), "MPTO": ("CMP",),
+    "KLGA": ("AAL",), "KSTL": ("SWA",), "KCVG": ("UAL",), "KIND": ("UAL",), "KSMF": ("UAL",), "KONT": ("UAL",),
+    "YBBN": ("QFA", "VOZ"), "YBCS": ("QFA", "VOZ"), "YBHM": ("QFA", "VOZ"), "YBNA": ("QFA", "VOZ"), "YBAS": ("QFA", "VOZ"),
+    "SPJC": ("TAM", "GLO"), "SPIM": ("LAN",), "SPZO": ("AVA",), "SPQU": ("ARG",), "SPHI": ("CMP",),
 }
-# A country's own airlines, by the first letters of its airports' codes (the longest that fits).
+# country's own airlines
 COUNTRY: dict[str, tuple[str, ...]] = {
     "K": ("AAL", "DAL", "UAL", "SWA"), "PH": ("HAL",), "PA": ("ASA",), "C": ("ACA", "WJA"), "MM": ("AMX", "VOI"),
     "EG": ("BAW", "EZY"), "LF": ("AFR",), "EH": ("KLM",), "ED": ("DLH",), "LE": ("IBE", "VLG"), "LI": ("ITY",),

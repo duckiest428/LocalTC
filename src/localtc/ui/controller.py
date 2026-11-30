@@ -55,11 +55,14 @@ from localtc.sim_api import (
     AtcOperations,
     AtcThinking,
     AtcTransmission,
+    AtisBroadcast,
     BusEvent,
+    CabinSpeech,
     CrewSpeech,
     IntercomHeard,
     OwnshipState,
     RadioChatter,
+    RampSpeech,
     Transcript,
     PhaseChanged,
     IntercomPressed,
@@ -924,10 +927,13 @@ class AppController:
                 asyncio.create_task(self.pilot.live(self.companion_view(), force=not isinstance(ev, AtcTransmission)))
 
     def _has_audio(self, ev: BusEvent) -> bool:
-        """Whether a radio log line's audio will be kept: what was spoken aloud, or said into the microphone."""
+        """Whether a radio log line's audio will be kept: what was spoken aloud (by anyone: ATC, the ATIS, the copilot,
+        the cabin crew, the ramp), or said into the microphone."""
         speaking = self.live is not None and self.live.speaker is not None
-        if isinstance(ev, AtcTransmission | RadioChatter | CrewSpeech):
+        if isinstance(ev, AtcTransmission | RadioChatter | CrewSpeech | CabinSpeech | RampSpeech):
             return speaking
+        if isinstance(ev, AtisBroadcast):
+            return speaking and self.cfg.tts.atis
         if isinstance(ev, Transcript):
             return bool(ev.text) and (ev.source == "voice" or (ev.source == "copilot" and speaking and self.cfg.tts.copilot))
         if isinstance(ev, IntercomHeard):
@@ -996,7 +1002,7 @@ class AppController:
         if wav is None:
             raise HttpError(404, "That transmission isn't kept (Quick Settings → Voice → Play buttons).")
         audio, rate = _wav_audio(wav)
-        await asyncio.to_thread(_play_clip, self.cfg, audio, rate)
+        await asyncio.to_thread(_play_clip, self.cfg, audio, rate, CLIP_CHANNEL.get(str(args.get("kind", "")), "atc"))
         return {"seconds": round(len(audio) / rate, 2)}
 
     async def api_clip_stop(self, args: dict) -> dict:
@@ -2049,7 +2055,12 @@ def _wav_audio(wav: bytes):
     return audio, rate
 
 
-def _play_clip(cfg: Config, audio, rate: int) -> None:
+# A radio log line's kind -> the mixer's channel it's played again on (its volume as it was heard).
+CLIP_CHANNEL = {"atc": "atc", "atis": "atis", "chatter": "chatter", "copilot": "copilot_radio", "crew": "copilot",
+                "intercom": "copilot", "cabin": "cabin", "ramp": "copilot", "pilot": "atc"}
+
+
+def _play_clip(cfg: Config, audio, rate: int, channel: str = "atc") -> None:
     """Started, not waited for: the last one played again stops when another starts."""
     global _CLIP_PLAYER
     from localtc.tts.player import AudioPlayer, Clip
@@ -2057,7 +2068,7 @@ def _play_clip(cfg: Config, audio, rate: int) -> None:
     _stop_clip()
     player = AudioPlayer(cfg.tts.output_device or None, volume=cfg.tts.volume, mix=cfg.mixer.gains())
     _CLIP_PLAYER = player
-    clip = player.play(Clip(audio, rate, "effect", channel="atc"))
+    clip = player.play(Clip(audio, rate, "effect", channel=channel))
 
     def close_after() -> None:
         clip.done.wait(timeout=len(audio) / rate + 10)

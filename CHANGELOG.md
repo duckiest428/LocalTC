@@ -7,6 +7,9 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **Play again everyone who spoke:** the radio log's play buttons are on the ATIS, the cabin crew's announcements and
+  calls, and the ramp's (on the interphone and on its frequency) too, as well as ATC, the copilot and you. The ATIS and
+  an announcement are kept whole (ATC's calls up to 20 s), and each plays again at its own volume in the mixer.
 - **The Mark box is on the Live Map too** (with developer mode on), and in the map's pop-out: mark a moment for the
   report without leaving the map.
 - **Indonesia's airlines:** Super Air Jet ("Prosper") and Susi Air are new; Garuda ("Indonesia"), Batik, Lion Air

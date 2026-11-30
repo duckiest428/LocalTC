@@ -24,7 +24,7 @@ import numpy as np
 
 from localtc.bus import EventBus
 from localtc.dsp.cabin import boarding_music, chime, in_person_effect, interphone_effect, pa_effect
-from localtc.dsp.clips import CLIPS, clip_id
+from localtc.dsp.clips import CLIPS, LONG_S, clip_id
 from localtc.dsp.radio import clean, intercom_effect, key_sound, radio_effect
 from localtc.sim_api import (
     AtcTransmission,
@@ -380,16 +380,22 @@ class VoiceOut:
         if ev.chime:
             self.player.play(Clip(chime(rate, ev.chime), rate, "chime"))
         kind = {"pa": "pa", "interphone": "interphone"}.get(ev.channel, "deck")
+        kept: list[Any] = []
         for sentence in sentences(ev.spoken or ev.text):
             async with self._lock:
                 speech = await asyncio.to_thread(self.voices.speak, sentence, who, local=True)
             if speech is None:
-                return  # nobody could say it: text only
+                break  # nobody could say it: text only
             effect = {"pa": pa_effect, "interphone": interphone_effect}.get(kind, in_person_effect)
             audio = effect(speech.audio, speech.rate)
             self.player.play(Clip(audio, speech.rate, kind))
             log.info("Cabin %s as %s (%s %s, %.1f s)", kind, who.key, speech.provider, speech.voice,
                      len(speech.audio) / speech.rate)
+            if not kept or rate == speech.rate:  # (one rate: a voice changing its rate mid-way is left out)
+                kept.append(audio)
+                rate = speech.rate
+        if kept and CLIPS.enabled:  # (to play again from the radio log, the whole announcement)
+            await asyncio.to_thread(CLIPS.put, clip_id(ev), np.concatenate(kept), rate, LONG_S)
 
     def _cabin_sound(self, ev: CabinSound) -> None:
         rate = 22050
@@ -428,6 +434,9 @@ class VoiceOut:
             if index not in clips:
                 who = self.persona(f"{ev.station} ATIS", "atis", locale=ev.locale)
                 clips[index] = await asyncio.to_thread(self.render, texts[index], who, "atis")
+                first = clips[index]
+                if index == 0 and first is not None and CLIPS.enabled:  # (to play again from the radio log)
+                    await asyncio.to_thread(CLIPS.put, clip_id(ev), first.audio, first.rate, LONG_S)
             clip = clips[index]
             turn += 1
             if clip is None:

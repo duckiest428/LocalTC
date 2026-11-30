@@ -224,8 +224,8 @@ function addLine(l) {
     default:
       body = `<span class="body">${l.kind === "phase" ? "&mdash; " : ""}${esc(l.text)}</span>`;
   }
-  // A play button where the transmission's audio was kept (Quick Settings → ATC voice → Play buttons).
-  const play = l.audio ? `<button class="play" data-audio="${esc(l.audio)}" title="Play it again" aria-label="Play">&#9654;</button>` : "";
+  // A play button where the audio was kept: everyone who spoke (Quick Settings → ATC voice → Play buttons).
+  const play = l.audio ? `<button class="play" data-audio="${esc(l.audio)}" data-kind="${esc(l.kind)}" title="Play it again" aria-label="Play">&#9654;</button>` : "";
   row.innerHTML = `<span class="t">${clock(l.t)}</span><div>${play}${body}</div>`;
   log.appendChild(row);
   $("#log-empty").hidden = true;
@@ -270,7 +270,7 @@ $("#log").addEventListener("click", async (e) => {
   try {
     // On the radio's own speakers or headset (Quick Settings → Voice), as it was heard: the browser's default
     // device was the speakers, with the radio in the headset.
-    const { seconds } = await api("clip/play", { id: btn.dataset.audio });
+    const { seconds } = await api("clip/play", { id: btn.dataset.audio, kind: btn.dataset.kind || "" });
     const timer = setTimeout(() => { btn.classList.remove("on"); if (playing && playing.btn === btn) playing = null; },
       (seconds + 0.3) * 1000);
     playing = { audio: null, btn, timer };
@@ -2196,7 +2196,7 @@ const Settings = {
         <label class="check-row"><input type="checkbox" id="s-effect" ${st.tts.radio_effect ? "checked" : ""}> Radio effect (band-pass, compression, squelch)</label>
         <label class="check-row"><input type="checkbox" id="s-atis" ${st.tts.atis ? "checked" : ""}> Read the ATIS aloud while it's tuned</label>
         <label class="check-row"><input type="checkbox" id="s-cpvoice" ${st.tts.copilot ? "checked" : ""}> Speak the copilot's calls too</label>
-        <label class="check-row"><input type="checkbox" id="s-replay" ${st.ui.replay_audio ? "checked" : ""}> Play buttons on the radio log: ATC and the copilot as you heard them, you as the microphone took it (here, on the phone and on the website's Flight Tracker; the last 80, in memory only)</label>
+        <label class="check-row"><input type="checkbox" id="s-replay" ${st.ui.replay_audio ? "checked" : ""}> Play buttons on the radio log: everyone as you heard them (ATC, the ATIS, the copilot, the cabin crew, the ramp), you as the microphone took it (here, on the phone and on the website's Flight Tracker; the last 80, in memory only)</label>
       </div>
 
       <div class="card" data-section="crew">

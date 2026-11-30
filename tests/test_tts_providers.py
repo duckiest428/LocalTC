@@ -781,3 +781,19 @@ def test_a_line_in_a_piper_voice_of_a_language_never_rests_the_voice_library():
     assert chain.states["kokoro"].failures == {} and chain.states["kokoro"].until == 0
     chain.speak("Lufthansa four two one, cleared to land", persona_for("Frankfurt Tower"))
     assert "Frankfurt Tower" in library.cast  # English: the library at once
+
+
+def test_the_atis_and_the_cabin_are_kept_to_play_again():
+    from localtc.dsp.clips import CLIPS, clip_id
+    from localtc.sim_api import CabinSpeech
+
+    atis = AtisBroadcast(t=1.0, airport="EGLL", station="Heathrow", frequency_mhz=128.075, letter="C",
+                         text="Heathrow information Charlie.", spoken="heathrow information charlie.", locale="en-GB")
+    pa = CabinSpeech(t=2.0, text="Ladies and gentlemen, welcome aboard. Please take your seats.", speaker="Claire")
+    CLIPS.enabled = True
+    try:
+        speak([atis, pa], VoiceChain([PiperVoices(FakeSynth())]), settle=1.0)
+        assert CLIPS.get(clip_id(atis)) is not None and CLIPS.get(clip_id(pa)) is not None
+    finally:
+        CLIPS.enabled = False
+        CLIPS.clear()

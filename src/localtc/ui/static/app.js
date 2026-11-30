@@ -260,9 +260,22 @@ let playing = null;
 $("#log").addEventListener("click", async (e) => {
   const btn = e.target.closest(".play");
   if (!btn) return;
-  if (playing) { playing.audio.pause(); playing.btn.classList.remove("on"); }
+  if (playing) {
+    if (playing.audio) playing.audio.pause(); else api("clip/stop", {}).catch(() => {});
+    clearTimeout(playing.timer);
+    playing.btn.classList.remove("on");
+  }
   if (playing && playing.btn === btn) { playing = null; return; }
   btn.classList.add("on");
+  try {
+    // On the radio's own speakers or headset (Quick Settings → Voice), as it was heard: the browser's default
+    // device was the speakers, with the radio in the headset.
+    const { seconds } = await api("clip/play", { id: btn.dataset.audio });
+    const timer = setTimeout(() => { btn.classList.remove("on"); if (playing && playing.btn === btn) playing = null; },
+      (seconds + 0.3) * 1000);
+    playing = { audio: null, btn, timer };
+    return;
+  } catch { /* not played there (an older app, no device): the browser plays it */ }
   try {
     const res = await fetch(`/api/clip?id=${encodeURIComponent(btn.dataset.audio)}`);
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Not kept");

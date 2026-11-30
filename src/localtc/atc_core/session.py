@@ -36,6 +36,7 @@ class CommsState:
     contacted: set[str] = field(default_factory=set)  # controllers that have used the full callsign
     last_pilot_t: float | None = None
     last_atc_t: float | None = None
+    last_atc_id: str = ""  # the instruction ATC said last ("common.say_again")
 
 
 @dataclass

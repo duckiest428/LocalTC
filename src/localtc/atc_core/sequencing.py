@@ -177,6 +177,12 @@ class SequenceMixin:
         """Called by ``_vector`` when the next leg would turn in: True keeps it on the downwind."""
         if leg.leg not in ("base", "intercept") or self._vector_leg != "downwind":
             return False
+        geo = self.geometry(self.state.flight.destination)
+        end = geo.end(runway) if geo is not None else None
+        if end is not None and abs(((own.hdg_true - end.heading_true + 540) % 360) - 180) < 120:
+            # Not flying a downwind (within 60 degrees of the runway's reciprocal), whatever leg it was last given:
+            # back from a hold at LUCKI and coming straight in to San Diego's 27, it heard "continue on the downwind".
+            return False
         short = self._gap_short(own, runway, leg.track_nm)
         if short is None:
             if self._seq.get("extended"):

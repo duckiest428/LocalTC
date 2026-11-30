@@ -159,6 +159,12 @@ def code_for(telephony: str) -> str | None:
     return names[best] if best else None
 
 
+def named(name: str) -> str | None:
+    """The ICAO code of the airline whose callsign or company name is exactly ``name`` ("Southwest", "Southwest
+    Airlines"), or None: a quick look-up, for names that may be no airline's at all."""
+    return _names().get(" ".join(name.strip().lower().split()))
+
+
 @lru_cache(maxsize=1)
 def _callsigns() -> frozenset[str]:
     return frozenset(name.lower() for name in TELEPHONY.values())

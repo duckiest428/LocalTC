@@ -26,6 +26,10 @@ from localtc.atc_core.phraseology import speech
 from localtc.atc_core.values import Phrase
 from localtc.sim_api import OwnshipState
 
+ARRIVAL_MIN_KT = 120.0  # slower than this, airborne: not an airliner in the arrival stream
+ARRIVAL_MIN_FT_PER_NM = 150.0  # lower than this above the field per mile out: on its way to another field
+ARRIVAL_POINTED_DEG = 25.0  # its heading this close to the field's bearing: on its way there
+
 if TYPE_CHECKING:
     from localtc.atc_core.facilities import Facility
     from localtc.atc_core.readback import Interpretation
@@ -73,8 +77,15 @@ class HoldsMixin:
             d = nm(target.lat, target.lon, apt.lat, apt.lon)
             if d >= mine or d > DEMAND_NM or target.alt_ft - apt.elev_ft > 25000 or self._climbing(target):
                 continue
+            if not landing_here and (target.gs_kt < ARRIVAL_MIN_KT or target.alt_ft - apt.elev_ft < d * ARRIVAL_MIN_FT_PER_NM):
+                # Not one of this runway's arrivals: a light aircraft about the area, a jet slowing on another field's
+                # runway, one far below any path to this one (landing at the field next door). Fort Lauderdale counted
+                # nine ahead (two Cessnas, a Miami arrival at 800 ft 19 miles off) and held the flight as "number 10".
+                continue
             towards = abs(((bearing(target.lat, target.lon, apt.lat, apt.lon) - target.hdg_true + 540) % 360) - 180)
-            if towards < 100 or d < 8:
+            # Which field it's landing at unknown, only one pointed at this one counts (Miami's arrivals 15 miles off are
+            # "towards" Fort Lauderdale within 100 degrees).
+            if towards < (100 if landing_here else ARRIVAL_POINTED_DEG) or d < 8:
                 ahead.append((d, target))
         return sorted(ahead, key=lambda x: x[0])
 

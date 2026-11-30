@@ -47,7 +47,7 @@ TRAFFIC_LOOK_NM = 30.0
 TRAFFIC_LEVEL_FT = 900.0
 TRAFFIC_MISS_NM = 5.0
 TRAFFIC_TURN_DEG = 20
-TRAFFIC_EVERY_S = 900.0
+TRAFFIC_EVERY_S = 120.0  # (900 had a second and third head-on conflict at the level go by with no turn)
 TRAFFIC_AFTER_CALL_S = 30.0
 TRAFFIC_MAX_S = 420.0
 FLOW_LEVEL_FT = 24000
@@ -168,6 +168,8 @@ class FlowMixin:
         if minimum is None or assigned is None or assigned >= minimum or "approach" in st.clearances \
                 or st.phase is None or P(st.phase) not in (P.DEPARTURE, P.CRUISE):
             return None
+        if getattr(self, "_via_floor", None) is not None and assigned == self._via_floor:
+            return None  # descending via the arrival: its own restrictions keep it clear, as an approach's do
         climb = int(math.ceil(minimum / 1000.0)) * 1000
         cruise = st.assignments.cruise_ft or st.flight.cruise_ft
         return min(climb, cruise) if cruise and cruise > assigned else climb
@@ -178,7 +180,11 @@ class FlowMixin:
         climb = self._above_terrain(own, minimum)
         if climb is None:
             return False
-        self._schedule(own.t, "common.climb", {"altitude": climb}, facility, delay=False,
+        # Said as what it is for the aircraft: never a "climb" to below it. Told "descend via the LUCKI1", a flight
+        # still at FL360 heard "climb and maintain 6,000", then 7,000; above the minimum, the descent stops there.
+        verb = "common.climb" if climb > own.alt_indicated_ft + 200 else \
+            "common.descend" if climb < own.alt_indicated_ft - 200 else "common.maintain"
+        self._schedule(own.t, verb, {"altitude": climb}, facility, delay=False,
                        on_issue=lambda: self._assign(altitude_ft=climb))
         return True
 
@@ -268,12 +274,17 @@ class FlowMixin:
 
     def _traffic_turn(self: Any, own: OwnshipState, facility: "Facility") -> bool:
         st, t = self.state, own.t
-        if P(st.phase) is not P.CRUISE or facility.controller != "center" or any(a.state == "active" and a.kind == "traffic" for a in self.amendments):
+        # In the cruise, or up in the centre's or departure's airspace on the way up or down (traffic flown into the flight
+        # at its level twice in five minutes after the one turn, both removed for coming so close).
+        enroute = P(st.phase) is P.CRUISE or (P(st.phase) in (P.DEPARTURE, P.ARRIVAL) and own.alt_indicated_ft >= 10000)
+        if not enroute or facility.controller not in ("center", "departure"):
             return False
         conflict = self._conflict_ahead(own)
         if conflict is None:
             return False
         target, _ = conflict
+        if any(a.state == "active" and a.kind == "traffic" and a.hazard == str(target.object_id) for a in self.amendments):
+            return False  # turned for this one already
         told = self._traffic_called.get(target.object_id)
         if told is None or t - told < TRAFFIC_AFTER_CALL_S:
             return False  # the traffic called first ("traffic, 12 o'clock, 8 miles"), the turn only if it's still coming

@@ -33,6 +33,7 @@ MIN_JUMP_S = 1.0  # a position jump is measured over at least this long
 LEAVE_HOLD_M = 25.0  # farther than this from the runway than the aircraft has been since holding: it's taxiing away
 PUSH_AGAIN_MARGIN_KT = 1.0  # pushed and stopped: this much over "stopped" before it counts as moving again
 ROLL_TURN_DPS = 2.5  # turning faster than this (degrees a second) isn't a takeoff roll
+ALIGNED_MAX_AGL_FT = 10000.0  # lined up with a runway counts as the approach only below this
 GROUND_MAX_KT = 60.0  # off a runway, faster than this on the ground isn't taxiing (the sim or GSX moving it)
 GROUND_PHASES = {FlightPhase.PARKED, FlightPhase.PUSHBACK, FlightPhase.TAXI_OUT, FlightPhase.RUNWAY_HOLD,
                  FlightPhase.TAXI_IN}
@@ -368,7 +369,10 @@ class PhaseDetector:
             dest_nm = ctx.destination_distance_nm
             if dest_nm is not None and dest_nm <= th.approach_dist_nm and own.alt_agl_ft < th.approach_agl_ft:
                 reason = f"within {th.approach_dist_nm:.0f} nm below {th.approach_agl_ft:.0f} AGL"
-            elif ctx.final is not None and ctx.final.distance_nm <= th.approach_aligned_nm:
+            elif ctx.final is not None and ctx.final.distance_nm <= th.approach_aligned_nm \
+                    and own.alt_agl_ft < ALIGNED_MAX_AGL_FT \
+                    and (ctx.destination is None or ctx.final_airport == ctx.destination.icao):
+                # (Lined up with another field's runway at FL270, 100 nm out, had a flight to San Diego "on approach".)
                 reason = f"aligned with runway {ctx.final.end.ident}"
             elif dest_nm is not None and dest_nm <= th.approach_config_nm and own.gear_down and own.flaps_index > 0:
                 reason = "configured for landing"

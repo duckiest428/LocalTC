@@ -1253,7 +1253,8 @@ class TrafficManager:
                 self.parked_at.add(icao)
                 self._plan_parked(icao, now)
             for plane in mine:
-                if plane.object_id is None and plane.request_id not in self.by_request and made < PARKED_PER_TICK                         and now >= self._parked_next:
+                if plane.object_id is None and plane.request_id not in self.by_request and made < PARKED_PER_TICK \
+                        and now >= self._parked_next:
                     made += 1
                     self._parked_next = now + PARKED_EVERY_S
                     out += self._create_parked(plane, airport)
@@ -2336,7 +2337,12 @@ class TrafficManager:
                 if not self._line_up(plane, geo, ident, now):
                     return self._release(plane, now)
         elif loc.stage == "line_up":
-            limit = 0.0 if self._users_runway_at(geo, loc.lat, loc.lon, now) else None
+            # Lining up already when the user was given the runway (it only starts with the runway free): it goes on
+            # and goes, the user lined up behind it. It stopped dead on Denver's 17L instead, the user told to line up
+            # and wait behind it, each waiting for the other for ten minutes. Only a user landing on it stops it.
+            user = self._user_runway
+            limit = 0.0 if user is not None and user[2] == "landing" and self._users_runway_at(geo, loc.lat, loc.lon, now) \
+                else None
             loc.lat, loc.lon, loc.hdg, gs = loc.follow.step(loc.lat, loc.lon, limit_kt=limit)
             if loc.follow.done:
                 return self._release(plane, now)

@@ -6,6 +6,7 @@ goes to threads, and model downloads report progress to the page as they go.
 """
 
 import asyncio
+import threading
 from contextlib import suppress
 import logging
 import os
@@ -228,6 +229,8 @@ class AppController:
             (get, "zones"): self.api_zones,
             (get, "airport/layout"): self.api_layout,
             (get, "clip"): self.api_clip,
+            (post, "clip/play"): self.api_clip_play,
+            (post, "clip/stop"): self.api_clip_stop,
             (get, "logo"): self.api_logo,
             (get, "airports/search"): self.api_search,
             (get, "airports/around"): self.api_airports_around,
@@ -983,6 +986,22 @@ class AppController:
         if wav is None:
             raise HttpError(404, "That transmission isn't kept (Quick Settings → Voice → Play buttons).")
         return Raw("audio/wav", wav)
+
+    async def api_clip_play(self, args: dict) -> dict:
+        """A kept transmission played again on the radio's own speakers or headset (``[tts] output_device``), not the
+        browser's: "playback of previous transmissions isn't using my selected audio device"."""
+        from localtc.ui.companion import clip_when_ready
+
+        wav = await clip_when_ready(str(args.get("id", "")))
+        if wav is None:
+            raise HttpError(404, "That transmission isn't kept (Quick Settings → Voice → Play buttons).")
+        audio, rate = _wav_audio(wav)
+        await asyncio.to_thread(_play_clip, self.cfg, audio, rate)
+        return {"seconds": round(len(audio) / rate, 2)}
+
+    async def api_clip_stop(self, args: dict) -> dict:
+        _stop_clip()
+        return {"ok": True}
 
     def _gate(self) -> str | None:
         engine = self.live.engine if self.live else None
@@ -2008,6 +2027,51 @@ def _preview(cfg: Config, voice: str, station: str, text: str) -> float:
     player.play(Clip(audio, speech.rate)).done.wait(timeout=30)
     player.close()
     return round(speech.seconds, 1)
+
+
+_CLIP_PLAYER = None  # the one playing a kept transmission again (stopped by the next, or the stop button)
+
+
+def _wav_audio(wav: bytes):
+    """A WAV's samples as floats from -1 to 1, and its rate."""
+    import io
+    import wave
+
+    import numpy as np
+
+    with wave.open(io.BytesIO(wav)) as f:
+        rate, width, channels, frames = f.getframerate(), f.getsampwidth(), f.getnchannels(), f.readframes(f.getnframes())
+    kind = {1: np.uint8, 2: np.int16, 4: np.int32}[width]
+    audio = np.frombuffer(frames, dtype=kind).astype(np.float32)
+    audio = (audio - 128.0) / 128.0 if width == 1 else audio / float(2 ** (8 * width - 1))
+    if channels > 1:
+        audio = audio.reshape(-1, channels).mean(axis=1)
+    return audio, rate
+
+
+def _play_clip(cfg: Config, audio, rate: int) -> None:
+    """Started, not waited for: the last one played again stops when another starts."""
+    global _CLIP_PLAYER
+    from localtc.tts.player import AudioPlayer, Clip
+
+    _stop_clip()
+    player = AudioPlayer(cfg.tts.output_device or None, volume=cfg.tts.volume, mix=cfg.mixer.gains())
+    _CLIP_PLAYER = player
+    clip = player.play(Clip(audio, rate, "effect", channel="atc"))
+
+    def close_after() -> None:
+        clip.done.wait(timeout=len(audio) / rate + 10)
+        player.close()
+
+    threading.Thread(target=close_after, name="clip-replay", daemon=True).start()
+
+
+def _stop_clip() -> None:
+    global _CLIP_PLAYER
+    if _CLIP_PLAYER is not None:
+        _CLIP_PLAYER.cut("effect")
+        _CLIP_PLAYER.close()
+        _CLIP_PLAYER = None
 
 
 def _play(cfg: Config, audio, rate: int, channel: str = "atc") -> None:

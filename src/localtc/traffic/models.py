@@ -9,6 +9,8 @@ injector fills in, never used here.
 import re
 from dataclasses import dataclass, field
 
+from localtc.atc_core.airlines import named
+
 # Types the sim's names and FSLTL's treat as one ("A20N" is drawn as an A320 if that's all there is).
 FAMILY = {"A19N": "A319", "A20N": "A320", "A21N": "A321", "B38M": "B738", "B39M": "B739", "B37M": "B737",
           "B3XM": "B739", "A359": "A350", "A35K": "A350", "B788": "B787", "B789": "B787", "B78X": "B787",
@@ -34,6 +36,9 @@ PARENT = {"ROU": "ACA", "JZA": "ACA", "EDV": "DAL", "ENY": "AAL", "PDT": "AAL", 
           "AKX": "ANA", "QLK": "QFA", "QJE": "QFA", "NZM": "ANZ", "HDA": "CPA", "EZS": "EZY", "EJU": "EZY",
           "BCS": "DHK", "TAM": "LAN", "LPE": "LAN"}
 TYPE = re.compile(r"[A-Z][A-Z0-9]{2,3}")
+# The first word of a model's airline name that's no airline on its own ("Air" of "Air-Arabia" was Northern Thunderbird).
+GENERIC_WORDS = {"air", "aero", "fly", "sky", "jet", "trans", "royal", "star", "sun", "blue", "global", "international",
+                 "national", "regional", "express", "atlantic", "pacific", "first", "new", "united states"}
 
 
 def family(code: str) -> str:
@@ -73,6 +78,16 @@ def parse(title: str, livery: str = "") -> Model | None:
     after = tokens[[t.upper() for t in tokens].index(kind) + 1:]
     codes = tuple(c for t in after if (c := t.split("-")[0]).isupper() and re.fullmatch(r"[A-Z]{3}", c))
     generic = any(t.upper().startswith("ZZZ") for t in after)
+    lead = after[0].split("-")[0] if after else ""
+    if not generic and after and not re.fullmatch(r"[A-Z]{3}", lead):
+        # Named for the airline, not its code: "FSLTL_B738_Southwest", "FSLTL_FAIB_B737_Southwest-Airlines_FloridaOne"
+        # (and "..._Southwest_TENNESSEE_ONE", whose "ONE" is no airline). Every Southwest 737 had been drawn unpainted.
+        words = after[0].replace("-", " ")
+        first = words.split()[0]
+        found = named(words) or (named(f"{after[0]} {after[1]}") if len(after) > 1 else None) \
+            or (named(first) if first.lower() not in GENERIC_WORDS else None)
+        if found:
+            codes = (found,)
     return Model(title, livery, kind, codes, generic)
 
 

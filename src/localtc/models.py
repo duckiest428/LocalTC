@@ -327,7 +327,8 @@ def voice_update(cfg) -> dict | None:
 
         folder = voices_dir / "kokoro"
         wanted = (kokoro.MODELS.get(cfg.tts.kokoro_model, kokoro.MODELS["fp32"]), kokoro.VOICES_FILE)
-        if not kokoro.available() and not kokoro.installed(voices_dir, cfg.tts.kokoro_model) and folder.is_dir()                 and any(f.suffix in (".onnx", ".bin") for f in folder.iterdir()):
+        if not kokoro.available() and not kokoro.installed(voices_dir, cfg.tts.kokoro_model) and folder.is_dir() \
+                and any(f.suffix in (".onnx", ".bin") for f in folder.iterdir()):
             kinds.append("kokoro")
             mb += sum(kokoro.FILES[n][0] for n in wanted if not ((folder / n).is_file()
                                                                 and (folder / n).stat().st_size == kokoro.FILES[n][0])) // 2**20

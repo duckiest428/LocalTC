@@ -19,6 +19,7 @@ next own-ship state (offline scenarios), so it behaves the same against a record
 It reads the engine's state but never changes it.
 """
 
+import math
 import random
 from dataclasses import dataclass, field
 from typing import Literal
@@ -44,6 +45,7 @@ QUIET_S = 4.0  # radio silence before the copilot starts a call of its own
 AFTER_PUSH_S = 45.0  # pushed back and stopped: this long (engines going) before "ready to taxi"
 STARTED_AT_GATE_S = 20.0  # started up at the gate without a push: this long after, "ready to taxi" all the same
 MAX_REPEATS = 2  # the same words twice in a row; a third time won't go better
+TURNED_DOWN = ("common.say_again", "common.read_back", "common.negative", "common.read_back_hold_short")  # ATC's "not that"
 REPEAT_WINDOW_S = 120.0  # the same words again after this long are a new call, not a repeat
 CORRECTING = ("common.negative", "common.read_back", "common.confirm")  # ATC named what was wrong
 # A handoff at a human pace: read back once ATC has finished, change frequency a few seconds after the readback,
@@ -867,7 +869,11 @@ class Copilot(CallWords):
             return []
         # Only words repeated straight away are a copilot stuck in a loop. The same short answer hours
         # later ("Looking, DAL42" to a second traffic call) is a new call and must not be held against it.
-        again = text == self._last_said and t - self._last_said_t <= REPEAT_WINDOW_S
+        # And only to the same call: ATC having spoken again since, it's the answer to a new one ("Looking" to three
+        # traffic calls in two minutes; "heading 165" to approach giving 165 three times), not ATC turning it down.
+        spoke_since = (getattr(st.comms, "last_atc_t", None) or -math.inf) > self._last_said_t \
+            and getattr(st.comms, "last_atc_id", "") not in TURNED_DOWN
+        again = text == self._last_said and t - self._last_said_t <= REPEAT_WINDOW_S and not spoke_since
         self._repeats = self._repeats + 1 if again else 1
         if self._repeats > MAX_REPEATS:
             return [Note(t, f"ATC keeps rejecting this; not repeating it again: {text}")]

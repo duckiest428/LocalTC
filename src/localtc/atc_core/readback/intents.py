@@ -332,6 +332,8 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
                 # speech-to-text: "request I for to Orlando", "request eye for", "request IF are"
                 ("request", "i", "for"), ("request", "eye", "for"), ("request", "if", "are"), ("i", "for", "to"))             and not _has_any(
         tokens, ("cleared",), ("taxi",),  # "Clearance, request taxi": the station's name, not an IFR request
+        ("altitude", "clearance"),  # "increase altitude clearance to 3,000": a level asked for, in the air
+        ("to", "takeoff"), ("takeoff", "clearance"), ("for", "takeoff"),  # the takeoff's clearance, from the tower
         ("contact", "clearance"), ("contacting", "clearance"),  # reading back "contact Vancouver Clearance"
     ) and not landing and not b_in_flight:
         add("request_ifr_clearance", atis=_atis(tokens), **vfr)
@@ -380,7 +382,7 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
                      ("ready", "for", "departures"), ("ready", "in", "sequence"))
     if not taxi_asked and (ready or not asking and _has_any(
         tokens, ("like", "to", "get", "the", "departure"), ("get", "the", "departure"), ("request", "departure"),
-        ("for", "departure"), ("to", "depart"), ("for", "takeoff"),
+        ("for", "departure"), ("to", "depart"), ("for", "takeoff"), ("to", "takeoff"), ("takeoff", "clearance"),
         ("request", "the", "departure"), ("like", "the", "departure"),
     )):
         add("ready_for_departure", runway=_any_runway(tokens), **vfr)
@@ -413,7 +415,10 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
         add("position_report", option=option)  # "midfield left downwind 27": a pattern report
     wanted = altitudes(tokens) or ([n for n in _reported_altitudes(tokens) if n >= 1000]
                                    if _has_any(tokens, ("higher",), ("lower",), ("climb",), ("descend",)) else [])         or _asked_level(tokens)
-    if _has_any(tokens, ("request",), ("requesting",), ("like",), ("can", "we"), ("could", "we")) and wanted:
+    # (Speech-to-text's "Quest climb to 3,000" for "request"; "please increase altitude clearance to 3,000": both went
+    # unanswered or to clearance delivery, the second while flying toward the hills at 2,000.)
+    if _has_any(tokens, ("request",), ("requesting",), ("like",), ("can", "we"), ("could", "we"), ("quest",),
+                ("increase",), ("please",), ("altitude", "clearance")) and wanted:
         add("request_altitude", altitude=wanted[0])  # "request to maintain 1,500", "request higher, 7000"
     elif _has_any(tokens, ("request",), ("requesting",), ("like",), ("can", "we"), ("could", "we")) and (
             direction := _direction(tokens)) is not None:

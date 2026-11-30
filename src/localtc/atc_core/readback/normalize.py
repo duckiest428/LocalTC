@@ -51,6 +51,12 @@ def normalize(text: str) -> list[Token]:
     lowered = re.sub(r"\b(point|decimal) (?:for|fore)\b", r"\1 four", lowered)
     # Between two digits, "through" is speech-to-text's "three": "one through two decimal zero five" was 132.05.
     lowered = re.sub(rf"\b({_DIGIT_ALT}) (?:through|thru|threw) (?=(?:{_DIGIT_ALT})\b)", r"\1 three ", lowered)
+    # "Cleared to land" heard as a fix's name close to "land" (the speech-to-text prompt has the route's: San Diego's
+    # LYNDI): "cleared to LYNDI, runway 27".
+    lowered = re.sub(r"\b(clear(?:ed)?) to (?:lyndi|lindy|lindi|landi|landy|lyndie)\b", r"\1 to land", lowered)
+    lowered = re.sub(r"\b(?:toc|tock|tok|tuck) off\b", "takeoff", lowered)  # "request clearance to TOC off": "unable"
+    # "Niner" heard as "nine or" (or "nine er") before a digit: "fly heading 0, 9 or 5" was 095, and got "negative".
+    lowered = re.sub(rf"\b(\d*)(?:nine|9),? (?:or|er|a)\b,? (?=(?:{_DIGIT_ALT})\b)", r"\1 niner ", lowered)
     lowered = re.sub(r"\b(?:an? )?(?:i less|eye less|i l s|i els|iless)\b", "an ils", lowered)  # "an I-less for 26 left"
     # "Runway 22 to the left" is speech-to-text's "22 left" (it was read as a pushback "tail left").
     lowered = re.sub(r"\b(runway \w+(?: \w+)?) to the (left|right|center|centre)\b", r"\1 \2", lowered)

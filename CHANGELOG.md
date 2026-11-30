@@ -88,6 +88,44 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **No "climb" at FL360 after "descend via":** the arrival's lowest altitude, under the terrain's minimum there, made
+  ATC "put right" a level the flight was nowhere near, and a flight still at FL360 heard "climb and maintain 6,000",
+  then 7,000. The arrival's own altitudes keep it clear, as an approach's do, and a level under the minimum is now
+  said the way the aircraft goes to it: never a climb to below it.
+- **Never sent to clearance delivery in the air:** "please increase altitude clearance to 3,000" went to the field's
+  clearance delivery, out of range, and every call to approach for half an hour after was "contact Lindbergh
+  Clearance". An altitude asked for in those words (and "quest climb to 3,000", "request" misheard) is an altitude
+  request; in the air nobody is handed to clearance or ground, and a handoff somewhere that can't be reached lets the
+  controller you're on take you back.
+- **Vectors climb over the hills instead of going round them:** after a go-around, San Diego's approach kept the flight
+  at 2,000 and, its downwind running into rising ground, gave "the nearest safe heading" again and again: south for
+  25 miles, then east toward the hills at 1,200 ft above them. A go-around now climbs to the minimum vectoring altitude
+  around the field; a vector that would have to turn more than 30 degrees off the pattern to miss the terrain is a
+  climb instead; a vector asked for checks the terrain too; and a climb asked for on vectors is given, not "unable".
+- **No "read back" after the readback:** a correction about the last try, held while you were talking, was said after
+  the right readback ("line up and wait, Spirit 3148", then "read back line up and wait, callsign").
+- **Lined up behind a departure, it goes:** one of LocalTC's departures lining up stopped dead once you were told to
+  line up and wait behind it, and each of you waited for the other for ten minutes. It now lines up and goes. "Ready
+  for departure" while lined up and waiting gets "hold position, traffic departing ahead", not "line up and wait" again.
+- **Turns for traffic at the level:** ATC turned you for converging traffic at most once every 15 minutes, only in the
+  cruise; two more head-on at FL360 came through. Now one each, up in the centre's or departure's airspace too.
+- **"Minimums on this heading?"** gets the minimum altitude along it, from the terrain (the model had made one up).
+- **"Continue on the downwind"** isn't said to a flight coming straight in (it was still counted on the downwind it
+  had flown before a hold).
+- **Not "on approach" 100 miles out:** lined up with another field's runway at FL270 had counted as the approach.
+- **No hold for other fields' traffic:** a hold "due to arrival traffic" counted light aircraft about the area, jets
+  slowing on another field's runway and arrivals far below any path to this one: Fort Lauderdale held a flight as
+  "number 10" for Miami's. When which runway they land on isn't known, only airliners pointed at the field count.
+- **No check-in answered that wasn't made:** back on the centre after the ATIS and a look at the arrival's
+  frequencies, it said "roger, descend via the LUCKI1" to a flight checked in 37 minutes before.
+- **The copilot's readbacks to new calls aren't "rejected":** "Looking" to three traffic calls in two minutes, or
+  "heading 165" to approach giving it again, counted as ATC turning it down, and the copilot stopped saying it.
+- **"Niner" heard as "nine or"** ("fly heading 0, 9 or 5") is the digit; "cleared to land" heard as "cleared to LYNDI"
+  (a fix nearby) is the landing clearance; "takeoff" heard as "TOC off" is the takeoff.
+- **Liveries named for the airline:** FSLTL models named "Southwest" (not "SWA") are now used for it: every Southwest
+  737 had been white. The same for the other models named that way.
+- **Play buttons on your radio's device:** a transmission played again from the log plays on the speakers or headset
+  the radio uses (Quick Settings → Voice), not the browser's default.
 - **Flight following was never answered with no flight plan loaded:** a flight without a plan is taken for IFR, and
   "request flight following" got no reply at all, not even "say again". Saying VFR ("VFR departure to the south") or
   asking for flight following now makes it a VFR flight, and departure or the centre gives the code and radar

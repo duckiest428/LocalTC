@@ -80,6 +80,7 @@ SPEECH_S_PER_CHAR = 0.065  # how long ATC's words take; the frequency is busy me
 AFTER_ATC_S = 1.5  # and a moment after, for the readback to start
 READBACK_GRACE_S = 7.0  # an instruction that wants a readback: the pilot's turn first
 STERILE_FT = 10000.0
+ENGINE_OUT_S = 4.0  # an engine fewer for this long in the air is a failure (a second's reading isn't)
 TOD_PAST_MIN = 2.0  # this far past the top of descent and still level: said
 TOD_PAST_EVERY_S = 120.0  # ... and again
 LONG_CRUISE_MIN = 40.0  # a cruise this long before the descent: time for a chatty copilot's offer
@@ -189,6 +190,7 @@ class _Flight:
     """What the copilot remembers of this flight."""
 
     said: dict[str, float] = field(default_factory=dict)
+    engine_out: tuple[float, int] | None = None  # (when, how many were running) an engine went out in the air, unconfirmed
     briefed: set[str] = field(default_factory=set)
     checklists: set[str] = field(default_factory=set)
     takeoff_t: float | None = None
@@ -660,9 +662,11 @@ class Monitor(WatchMixin):
         if was is None or own is None:
             return
         self.f.max_engines = max(self.f.max_engines, s.engines_running, was.engines_running)
+        # An engine fewer in the air, and still fewer ENGINE_OUT_S on: a reading of one engine stopped for a second
+        # (the T210's, twice in a flight, back the next second) isn't a failure.
         if s.engines_running < was.engines_running and not own.on_ground and "engine" not in self.commanded:
-            self._call("engine_failure", SAFETY, t, "Engine failure!", again_s=60)
-            self._watch_emergency(t, "engine")
+            self.f.engine_out = self.f.engine_out or (t, was.engines_running)
+        self._engine_out(t)
         # On the takeoff roll only: landing at Denver, one reading of an engine fewer with the reversers out was
         # "Engine failure! Below V1."
         if s.engines_running < was.engines_running and own.on_ground and own.gs_kt > 40 \
@@ -822,7 +826,21 @@ class Monitor(WatchMixin):
             return " We still need push clearance."
         return ""
 
+    def _engine_out(self, t: float) -> None:
+        """An engine gone out in the air, said once it's stayed out ENGINE_OUT_S (checked with every reading: the sim
+        sends the systems only when something changes)."""
+        if self.f.engine_out is None or self.c.systems is None or self.c.own is None:
+            return
+        since, before = self.f.engine_out
+        if self.c.systems.engines_running >= before or self.c.own.on_ground:
+            self.f.engine_out = None
+        elif t - since >= ENGINE_OUT_S:
+            self.f.engine_out = None
+            self._call("engine_failure", SAFETY, t, "Engine failure!", again_s=60)
+            self._watch_emergency(t, "engine")
+
     def _always(self, own: OwnshipState, prev: OwnshipState, t: float) -> None:
+        self._engine_out(t)
         self._fuel_steady(own, t)
         self._always_rest(own, prev, t)
 
@@ -835,7 +853,9 @@ class Monitor(WatchMixin):
                 stall = self._below_stall(own, s)
             if stall:
                 self._call("stall", SAFETY, t, "Speed, speed!", again_s=10)
-        if (s is not None and s.overspeed_warning) or (p.vmo_kt and own.ias_kt > p.vmo_kt + 3):
+        # (The sim's warning isn't believed on a piston aircraft: a Carenado T210's came on at 136 knots at FL210, well
+        # in the green, "Overspeed!" again and again.)
+        if (s is not None and s.overspeed_warning and not s.piston) or (p.vmo_kt and own.ias_kt > p.vmo_kt + 3):
             self._call("overspeed", SAFETY, t, "Overspeed!", again_s=15)
         flaps = self.c.flaps_index
         if airborne and flaps and (vfe := p.vfe_for(flaps)) and own.ias_kt > vfe + 5:
@@ -917,7 +937,9 @@ class Monitor(WatchMixin):
             out = self.c.systems.spoilers_pct > 40
             self._call(f"spoilers:{self.f.approaches}", ROUTINE if out else SAFETY, t, "Spoilers." if out else "No spoilers!",
                        moment=True)
-        if self.f.touchdown_t is not None and prev.ias_kt > p.rollout_call_kt >= own.ias_kt and own.gs_kt > 20:
+        light = self.c.systems is not None and self.c.systems.piston  # (no reversers to stow at sixty knots)
+        if self.f.touchdown_t is not None and prev.ias_kt > p.rollout_call_kt >= own.ias_kt and own.gs_kt > 20 \
+                and not light:
             self._call(f"rollout:{self.f.approaches}", ROUTINE, t, f"{speech.miles(p.rollout_call_kt).capitalize()} knots.",
                        moment=True)
         if self.phase == "TAXI_IN" and "rolled_out" in self.f.said and not own.on_runway and not self._said("after_landing"):
@@ -1112,14 +1134,15 @@ class Monitor(WatchMixin):
                 self.heading_off_since = None
         # Ten thousand, the transition, the speed limit.
         region = self._region()
-        if prev_alt < STERILE_FT <= alt and own.vs_fpm > 0:
+        light = s is not None and s.piston  # a piston aircraft: none of an airliner's ten thousand and seatbelt sign
+        if prev_alt < STERILE_FT <= alt and own.vs_fpm > 0 and not light:
             # Smooth, the seatbelt sign goes off through ten thousand on the way up, as the cabin expects it to.
             belts_on = s is None or s.seatbelt or "seatbelt" in p.unread
             if self.hands and belts_on and "seatbelt" not in self.c.dead and "turb_called" not in self.f.said:
                 self._call("10k_climb", ROUTINE, t, "Ten thousand. Seatbelt sign off.", commands=(Command("seatbelt", "off"),))
             else:
                 self._call("10k_climb", ROUTINE, t, "Ten thousand.")
-        if prev_alt > STERILE_FT >= alt and own.vs_fpm < 0:
+        if prev_alt > STERILE_FT >= alt and own.vs_fpm < 0 and not light:
             belts = s is None or not s.seatbelt or "seatbelt" in p.unread
             if self.hands and belts and "seatbelt" not in self.c.dead:
                 self._call("10k_descent", ROUTINE, t, "Ten thousand. Seatbelt sign on.", commands=(Command("seatbelt", "on"),))
@@ -1407,6 +1430,7 @@ class Monitor(WatchMixin):
         # At the gate with the engines shut down: the sign goes off. Not on a brake set while waiting on a taxiway, as it
         # once did taxiing in.
         if shut and self.hands and "seatbelt" not in self.c.dead and not self._said("seatbelt_gate") \
+                and not (s is not None and s.piston) \
                 and (s is None or s.seatbelt or "seatbelt" in self.c.profile.unread):
             self._call("seatbelt_gate", ROUTINE, t, "Seatbelt sign off.", commands=(Command("seatbelt", "off"),))
         if shut and not own.parking_brake:

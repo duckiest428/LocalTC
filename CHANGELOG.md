@@ -138,6 +138,12 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **The copilot in a light aircraft isn't an airline's:** in a piston aircraft (a Cessna 210, VFR) there's no "Ten
+  thousand. Seatbelt sign on", no "Seatbelt sign off" at the parking spot and no "Sixty knots" on the rollout. The
+  sim's own overspeed warning isn't believed in one either: a Carenado T210's came on at 136 knots at FL210, well in
+  the green, and the copilot called "Overspeed!" seven times (an aircraft's own speed limit, where its profile has
+  one, still counts). An engine the sim reads as stopped for a second isn't "Engine failure!" any more, in any aircraft:
+  it's called once the engine has stayed out four seconds.
 - **Los Angeles' real ATIS, not LocalTC's own:** where LocalTC runs an arrival and a departure ATIS (Los Angeles on
   133.8 and 135.65) and the real one is one for both ("LAX ATIS INFO G"), both broadcasts are it. The arrival one had
   been LocalTC's own: information Quebec where the real one was Golf, landing 07L and 06R from a 6-knot easterly where

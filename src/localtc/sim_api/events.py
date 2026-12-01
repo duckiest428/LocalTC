@@ -141,6 +141,7 @@ class AircraftSystems(Event, tag="aircraft_systems"):
     autobrake_active: bool = False
     reverser_pct: float = 0.0  # the most deployed reverser
     jet: bool = False  # turbine engines (ENGINE TYPE 1): reversers expected
+    piston: bool = False  # piston engines (ENGINE TYPE 0): a light aircraft, none of an airliner's routine
     seatbelt: bool = False  # the seatbelt sign's switch
     apu_pct: float = 0.0  # the APU's speed, 0-1 (running: about 1)
 

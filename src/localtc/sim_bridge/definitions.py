@@ -313,6 +313,7 @@ def _more(raw: dict[str, Any]) -> dict[str, Any]:
         "anti_ice": bool(raw["eng_anti_ice"]) or bool(raw["wing_deice"]),
         "autobrake": int(raw["autobrake"]), "autobrake_active": bool(raw["autobrake_active"]),
         "reverser_pct": float(round(max(raw["rev1"], raw["rev2"], 0.0), -1)), "jet": int(raw["engine_type"]) == 1,
+        "piston": int(raw["engine_type"]) == 0,
         "seatbelt": bool(raw.get("seatbelt", 0)),
         "apu_pct": round(max(0.0, min(1.0, raw.get("apu_pct", 0.0))), 2),
     }

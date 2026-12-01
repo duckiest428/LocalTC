@@ -574,3 +574,46 @@ def test_an_apu_reading_stuck_at_full_all_through_the_cruise_isnt_taken_for_a_ru
     out = fly(pm, [own(2100 + i * 10, on_ground=True, gs_kt=10.0, alt_agl_ft=0.0) for i in range(30)])
     assert "APU's running. APU bleed on." not in said(out)
     assert any("can't read it" in w for w in said(out)), said(out)
+
+
+# --- a light aircraft ----------------------------------------------------------------------------------------------
+
+
+def _descending_through_ten_thousand(pm, piston: bool) -> list[str]:
+    pm.observe(PhaseChanged(t=0.5, previous="CRUISE", phase="ARRIVAL"))
+    pm.observe(systems(0.6, seatbelt=False, piston=piston, engines_running=1))
+    return said(fly(pm, [own(1 + i, on_ground=False, alt_agl_ft=10600 - 300 * i, alt_indicated_ft=11000 - 300 * i,
+                             alt_msl_ft=11000 - 300 * i, vs_fpm=-800, ias_kt=140, gs_kt=150, flaps_index=0, gear_down=False)
+                         for i in range(6)]))
+
+
+def test_no_seatbelt_sign_and_ten_thousand_in_a_piston_single():
+    """"Ten thousand. Seatbelt sign on." in a Cessna 210 on a VFR flight ("okie buddie *flips imaginary switch*")."""
+    for piston in (True, False):
+        pm = crew()
+        heard = _descending_through_ten_thousand(pm, piston=piston)
+        assert not [w for w in heard if "Seatbelt" in w] or not piston
+        assert ("10k_descent" in pm.monitor.f.said) is not piston  # (the call's made, said with the next update)
+
+
+def test_the_sims_overspeed_warning_isnt_believed_in_a_piston_single():
+    """At FL210 the T210's warning came on at 136 knots, well in the green: "Overspeed!" five times."""
+    for piston, heard in ((True, False), (False, True)):
+        pm = crew()
+        pm.observe(systems(0.5, piston=piston, engines_running=1))
+        fly(pm, [own(1, on_ground=False, alt_agl_ft=20000, alt_indicated_ft=21000, ias_kt=136, gs_kt=200)])
+        out = pm.observe(systems(2, piston=piston, engines_running=1, overspeed_warning=True))
+        out += fly(pm, [own(3, on_ground=False, alt_agl_ft=20000, alt_indicated_ft=21000, ias_kt=136, gs_kt=200)])
+        assert ("Overspeed!" in said(out)) is heard, piston
+
+
+def test_an_engine_reading_stopped_for_a_second_isnt_a_failure():
+    """The T210's engine read as stopped for a second, twice in a flight: "Engine failure!" each time."""
+    pm = crew()
+    pm.observe(systems(0.5, engines_running=1, piston=True))
+    air = lambda t: own(t, on_ground=False, alt_agl_ft=5000, alt_indicated_ft=5500, ias_kt=110, gs_kt=110)
+    out = pm.observe(air(1)) + pm.observe(systems(2, engines_running=0, piston=True)) + pm.observe(air(2.5))
+    out += pm.observe(systems(3, engines_running=1, piston=True)) + fly(pm, [air(4 + i) for i in range(8)])
+    assert not [w for w in said(out) if "Engine failure" in w]
+    out = pm.observe(systems(20, engines_running=0, piston=True)) + fly(pm, [air(21 + i) for i in range(8)])
+    assert "Engine failure!" in said(out)  # (no further systems reading: the sim sends them only on a change)

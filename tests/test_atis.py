@@ -374,3 +374,27 @@ def test_an_out_of_date_real_atis_still_gives_its_runways_where_the_wind_allows(
     assert kept.operations.landing == ("24R",) and kept.operations.departing == ("24L",) and kept.letter != "D"
     turned = AtisBoard(seed=1).update("CYUL", cyul, weather(60, 12), 63180.0, "Montreal", t=0.0, layout=layout)
     assert turned.operations.landing[0].startswith("06")  # the wind has turned: not those runways any more
+
+
+def test_one_real_atis_for_both_is_each_broadcasts_and_says_just_information(monkeypatch):
+    """Los Angeles: LocalTC runs its arrival and departure ATIS on two frequencies, the real one is "LAX ATIS INFO G" for
+    both. The arrival broadcast had been LocalTC's own, letter Q, on the runways the other way round, and said
+    "arrival information"."""
+    from localtc.atc_core.atis.broadcast import compose
+    from localtc.sim_api import AtisReport
+
+    monkeypatch.setattr(AtcEngine, "_atis_broadcasts", staticmethod(lambda geo: {"arrival": 128.65, "departure": 135.0}))
+    engine = AtcEngine(EngineConfig(destination="KBFI", cruise_ft=5000, callsign="N172LT", seed=7))
+    for airport in AIRPORTS.values():
+        engine.handle(AirportData(t=0.0, airport=airport))
+    own = parked()
+    hhmm = f"{int(own.zulu_s // 3600):02d}{int(own.zulu_s % 3600 // 60):02d}"
+    engine.handle(AtisReport(t=own.t, icao="KPAE", letter="G", kind="both", zulu=hhmm,
+                             text=f"PAE ATIS INFO G {hhmm}Z. 34006KT 9SM FEW008 19/16 A2989. ILS RWY 34L APCH IN USE. "
+                                  "DEPG RWY 34L. ...ADVS YOU HAVE INFO G."))
+    engine.handle(msgspec.structs.replace(own, t=own.t + 1))
+    for kind in ("arrival", "departure"):
+        info = engine.current_atis("KPAE", kind)
+        assert info is not None and info.letter == "G" and info.runway == "34L", (kind, info and info.letter)
+        text = compose(info, spoken=False)
+        assert "information Golf" in text and "arrival" not in text and "departure information" not in text, text

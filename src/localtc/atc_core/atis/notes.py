@@ -27,12 +27,16 @@ CONTRACTIONS = {
     "SFC": "surface", "SHRT": "short", "SIMUL": "simultaneous", "TFR": "temporary flight restriction", "THLD": "threshold",
     "TWR": "tower", "TWY": "taxiway", "TWYS": "taxiways", "U/S": "unserviceable", "VCNTY": "vicinity",
     "VEH": "vehicles", "WIP": "work in progress", "WI": "within", "READBACK": "read back", "NUMEROUS": "numerous",
+    # Los Angeles' "CTC L A GC ON 121.75 FOR PUSH OR TAXI ON A", "HAZD WX INFO ... AVBL FM FSS"
+    "CTC": "contact", "GC": "ground control", "HAZD": "hazardous", "WX": "weather", "FM": "from",
+    "FSS": "flight service", "VCTY": "vicinity", "PROG": "progress", "INST": "instrument", "INSTR": "instrument",
+    "RQST": "request", "SVC": "service", "CNTR": "center",
 }
 # Words that keep their letters: said as they're written ("ILS", "TACAN")
 KEEP = {"ILS", "RNAV", "GPS", "VOR", "DME", "TACAN", "NDB", "SIGMET", "AIRMET", "PAPI", "VASI", "NOTAMS", "VFR", "IFR", "AIP",
-        "STAR", "SID", "RVR", "ATIS", "ASDE", "LAHSO", "UNICOM", "CTAF", "PIREP", "PIREPS", "MSL"}
+        "STAR", "SID", "RVR", "ATIS", "ASDE", "LAHSO", "UNICOM", "CTAF", "PIREP", "PIREPS", "MSL", "LA"}
 # The words a single letter after them is a taxiway (or a SIGMET) by
-LETTER_AFTER = {"SIGMET", "AIRMET", "INFO", "AND", "OR", "BTN", "EXIT", "TO"}
+LETTER_AFTER = {"SIGMET", "AIRMET", "INFO", "AND", "OR", "BTN", "EXIT", "TO", "ON", "VIA"}
 RUNWAY_WORDS = {"RWY", "RWYS", "RUNWAY", "RUNWAYS", "RY"}
 TAXIWAY_WORDS = {"TWY", "TWYS", "TAXIWAY", "TAXIWAYS"}
 
@@ -40,6 +44,7 @@ TAXIWAY_WORDS = {"TWY", "TWYS", "TAXIWAY", "TAXIWAYS"}
 def say(remark: str) -> tuple[str, str]:
     """(shown, said) for one remark as published."""
     text = re.sub(r"\b(TWYS?|RWYS?),\s*", r"\1 ", " ".join(remark.upper().split()))
+    text = re.sub(r"\bL A\b", "LA", text)  # "L A GC": LA ground control
     tokens = re.findall(r"\d+\.\d+|[A-Z0-9/]+|[,;:]", text)
     shown: list[str] = []
     said: list[str] = []
@@ -68,7 +73,8 @@ def say(remark: str) -> tuple[str, str]:
             shown.append(tok)
             said.append(speech.frequency(float(tok)))
         elif re.fullmatch(r"[A-Z]{1,2}\d{0,2}", tok) and tok not in CONTRACTIONS and (
-                before in TAXIWAY_WORDS or in_list or before in LETTER_AFTER and not _word(tok)):
+                before in TAXIWAY_WORDS or in_list or before in LETTER_AFTER and not _word(tok)
+                or before in ("ON", "VIA") and len(tok) == 1 and nxt in ("", ",", ";", ":", "AND", "OR")):  # "TAXI ON A"
             shown.append(tok)
             said.append(" ".join(speech.letter(c) if c.isalpha() else speech.digits(c) for c in tok))
         elif tok.isdigit():

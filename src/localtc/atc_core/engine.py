@@ -1545,7 +1545,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         arriving = icao == self.state.flight.destination and icao != self.state.flight.origin
         mine = kind if kind != "both" else "arrival" if arriving else "departure"
         first, other = latest(mine), latest("departure" if mine == "arrival" else "arrival")
-        return real_atis.combined(first, other) if first is not None and other is not None else first or other
+        return (real_atis.combined(first, other) if first is not None and other is not None else first or other)             or latest("both")
 
     def _real_for(self, icao: str, kind: str, own: OwnshipState) -> real_atis.RealAtis | None:
         """The airport's real ATIS for a broadcast of ``kind``: its arrival and departure ones read as one, the letter
@@ -1562,7 +1562,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         arriving = icao == self.state.flight.destination and icao != self.state.flight.origin
         mine = kind if kind != "both" else "arrival" if arriving else "departure"
         first, other = fresh(mine), fresh("departure" if mine == "arrival" else "arrival")
-        return real_atis.combined(first, other) if first is not None and other is not None else first or other
+        # One ATIS for both, where LocalTC broadcasts two (Los Angeles' "LAX ATIS INFO G" on 133.8 and 135.65): it's
+        # each one's (its arrival broadcast had been LocalTC's own, letter Q, on the runways the other way round)
+        return (real_atis.combined(first, other) if first is not None and other is not None else first or other)             or fresh("both")
 
     def atis_source_text(self, info: AtisInfo, own: OwnshipState | None) -> str:
         """Where an ATIS is from and how old: "real ATIS 1756Z, 12 min old", "simulator, observed 3 min ago"."""

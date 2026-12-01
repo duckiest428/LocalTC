@@ -123,3 +123,28 @@ def test_an_arrival_and_a_departure_atis_are_read_as_one():
 
 def test_a_line_wrapped_after_rwy_stays_one_sentence():
     assert "ARRIVALS, EXP ILS APCH, RWY 14." in read_guru_page(page("Departure", ZURICH_DEPARTURE), "LSZH", NOW)[0].text
+
+
+LAX_G = ("LAX ATIS INFO G 2053Z. 09006KT 9SM FEW008 BKN016 OVC042 19/16 A2989 (TWO NINER EIGHT NINER) RMK AO2 SLP120 "
+         "T01940161 58024. SIMUL INST APCHS AND RNAV RNP RWYS 24R AND 25L APCHS, SIMUL INSTR DEPARTURES IN PROG RWYS 24 "
+         "AND 25. CTC L A GC ON 121.75 FOR PUSH OR  TAXI ON A. PAPI OTS 24R, ILS 24L DME OTS, SANTA MONICA VOR OTS. HAZD "
+         "WX INFO FOR LAX AREA AVBL FM FSS. BIRD ACTIVITY VICINITY ARPT. ...ADVS YOU HAVE INFO G.")
+
+
+def test_los_angeles_lands_24r_and_25l_on_ils_or_rnav_and_departs_the_other_two():
+    """Read as every runway anywhere ("24R, 25L, 24, 25"), the approaches from its outages (an ILS, an RNAV or a VOR:
+    "ILS 24L DME OTS, SANTA MONICA VOR OTS")."""
+    from localtc.atc_core.atis import real
+
+    parsed = real.parse(LAX_G, "both")
+    assert parsed.landing == ("24R", "25L") and parsed.departing == ("24", "25")
+    assert parsed.offered == ("ILS", "RNAV") and parsed.approaches == {}
+
+
+def test_its_remarks_are_read_in_words():
+    from localtc.atc_core.atis.notes import say
+
+    assert say("CTC L A GC ON 121.75 FOR PUSH OR TAXI ON A")[1] == \
+        "contact LA ground control on one two one point seven five for push or taxi on alpha"
+    assert say("HAZD WX INFO FOR LAX AREA AVBL FM FSS")[0] == \
+        "Hazardous weather information for lax area available from flight service"

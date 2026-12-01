@@ -139,6 +139,10 @@ class AtisBoard:
         real_landing = [e for e in runway_use.expand(geo, runways.landing, closed) if real_ok(e)] if runways is not None else []
         real_departing = [e for e in runway_use.expand(geo, runways.departing, closed) if real_ok(e)] \
             if runways is not None else []
+        if real_landing and runways is not None and any(r[-1:].isdigit() for r in runways.departing)                 and set(real_departing) - set(real_landing):
+            # "DEPARTURES IN PROG RWYS 24 AND 25" with 24R and 25L landed on: the departures off the other two (one
+            # naming its runways is taken at its word: Las Vegas lands and departs 1L)
+            real_departing = [e for e in real_departing if e not in real_landing]
         if runways is not None:
             # The real ATIS's runway, while the wind here allows it ("RWYS 4/8": Honolulu's 4L, 4R, 8L and 8R).
             wanted = real_departing if kind == "departure" else real_landing or real_departing
@@ -156,8 +160,8 @@ class AtisBoard:
                 if wide:
                     landing.append(min(wide, key=lambda od: od[1])[0])
                     simultaneous = True
-        if real_departing and kind != "arrival":
-            departing = real_departing
+        if real_departing and (kind != "arrival" or (real is not None and real.kind == "both")):
+            departing = real_departing  # (one ATIS for both: its departures on the arrival broadcast too)
         else:
             # The runway in use and its parallels long enough for an airliner: departures spread over them.
             departing = [end] + [o for o, _ in parallels(geo, end, closed)
@@ -170,7 +174,8 @@ class AtisBoard:
             end = departing[0]
         elif end not in landing:
             end = landing[0]
-        if old is not None and old.runway != end.ident:
+        # (LocalTC's own ATIS until the real one came, on the runway the wind picked: not a runway change at the airport)
+        if old is not None and old.runway != end.ident and not (real is not None and "ATIS" not in old.source[0]):
             self._runway_changed[key] = t
         visual_weather = not weather.in_cloud and (weather.visibility_sm is None or weather.visibility_sm >= 3.0) \
             and (weather.ceiling_ft is None or weather.ceiling_ft >= 1000)
@@ -234,7 +239,9 @@ class AtisBoard:
         primary = approaches.get(end.ident) or next(iter(approaches.values()))
         info = AtisInfo(icao, name, letter, stamp, weather, end.ident, primary.kind, notes, ops, region, kind, slot,
                         source=source, departing=ops.departing, real_remarks=real.remarks if real is not None else (),
-                        offered=real.offered if real is not None and not real.approaches else ())
+                        offered=real.offered if real is not None and not real.approaches else (),
+                        # (ATIS.guru calls Vancouver's one ATIS its "arrival": said only where there are two)
+                        said_kind=kind if kind != "both" and real is not None and real.kind == kind else "")
         self.current[key] = info
         self._issued[key] = t
         return info

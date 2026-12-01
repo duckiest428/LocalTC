@@ -101,6 +101,9 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **On the ground, the airport's own traffic first:** the live aircraft at the gates and taxiing out get the places
+  before the arrivals (half to the gates, nearly a third to the departures, the arrivals a sixth), and a share that
+  isn't used goes to the next in that order; up to 30% of the places taxi out at once while you're on the ground.
 - **The language model gives the sim the graphics card first:** each call had the sim stutter, the model's
   work on the card at the sim's own priority and the sim's frames waiting behind it. Ollama now works below the sim
   on the graphics card and the CPU (as Windows schedules them), and reads each prompt in smaller pieces, so its work
@@ -135,6 +138,17 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **Los Angeles' real ATIS, not LocalTC's own:** where LocalTC runs an arrival and a departure ATIS (Los Angeles on
+  133.8 and 135.65) and the real one is one for both ("LAX ATIS INFO G"), both broadcasts are it. The arrival one had
+  been LocalTC's own: information Quebec where the real one was Golf, landing 07L and 06R from a 6-knot easterly where
+  the airport was landing 24R and 25L. It's read as published: "Expect ILS or RNAV approach. Landing runways 24R, 25L.
+  Departing runways 24L, 25R" (its "SIMUL INST APCHS AND RNAV RNP RWYS 24R AND 25L" and "DEPARTURES IN PROG RWYS 24 AND
+  25"); the approaches are no longer taken from its outages ("ILS 24L DME OTS, SANTA MONICA VOR OTS" had it expecting a
+  VOR approach), "CTC L A GC ON 121.75 FOR PUSH OR TAXI ON A" is "contact LA ground control on 121.75 for push or taxi
+  on alpha", "HAZD WX ... FM FSS" "hazardous weather ... from flight service". LocalTC's own ATIS giving way to the real
+  one isn't "runway change in progress".
+- **"Information Golf", not "arrival information Golf":** an ATIS says arrival or departure only where the airport
+  has the two with letters of their own.
 - **Any key can be the push-to-talk, intercom or cabin key**, not only a letter: a digit, a sign (";", "-", "/"),
   the keypad's keys, the arrows, Enter, Backspace, Left Shift (which had been refused), Print Screen, the media keys,
   and any other key by its code. A key is matched by the key itself, so it works with Shift or Ctrl held and in any

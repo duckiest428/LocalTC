@@ -57,6 +57,14 @@ class AtisInfo:
     real_remarks: tuple[str, ...] = ()  # the real ATIS's own remarks, as published (read out by ``notes``)
     offered: tuple[str, ...] = ()  # the real ATIS's "EXP ILS, RNAV, OR VISUAL APCH": its approaches, no runway named
     automated: bool = False  # an AWOS or ASOS, no ATIS: the weather alone, no letter, runways or "advise on contact"
+    # "arrival" or "departure" said in its name: only where the real airport publishes the two with letters of their
+    # own (Denver's); one ATIS for both, or LocalTC's own, is just "information" ("why does it say arrival ATIS")
+    said_kind: str = ""
+
+    @property
+    def scope(self) -> str:
+        """What the broadcast covers: "arrival" or "departure" only where it says so (``said_kind``), else both."""
+        return self.said_kind or "both"
 
     @property
     def icao_style(self) -> bool:
@@ -146,7 +154,7 @@ def _automated(info: AtisInfo, say: _Say, icao: bool) -> str:
 def _faa(info: AtisInfo, say: _Say, v: int) -> str:
     w, ops = info.weather, info.operations
     letter = speech.letter(info.letter).capitalize()
-    kind = {"arrival": " arrival", "departure": " departure"}.get(info.kind, "")
+    kind = {"arrival": " arrival", "departure": " departure"}.get(info.said_kind, "")
     say.add(f"{info.name}{kind} information {letter}. {info.zulu} Zulu",
             f"{info.name}{kind} information {letter}, {speech.digits(info.zulu)} zulu")
     say.add(*_faa_wind(w))
@@ -172,7 +180,7 @@ def _faa(info: AtisInfo, say: _Say, v: int) -> str:
         say.add(f"Density altitude {ops.density_altitude_ft:,}", f"density altitude {speech.feet(ops.density_altitude_ft)}")
     if w.pressure_trend:
         say.add(f"Pressure {w.pressure_trend}")
-    if info.kind != "departure":
+    if info.scope != "departure":
         say.add(*_faa_approaches(info))
     say.add(*_runways(info, icao=False))
     for remark in info.real_remarks:  # the real ATIS's notices and cautions, in words: they are its notices
@@ -202,7 +210,7 @@ def _faa(info: AtisInfo, say: _Say, v: int) -> str:
     for remark in info.remarks:
         if remark not in ("caution gusty winds", "caution wet runway", "caution snow on the runway", "caution low visibility"):
             say.add(remark)
-    if info.kind != "arrival" and not any(re.search(r"\bREAD ?BACK\b", r) for r in info.real_remarks):
+    if info.scope != "arrival" and not any(re.search(r"\bREAD ?BACK\b", r) for r in info.real_remarks):
         say.add(("Read back all runway hold short instructions", "Read back all runway hold short instructions",
                  "Readback all runway hold short instructions")[v % 3])
     closing = (f"Advise on initial contact you have information {letter}",
@@ -313,7 +321,7 @@ def _faa_approaches(info: AtisInfo) -> tuple[str, str]:
     if len(info.offered) > 1:  # Honolulu's "EXP ILS, RNAV, OR VISUAL APCH": the runways follow
         kinds = [k.lower() if k == "VISUAL" else k for k in info.offered]
         said = [k if k == "visual" else speech.APPROACH_SPOKEN.get(k, k) for k in kinds]
-        listed = lambda ks: ", ".join(ks[:-1]) + f", or {ks[-1]}"
+        listed = lambda ks: f"{ks[0]} or {ks[1]}" if len(ks) == 2 else ", ".join(ks[:-1]) + f", or {ks[-1]}"
         return f"Expect {listed(kinds)} approach", f"expect {listed(said)} approach"
     approaches = [ops.approaches[r] for r in ops.landing if r in ops.approaches] if ops else []
     if not approaches:
@@ -344,9 +352,9 @@ def _runways(info: AtisInfo, *, icao: bool) -> tuple[str, str]:
     ops = info.operations
     landing = ops.landing if ops is not None else (info.runway,)
     departing = ops.departing if ops is not None else (info.runway,)
-    if info.kind == "arrival":
+    if info.scope == "arrival":
         departing = ()
-    if info.kind == "departure":
+    if info.scope == "departure":
         landing = ()
 
     def listed(runways: tuple[str, ...], said: bool) -> str:
@@ -391,10 +399,10 @@ def _said_notice(text: str) -> str:
 def _icao(info: AtisInfo, say: _Say, v: int) -> str:
     w, ops = info.weather, info.operations
     letter = speech.letter(info.letter).capitalize()
-    kind = {"arrival": " arrival", "departure": " departure"}.get(info.kind, "")
+    kind = {"arrival": " arrival", "departure": " departure"}.get(info.said_kind, "")
     say.add(f"This is {info.name}{kind} information {letter}, time {info.zulu}",
             f"this is {info.name}{kind} information {letter}, time {speech.digits(info.zulu)}")
-    if info.kind != "departure":
+    if info.scope != "departure":
         approaches = [ops.approaches[r] for r in ops.landing if r in ops.approaches] if ops else [Approach(info.approach, info.runway)]
         visual = all(a.kind == "VISUAL" for a in approaches)
         if visual:

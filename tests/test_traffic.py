@@ -761,8 +761,9 @@ def _flight(i, lat, *, alt=None, vs=0.0, gs=0.0, ground=False):
     return Flight(f"{i:06x}", f"AAL{i}", "", "A320", "A3", lat, 0.0, alt, ground, gs, 0.0, vs, "", 0.0)
 
 
-def test_the_gates_dont_take_every_place_from_the_arrivals_and_departures():
-    """At a busy airport the nearest were all on the ground: 29 of 30 at Phoenix, with 53 descending further out."""
+def test_on_the_ground_the_airports_own_come_first_and_the_arrivals_keep_a_share():
+    """At a busy airport the nearest were all on the ground: 29 of 30 at Phoenix, with 53 descending further out; then
+    "when on the ground priority of live traffic is from the ground feed ... so that departures aren't lacking"."""
     m = TrafficManager(TrafficSettings(max_live=40))
     m.own = own()
     ground = [(0.1, _flight(i, 0.02, ground=True)) for i in range(60)]
@@ -771,7 +772,7 @@ def test_the_gates_dont_take_every_place_from_the_arrivals_and_departures():
     far = (30.0, _flight(300, 0.5, ground=True))
     chosen = m._choose(ground + down + up + [far])
     kinds = [k for _, _, k in chosen]
-    assert len(chosen) == 40 and kinds.count("arrival") >= 18 and kinds.count("departure") >= 6 and kinds.count("gate") >= 12
+    assert len(chosen) == 40 and kinds.count("gate") >= 20 and kinds.count("departure") >= 12 and kinds.count("arrival") >= 5
     assert far[1].hex not in {f.hex for _, f, _ in chosen}  # on the ground too far off to see
 
 

@@ -86,13 +86,15 @@ RESERVED_M = 35.0
 COUNTED_EVERY_S = 300.0
 # The live flights' places, shared out: the nearest alone were all on the ground at a busy airport (29 of the nearest 30
 # at Phoenix, within 0.7 nm of the user, with 53 descending further out). What a share doesn't use goes to the others.
-MIXES = {"ground": (("arrival", 0.45), ("departure", 0.15), ("gate", 0.3), ("other", 0.1)),  # at an airport
+# On the ground the airport's own come first, the ones at the gates and taxiing out ("when on the ground priority of
+# live traffic is from the ground feed ... so that departures aren't lacking"), then the arrivals: shared in this order.
+MIXES = {"ground": (("gate", 0.5), ("departure", 0.3), ("arrival", 0.15), ("other", 0.05)),  # at an airport
          "low": (("arrival", 0.5), ("departure", 0.25), ("gate", 0.15), ("other", 0.1)),  # climbing out or coming in
          "cruise": (("arrival", 0.1), ("departure", 0.1), ("gate", 0.0), ("other", 0.8))}  # around the user up there
 CRUISE_AGL_FT = 18000.0
 GROUND_NM = 8.0  # one on the ground further from the user than this can't be seen: not made
 TAXIING_OUT = 0.1  # of the places, 3 at least: the next real one stays on its stand (a dozen in line cost frames for little)
-TAXIING_OUT_USER_ON_GROUND = 0.2  # ... twice that with the user on the ground: the line for the runway is the one they're in
+TAXIING_OUT_USER_ON_GROUND = 0.3  # ... twice that with the user on the ground: the line for the runway is the one they're in
                                   # (the frame-rate limit still shrinks the places, so a struggling sim gets a shorter line)
 # How many real ones the sim is given, by what it can draw: fewer while it struggles, more when it has frames to spare.
 START_LIVE, FEWEST_LIVE, LIVE_STEP = 75, 20, 10
@@ -908,11 +910,14 @@ class TrafficManager:
         held = sum(1 for p in self.planes.values() if p.live and p.mode == "parked" and p.key[5:] not in self.flights)
         rest: list[tuple[float, float, Flight, str]] = []
         flying = list(out)
+        carried = 0  # the places a share before didn't use: the next one's (no gates nor departures: all the arrivals)
         for kind, share in MIXES[self._scene()]:
             ranked = sorted(by_kind[kind], key=lambda x: x[0])
             flown = sum(k == kind for _, _, k in flying)
-            places = round(self.live_limit * share) - flown - (held if kind == "gate" else 0)
-            out += [(d, f, kind) for _, d, f in ranked[:max(0, places)]]
+            places = round(self.live_limit * share) - flown - (held if kind == "gate" else 0) + carried
+            taken = ranked[:max(0, places)]
+            carried = max(0, places - len(taken))
+            out += [(d, f, kind) for _, d, f in taken]
             rest += [(score, d, f, kind) for score, d, f in ranked[max(0, places):]]
         room = self.live_limit - held - len(out)
         rest.sort(key=lambda x: x[0])

@@ -5,6 +5,10 @@ Every version of localtc.tech, newest first. It carries the same version as Loca
 
 ## [0.6.1] - Upcoming
 
+### Added
+- **A blog post on the next update:** why LocalTC's model on your PC is now Qwen3 1.7B instead of Llama 3.2 3B (lighter,
+  quicker, the sim first on the graphics card), what's asked when you update, and what else is in 0.6.1.
+
 ### Fixed
 - **The features fit the page again:** the copilot's chapter and every one after it had been squeezed into the last
   tile of ATC's (taxi guidance, whose words had gone), their text a word a line beside the photos. The section's

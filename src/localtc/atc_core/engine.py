@@ -50,7 +50,7 @@ from localtc.atc_core.flow import FlowMixin
 from localtc.atc_core.sequencing import SequenceMixin
 from localtc.atc_core.rides import RideMixin
 from localtc.atc_core.airport import charted_visuals
-from localtc.atc_core.diversion import DiversionMixin, DiversionState
+from localtc.atc_core.diversion import VECTOR_UNTIL_NM, DiversionMixin, DiversionState
 from localtc.atc_core.facilities import (
     Facility,
     airport_facilities,
@@ -3403,7 +3403,10 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # short"; tower then clears it once it gets there.
             if answering:
                 self._takeoff_wait, self._takeoff_hold = runway, None
-                self._schedule(t, "tower.continue_hold_short", {"hold_short": runway}, facility)
+                # (Tower's "continue taxi, hold short runway 29" is the taxi clearance where none was given: moving off
+                # the stand after it was "taxi without clearance")
+                self._schedule(t, "tower.continue_hold_short", {"hold_short": runway}, facility,
+                               clearance="taxi" if "taxi" not in st.clearances else None)
             return
         if self._takeoff_hold == "occupied" and not answering and not self._lined_up(runway):
             return  # told to line up: the takeoff clearance waits until it is lined up
@@ -4763,7 +4766,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return []
         unscripted = {
             "request_direct": self._direct, "request_vectors": self._vectors, "request_runway": self._runway_request,
-            "request_star": self._star_request, "request_return": self._return, "request_diversion": self._divert, "going_around": self._go_around, "report_conditions": self._pirep,
+            "request_star": self._star_request, "request_return": self._return, "request_diversion": self._divert,
+            "cancel_diversion": self._cancel_diversion, "going_around": self._go_around, "report_conditions": self._pirep,
             "request_turn": self._turn_request,
             "traffic_report": self._traffic_reply,
             "request_hold": self._hold_request, "report_holding": self._hold_report,
@@ -5188,6 +5192,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return st.pending is None and not sent_on and self._speed_control(own, t, tuned)
         if (st.comms.last_pilot_t or -math.inf) < self._tuned_since:
             return False  # wait for the check-in
+        if (target := self.diversion.target) is not None and (geo := self.geometry(target)) is not None \
+                and geo.distance_nm(own.lat, own.lon) > VECTOR_UNTIL_NM:
+            # Diverting, still well out: the diversion's headings to the field, not a pattern's as well (a downwind of
+            # 109 between each "heading 266, Kamensk-Uralskiy 50 miles", the two taking turns)
+            return False
         plan = self._arrival_plan(own)
         runway = plan["final"] if plan else st.assignments.arrival_runway
         self._visual_vectors = plan is not None and plan["approach"].kind == "VISUAL"

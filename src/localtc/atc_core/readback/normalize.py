@@ -57,6 +57,8 @@ def normalize(text: str) -> list[Token]:
     lowered = re.sub(r"\b(?:toc|tock|tok|tuck) off\b", "takeoff", lowered)  # "request clearance to TOC off": "unable"
     # "Niner" heard as "nine or" (or "nine er") before a digit: "fly heading 0, 9 or 5" was 095, and got "negative".
     lowered = re.sub(rf"\b(\d*)(?:nine|9),? (?:or|er|a)\b,? (?=(?:{_DIGIT_ALT})\b)", r"\1 niner ", lowered)
+    # ... or as an "R" after the 9 inside a number: "flight level 39R0" (390)
+    lowered = re.sub(r"(?<=\d9)r(?=\d)", "", lowered)
     lowered = re.sub(r"\b(?:an? )?(?:i less|eye less|i l s|i els|iless)\b", "an ils", lowered)  # "an I-less for 26 left"
     # "Runway 22 to the left" is speech-to-text's "22 left" (it was read as a pushback "tail left").
     lowered = re.sub(r"\b(runway \w+(?: \w+)?) to the (left|right|center|centre)\b", r"\1 \2", lowered)

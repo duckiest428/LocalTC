@@ -410,7 +410,8 @@ _DIGIT_RUN = re.compile(r"\b(?:(?:%s)(?:[\s-]+(?:point|decimal)[\s-]+|[\s-]+)){1
 KEPT_PHRASES = ("tail right", "tail left", "hold short", "line up and wait", "cleared for takeoff", "cleared to land",
                 "go around", "until established", "descend via", "climb via", "at or above", "at or below",
                 "give way", "cleared for the option", "touch and go", "low approach", "readback correct", "radar contact",
-                "souls", "fuel", "intentions", "number one", "emergency equipment", "on request")  # ("say souls on board and fuel remaining" came back as "soul on board")
+                "souls", "fuel", "intentions", "number one", "emergency equipment", "on request",
+                "read back", "say again")  # ("read back callsign" came back as "Tyumen Control", and was said)  # ("say souls on board and fuel remaining" came back as "soul on board")
 
 
 def digits_from_words(text: str) -> str:

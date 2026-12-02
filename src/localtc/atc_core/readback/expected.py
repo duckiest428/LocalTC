@@ -42,6 +42,7 @@ EXPECTED: Final[dict[str, tuple[frozenset[str], frozenset[str]]]] = {
                                             "APPROACH", "LANDING"})),
     "request_return": (RADAR | {"tower"}, AIR_PHASES),
     "request_diversion": (RADAR | {"tower"}, AIR_PHASES),
+    "cancel_diversion": (RADAR | {"tower"}, AIR_PHASES),
     "report_conditions": (RADAR | {"tower"}, AIR_PHASES),
     "traffic_report": (RADAR | {"tower"}, AIR_PHASES),
     "report_standard": (RADAR, AIR_PHASES),

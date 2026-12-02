@@ -1061,3 +1061,8 @@ landing_traffic = "landande trafik"
 traffic_final = "trafik på {distance} mil final"
 rejected_vacate = "uppfattat, lämna banan via {exit} när möjligt, rapportera redo för avgång"
 rejected_vacate_runway = "uppfattat, lämna banan när möjligt, rapportera redo för avgång"
+
+[[template]]
+id = "common.diversion_cancelled"
+text = ["{callsign}, uppfattat, omdirigering avbruten, flyg direkt {destination}, behåll {altitude}."]
+pilot_readback = "Omdirigering avbruten, direkt {destination}, behåller {altitude}, {callsign_short}."

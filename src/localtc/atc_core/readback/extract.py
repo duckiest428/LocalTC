@@ -722,6 +722,8 @@ def callsigns(tokens: list[Token], expected: Callsign | None = None) -> list[Cal
             if words[i : i + n] == telephony and (_flight_number_end(tokens, i + n, expected.flight_number) is not None
                                                   or ((num := _number(tokens, i + n)) and num.lstrip("0") == expected.flight_number.lstrip("0"))):
                 return [expected]
+        if _code_and_number(tokens, expected) is not None:
+            return [expected]
         return []
     ident = expected.ident.lower().replace("-", "")
     suffix = expected.suffix.lower()
@@ -750,6 +752,25 @@ def _flight_number_end(tokens: list[Token], start: int, number: str) -> int | No
 VALUE_WORDS = {"runway", "heading", "level", "squawk", "maintain", "speed", "inbound", "radial", "qnh", "altimeter"}
 
 
+def _code_and_number(tokens: list[Token], callsign: Callsign) -> tuple[int, int] | None:
+    """Where the airline's code and the flight's number are said ("alpha zulu victor three five two niner", "AZV3529"):
+    (from, to). Ours whatever the radio name: a pilot flying as Azur Air read back the code, "missing" the callsign."""
+    code = "".join(c for c in callsign.ident[:3].lower() if c.isalpha())
+    if len(code) != 3:
+        return None
+    for i, token in enumerate(tokens):
+        if token.text.lower() == code:
+            after = i + 1
+        elif i + 3 <= len(tokens) and all(t.kind == "letter" for t in tokens[i:i + 3])                 and "".join(t.text.lower() for t in tokens[i:i + 3]) == code:
+            after = i + 3
+        else:
+            continue
+        end = _flight_number_end(tokens, after, callsign.flight_number)
+        if end is not None:
+            return i, end
+    return None
+
+
 def without_callsign(tokens: list[Token], callsign: Callsign | None) -> list[Token]:
     """The tokens with the callsign taken out, so its letters can't be read as taxiways
     ("taxi via alpha four, delta papa six niner" is route A4 from DP69, not A4, D, P69)."""
@@ -766,6 +787,8 @@ def without_callsign(tokens: list[Token], callsign: Callsign | None) -> list[Tok
                 # (All of it: "via V, D, A, Emirates ninety-eight papa" left "98 P", read as taxiways A98 and P.)
                 end = _flight_number_end(tokens, end, callsign.flight_number) or end
                 return tokens[:i] + tokens[end:]
+        if (span := _code_and_number(tokens, callsign)) is not None:
+            return tokens[:span[0]] + tokens[span[1]:]
         return tokens
     ident = callsign.ident.lower().replace("-", "")
     forms = {ident, callsign.suffix.lower()} | ({ident[1:]} if len(ident) > 4 else set())
@@ -1018,11 +1041,17 @@ def values_equal(element: str, heard: Any, expected: Any) -> bool:
         return False
     if element == "frequency":
         return abs(float(heard) - float(expected)) < 0.0005
-    if element == "hold_short":
-        # The runway to hold short of or cross, by either end: "19R" for "01L" is the same strip of concrete.
-        return normalize_runway(heard) in (normalize_runway(expected), opposite_end(normalize_runway(expected)))
-    if element == "runway":
-        return normalize_runway(heard) == normalize_runway(expected)
+    if element in ("hold_short", "runway"):
+        # A letter on a runway that has none: "29R" for runway 29, "niner" written down as "9R" (a pilot couldn't
+        # say "two niner" without it: "runway 29R" was "unclear" every time). An airport with a 29 has no 29R.
+        want = normalize_runway(expected)
+        said = normalize_runway(heard)
+        if want.endswith("9") and said == want + "R":  # (only the "niner": "08 left" for runway 08 is what was said)
+            said = want
+        if element == "hold_short":
+            # The runway to hold short of or cross, by either end: "19R" for "01L" is the same strip of concrete.
+            return said in (want, opposite_end(want))
+        return said == want
     if element == "approach":
         if not expected.runway:  # VOR-A: the name is all there is
             return same_approach(heard.kind, expected.kind) and heard.suffix == expected.suffix

@@ -1061,3 +1061,8 @@ landing_traffic = "landender Verkehr"
 traffic_final = "Verkehr im Endanflug, {distance} Meilen"
 rejected_vacate = "verstanden, verlassen Sie die Piste über {exit} sobald möglich, melden Sie abflugbereit"
 rejected_vacate_runway = "verstanden, verlassen Sie die Piste sobald möglich, melden Sie abflugbereit"
+
+[[template]]
+id = "common.diversion_cancelled"
+text = ["{callsign}, verstanden, Ausweichlandung aufgehoben, fliegen Sie direkt {destination}, halten Sie {altitude}."]
+pilot_readback = "Ausweichlandung aufgehoben, direkt {destination}, halten {altitude}, {callsign_short}."

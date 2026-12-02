@@ -86,6 +86,20 @@ def judge(tokens: list[Token], expected: Callsign | None) -> Verdict:
             elif not ours_name or _distance(heard, number) > 1:
                 verdict = "other" if verdict != "close" else verdict
             break
+    if verdict == "absent":
+        # The airline's code, written or spelled ("AZV3529", "alpha zulu victor three five two niner"): ours as well,
+        # whatever its radio name ("Azov Avia" for the code a pilot flew as Azur Air: every readback "missing" its callsign)
+        code = "".join(c for c in expected.ident[:3].lower() if c.isalpha())
+        for i in range(len(tokens)):
+            if len(code) == 3 and (words[i] == code or "".join(words[i:i + 3]) == code
+                                   and all(t.kind == "letter" for t in tokens[i:i + 3])):
+                after = i + 1 if words[i] == code else i + 3
+                heard = _flight_number(tokens, after)
+                if heard is not None:
+                    heard = heard.lstrip("0") or "0"
+                    if heard == number or _dropped(heard, number):
+                        return "ours"
+                    return "close" if _distance(heard, number) <= 1 else "other"
     if verdict == "absent" and ours[-1] in words:
         # The airline's last word with our number after it ("Canada 779", "Air Canada's a 779") is us.
         at = words.index(ours[-1])

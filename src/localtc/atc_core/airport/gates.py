@@ -117,6 +117,11 @@ def assign(geometry: AirportGeometry, *, airline: bool, aircraft_type: str, traf
     choices = [g for g in free if suitable(g, airline=airline, heavy=heavy)]
     if not choices and airline:
         choices = [g for g in free if g.word == "gate"]
+    if not choices and airline and free:
+        # No gates at all in the scenery (Krasnoyarsk's: 37 GA spots of 7 and 14 m): the biggest free stands, not
+        # nothing and "taxi to the apron" ("calling every spot too small for me")
+        top = max(g.spot.radius_m for g in free)
+        choices = [g for g in free if g.spot.radius_m >= top - 2.0]
     if span:
         fitting = [g for g in choices if fits_stand(g.spot.radius_m, span)]
         if not fitting and choices and heavy:

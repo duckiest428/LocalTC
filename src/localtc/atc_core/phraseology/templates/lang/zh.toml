@@ -1057,3 +1057,8 @@ landing_traffic = "落地飞机"
 traffic_final = "五边{distance}海里有飞机"
 rejected_vacate = "收到, 可以时从{exit}脱离跑道, 准备好起飞报告"
 rejected_vacate_runway = "收到, 可以时脱离跑道, 准备好起飞报告"
+
+[[template]]
+id = "common.diversion_cancelled"
+text = ["{callsign}, 收到, 备降取消, 直飞{destination}, 保持{altitude}。"]
+pilot_readback = "备降取消, 直飞{destination}, 保持{altitude}, {callsign_short}。"

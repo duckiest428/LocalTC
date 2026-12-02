@@ -1061,3 +1061,8 @@ landing_traffic = "tráfego a aterrar"
 traffic_final = "tráfego em final a {distance} milhas"
 rejected_vacate = "recebido, livre via {exit} quando possível, informe pronto para descolar"
 rejected_vacate_runway = "recebido, livre a pista quando possível, informe pronto para descolar"
+
+[[template]]
+id = "common.diversion_cancelled"
+text = ["{callsign}, ciente, desvio cancelado, prossiga direto {destination}, mantenha {altitude}."]
+pilot_readback = "Desvio cancelado, direto {destination}, mantendo {altitude}, {callsign_short}."

@@ -13,6 +13,7 @@ import struct
 import sys
 import threading
 import time
+import zlib
 from collections import Counter
 from collections.abc import Callable
 from contextlib import suppress
@@ -730,7 +731,12 @@ async def run_session(
                 from localtc.crew.cabin_service import CabinService
                 from localtc.languages import language as crew_language
 
-                cabin = CabinCrew(cabin_settings(cfg), lambda: cabin_facts(engine, cfg), seed=int(time.time()) % 100000)
+                # The same crew for the same flight that day: LocalTC started again mid-flight isn't a new crew
+                # ("of course crew started over, new crew, pretending like we just took off")
+                day = time.strftime("%Y%m%d", time.gmtime())
+                flight_seed = zlib.crc32(f"{cfg.flight.callsign}|{day}".encode()) % 100000 if cfg.flight.callsign \
+                    else int(time.time()) % 100000
+                cabin = CabinCrew(cabin_settings(cfg), lambda: cabin_facts(engine, cfg), seed=flight_seed)
                 cabin.llm_mode = cfg.cabin.llm
                 cabin.backend = cabin_model(cfg, backend)  # in their own words: a cloud model only
                 if (spoken := crew_language(cfg.crew.language)) is not None:  # talking with the captain in the captain's language

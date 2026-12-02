@@ -1061,3 +1061,8 @@ landing_traffic = "lądujący ruch"
 traffic_final = "ruch na prostej {distance} mil"
 rejected_vacate = "przyjąłem, zwolnij pas przez {exit} gdy możliwe, zgłoś gotowość do startu"
 rejected_vacate_runway = "przyjąłem, zwolnij pas gdy możliwe, zgłoś gotowość do startu"
+
+[[template]]
+id = "common.diversion_cancelled"
+text = ["{callsign}, przyjąłem, odejście na zapasowe odwołane, lećcie bezpośrednio na {destination}, utrzymujcie {altitude}."]
+pilot_readback = "Odejście na zapasowe odwołane, bezpośrednio na {destination}, utrzymujemy {altitude}, {callsign_short}."

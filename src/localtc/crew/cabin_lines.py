@@ -565,6 +565,14 @@ REPLIES: dict[str, tuple[str, ...]] = {
     "drink_both": ("Two {drink}s, coming up.", "Of course. I'll bring two {drink}s up."),
     "drink_delivered": ("Here's your {drink}, Captain. Careful, it's hot.", "One {drink}, as ordered. Mind, it's hot."),
     "drink_delivered_cold": ("Here's your {drink}, Captain.", "One {drink}, as ordered."),
+    # "We're not diverting, continuing to our destination" ("Sorry, say again?" twice)
+    "not_diverting": ("Understood, Captain, no diversion. We'll keep an eye on them and let you know if anything changes.",
+                      "Copy that, carrying on. I'll call you if that changes."),
+    # "Descending now" ("Sorry, Captain, I didn't quite catch that")
+    "descent_noted": ("Thanks, Captain. We'll get the cabin ready.", "Understood, Captain, we'll start getting ready back here."),
+    # Two of them ("two green teas" came back as "One teas, as ordered")
+    "drinks_delivered": ("Here are your {drink}, Captain. Careful, they're hot.", "Two {drink}, as ordered. Mind, they're hot."),
+    "drinks_delivered_cold": ("Here are your {drink}, Captain.", "Two {drink}, as ordered."),
     "no_drink": ("No problem. Just call if you change your mind.", "All right. Give me a call if you need anything."),
     "meal": ("Of course. I'll bring your meals up shortly.", "Sure. Crew meals coming up in a few minutes."),
     "meal_delivered": ("Here are your meals, Captain. Enjoy.",),

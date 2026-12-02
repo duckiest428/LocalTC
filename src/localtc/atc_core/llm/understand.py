@@ -78,7 +78,9 @@ MODES: dict[str, str] = {
 }
 LEGACY_MODES = {"primary": "llm", "fallback": "semi"}  # the setting's values before the four modes
 # Scripted: why the grammar couldn't read a call. Only then is the model asked (see ``triggers``).
-GRAMMAR_KNOWS_BETTER = {"request_return": ("other",), "request_diversion": ("other",), "ready_for_departure": ("other", "ready_to_taxi"),
+GRAMMAR_KNOWS_BETTER = {"request_return": ("other",), "request_diversion": ("other",),
+                        # ("cancel diversion" read by the model as another request to divert, four times)
+                        "cancel_diversion": ("request_diversion", "other", "request_runway", "request_altitude", "acknowledge"), "ready_for_departure": ("other", "ready_to_taxi"),
                         "clear_of_runway": ("other",), "request_taxi_parking": ("other",), "request_altitude": ("report_conditions",)}
 CANNOT_READ = {"emergency", "question", "parser_failure", "ambiguous", "readback_rejected", "self_correction", "hesitation",
                "low_confidence", "digits_unsure"}
@@ -103,7 +105,7 @@ controller: "with you at 6000", "level 110"), report_final ("established", "5 mi
 (pattern leg), request_option (touch and go, low approach), clear_of_runway, request_taxi_parking, \
 request_altitude (higher, lower, a level), request_direct (fix: the name said), request_vectors, request_star (the filed arrival flown, \
 "own navigation", no more headings), request_runway (another \
-runway or approach: ILS LOC RNAV VOR NDB VISUAL), request_return, request_diversion (fix), going_around (or \
+runway or approach: ILS LOC RNAV VOR NDB VISUAL), request_return, request_diversion (fix), cancel_diversion (not diverting after all: back to the destination), going_around (or \
 missed approach), report_conditions (turbulence, icing, the ride: conditions), traffic_report (in sight, \
 looking, no contact), report_standard (altimeter standard, QNE, 29.92, 1013), request_flight_following, \
 request_class_b, request_frequency_change (VFR leaving the frequency or the zone), request_transition (VFR through the \
@@ -119,7 +121,7 @@ EXPECT_WORDS = {"expect", "expected", "expecting"}
 INTENTS = ["request_ifr_clearance", "request_pushback", "ready_to_taxi", "request_crossing", "ready_for_departure",
            "request_turn", "need_time", "checkin", "report_final", "position_report", "request_option", "clear_of_runway",
            "request_taxi_parking", "request_altitude", "request_direct", "request_vectors", "request_star", "request_runway",
-           "request_return", "request_diversion", "going_around", "report_conditions", "traffic_report",
+           "request_return", "request_diversion", "cancel_diversion", "going_around", "report_conditions", "traffic_report",
            "report_standard", "request_flight_following", "request_class_b", "request_frequency_change", "request_transition",
            "request_closed_traffic", "radio_check", "pleasantry",
            "report_problem", "say_again", "acknowledge", "emergency", "request_hold", "report_holding",

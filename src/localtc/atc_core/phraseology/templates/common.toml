@@ -378,6 +378,16 @@ controller = "any"
 text = ["{callsign}, roger, you are number one. The nearest suitable airport is {message}. Say intentions."]
 
 [[template]]
+id = "common.diversion_cancelled"
+controller = "any"
+text = [
+    "{callsign}, roger, diversion cancelled, proceed direct {destination}, maintain {altitude}.",
+    "{callsign}, roger, cancel the diversion, cleared direct {destination}, maintain {altitude}.",
+]
+readback = { required = ["altitude"], optional = ["destination"] }
+pilot_readback = "Diversion cancelled, direct {destination}, maintain {altitude}, {callsign_short}."
+
+[[template]]
 id = "common.nearest"
 controller = "any"
 text = ["{callsign}, the nearest suitable airport is {message}. Say intentions."]

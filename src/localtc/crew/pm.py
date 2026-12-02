@@ -102,6 +102,8 @@ PF_CALLOUT = re.compile(r"^(?:(?:v ?1|vee ?one|v one|v ?r|v ?2|vee ?two|rotate|r
 FUEL_DOUBT = re.compile(r"\bfuel (?:prediction|projection|estimate|calc\w*|calls?|numbers?)s? (?:is|are|was|were|seems?)? ?"
                         r"(?:off|wrong|broken|bogus|not right)|\b(?:stop|enough|no more) (?:with )?(?:the )?fuel (?:calls?|warnings?|"
                         r"predictions?)")
+NOT_DIVERTING = re.compile(r"\b(?:not|no longer|aren't|are not|won't be) divert|\bcancel\w* (?:the |our )?diversion|"
+                           r"\bcontinu\w* (?:on )?to (?:our |the )?(?:original |intended |planned )?destination")
 
 
 # What the captain is about to do, or what's happening, said aloud: "time to start up our engines", "let's get
@@ -529,6 +531,12 @@ class PilotMonitoring:
         if PF_CALLOUT.match(text.lower().strip()) and not reading.commands:
             self._heard_by_model(text)
             return []  # the pilot flying's own call: heard
+        if NOT_DIVERTING.search(text.lower()) and not reading.commands:
+            # "Quiet, we are not diverting" ("Say again?"): understood, and on to the destination
+            st = self.engine.state if self.engine is not None else None
+            where = st.flight.destination if st is not None and st.flight.destination else ""
+            self._heard_by_model(text)
+            return [self._say(t, f"Understood, no diversion. We'll carry on{' to ' + where if where else ''}.")]
         if FUEL_DOUBT.search(text.lower()):
             # "Your fuel prediction is off, the MCDU says we have enough": the copilot's projections stop; the
             # aircraft's own are the ones to go by.

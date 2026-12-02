@@ -45,11 +45,13 @@ class GateRequestsMixin:
         enough, its biggest gates (Dubai's scenery gives every heavy gate 32 m, its A380 gates among them: "no gates
         are big enough for the A388 where the most A380s land in the world")."""
         everything = list(stands.gates(geo, real))
-        top = max((g.spot.radius_m for g in everything if g.word == "gate"), default=0.0)
+        # (No gates at all, only GA spots, as Krasnoyarsk's scenery has: its biggest stands are the ones)
+        biggest = [g for g in everything if g.word == "gate"] or everything
+        top = max((g.spot.radius_m for g in biggest), default=0.0)
         none_fit = span > 0 and top > 0 and not fits_stand(top, span)
 
         def fits(g) -> bool:
-            return fits_stand(g.spot.radius_m, span) or (none_fit and g.word == "gate" and g.spot.radius_m >= top - 2.0)
+            return fits_stand(g.spot.radius_m, span) or (none_fit and g in biggest and g.spot.radius_m >= top - 2.0)
         return fits
 
     def request_gate(self, icao: str | None, label: str) -> tuple[bool, str]:

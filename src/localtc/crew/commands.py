@@ -89,6 +89,8 @@ LOOSELY = tuple((re.compile(pattern, re.IGNORECASE), plainly) for pattern, plain
     (r"\bcall (ground|tower|clearance|delivery|them) for\b", r"ask \1 for"),
     (r"^(?:the )?brakes? (?:off|released?)$", "parking brake release"),
     (r"^(?:set )?(?:the )?brakes?(?: on| set)?$", "parking brake set"),
+    # "Tune Novosibirsk Control 133.2" (the station named first, misheard as "novo speed control")
+    (r"\b(?:tune|set|dial)(?: in)?(?: up)?(?: the)? (?:[a-z']+ ){1,4}?(?=1[1-3]\d[.,]\d{1,3}\b)", "tune "),
 ))
 
 

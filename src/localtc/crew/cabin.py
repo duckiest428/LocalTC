@@ -787,6 +787,14 @@ class CabinCrew:
         elif isinstance(ev, WeatherReport):
             self._weather[ev.icao.upper()] = ev
         elif isinstance(ev, PhaseChanged):
+            if ev.previous is None and ev.phase in ("DEPARTURE", "CRUISE", "ARRIVAL", "APPROACH"):
+                # LocalTC started again in the air: the cabin carries on where it is, not as if just taken off ("free to
+                # move around the cabin" and "a word about your aircraft" again after a restart in the cruise)
+                for done in ("boarded", "begun", "safety", "secure_takeoff", "airborne", "seatbelt_off", "aircraft_talk"):
+                    self._mark(done, ev.t)
+                self._was_airborne = True
+                if ev.phase != "CRUISE":
+                    self._mark("service_call", ev.t)
             self._phase = ev.phase
         elif isinstance(ev, AircraftVars):
             self._vars.update(ev.values)
@@ -1226,6 +1234,8 @@ class CabinCrew:
         if later.what == "delivered":
             hot = later.data.get("hot") == "1"
             key = "meal_delivered" if later.data.get("meal") else "drink_delivered" if hot else "drink_delivered_cold"
+            if later.data.get("two") and not later.data.get("meal") and key not in cabin_words.REPLIES.get(self.talks_in, {}):
+                key = key.replace("drink_", "drinks_")
             return self.reply(key, {"drink": later.data.get("drink", "")}, channel="deck")
         if later.what == "announce":
             return self.announce(later.data["key"])
@@ -1246,7 +1256,9 @@ class CabinCrew:
         if not self.active or not text.strip():
             return False
         if to == "cabin":
-            return True
+            # On the cabin's key all the same, a command that's plainly the copilot's goes to the copilot ("Tune
+            # Novosibirsk Control 133.2" got "Sorry, Captain, I didn't quite catch that")
+            return not (copilot_command(text) and self._address(text) is None)
         if self.incidents.waiting_for_captain and decision_in(text) is not None and not copilot_command(text):
             return True
         if RAMP_CALL.match(ramp_words.as_english(text, self.talks_in)):
@@ -1504,7 +1516,7 @@ class CabinCrew:
             name, hot, both = drink
             delay = self._rng.uniform(*DRINK_S)
             self._later.append(_Later(t + delay, "delivered", {"drink": name if not both else f"{name}s",
-                                                               "hot": "1" if hot else ""}))
+                                                               "hot": "1" if hot else "", "two": "1" if both else ""}))
             return reply("drink_both" if both else "drink", {"drink": name})
         if re.search(r"\b(?:meals?|food|something\s+to\s+eat|sandwich|lunch|dinner|breakfast|snacks?)\b", low) \
                 and not re.search(r"\b(?:not|no|don't|dont)\s+(?:the\s+)?(?:crew\s+)?(?:meals?|food|dinner)\b", low) \
@@ -1569,6 +1581,13 @@ class CabinCrew:
             return reply("relay")
         if re.search(r"who(?:'s|\s+is)\s+(?:this|that|on|there)|what(?:'s|\s+is)\s+your\s+name", low):
             return reply("who")
+        if re.search(r"\b(?:not|no longer|aren't|are not|won't be) divert|\bcancel\w* (?:the |our )?diversion|"
+                     r"\bcontinu\w* (?:on )?to (?:our |the )?(?:original |intended |planned )?destination|\bwe(?:'re| are) continuing\b",
+                     low):
+            return reply("not_diverting")
+        if re.search(r"\b(?:descending now|start(?:ing)? (?:our |the )?descent|beginning (?:our |the )?descent|"
+                     r"on (?:the|our) way down|top of descent)\b", low):
+            return reply("descent_noted")
         if re.search(r"\bthank|\bcheers\b|appreciate", low):
             return reply("thanks")
         return reply("unclear")

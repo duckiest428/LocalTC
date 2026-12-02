@@ -176,9 +176,31 @@ def _deviation(tokens: list[Token]) -> dict[str, Any]:
 DIVERT_WORDS = (("divert",), ("diverting",), ("diversion",), ("nearest",), ("closest",), ("alternate",),
                 ("land", "as", "soon", "as", "possible"))
 RETURN_WORDS = (("return",), ("returning",), ("back", "to"))
+# "Cancel diversion", "we are cancelling our diversion and continuing to our intended destination", "we're not
+# diverting": back to where it was going (each had been another request to divert).
+CANCEL_DIVERSION = (("cancel", "diversion"), ("cancel", "the", "diversion"), ("cancel", "our", "diversion"),
+                    ("canceling", "diversion"), ("canceling", "our", "diversion"), ("cancelling", "diversion"),
+                    ("cancelling", "our", "diversion"), ("cancelling", "the", "diversion"),
+                    ("canceling", "the", "diversion"), ("not", "diverting"), ("no", "longer", "diverting"),
+                    ("don't", "need", "to", "divert"), ("do", "not", "need", "to", "divert"), ("no", "need", "to", "divert"),
+                    ("original", "destination"), ("intended", "destination"), ("originally", "intended"),
+                    ("continuing", "to", "our", "destination"), ("continue", "to", "our", "destination"),
+                    ("resume", "to", "destination"), ("disregard", "the", "diversion"), ("disregard", "diversion"))
 DIVERT_SKIP = FIX_STOP | {"nearest", "closest", "suitable", "airport", "airfield", "field", "aerodrome", "an", "alternate",
                           "vectors", "vector", "divert", "diverting", "diversion", "please", "immediate", "immediately"}
 NOT_A_PLACE = {"final", "runway", "ils", "rnav", "gps", "visual", "localizer", "approach", "heading", "downwind", "base"}
+
+
+def _divert_to_place(tokens: list[Token]) -> str | None:
+    """The place before "airport" in "go to Koltsovo airport" (the words after the last "to" or "at")."""
+    at = next((i for i, t in enumerate(tokens) if t.text in ("airport", "airfield", "aerodrome")), None)
+    if at is None:
+        return None
+    start = max((i for i, t in enumerate(tokens[:at]) if t.text in ("to", "at")), default=None)
+    if start is None:
+        return None
+    words = [t.text for t in tokens[start + 1:at] if t.kind == "word" and t.text not in ("the", "a", "an")]
+    return " ".join(words).title() if words else None
 
 
 def _divert_to(tokens: list[Token]) -> str | None:
@@ -474,7 +496,15 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
         approach = "LOC BC"
     returning = _has_any(tokens, *RETURN_WORDS)
     place = _divert_to(tokens) if _has_any(tokens, ("vectors",), ("vector",), *DIVERT_WORDS) else None
-    diverting = not returning and (_has_any(tokens, *DIVERT_WORDS) or (
+    # "We should go to Koltsovo airport", "head to the Yekaterinburg airport": somewhere else to land ("say again")
+    if place is None and _has_any(tokens, ("go", "to"), ("head", "to"), ("land", "at"), ("proceed", "to")) \
+            and _has_any(tokens, ("airport",), ("airfield",), ("aerodrome",)) \
+            and not _has_any(tokens, ("gate",), ("stand",), ("nearest",), ("closest",), ("suitable",)):
+        place = _divert_to_place(tokens)
+    cancelling = _has_any(tokens, *CANCEL_DIVERSION)
+    if cancelling:
+        add("cancel_diversion")
+    diverting = not returning and not cancelling and (_has_any(tokens, *DIVERT_WORDS) or (
         place is not None and not approach and not runways(tokens)))  # "vectors to Yuma": somewhere else to land
     # "Request the STAR", "follow the published arrival", "can we fly the STAR instead of vectors", "resume own
     # navigation": the arrival flown as filed, no more headings. (A pilot vectored far off the arrival couldn't ask.)
@@ -697,7 +727,27 @@ def requested(tokens: list[Token], role: str | None = None, phase: str | None = 
             guessed = by_keyword(plain, role, phase)
             if guessed is not None:
                 chosen, ambiguous = guessed, False
+    if chosen is None and _call_up(tokens):
+        chosen = IntentMatch("checkin")  # "Krasnoyarsk Tower, AZV3529": calling them (it got "roger", twice)
     return chosen, ambiguous
+
+
+STATION_WORDS = {"tower", "ground", "control", "approach", "departure", "center", "centre", "radar", "clearance",
+                 "delivery", "apron", "director", "radio", "information", "arrival", "terminal"}
+CALL_UP_FILLER = {"this", "is", "hello", "hi", "good", "morning", "afternoon", "evening", "day", "with", "you", "on",
+                  "frequency", "the", "and", "again"}
+
+
+def _call_up(tokens: list[Token]) -> bool:
+    """Only the station's name and the flight's callsign: a call to a controller, waiting to be answered."""
+    words = [t.text for t in tokens if t.kind == "word"]
+    return len(tokens) <= 8 and any(w in STATION_WORDS for w in words) \
+        and any(t.kind in ("number", "letter") for t in tokens) \
+        and sum(1 for w in words if w not in STATION_WORDS and w not in CALL_UP_FILLER) <= 3 \
+        and not any(w in CALL_UP_NOT for w in words)
+
+
+CALL_UP_NOT = {p[0] for p in NOT_ASKED if len(p) == 1} | {"say", "confirm", "request", "requesting", "contact", "monitor"}
 
 
 # "Negative, we don't need vectors", "we don't want to hold", "no need for lower": a request turned down, not made.

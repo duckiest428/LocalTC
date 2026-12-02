@@ -138,6 +138,34 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **"Let me know if we need to divert" isn't a diversion:** told of a passenger who'd fainted, "give them water, keep
+  an eye on them, let me know if we need to divert" was taken as the decision to divert, and ATC sent the flight to an
+  air base. What's said after "let me know if", "if", "in case" is for later: the cabin carries on and keeps watching.
+- **Cancel a diversion:** "cancel diversion", "we're cancelling our diversion and continuing to our intended
+  destination", "we're not diverting", "continuing to our original destination": ATC answers "roger, diversion
+  cancelled, proceed direct Yemelyanovo, maintain FL390", and the flight's destination is the one it had again. Each
+  of these had been taken for another request to divert. The copilot's and the cabin crew's "say again?" to it are
+  "understood" now. In all ten languages.
+- **A diversion to an airline airport, not an air base:** the airports with airline service around are looked at
+  first and count as closer; an air base is suggested only with nowhere else to go. "We should go to Koltsovo airport"
+  (even as speech-to-text spells it, "CultSovo") is a diversion there.
+- **One set of headings on a diversion:** approach's vectors for the runway waited until the flight is 12 miles from
+  the diversion airport; they'd taken turns with the diversion's own ("heading 109" between each "heading 266").
+- **"Niner" written as an R:** "flight level 39R0" is 390, and runway "29R" read back for a runway 29 (an airport with a
+  29 has no 29R) is right, not "unclear".
+- **The airline's code spelled is the callsign:** "alpha zulu victor three five two niner" and "AZV3529" are AZV3529,
+  whatever its radio name; every readback with them had been "read back callsign".
+- **Tower's "continue taxi, hold short" is a taxi clearance:** moving off after it was "taxi without clearance".
+- **A call with the station and callsign alone is answered:** "Krasnoyarsk Tower, AZV3529" on final got "roger" twice.
+- **"Read back" and "say again" kept in the language model's words:** "read back callsign" became "Tyumen Control".
+- **A field with only small GA spots has a stand for an airliner:** Krasnoyarsk's scenery has 37 GA spots of 7 and
+  14 m and no gates; a 757 was told every one was too small, and "taxi to the apron". Its biggest free one is given now.
+- **The copilot's command on the cabin's key goes to the copilot:** "Tune Novosibirsk Control 133.2" (the station named
+  first, as said) is tuned, not "Sorry, Captain, I didn't quite catch that". "Descending now" to the cabin is "thanks,
+  Captain, we'll get the cabin ready".
+- **Two teas are brought as two:** "two green teas" came as "One teas, as ordered".
+- **LocalTC started again in the air keeps its cabin crew:** the same people for the same flight that day, and they
+  carry on: no "you're now free to move around the cabin" and "a word about your aircraft" again in the cruise.
 - **The copilot in a light aircraft isn't an airline's:** in a piston aircraft (a Cessna 210, VFR) there's no "Ten
   thousand. Seatbelt sign on", no "Seatbelt sign off" at the parking spot and no "Sixty knots" on the rollout. The
   sim's own overspeed warning isn't believed in one either: a Carenado T210's came on at 136 knots at FL210, well in

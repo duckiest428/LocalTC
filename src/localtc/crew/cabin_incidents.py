@@ -42,7 +42,8 @@ ASK_GROUND = "Do you want us to carry on, or get assistance out to the aircraft?
 HEARD = (("escalate", r"\b(?:declare|mayday|pan[- ]?pan|emergency|escalate)\b"),
          ("divert", r"\b(?:divert\w*|nearest (?:suitable )?airport|land (?:as soon|at the nearest)|put (?:it|us|her) down)\b"),
          ("assist", r"\b(?:assist\w*|medics?|paramedics?|police|security|maintenance|engineers?|someone to meet|meet (?:us|the aircraft)|ambulance|fire (?:crew|service)s?|wheelchair)\b"),
-         ("continue", r"\b(?:carry on|continue|keep going|press on|monitor|handle it|you've got it|proceed|as planned|stay on course)\b"))
+         ("continue", r"\b(?:carry on|continue|keep going|press on|monitor|handle it|you've got it|proceed|as planned|stay on course|"
+                      r"keep an eye|watch (?:them|him|her)|give (?:them|him|her) (?:some )?water|look after)\b"))
 
 
 @dataclass(frozen=True)
@@ -349,4 +350,13 @@ def decision_in(text: str) -> str | None:
     """What the captain's words decide, or None."""
     import re
 
-    return next((d for d, words in HEARD if re.search(words, text, re.I)), None)
+    # "Give them water. Keep an eye on them. Let me know if we need to divert": a diversion only if it comes to it, so
+    # carry on (the cabin crew had it as the decision to divert, and ATC sent the flight to an air base). What's said
+    # after "let me know if", "if it gets worse" is for later, not now.
+    conditional = re.compile(r"\b(?:let me know|tell me|keep me (?:posted|updated|informed)|call me|advise(?: me)?|"
+                             r"inform me|shout|get back to me)\b[^.?!;]*|\b(?:if|in case|should)\b[^.?!;]*", re.I)
+    firm = conditional.sub(" ", text)
+    found = next((d for d, words in HEARD if re.search(words, firm, re.I)), None)
+    if found is None and firm != text:
+        return "continue"  # only a "let me know if ...": carry on and keep watching
+    return found

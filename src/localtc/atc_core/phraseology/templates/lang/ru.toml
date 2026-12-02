@@ -1061,3 +1061,8 @@ landing_traffic = "садящийся борт"
 traffic_final = "борт на посадочной прямой {distance} миль"
 rejected_vacate = "понял, освобождайте полосу по {exit} по возможности, доложите о готовности к взлёту"
 rejected_vacate_runway = "понял, освобождайте полосу по возможности, доложите о готовности к взлёту"
+
+[[template]]
+id = "common.diversion_cancelled"
+text = ["{callsign}, понял, уход на запасной отменён, следуйте прямо на {destination}, сохраняйте {altitude}."]
+pilot_readback = "Уход на запасной отменён, прямо на {destination}, сохраняем {altitude}, {callsign_short}."

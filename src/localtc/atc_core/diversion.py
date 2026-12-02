@@ -23,6 +23,7 @@ until approach clears the approach and tower the landing, as for any arrival (so
 """
 
 import math
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -40,10 +41,17 @@ if TYPE_CHECKING:
     from localtc.atc_core.values import Phrase
 
 FETCH_AT_ONCE = 8  # airports around the aircraft whose layouts are asked for at a time
+SERVED_AT_ONCE = 4  # ... and the airline airports nearest, as well (the sim's nearest eight were strips and an air base)
 RANGE_NM = 150.0  # how far ATC looks for a diversion
 KEEP_DESTINATION_NM = 40.0  # the destination this close is where the flight goes
 CLOSER_BY_NM = 20.0  # somewhere else is offered only when it's at least this much closer than the destination
 ILS_BONUS_NM, TOWER_BONUS_NM = 8.0, 5.0  # an ILS, and a tower, each count as this much closer
+SERVED_NM = 25.0  # an airport with airline service counts as this much closer (its fire cover, its handling, a way on)
+MILITARY_NM = 150.0  # an air base counts as this much further: an airliner goes there only with nowhere else
+# (A passenger who'd fainted sent an Azur Air 757 to Kamensk-Uralskiy Air Base: "us diverting to an airbase makes no
+# sense"; a civil airport was close by.)
+MILITARY = re.compile(r"\b(?:air ?base|AB|AFB|ARB|NAS|NAF|military|air force|naval|army|RAF|RAAF|RCAF|aviabase|"
+                      r"airbase)\b", re.I)
 OFFER_WAIT_S = 15.0  # waiting this long at most for the layouts before saying what is known
 VECTOR_UNTIL_NM = 12.0  # inside this, approach's vectors onto the final, or tower, take over
 REVECTOR_DEG = 20.0  # this far off the way to the airport, a new heading
@@ -85,8 +93,8 @@ def _end_score(end: "RunwayEndGeometry", wind_dir_true: float, wind_kt: float) -
     return round(headwind), int(end.has_ils), end.runway.runway.length_m
 
 
-def diversion_at(geo: AirportGeometry, lat: float, lon: float, need_ft: int, wind: tuple[float, float] = (0.0, 0.0)
-                 ) -> Diversion | None:
+def diversion_at(geo: AirportGeometry, lat: float, lon: float, need_ft: int, wind: tuple[float, float] = (0.0, 0.0),
+                 served: bool = False) -> Diversion | None:
     """``geo`` as a diversion from (lat, lon), or None when no runway there is hard and long enough."""
     usable = [e for e in geo.ends if e.runway.runway.surface not in SOFT_SURFACES
               and e.runway.runway.length_m * M_TO_FT >= need_ft]
@@ -100,15 +108,24 @@ def diversion_at(geo: AirportGeometry, lat: float, lon: float, need_ft: int, win
     return Diversion(icao=airport.icao, name=speech.airport_name(airport.name, airport.icao), distance_nm=distance,
                      bearing=bearing_words(lat, lon, airport.lat, airport.lon), runway=end.ident,
                      runway_ft=round(end.runway.runway.length_m * M_TO_FT), ils=ils, towered=towered,
-                     score=distance - (ILS_BONUS_NM if ils else 0.0) - (TOWER_BONUS_NM if towered else 0.0))
+                     score=distance - (ILS_BONUS_NM if ils else 0.0) - (TOWER_BONUS_NM if towered else 0.0)
+                     + (MILITARY_NM if MILITARY.search(airport.name or "") else 0.0) - (SERVED_NM if served else 0.0))
 
 
 def diversions(airports: Iterable[AirportGeometry], lat: float, lon: float, need_ft: int,
                wind: tuple[float, float] = (0.0, 0.0), *, within_nm: float = RANGE_NM) -> list[Diversion]:
     """The suitable airports within range, best first."""
-    found = [d for geo in airports if (d := diversion_at(geo, lat, lon, need_ft, wind)) is not None
+    served = airline_airports()
+    found = [d for geo in airports if (d := diversion_at(geo, lat, lon, need_ft, wind, geo.airport.icao in served)) is not None
              and d.distance_nm <= within_nm]
     return sorted(found, key=lambda d: (d.score, d.distance_nm))
+
+
+def airline_airports() -> frozenset[str]:
+    """The world's airports with airline service (airports/world.py)."""
+    from localtc.airports.world import world
+
+    return frozenset(a.icao for a in world())
 
 
 @dataclass
@@ -120,6 +137,7 @@ class DiversionState:
     asked: bool = False  # the pilot asked for a diversion along with the emergency
     asked_fix: str | None = None  # ... to this airport (None: the nearest suitable)
     target: str | None = None  # the airport the flight is diverting to
+    original: str | None = None  # the destination before the diversion (where a cancelled one goes back to)
     vector_t: float = -math.inf  # when ATC last gave a heading towards it
 
 
@@ -141,14 +159,23 @@ class DiversionMixin:
         if own is None:
             return
         known = self.tracker.context_builder.airports
-        around = sorted((a for a in self.diversion.nearby if a.icao and a.icao not in known and a.icao not in self._requested),
-                        key=lambda a: haversine_nm(own.lat, own.lon, a.lat, a.lon))
-        for airport in around[:FETCH_AT_ONCE]:
-            if haversine_nm(own.lat, own.lon, airport.lat, airport.lon) > RANGE_NM:
-                break
+        from localtc.airports.world import world
+
+        served = airline_airports()
+        # The airline airports around first, the sim's list or not: its nearest eight had been strips and an air base,
+        # and Yekaterinburg's Koltsovo was never asked for
+        wanted = lambda a: a.icao not in known and a.icao not in self._requested  # noqa: E731
+        far = lambda a: haversine_nm(own.lat, own.lon, a.lat, a.lon)  # noqa: E731
+        around = [a for a in sorted((a for a in self.diversion.nearby if a.icao and wanted(a)), key=far)
+                  if far(a) <= RANGE_NM][:FETCH_AT_ONCE]
+        listed = {a.icao for a in around}
+        extra = sorted((a for a in world() if a.icao in served and a.icao not in listed and wanted(a)
+                        and far(a) <= RANGE_NM), key=far)[:SERVED_AT_ONCE]
+        for airport in around + extra:
             self._requested.add(airport.icao)
             self.airport_requests.append(airport.icao)
-            self.diversion.fetching.add(airport.icao)
+            if airport.icao in listed:  # (the airline airports asked for as well, not waited for: one the sim lacks never comes)
+                self.diversion.fetching.add(airport.icao)
 
     def _diversions_arriving(self: Any) -> bool:
         return bool(self.diversion.fetching - set(self.tracker.context_builder.airports))
@@ -244,15 +271,24 @@ class DiversionMixin:
     def _named_diversion(self: Any, wanted: str, own: OwnshipState) -> Diversion | None:
         """The known airport the pilot named, by its code or a word of its name. The pilot's choice goes, even
         where ATC wouldn't have picked it: only a runway is needed."""
+        from difflib import SequenceMatcher
+
         wanted_words = {w.lower() for w in wanted.split() if len(w) > 2}
+        close: tuple[float, AirportGeometry] | None = None
         for icao, geo in self.tracker.context_builder.airports.items():
-            words = {w.lower() for w in speech.airport_name(geo.airport.name, icao).split() if len(w) > 3}
+            words = {w.lower() for w in speech.airport_name(geo.airport.name or "", icao).split() if len(w) > 3}
             if wanted.replace(" ", "").upper() == icao or wanted_words & words:
                 return diversion_at(geo, own.lat, own.lon, 0)
-        return None
+            # As speech-to-text spelled it: "CultSovo" for Koltsovo
+            score = max((SequenceMatcher(None, a, b).ratio() for a in wanted_words for b in words if len(a) > 4), default=0.0)
+            if score >= 0.72 and (close is None or score > close[0]):
+                close = (score, geo)
+        return diversion_at(close[1], own.lat, own.lon, 0) if close is not None else None
 
     def _divert_to(self: Any, target: Diversion, t: float, own: OwnshipState, facility: "Facility") -> None:
         st, d = self.state, self.diversion
+        if d.target is None:
+            d.original = st.flight.destination
         self._new_destination(target.icao)
         st.flags.add("emergency_priority")  # the diversion is the priority: no "cleared direct" to the old one
         st.flags.discard("emergency_priority_due")
@@ -270,6 +306,23 @@ class DiversionMixin:
                        on_issue=lambda: self._assign(heading=heading, altitude_ft=altitude, arrival_runway=runway),
                        note=self._altimeter_note(target.icao))
         st.flags.add("descend")  # the diversion clearance is the descent
+
+    def _cancel_diversion(self: Any, interp: "Interpretation", facility: "Facility", t: float,
+                          own: OwnshipState | None) -> None:
+        """"Cancel the diversion, we're continuing to our destination": back to the one it was going to, from where it
+        is (the pilot couldn't: every "cancel diversion" was taken for another request to divert)."""
+        st, d = self.state, self.diversion
+        if d.target is None or not d.original or own is None:
+            self._schedule(t, "common.roger", {}, facility, expects_readback=False)
+            return
+        back = d.original
+        d.target, d.original, d.offered, d.asked, d.asked_fix = None, None, None, False, None
+        for flag in ("emergency_priority", "emergency_priority_due"):
+            st.flags.discard(flag)
+        self._new_destination(back)
+        altitude = st.assignments.altitude_ft or int(round(own.alt_indicated_ft / 100.0) * 100)
+        self._schedule(t, "common.diversion_cancelled", {"destination": self._airport_name(back), "altitude": altitude},
+                       facility, on_issue=lambda: self._assign(heading=None, altitude_ft=altitude))
 
     def _new_destination(self: Any, icao: str) -> None:
         """Somewhere else to land: the arrival flow starts over for it (a return, or a diversion)."""

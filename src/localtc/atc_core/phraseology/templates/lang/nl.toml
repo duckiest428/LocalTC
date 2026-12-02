@@ -1061,3 +1061,8 @@ landing_traffic = "landend verkeer"
 traffic_final = "verkeer op {distance} mijl eindnadering"
 rejected_vacate = "begrepen, verlaat de baan via {exit} zodra mogelijk, meld gereed voor vertrek"
 rejected_vacate_runway = "begrepen, verlaat de baan zodra mogelijk, meld gereed voor vertrek"
+
+[[template]]
+id = "common.diversion_cancelled"
+text = ["{callsign}, begrepen, uitwijking geannuleerd, vlieg direct {destination}, handhaaf {altitude}."]
+pilot_readback = "Uitwijking geannuleerd, direct {destination}, handhaven {altitude}, {callsign_short}."

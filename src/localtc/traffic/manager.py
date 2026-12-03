@@ -853,7 +853,8 @@ class TrafficManager:
                 and self._dist_nm(a.lat, a.lon) <= PARKED_LEAVE_NM:
             icao = a.icao  # (rolling fast, or just off the ground: still there)
         a = self.airports.get(icao) if icao else None
-        if a is None or not r.at(a.icao, a.elev_ft, a.lat, a.lon, self.flights, self._feed_fresh(now), now):
+        if a is None or not r.at(a.icao, a.elev_ft, a.lat, a.lon, self.flights, self._feed_fresh(now), now,
+                                 arriving=lambda f: self._landed_here(f, a.icao)):
             if a is None and r.watch is None:
                 return []
             if a is None:
@@ -891,6 +892,17 @@ class TrafficManager:
                 self.history[hex_] = [f for f in track if track[-1].t - f.t <= HISTORY_S] or track[-1:]
                 self._moved_t[hex_] = track[-1].t
         return out
+
+    def _landed_here(self, f: Flight, icao: str) -> bool:
+        """A live one on the ground that came in: heard in the air in the last few minutes, or LocalTC landed it, or
+        its route ends at ``icao``."""
+        plane = self.planes.get(f"live:{f.hex}")
+        if plane is not None and (plane.airborne_seen or plane.mode in FLOWN_IN):
+            return True
+        if any(not x.on_ground for x in self.history.get(f.hex, ())):
+            return True
+        route = self.routes(f.callsign) if f.callsign else None
+        return route is not None and route.destination == icao and route.origin != icao
 
     def _create_replay(self, d: Departure, now: float) -> list[Any]:
         """A replayed departure at a gate its wings fit, near its airline's others: parked, waiting for its push."""

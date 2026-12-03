@@ -14,11 +14,12 @@ a new minor version adds features, a patch fixes them.
   gets its clearance, pushes back on time, taxis out in the line with you and takes off, then flies the real one's
   track where the live feed heard it climb out (the real one isn't shown as well). They come from OpenSky's public list
   of the airport's departures (no account: today's, by UTC day), the live feed, and adsbdb for each one's aircraft and
-  route; one nobody could say the type of flies its airline's usual model. LocalTC decides by itself: nobody moving on
-  the airport's ground in the feed's first few minutes there. Settings, Traffic: Auto, On (every airport) or Off. Tried
-  in the sim at Phoenix (turned on): real Southwest, United, Alaska, American and FedEx flights at the gates, pushed
-  back at their real times, taxied out, and the first ones took off. Flying on along the real track hasn't been seen in
-  the sim yet. Few just after midnight UTC, when OpenSky's day starts.
+  route; one nobody could say the type of flies its airline's usual model. LocalTC decides by itself: nobody taxiing
+  out at the airport in the feed's first few minutes there (an arrival heard rolling out doesn't count). Settings,
+  Traffic: Auto, On (every airport) or Off. Tried in the sim: at Montreal it turned itself on, and Jazz, WestJet, Air
+  Transat, Porter and Air Canada flights stood at the gates, pushed back at their real times, taxied out to 24R and took
+  off; at Phoenix (turned on) Southwest, United, Alaska, American and FedEx did the same. Flying on along the real track
+  hasn't been seen in the sim yet. Few just after midnight UTC, when OpenSky's day starts.
 - **Your own cloud model service, with your own key:** Settings, AI & models, Cloud language model has "Your own
   (OpenAI-compatible)": any service that speaks the OpenAI chat-completions API (OpenAI, OpenRouter, Together,
   DeepInfra, a company gateway, or LM Studio, vLLM or llama.cpp's server on your PC or network). Give its address,

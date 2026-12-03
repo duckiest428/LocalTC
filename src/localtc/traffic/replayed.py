@@ -32,7 +32,7 @@ LOAD_BEFORE_S = 45 * 60.0  # ... and at its gate this long before its push
 LATE_S = 5 * 60.0  # one whose push went by this long ago isn't loaded any more (the app started late)
 DETECT_S = 150.0  # the feed's first this long at an airport, nobody moving on its ground: no ground coverage there
 GROUND_NM = 3.0  # on its ground: this close to it
-MOVING_KT = 3.0
+MOVING_KT, TAXI_MAX_KT = 3.0, 35.0  # taxiing: this fast, no faster (a landing's rollout or a takeoff roll isn't)
 CLIMB_OUT_NM = 12.0  # a departure first heard climbing out this close to the airport ...
 CLIMB_OUT_AGL = 6000.0  # ... below this
 RECORD_S = 40 * 60.0  # its track recorded this long at most
@@ -98,9 +98,11 @@ class Replays:
     # --- which airport, and whether --------------------------------------------------------------------------
 
     def at(self, icao: str | None, elev_ft: float, lat: float, lon: float, flights: dict[str, Flight], fresh: bool,
-           now: float) -> bool:
+           now: float, arriving=lambda f: False) -> bool:
         """The user at ``icao`` (None: nowhere, or flying): whether its departures are replayed, deciding it once the
-        feed has been fresh there ``DETECT_S``."""
+        feed has been fresh there ``DETECT_S``: replayed unless a live one was seen taxiing out. ``arriving(f)``: one
+        that's landed (heard in the air before, or its route ends here), which says nothing of the departures: Montreal's
+        arrivals were heard rolling out on 24R, its departures never."""
         if self.mode == "off" or icao is None:
             if self.watch is not None and icao is None:
                 self.leave()
@@ -118,11 +120,14 @@ class Replays:
         if not fresh:
             return False
         w.since = w.since or now
-        w.moving += sum(1 for f in flights.values() if f.on_ground and f.gs_kt >= MOVING_KT
-                        and haversine_nm(f.lat, f.lon, lat, lon) <= GROUND_NM)
+        out = [f for f in flights.values() if f.on_ground and MOVING_KT <= f.gs_kt <= TAXI_MAX_KT
+               and not f.hex.startswith(HEX_PREFIX) and haversine_nm(f.lat, f.lon, lat, lon) <= GROUND_NM
+               and not arriving(f)]
+        w.moving += len(out)
         if w.moving:
             w.on = False
-            log.info("Traffic: the live feed has %s's ground: its own departures", icao)
+            log.info("Traffic: the live feed has %s's departures taxiing out (%s): its own", icao,
+                     ", ".join(f.callsign or f.hex for f in out[:4]))
         elif now - w.since >= DETECT_S:
             w.on = True
             log.info("Traffic: nobody moving on %s's ground in the live feed: its real departures replayed %d min late",

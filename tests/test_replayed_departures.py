@@ -147,3 +147,16 @@ def test_one_nobody_could_say_the_type_of_flies_its_airlines_usual():
     picker = ModelPicker([("FSLTL_CRJ7_SKW_DAL", ""), ("FSLTL_E75L_SKW_UAL", ""), ("FSLTL_E75L_SKW_DAL", ""),
                           ("FSLTL_B738_ZZZZ", "")])
     assert picker.fleet_type("SKW") == "E75L" and picker.fleet_type("XXX") == ""
+
+
+def test_an_arrival_rolling_out_says_nothing_of_the_departures_one_taxiing_out_does():
+    rollout = flight(hex_="r1", callsign="ACA408", lat=0.0, lon=0.0, ground=True, gs=60.0)
+    landed = flight(hex_="r2", callsign="RPA4772", lat=0.005, lon=0.0, ground=True, gs=15.0)
+    r = Replays("auto")
+    r.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW)
+    r.at("KTST", 100.0, 0.0, 0.0, {"r1": rollout, "r2": landed}, True, NOW + 10, arriving=lambda f: f.hex == "r2")
+    assert r.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW + DETECT_S) and r.active == "KTST"
+    m = manager(replay_departures="auto")
+    m.on_feed([flight(hex_="r2", callsign="RPA4772", lat=0.05, alt=1500.0, t=NOW - 60)], "adsb.lol", NOW - 60)
+    assert m._landed_here(flight(hex_="r2", ground=True, gs=15.0), "KTST")  # heard in the air a minute ago
+    assert not m._landed_here(flight(hex_="t9", callsign="ACA1", ground=True, gs=15.0), "KTST")

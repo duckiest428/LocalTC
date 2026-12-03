@@ -11,15 +11,20 @@ a new minor version adds features, a patch fixes them.
   aircraft on the ground (Montreal's feed had nobody there, so nothing pushed back, taxied or took off). There, the
   flights that really left the airport today come back 75 minutes later, with their own callsign, aircraft,
   registration, livery and destination, in the real order and spacing. Each is at a gate 45 minutes before its push,
-  gets its clearance, pushes back on time, taxis out in the line with you and takes off, then flies the real one's
-  track where the live feed heard it climb out (the real one isn't shown as well). They come from OpenSky's public list
+  gets its clearance, pushes back on time, taxis out in the line with you, waits at the holding point for its real
+  one's takeoff roll and takes off, then flies the real one's track (OpenSky's, or the live feed's where it heard the
+  climb-out), handled by ATC as a live flight is: delivery, ground, tower, the handoff to departure, and the calls in
+  the air. The real one isn't shown as well (the same aircraft's next flight is). Away from the airport's gates (just
+  after your takeoff, or arriving there) they show once they're flying, as live departures do. They come from OpenSky's public list
   of the airport's departures (no account: today's, by UTC day), the live feed, and adsbdb for each one's aircraft and
   route; one nobody could say the type of flies its airline's usual model. LocalTC decides by itself: nobody taxiing
-  out at the airport in the feed's first few minutes there (an arrival heard rolling out doesn't count). Settings,
+  out at the airport in the feed's first five minutes there (an arrival heard rolling out doesn't count). Settings,
   Traffic: Auto, On (every airport) or Off. Tried in the sim: at Montreal it turned itself on, and Jazz, WestJet, Air
   Transat, Porter and Air Canada flights stood at the gates, pushed back at their real times, taxied out to 24R and took
-  off; at Phoenix (turned on) Southwest, United, Alaska, American and FedEx did the same. Flying on along the real track
-  hasn't been seen in the sim yet. Few just after midnight UTC, when OpenSky's day starts.
+  off; at Phoenix (turned on) Southwest, United, Alaska, American and FedEx did the same. At Montreal ground gave them
+  their push and taxi routes on its frequency and they read them back, and Porter 2327 held at 24L until its real
+  one's roll (75 minutes on, to the minute), took off and turned onto the real one's track. Few just after midnight
+  UTC, when OpenSky's day starts.
 - **Your own cloud model service, with your own key:** Settings, AI & models, Cloud language model has "Your own
   (OpenAI-compatible)": any service that speaks the OpenAI chat-completions API (OpenAI, OpenRouter, Together,
   DeepInfra, a company gateway, or LM Studio, vLLM or llama.cpp's server on your PC or network). Give its address,

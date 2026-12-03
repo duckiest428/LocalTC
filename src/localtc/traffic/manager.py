@@ -68,7 +68,7 @@ from localtc.traffic.feed import Flight
 from localtc.traffic.ground import TURN_RADIUS_M, WHEELBASE_M, Follower, free_stand, rounded, taxi_in_path
 from localtc.traffic.models import ModelPicker
 from localtc.traffic.models import parse as parse_model
-from localtc.traffic.replayed import HEX_PREFIX, Departure, Replays
+from localtc.traffic.replayed import HEX_PREFIX, REPLAY_S, Departure, Replays
 
 log = logging.getLogger(__name__)
 
@@ -862,7 +862,8 @@ class TrafficManager:
             return []
         out: list[Any] = []
         r.forget(now)
-        for d in r.to_load(now):
+        here = self._vehicles_at() == a.icao  # on its ground: at the gates; else seen once it's flying
+        for d in r.to_load(now) if here else ():
             if now < self._replay_next:
                 break
             if not d.type and not d.looked:
@@ -870,10 +871,12 @@ class TrafficManager:
             self._replay_next = now + PARKED_EVERY_S
             out += self._create_replay(d, now)
         for d in list(r.departures.values()):
+            if d.state == "known" and not here and now >= d.push_t and d.airport == a.icao:
+                d.state = "pushed"  # the user not at its gates: it's seen once it's flying, as a live one is
             if d.state not in ("loaded", "pushed"):
                 continue
             plane = self.planes.get(d.key)
-            if plane is None:
+            if plane is None and d.state == "loaded":
                 d.state = "gone"  # taken away (one too many, the airport left)
                 continue
             if d.state == "loaded":
@@ -885,7 +888,11 @@ class TrafficManager:
                 if now >= d.push_t and plane.mode == "parked":
                     plane.push_due, d.state = True, "pushed"  # (``_live`` pushes it back when there's room)
                 continue
+            if plane is not None and plane.mode == "parked":
+                continue  # (still at its gate, waiting for room to push: its real one's track once it's off)
             track = r.replayed(d, now)
+            if plane is None:
+                track = [f for f in track if not f.on_ground]  # never made at the gates: only once it's flying
             if track and now - track[-1].t <= LOST_S:
                 hex_ = track[-1].hex
                 self.flights[hex_] = track[-1]
@@ -1771,8 +1778,9 @@ class TrafficManager:
         on_line = (runway.center[0] + u[0] * along, runway.center[1] + u[1] * along)
         lat, lon = geo.frame.to_latlon(*on_line)
         plane.mode = "departing"
+        climb = 10000 if self.replays.by_key(plane.key) is not None else 5000  # (a replay with no track goes on up)
         plane.local = Local(lat, lon, geo.airport.elev_ft, end.heading_true, 0.0, 0.0, True,
-                            target_alt=geo.airport.elev_ft + 5000, target_kt=250.0, accel=2.5, rotate_kt=150.0,
+                            target_alt=geo.airport.elev_ft + climb, target_kt=250.0, accel=2.5, rotate_kt=150.0,
                             started=now, roll_after=now + ROLL_AFTER_CALL_S)
         self._did(f"{plane.callsign} cleared for takeoff {end.ident} after you")
         out = [self._send(plane, AiTrack(object_id=plane.object_id, lat=lat, lon=lon, alt_ft=geo.airport.elev_ft,
@@ -2241,8 +2249,11 @@ class TrafficManager:
                 if loc.follow is not None:
                     loc.started = now  # its taxi in timed from here (a long way round to its final took its time)
             owned = loc.owned and plane.mode in ("approach", "landing")
-            ttl = APPROACH_TTL_S if owned else REJOIN_TTL_S if loc.rejoin else LOCAL_TTL_S
-            far = self.s.radius_nm * LEAVE if owned or loc.rejoin or loc.runway is not None else min(15.0, self.s.radius_nm)
+            # A replayed departure with no real track to join: flown out until it's gone from the area, as a live one
+            # is (not taken away 15 nm out)
+            replayed = plane.mode == "departing" and self.replays.by_key(plane.key) is not None
+            ttl = APPROACH_TTL_S if owned else REJOIN_TTL_S if loc.rejoin or replayed else LOCAL_TTL_S
+            far = self.s.radius_nm * LEAVE if owned or loc.rejoin or replayed or loc.runway is not None                 else min(15.0, self.s.radius_nm)
             if now - loc.started > ttl or self._dist_nm(loc.lat, loc.lon) > far:
                 out += self._remove(plane)
                 continue
@@ -2471,6 +2482,8 @@ class TrafficManager:
             real = self.flights.get(plane.key[5:]) if plane.live else None
             rolling = real is None or now - real.t > LOST_S or not real.on_ground or (
                 real.gs_kt >= 30 and geo.runway_at(real.lat, real.lon, 10.0) is not None)
+            if (d := self.replays.by_key(plane.key)) is not None and d.track and now < d.track[0].t + REPLAY_S:
+                rolling = False  # a replayed one waits for its real one's roll too, as a live one does
             end = geo.end(ident)
             busy = end is not None and (self._users_runway_at(geo, *geo.frame.to_latlon(*end.threshold), now)
                                         or self._arrival_close(geo, end)  # (one of LocalTC's coming in to it)

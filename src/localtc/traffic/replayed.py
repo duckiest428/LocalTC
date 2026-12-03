@@ -10,7 +10,10 @@ and destination, in the real order and spacing, an hour and a quarter late. Each
   departure first heard climbing out of the airport;
 - at a gate ``LOAD_BEFORE_S`` before its push, which is ``TAXI_S`` before its takeoff (``REPLAY_S`` after the real one's);
 - pushed back, taxied and taken off as the live traffic is (``TrafficManager``), then flown along the real one's track
-  where the feed recorded it, shifted by ``REPLAY_S``;
+  (OpenSky's, or the feed's where it heard the climb-out), shifted by ``REPLAY_S``: fed to the traffic as the live
+  positions are, so ATC handles it as it does a live flight. Its takeoff waits for the real one's roll, as a live one's;
+- with the user not on the airport's ground (just off it, or arriving), not at a gate: it appears once it's flying, as
+  a live departure does where the receivers hear nothing on the ground;
 - the real one itself kept out of the live traffic while it climbs out, so it isn't seen twice.
 
 Whether an airport gets them (``mode`` "auto"): the feed's first ``DETECT_S`` there with nobody moving on its ground.
@@ -21,7 +24,7 @@ import time
 import urllib.error
 from dataclasses import dataclass, field, replace
 
-from localtc.sim_api.geo import haversine_nm
+from localtc.sim_api.geo import bearing_deg, haversine_nm
 from localtc.traffic.feed import Flight, _get
 
 log = logging.getLogger(__name__)
@@ -30,13 +33,18 @@ REPLAY_S = 75 * 60.0  # a departure takes off this long after the real one did
 TAXI_S = 15 * 60.0  # ... pushing back this long before that
 LOAD_BEFORE_S = 45 * 60.0  # ... and at its gate this long before its push
 LATE_S = 5 * 60.0  # one whose push went by this long ago isn't loaded any more (the app started late)
-DETECT_S = 150.0  # the feed's first this long at an airport, nobody moving on its ground: no ground coverage there
+DETECT_S = 300.0  # the feed's first this long at an airport, nobody taxiing out: no ground coverage there
 GROUND_NM = 3.0  # on its ground: this close to it
 MOVING_KT, TAXI_MAX_KT = 3.0, 35.0  # taxiing: this fast, no faster (a landing's rollout or a takeoff roll isn't)
 CLIMB_OUT_NM = 12.0  # a departure first heard climbing out this close to the airport ...
 CLIMB_OUT_AGL = 6000.0  # ... below this
 RECORD_S = 40 * 60.0  # its track recorded this long at most
 OPENSKY_URL = "https://opensky-network.org/api/flights/departure?airport={icao}&begin={begin:d}&end={end:d}"
+TRACK_URL = "https://opensky-network.org/api/tracks/all?icao24={hex}&time={t:d}"
+TRACK_BEFORE_S = 10 * 60.0  # its real track asked for this long before its push (the real one's flown an hour by then)
+TRACK_AGAIN_S = 10 * 60.0  # ... and again after this long if it didn't come
+TRACK_BUSY_S = 30 * 60.0  # OpenSky saying it's busy (its anonymous allowance): no tracks asked for this long
+TRACK_STEP_S = 5.0  # its track's corners joined up, a position every this often (as the feed gives them)
 OPENSKY_EVERY_S = 15 * 60.0  # asked again this often (its anonymous use is limited)
 OPENSKY_BACK_S = REPLAY_S + 10 * 60.0  # how far back it's asked for
 HEX_PREFIX = "~"  # a replay's hex: never a real one's (the feed strips "~" from those)
@@ -56,6 +64,8 @@ class Departure:
     source: str = ""  # "opensky", "feed"
     state: str = "known"  # "known", "loaded" (at its gate), "pushed", "gone"
     looked: bool = False  # its aircraft and route asked of adsbdb (``FlightBook.fill``)
+    track_asked: float = -1e9  # OpenSky asked for its track (``Replays.track_due``)
+    tracked: bool = False  # ... and gave it
 
     @property
     def push_t(self) -> float:
@@ -94,6 +104,7 @@ class Replays:
         self.watch: Watch | None = None
         self.departures: dict[str, Departure] = {}  # by the real hex
         self.seen: set[str] = set()  # hexes heard before: one first heard on the ground or high isn't a climb-out
+        self.tracks_busy_until = 0.0  # OpenSky said it's busy: no tracks asked for until then
 
     # --- which airport, and whether --------------------------------------------------------------------------
 
@@ -156,8 +167,9 @@ class Replays:
             first = f.hex not in self.seen
             self.seen.add(f.hex)
             d = self.departures.get(f.hex)
-            if d is not None and d.source == "feed" or (d is not None and d.track):
-                if now - d.takeoff_t <= RECORD_S and not f.on_ground:
+            same = d is not None and f.callsign == d.callsign  # (the same aircraft's next flight is another's)
+            if same and (d.source == "feed" or d.track):
+                if now - d.takeoff_t <= RECORD_S and not f.on_ground and not d.tracked:
                     d.track.append(f)
                 if not f.on_ground:
                     continue  # (the real one isn't shown: it's the replay's, later)
@@ -210,6 +222,24 @@ class Replays:
 
     # --- the gate, the push, the track -----------------------------------------------------------------------
 
+    def track_due(self, now: float) -> list[Departure]:
+        """The ones whose real track to ask OpenSky for now: soon to push (or pushed already: loaded late, or flying
+        with nobody at its gates), not given one yet."""
+        if now < self.tracks_busy_until:
+            return []
+        due = [d for d in self.departures.values() if d.state in ("known", "loaded", "pushed") and not d.tracked
+               and d.airport == self.active and now >= d.push_t - TRACK_BEFORE_S and now - d.track_asked >= TRACK_AGAIN_S]
+        return sorted(due, key=lambda d: d.push_t)
+
+    def set_track(self, d: Departure, path: list) -> bool:
+        """OpenSky's track for ``d`` (its "path": [time, lat, lon, metres, track, on the ground]), its corners joined up
+        a position every ``TRACK_STEP_S``. Kept over the feed's own when it goes on longer. Whether it was."""
+        flights = track_flights(d, path)
+        if not flights or (d.track and flights[-1].t - flights[0].t <= d.track[-1].t - d.track[0].t):
+            return False
+        d.track, d.tracked = flights, True
+        return True
+
     def to_load(self, now: float) -> list[Departure]:
         """Those due at their gates now, soonest push first (a push long gone by isn't loaded)."""
         due = [d for d in self.departures.values() if d.state == "known" and d.load_t <= now
@@ -231,6 +261,53 @@ class Replays:
             if d.state == "gone" or (d.state == "known" and d.push_t < now - LATE_S) \
                     or now - d.takeoff_t > REPLAY_S + RECORD_S + 1800:
                 del self.departures[hex_]
+
+
+def track_flights(d: Departure, path: list) -> list[Flight]:
+    """A track's corners (OpenSky's [time, lat, lon, baro metres, true track, on the ground]) as positions every
+    ``TRACK_STEP_S``, with the speed, the climb and the way it's going worked out between them, as the feed has them."""
+    points = sorted((p for p in path if isinstance(p, list) and len(p) >= 6 and p[1] is not None and p[2] is not None),
+                    key=lambda p: p[0])
+    out: list[Flight] = []
+    for a, b in zip(points, points[1:]):
+        dt = b[0] - a[0]
+        if dt <= 0:
+            continue
+        nm = haversine_nm(a[1], a[2], b[1], b[2])
+        gs = nm / dt * 3600.0
+        alt_a, alt_b = (a[3] or 0.0) * 3.28084, (b[3] or 0.0) * 3.28084
+        vs = (alt_b - alt_a) / dt * 60.0
+        track = bearing_deg(a[1], a[2], b[1], b[2]) if nm > 0.01 else float(a[4] or 0.0)
+        steps = max(1, int(dt // TRACK_STEP_S))
+        for i in range(steps):
+            k = i / steps
+            ground = bool(a[5]) and (bool(b[5]) or k < 0.5)
+            out.append(Flight(hex=d.hex, callsign=d.callsign, registration=d.registration, type=d.type,
+                              category=d.category or "A3", lat=a[1] + (b[1] - a[1]) * k, lon=a[2] + (b[2] - a[2]) * k,
+                              alt_ft=None if ground else alt_a + (alt_b - alt_a) * k, on_ground=ground, gs_kt=gs,
+                              track=track, vs_fpm=0.0 if ground else vs, squawk="", t=a[0] + dt * k))
+    if out:
+        last = points[-1]
+        out.append(replace(out[-1], lat=last[1], lon=last[2], t=float(last[0]), on_ground=bool(last[5]),
+                           alt_ft=None if last[5] else (last[3] or 0.0) * 3.28084))
+    return out
+
+
+def opensky_track(hex_: str, t: float, fetch=_get) -> list | str | None:
+    """OpenSky's track of the flight ``hex_`` was on at ``t`` (its "path"), "busy" when it said so, None when it had
+    none or didn't answer. Public, no account."""
+    try:
+        got = fetch(TRACK_URL.format(hex=hex_, t=int(t)), timeout_s=20.0)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            return "busy"
+        log.info("Traffic: OpenSky's track of %s: HTTP %s", hex_, exc.code)
+        return None
+    except (OSError, ValueError, urllib.error.URLError) as exc:
+        log.info("Traffic: OpenSky's track of %s didn't come (%s)", hex_, exc)
+        return None
+    path = got.get("path") if isinstance(got, dict) else None
+    return path if isinstance(path, list) and path else None
 
 
 def opensky_departures(icao: str, begin: int, end: int, fetch=_get) -> list[dict] | None:

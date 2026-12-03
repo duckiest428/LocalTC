@@ -160,3 +160,73 @@ def test_an_arrival_rolling_out_says_nothing_of_the_departures_one_taxiing_out_d
     m.on_feed([flight(hex_="r2", callsign="RPA4772", lat=0.05, alt=1500.0, t=NOW - 60)], "adsb.lol", NOW - 60)
     assert m._landed_here(flight(hex_="r2", ground=True, gs=15.0), "KTST")  # heard in the air a minute ago
     assert not m._landed_here(flight(hex_="t9", callsign="ACA1", ground=True, gs=15.0), "KTST")
+
+
+def test_opensky_track_becomes_positions_every_few_seconds_like_the_feeds():
+    from localtc.traffic.replayed import TRACK_STEP_S, Departure, track_flights
+
+    d = Departure("abc123", "UAL123", "KTST", NOW, type="B738")
+    path = [[NOW, 0.0, 0.0, 30, 90, True], [NOW + 30, 0.0, 0.02, 30, 90, False], [NOW + 90, 0.0, 0.08, 610, 90, False]]
+    flights = track_flights(d, path)
+    assert flights[0].on_ground and not flights[-1].on_ground and flights[-1].t == NOW + 90
+    assert all(b.t - a.t <= TRACK_STEP_S + 1e-6 for a, b in zip(flights, flights[1:]))
+    climbing = [f for f in flights if f.t >= NOW + 30 and not f.on_ground]
+    assert 1800 < climbing[0].vs_fpm < 2100 and 200 < climbing[0].gs_kt < 230 and abs(climbing[0].track - 90) < 1
+    assert climbing[-1].callsign == "UAL123" and climbing[-1].type == "B738"
+
+
+def test_a_track_is_asked_for_before_the_push_and_not_again_once_given():
+    r = Replays("on")
+    r.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW)
+    took_off = NOW - 50 * 60
+    r.add_opensky(rows(("abc123", "UAL123", took_off, None)), "KTST")
+    d = r.departures["abc123"]
+    assert r.track_due(d.push_t - 11 * 60) == [] and r.track_due(d.push_t - 9 * 60) == [d]
+    assert r.set_track(d, [[took_off, 0.0, 0.0, 30, 90, False], [took_off + 600, 0.0, 0.5, 3000, 90, False]])
+    assert d.tracked and r.track_due(d.push_t) == []
+    r.tracks_busy_until = d.push_t + 1
+    d.tracked = False
+    assert r.track_due(d.push_t) == []  # OpenSky busy: none asked
+
+
+def test_a_replayed_departure_waits_at_the_hold_short_for_its_real_ones_roll():
+    from localtc.traffic.manager import HOLD_SHORT_MAX_S, Local, Plane
+    from localtc.traffic.replayed import Departure
+
+    m = replayed_manager()
+    d = Departure("abc123", "UAL123", "KTST", NOW - REPLAY_S + 120, type="B738", state="pushed")
+    d.track = [flight(hex_="abc123", callsign="UAL123", lat=0.0, lon=0.0, ground=False, alt=500.0, vs=2000.0,
+                      t=d.takeoff_t)]
+    m.replays.departures["abc123"] = d
+    plane = Plane(d.key, 7, "FSLTL_B738_ZZZZ", "", callsign="UAL123", object_id=107, mode="taxi_out",
+                  flight=flight(hex_="~abc123", ground=True, gs=0.0))
+    plane.local = Local(0.0, -0.013, 100.0, 90.0, 0.0, 0.0, True, started=NOW, runway=("KTST", "09"), owned=True,
+                        stage="hold_short", stage_t=NOW)
+    m.planes[d.key] = plane
+    m._taxi_out(plane, NOW + 10)
+    assert plane.local.stage == "hold_short"  # its real one hasn't rolled yet (2 min to go)
+    m._taxi_out(plane, NOW + HOLD_SHORT_MAX_S + 1)
+    assert plane.local.stage != "hold_short" or plane.mode == "departing"  # (as a live one: not held for ever)
+
+
+def test_away_from_its_gates_it_shows_once_its_flying():
+    m = replayed_manager()
+    m.replays.add_opensky(rows(("abc123", "UAL123", NOW - REPLAY_S + TAXI_S - 60, None)), "KTST")
+    d = m.replays.departures["abc123"]
+    d.type, d.looked = "B738", True
+    d.track = [flight(hex_="abc123", callsign="UAL123", lat=0.0, lon=0.0, ground=True, gs=140.0, t=d.takeoff_t),
+               flight(hex_="abc123", callsign="UAL123", lat=0.0, lon=0.01, alt=600.0, vs=2000.0, t=d.takeoff_t + 20)]
+    m.on_own(own(lat=0.05, on_ground=False, gs=200.0))  # just off the ground, 3 nm out
+    m.tick(NOW + 1)
+    assert d.state == "pushed" and d.key not in m.planes  # no gate: not at the airport's gates now
+    m.tick(d.takeoff_t + REPLAY_S + 25)
+    assert "~abc123" in m.flights and not m.flights["~abc123"].on_ground  # in the air, as a live one appears
+
+
+def test_one_pushed_as_soon_as_it_was_loaded_still_gets_its_track():
+    r = Replays("on")
+    r.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW)
+    r.add_opensky(rows(("abc123", "UAL123", NOW - REPLAY_S + TAXI_S - 120, None)), "KTST")
+    d = r.departures["abc123"]
+    d.state = "pushed"  # (its push time gone by when it was loaded: pushed at once)
+    assert r.track_due(NOW) == [d]

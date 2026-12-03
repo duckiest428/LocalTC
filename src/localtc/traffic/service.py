@@ -20,7 +20,7 @@ from localtc.sim_api import (
 )
 from localtc.traffic.feed import FlightBook, LiveFeed
 from localtc.traffic.manager import TrafficManager
-from localtc.traffic.replayed import opensky_departures
+from localtc.traffic.replayed import TRACK_BUSY_S, opensky_departures, opensky_track
 
 log = logging.getLogger(__name__)
 
@@ -122,6 +122,16 @@ class TrafficService:
                 waiting = [d for d in r.departures.values() if not d.looked]
                 if waiting:
                     await asyncio.to_thread(self.book.fill, waiting)
+                for d in r.track_due(time.time())[:4]:  # each one's real track, before its push
+                    d.track_asked = time.time()
+                    path = await asyncio.to_thread(opensky_track, d.hex, d.takeoff_t)
+                    if path == "busy":
+                        r.tracks_busy_until = time.time() + TRACK_BUSY_S
+                        log.info("Traffic: OpenSky's busy: no tracks asked for %.0f min", TRACK_BUSY_S / 60)
+                        break
+                    if path and r.set_track(d, path):
+                        log.info("Traffic: %s's real track, %d min of it, for its replay", d.callsign,
+                                 (d.track[-1].t - d.track[0].t) / 60)
             except Exception:  # noqa: BLE001 - the traffic failing must never stop the flight
                 log.exception("Traffic: replayed departures failed")
 

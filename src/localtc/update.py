@@ -228,9 +228,12 @@ def launch_apply(payload: Path, *, relaunch: bool, root: Path | None = None) -> 
     script.write_text(apply_script(payload, root, os.getpid(), relaunch=relaunch), encoding="utf-8")
     # A console of its own, unseen. DETACHED_PROCESS leaves PowerShell no console at all: it exits at once without running
     # the script, so the app closed and nothing was installed.
+    # Nothing to read from and nobody to answer: a question (a prompt, a confirmation) fails at once instead of waiting
+    # for ever in a window nobody sees.
     flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
-                      "-File", str(script)], creationflags=flags, close_fds=True)
+    subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+                      "-File", str(script)], creationflags=flags, close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     log.info("Update will be applied from %s after LocalTC exits", payload)
 
 

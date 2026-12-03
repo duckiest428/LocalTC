@@ -143,9 +143,11 @@ def cloud_keys():
 
 
 def cloud_routes(cfg: Config, keys: dict[str, str] | None = None):
-    from localtc.llm.cloud import routes
+    from localtc.llm.cloud import custom_provider, routes
 
-    return routes(cfg.cloud.order, cloud_keys().all() if keys is None else keys, cfg.cloud.models)
+    c = cfg.cloud
+    return routes(c.order, cloud_keys().all() if keys is None else keys, c.models,
+                  custom=custom_provider(c.custom_url, c.custom_models, c.custom_name))
 
 
 async def cloud_model(cfg: Config, source: SimSource):

@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "Remover o marcador de degelo",
 "Start a flight first.": "Começa primeiro um voo.",
 "Too far from a taxiway or stand: pin it on one.": "Demasiado longe de um caminho de rolagem ou posição: marca-o num deles.",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Onde queres ser degelado antes da pista: uma área de degelo, uma placa, uma posição."
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Onde queres ser degelado antes da pista: uma área de degelo, uma placa, uma posição.",
+"Address": "Endereço",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "Qualquer serviço que fale a API de chat completions da OpenAI: OpenAI, OpenRouter, Together, DeepInfra, o gateway da tua empresa, ou o servidor do LM Studio, vLLM ou llama.cpp neste PC ou na tua rede. Tentado primeiro.",
+"Give at least one model": "Indica pelo menos um modelo",
+"Its API key, if it needs one": "A sua chave de API, se precisar de uma",
+"Models, first to last": "Modelos, do primeiro ao último",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "Pela internet o endereço começa por https:// (http:// só neste PC ou na tua rede)",
+"That's not an address: it starts with https://": "Isso não é um endereço: começa por https://",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "O endereço até à versão inclusive (\".../v1\"). http:// só neste PC ou na tua rede.",
+"Your own": "O teu",
+"Your own (OpenAI-compatible)": "O teu (compatível com OpenAI)",
+"Your service removed": "O teu serviço removido",
+"Your service saved": "O teu serviço guardado",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "precisa de um endereço e um modelo"
 }

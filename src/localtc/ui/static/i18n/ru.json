@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "Снять метку обработки",
 "Start a flight first.": "Сначала начни полёт.",
 "Too far from a taxiway or stand: pin it on one.": "Слишком далеко от рулёжки или стоянки: ставь её на одну из них.",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Где ты хочешь пройти обработку перед полосой: площадка обработки, перрон, стоянка."
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Где ты хочешь пройти обработку перед полосой: площадка обработки, перрон, стоянка.",
+"Address": "Адрес",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "Любой сервис с API chat completions от OpenAI: OpenAI, OpenRouter, Together, DeepInfra, шлюз твоей компании или сервер LM Studio, vLLM или llama.cpp на этом ПК или в твоей сети. Пробуется первым.",
+"Give at least one model": "Укажи хотя бы одну модель",
+"Its API key, if it needs one": "Его API-ключ, если нужен",
+"Models, first to last": "Модели, от первой до последней",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "Через интернет адрес начинается с https:// (http:// только на этом ПК или в твоей сети)",
+"That's not an address: it starts with https://": "Это не адрес: он начинается с https://",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "Адрес до версии включительно (\".../v1\"). http:// только на этом ПК или в твоей сети.",
+"Your own": "Свой",
+"Your own (OpenAI-compatible)": "Свой (совместимый с OpenAI)",
+"Your service removed": "Твой сервис удалён",
+"Your service saved": "Твой сервис сохранён",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "нужны адрес и модель"
 }

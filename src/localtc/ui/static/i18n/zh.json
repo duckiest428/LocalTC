@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "移除除冰标记",
 "Start a flight first.": "请先开始一次飞行。",
 "Too far from a taxiway or stand: pin it on one.": "离滑行道或机位太远: 请放在其中一处。",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "你想在去跑道前除冰的位置: 除冰坪、机坪或机位。"
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "你想在去跑道前除冰的位置: 除冰坪、机坪或机位。",
+"Address": "地址",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "任何支持 OpenAI chat completions API 的服务: OpenAI、OpenRouter、Together、DeepInfra、你公司的网关, 或这台电脑或你网络上的 LM Studio、vLLM 或 llama.cpp 服务器。最先尝试。",
+"Give at least one model": "至少填写一个模型",
+"Its API key, if it needs one": "它的 API 密钥 (如果需要)",
+"Models, first to last": "模型, 从第一个到最后一个",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "通过互联网时地址以 https:// 开头 (http:// 仅限这台电脑或你的网络)",
+"That's not an address: it starts with https://": "这不是地址: 地址以 https:// 开头",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "地址写到版本为止 (\".../v1\")。http:// 仅限这台电脑或你的网络。",
+"Your own": "你自己的",
+"Your own (OpenAI-compatible)": "你自己的 (兼容 OpenAI)",
+"Your service removed": "你的服务已移除",
+"Your service saved": "你的服务已保存",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "需要地址和模型"
 }

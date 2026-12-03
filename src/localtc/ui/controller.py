@@ -1365,6 +1365,11 @@ class AppController:
             raise HttpError(400, "The intercom key can't be the push-to-talk key")
         if cfg.voice.cabin_key and cfg.voice.cabin_key in (cfg.voice.ptt_key, cfg.voice.intercom_key):
             raise HttpError(400, "The cabin key can't be the push-to-talk key or the intercom key")
+        if cfg.cloud.custom_url.strip() and cfg.cloud.custom_url != self.cfg.cloud.custom_url:
+            from localtc.llm.cloud import custom_url_problem
+
+            if problem := custom_url_problem(cfg.cloud.custom_url):
+                raise HttpError(400, f"Your service's address: {problem}")
         if cfg.atc.online_integration and not self.cfg.atc.online_integration:
             cfg.atc.online_network = "local"  # turned on: still LocalTC alone until a network is picked on the ATC tab
         path = await asyncio.to_thread(save_settings, cfg, base=load_config(self.config_path, settings=None))
@@ -1502,22 +1507,27 @@ class AppController:
         """The cloud services: which there are, which have a key (never the key itself), and how each is doing in
         this flight."""
         from localtc.app import cloud_keys
-        from localtc.llm.cloud import PROVIDERS
+        from localtc.llm.cloud import CUSTOM, CUSTOM_NAME, PROVIDERS, custom_provider
 
         keys = await asyncio.to_thread(lambda: cloud_keys().all())
+        c = self.cfg.cloud
+        own = custom_provider(c.custom_url, c.custom_models, c.custom_name)
         backend = getattr(getattr(self.live.engine, "phraser", None) or getattr(self.live.engine, "interpreter", None),
                           "backend", None) if self.live is not None else None
         live = backend.status() if getattr(backend, "rich", False) else []
         return {"providers": [{"id": p.id, "name": p.name, "key": p.key, "has_key": p.id in keys, "signup": p.signup,
-                               "note": p.note, "models": list(self.cfg.cloud.models.get(p.id) or p.models)} for p in PROVIDERS],
+                               "note": p.note, "models": list(self.cfg.cloud.models.get(p.id) or p.models)} for p in PROVIDERS]
+                + [{"id": CUSTOM, "name": c.custom_name.strip() or CUSTOM_NAME, "key": "optional", "has_key": CUSTOM in keys,
+                    "signup": "", "note": "", "models": list(c.custom_models), "custom": True, "url": c.custom_url,
+                    "label": c.custom_name, "set_up": own is not None}],
                 "live": live, "via": getattr(backend, "last_via", "") if live else ""}
 
     async def api_cloud_key(self, args: dict) -> dict:
         from localtc.app import cloud_keys
-        from localtc.llm.cloud import BY_ID
+        from localtc.llm.cloud import BY_ID, CUSTOM
 
         provider = str(args.get("provider") or "")
-        if provider not in BY_ID:
+        if provider not in BY_ID and provider != CUSTOM:
             raise HttpError(400, f"unknown service {provider!r}")
         await asyncio.to_thread(cloud_keys().set, provider, str(args.get("key") or ""))
         return await self.api_cloud({})

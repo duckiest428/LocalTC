@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "Usuń pinezkę odladzania",
 "Start a flight first.": "Najpierw rozpocznij lot.",
 "Too far from a taxiway or stand: pin it on one.": "Za daleko od drogi kołowania lub stanowiska: wstaw ją na jedno z nich.",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Gdzie chcesz być odladzany przed pasem: stanowisko odladzania, płyta, stanowisko postojowe."
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Gdzie chcesz być odladzany przed pasem: stanowisko odladzania, płyta, stanowisko postojowe.",
+"Address": "Adres",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "Każda usługa, która mówi API chat completions OpenAI: OpenAI, OpenRouter, Together, DeepInfra, bramka twojej firmy albo serwer LM Studio, vLLM lub llama.cpp na tym komputerze lub w twojej sieci. Próbowana jako pierwsza.",
+"Give at least one model": "Podaj co najmniej jeden model",
+"Its API key, if it needs one": "Jej klucz API, jeśli go potrzebuje",
+"Models, first to last": "Modele, od pierwszego do ostatniego",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "Przez internet adres zaczyna się od https:// (http:// tylko na tym komputerze lub w twojej sieci)",
+"That's not an address: it starts with https://": "To nie jest adres: zaczyna się od https://",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "Adres aż do wersji włącznie (\".../v1\"). http:// tylko na tym komputerze lub w twojej sieci.",
+"Your own": "Twoja własna",
+"Your own (OpenAI-compatible)": "Twoja własna (zgodna z OpenAI)",
+"Your service removed": "Twoja usługa usunięta",
+"Your service saved": "Twoja usługa zapisana",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "potrzebuje adresu i modelu"
 }

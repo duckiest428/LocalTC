@@ -29,6 +29,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from localtc.atc_core.llm import LlmReply, LlmRequest
 
@@ -47,13 +48,19 @@ class Provider:
     name: str
     base_url: str  # up to and including the version: ".../v1"; "/chat/completions" is added
     models: tuple[str, ...]
-    key: str = "required"  # "none": works without one; "free": a free account's key; "required": a paid or trial key
+    # "none": works without one; "free": a free account's key; "required": a paid or trial key; "optional": one if it
+    # wants one (your own service: a server on this PC or your network often needs none)
+    key: str = "required"
     signup: str = ""  # where to get a key
     note: str = ""
     json_mode: bool = True  # takes response_format json_object (turned off for the session if it says it doesn't)
 
     @property
     def needs_key(self) -> bool:
+        return self.key in ("free", "required")
+
+    @property
+    def takes_key(self) -> bool:
         return self.key != "none"
 
 
@@ -91,6 +98,49 @@ PROVIDERS: tuple[Provider, ...] = (
 )
 BY_ID = {p.id: p for p in PROVIDERS}
 
+# Your own service: any that speaks the OpenAI chat-completions API (OpenAI itself, OpenRouter, Together, DeepInfra, a
+# company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network), at the address you give
+# ([cloud] custom_url, up to and including the version: ".../v1"), with your models ([cloud] custom_models) and your
+# key, if it needs one. Tried first, unless [cloud] order puts "custom" elsewhere.
+CUSTOM = "custom"
+CUSTOM_NAME = "Your own (OpenAI-compatible)"
+
+
+def custom_provider(url: str, models: Iterable[str], name: str = "") -> Provider | None:
+    """The service you gave the address of, or None with no address or models (or an address it can't be)."""
+    url, models = (url or "").strip().rstrip("/"), tuple(m.strip() for m in models if m and m.strip())
+    if not url or not models or custom_url_problem(url):
+        return None
+    return Provider(CUSTOM, name.strip() or CUSTOM_NAME, url.removesuffix("/chat/completions"), models, key="optional",
+                    note="Any service speaking the OpenAI chat-completions API, at the address you give.")
+
+
+def custom_url_problem(url: str) -> str:
+    """Why an address can't be your service's ("" when it can): http(s) only, and plain http only to this PC or your
+    own network (a key, and the flight's words, never go over the internet unencrypted)."""
+    try:
+        parts = urlsplit((url or "").strip())
+    except ValueError:
+        return "not an address"
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return "it starts with https:// (or http:// on this PC or your network)"
+    if parts.scheme == "http" and not _local_host(parts.hostname):
+        return "over the internet it's https:// (http:// only on this PC or your network)"
+    return ""
+
+
+def _local_host(host: str) -> bool:
+    import ipaddress
+
+    host = host.lower()
+    if host in ("localhost",) or host.endswith((".local", ".lan", ".home.arpa", ".localhost")):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return "." not in host  # a name on your network ("gpu-box")
+    return ip.is_private or ip.is_loopback or ip.is_link_local
+
 
 @dataclass
 class Route:
@@ -127,19 +177,25 @@ def _urllib(url: str, body: dict, headers: dict[str, str], timeout_s: float) -> 
         return exc.code, dict(exc.headers or {}), exc.read() or b""
 
 
-def routes(order: Iterable[str], keys: dict[str, str], models: dict[str, list[str]] | None = None) -> list[Route]:
+def routes(order: Iterable[str], keys: dict[str, str], models: dict[str, list[str]] | None = None,
+           custom: Provider | None = None) -> list[Route]:
     """The routes to try, in order: each service in ``order`` that can be used (no key needed, or one given), each of
-    its models."""
+    its models. ``custom``: your own service, first unless ``order`` names it."""
+    order = list(order)
+    if custom is not None and CUSTOM not in order:
+        order.insert(0, CUSTOM)
     out = []
     for pid in order:
-        p = BY_ID.get(pid)
+        p = custom if pid == CUSTOM else BY_ID.get(pid)
+        if p is None and pid == CUSTOM:
+            continue  # (named in the order, not set up)
         if p is None:
             log.info("Unknown cloud service %r: skipped", pid)
             continue
         key = (keys.get(pid) or "").strip()
         if p.needs_key and not key:
             continue
-        for model in (models or {}).get(pid) or p.models:
+        for model in ((models or {}).get(pid) if p is not custom else None) or p.models:
             out.append(Route(p, model, key, json_mode=p.json_mode))
     return out
 
@@ -420,4 +476,7 @@ class KeyStore:
             self.tokens.delete(f"cloud:{provider}")
 
     def all(self) -> dict[str, str]:
-        return {p.id: k for p in PROVIDERS if p.needs_key and (k := self.get(p.id))}
+        found = {p.id: k for p in PROVIDERS if p.takes_key and (k := self.get(p.id))}
+        if k := self.get(CUSTOM):
+            found[CUSTOM] = k
+        return found

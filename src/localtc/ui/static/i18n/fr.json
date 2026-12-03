@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "Retirer le repère de dégivrage",
 "Start a flight first.": "Commence d'abord un vol.",
 "Too far from a taxiway or stand: pin it on one.": "Trop loin d'un taxiway ou d'un poste : place-le sur l'un d'eux.",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Où tu veux être dégivré avant la piste : une aire de dégivrage, une aire de trafic, un poste."
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Où tu veux être dégivré avant la piste : une aire de dégivrage, une aire de trafic, un poste.",
+"Address": "Adresse",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "Tout service qui parle l'API chat completions d'OpenAI : OpenAI, OpenRouter, Together, DeepInfra, la passerelle de ton entreprise, ou le serveur de LM Studio, vLLM ou llama.cpp sur ce PC ou ton réseau. Essayé en premier.",
+"Give at least one model": "Indique au moins un modèle",
+"Its API key, if it needs one": "Sa clé d'API, s'il en faut une",
+"Models, first to last": "Modèles, du premier au dernier",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "Sur internet, l'adresse commence par https:// (http:// seulement sur ce PC ou ton réseau)",
+"That's not an address: it starts with https://": "Ce n'est pas une adresse : elle commence par https://",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "L'adresse jusqu'à la version incluse (\".../v1\"). http:// seulement sur ce PC ou ton réseau.",
+"Your own": "Le tien",
+"Your own (OpenAI-compatible)": "Le tien (compatible OpenAI)",
+"Your service removed": "Ton service retiré",
+"Your service saved": "Ton service enregistré",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "il faut une adresse et un modèle"
 }

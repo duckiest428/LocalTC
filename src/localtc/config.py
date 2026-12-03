@@ -298,6 +298,12 @@ class CloudConfig(_Section):
     # The services to try, first to last: Mistral (the most generous free limits), then the one needing no key. A service that needs a key and has none is skipped.
     order: list[str] = msgspec.field(default_factory=lambda: list(CLOUD_ORDER))
     models: dict[str, list[str]] = msgspec.field(default_factory=dict)  # a service's models, replacing its own list
+    # Your own service speaking the OpenAI chat-completions API (OpenAI, OpenRouter, LM Studio, vLLM ...): its address
+    # up to the version (".../v1"; https, or http on this PC or your network), its models, first to last, and a name
+    # for it. Its key (if it needs one) is kept with the others. Tried first unless ``order`` has "custom" elsewhere.
+    custom_url: str = ""
+    custom_models: list[str] = msgspec.field(default_factory=list)
+    custom_name: str = ""
     # The copilot on the intercom asks the cloud too, with its own connection to it (its waits and rests are its
     # own, never holding up ATC's calls). Off: the copilot uses the model on this PC.
     copilot: bool = True

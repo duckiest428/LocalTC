@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "Ontijzingsspeld verwijderen",
 "Start a flight first.": "Begin eerst een vlucht.",
 "Too far from a taxiway or stand: pin it on one.": "Te ver van een taxibaan of standplaats: zet hem op een ervan.",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Waar je vóór de baan ontijsd wilt worden: een de-icingplatform, een platform, een standplaats."
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Waar je vóór de baan ontijsd wilt worden: een de-icingplatform, een platform, een standplaats.",
+"Address": "Adres",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "Elke dienst die de OpenAI chat-completions-API spreekt: OpenAI, OpenRouter, Together, DeepInfra, de gateway van je bedrijf, of de server van LM Studio, vLLM of llama.cpp op deze pc of je netwerk. Wordt eerst geprobeerd.",
+"Give at least one model": "Geef minstens één model",
+"Its API key, if it needs one": "Zijn API-sleutel, als hij er een nodig heeft",
+"Models, first to last": "Modellen, van eerste tot laatste",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "Via internet begint het adres met https:// (http:// alleen op deze pc of je netwerk)",
+"That's not an address: it starts with https://": "Dat is geen adres: het begint met https://",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "Het adres tot en met de versie (\".../v1\"). http:// alleen op deze pc of je netwerk.",
+"Your own": "Je eigen",
+"Your own (OpenAI-compatible)": "Je eigen (OpenAI-compatibel)",
+"Your service removed": "Je dienst verwijderd",
+"Your service saved": "Je dienst opgeslagen",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "heeft een adres en een model nodig"
 }

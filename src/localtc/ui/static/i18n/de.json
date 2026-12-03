@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "Enteisungsmarkierung entfernen",
 "Start a flight first.": "Starte zuerst einen Flug.",
 "Too far from a taxiway or stand: pin it on one.": "Zu weit von einem Rollweg oder einer Parkposition: setze sie auf einen.",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Wo du vor der Piste enteist werden willst: eine Enteisungsfläche, ein Vorfeld, eine Parkposition."
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Wo du vor der Piste enteist werden willst: eine Enteisungsfläche, ein Vorfeld, eine Parkposition.",
+"Address": "Adresse",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "Jeder Dienst, der die OpenAI-Chat-Completions-API spricht: OpenAI, OpenRouter, Together, DeepInfra, das Gateway deiner Firma oder der Server von LM Studio, vLLM oder llama.cpp auf diesem PC oder in deinem Netzwerk. Wird zuerst versucht.",
+"Give at least one model": "Gib mindestens ein Modell an",
+"Its API key, if it needs one": "Sein API-Schlüssel, falls er einen braucht",
+"Models, first to last": "Modelle, vom ersten bis zum letzten",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "Über das Internet beginnt die Adresse mit https:// (http:// nur auf diesem PC oder in deinem Netzwerk)",
+"That's not an address: it starts with https://": "Das ist keine Adresse: sie beginnt mit https://",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "Die Adresse bis einschließlich der Version (\".../v1\"). http:// nur auf diesem PC oder in deinem Netzwerk.",
+"Your own": "Dein eigener",
+"Your own (OpenAI-compatible)": "Dein eigener (OpenAI-kompatibel)",
+"Your service removed": "Dein Dienst entfernt",
+"Your service saved": "Dein Dienst gespeichert",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "braucht eine Adresse und ein Modell"
 }

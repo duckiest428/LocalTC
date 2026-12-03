@@ -280,3 +280,60 @@ def test_a_cloud_copilot_gets_the_whole_flight():
     reading, _ = CrewModel(Rich()).ask(0.0, "how long is the runway", {"fuel": "5000 kg"},
                                        more={"runway": "24R 11000 ft"})
     assert "- runway: 24R 11000 ft" in seen[0].context and "fuel: 5000 kg" in seen[0].prompt
+
+
+# --- your own service (OpenAI-compatible) ---------------------------------------------------------------------------
+
+
+def test_your_own_service_is_tried_first_with_its_key_and_models():
+    own = cloud.custom_provider("https://api.openai.com/v1/", ["gpt-4.1-mini", " gpt-4.1 ", ""], "OpenAI")
+    assert own.name == "OpenAI" and own.models == ("gpt-4.1-mini", "gpt-4.1")
+    found = routes(CLOUD_ORDER, {"custom": "sk-test", "groq": "k"}, custom=own)
+    assert [r.name for r in found[:3]] == ["custom/gpt-4.1-mini", "custom/gpt-4.1", "groq/openai/gpt-oss-120b"]
+    net = Net({"api.openai.com": [ok()]})
+    assert CloudBackend(found, transport=net).complete(REQ, timeout_s=5).text
+    url, body, headers, _ = net.calls[0]
+    assert url == "https://api.openai.com/v1/chat/completions" and body["model"] == "gpt-4.1-mini"
+    assert headers["Authorization"] == "Bearer sk-test"
+
+
+def test_your_own_service_needs_no_key_and_goes_where_the_order_says():
+    own = cloud.custom_provider("http://localhost:1234/v1", ["qwen3-8b"])
+    found = routes(["groq", "custom"], {"groq": "k"}, custom=own)
+    assert found[-1].name == "custom/qwen3-8b" and found[-1].key == ""
+    net = Net({"localhost:1234": [ok()]})
+    backend = CloudBackend([found[-1]], transport=net)
+    assert backend.complete(REQ, timeout_s=5).text and "Authorization" not in net.calls[0][2]
+    assert routes(["custom", "groq"], {"groq": "k"})[0].provider.id == "groq"  # named, not set up: skipped
+
+
+def test_your_own_service_needs_an_address_a_model_and_https_over_the_internet():
+    assert cloud.custom_provider("", ["m"]) is None and cloud.custom_provider("https://x.example/v1", []) is None
+    assert cloud.custom_provider("http://api.example.com/v1", ["m"]) is None  # a key in the clear over the internet
+    for url in ("http://localhost:11434/v1", "http://192.168.1.20:8000/v1", "http://gpu-box:8000/v1",
+                "http://[::1]:8080/v1", "https://openrouter.ai/api/v1"):
+        assert cloud.custom_url_problem(url) == "", url
+    for url in ("ftp://x/v1", "api.openai.com/v1", "http://8.8.8.8/v1"):
+        assert cloud.custom_url_problem(url), url
+
+
+def test_your_own_services_key_is_kept_with_the_others():
+    class Tokens(dict):
+        def set(self, k, v):
+            self[k] = v
+
+        def delete(self, k):
+            self.pop(k, None)
+
+    store = cloud.KeyStore(Tokens())
+    store.set("custom", "sk-1")
+    assert store.all() == {"custom": "sk-1"}
+
+
+def test_the_app_builds_your_own_service_from_the_settings():
+    from localtc.app import cloud_routes
+
+    cfg = Config()
+    cfg.cloud.custom_url, cfg.cloud.custom_models = "https://openrouter.ai/api/v1", ["openai/gpt-4.1-mini"]
+    found = cloud_routes(cfg, keys={"custom": "k"})
+    assert found[0].name == "custom/openai/gpt-4.1-mini" and found[0].provider.base_url == "https://openrouter.ai/api/v1"

@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "Quitar el marcador de deshielo",
 "Start a flight first.": "Primero empieza un vuelo.",
 "Too far from a taxiway or stand: pin it on one.": "Demasiado lejos de una calle de rodaje o un puesto: ponlo en uno.",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Dónde quieres el deshielo antes de la pista: una plataforma de deshielo, una plataforma, un puesto."
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Dónde quieres el deshielo antes de la pista: una plataforma de deshielo, una plataforma, un puesto.",
+"Address": "Dirección",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "Cualquier servicio que hable la API de chat completions de OpenAI: OpenAI, OpenRouter, Together, DeepInfra, la pasarela de tu empresa, o el servidor de LM Studio, vLLM o llama.cpp en este PC o en tu red. Se prueba primero.",
+"Give at least one model": "Indica al menos un modelo",
+"Its API key, if it needs one": "Su clave de API, si la necesita",
+"Models, first to last": "Modelos, del primero al último",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "Por internet la dirección empieza por https:// (http:// solo en este PC o en tu red)",
+"That's not an address: it starts with https://": "Eso no es una dirección: empieza por https://",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "La dirección hasta la versión incluida (\".../v1\"). http:// solo en este PC o en tu red.",
+"Your own": "El tuyo",
+"Your own (OpenAI-compatible)": "El tuyo (compatible con OpenAI)",
+"Your service removed": "Tu servicio quitado",
+"Your service saved": "Tu servicio guardado",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "necesita una dirección y un modelo"
 }

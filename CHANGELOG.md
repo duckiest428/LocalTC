@@ -12,6 +12,13 @@ a new minor version adds features, a patch fixes them.
   airliners as busy as the hour, and every few minutes one of them, with a callsign of its colours, asks for its
   push, taxis out and takes off, in the line with you at the runway and on the frequency. With live aircraft on the
   ground there, nothing changes.
+- **Your own cloud model service, with your own key:** Settings, AI & models, Cloud language model has "Your own
+  (OpenAI-compatible)": any service that speaks the OpenAI chat-completions API (OpenAI, OpenRouter, Together,
+  DeepInfra, a company gateway, or LM Studio, vLLM or llama.cpp's server on your PC or network). Give its address,
+  its models (first to last) and a name; its key, if it needs one, is kept in the system's credential store with the
+  others. It's tried first, before Mistral (`[cloud] order` can put "custom" elsewhere), and steps aside like the
+  others when it's busy or down. Over the internet the address must be https://; plain http:// only on your PC or
+  network. In all ten languages.
 - **Pin where you want to be de-iced:** on the EFB's Airport page, the gate map of the airport you're leaving has
   "Pin a de-icing spot": click a pad, an apron, a stand or a taxiway, and when you ask ground for taxi they send you
   there first ("taxi to the de-icing pad via C, A, report de-icing complete"). Stopped there with the parking brake

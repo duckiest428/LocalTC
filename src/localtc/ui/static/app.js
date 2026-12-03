@@ -30,6 +30,18 @@ async function api(path, body) {
 }
 
 let toastTimer;
+// Why an address can't be your own cloud service's ("" when it can): as localtc.llm.cloud.custom_url_problem says it.
+function customUrlProblem(url) {
+  let u;
+  try { u = new URL(url); } catch { return "That's not an address: it starts with https://"; }
+  if (!["http:", "https:"].includes(u.protocol) || !u.hostname) return "That's not an address: it starts with https://";
+  const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const local = host === "localhost" || /\.(local|lan|home\.arpa|localhost)$/.test(host) || !host.includes(".") && !host.includes(":")
+    || /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host === "::1" || /^f[cd]/.test(host);
+  if (u.protocol === "http:" && !local) return "Over the internet the address starts with https:// (http:// only on this PC or your network)";
+  return "";
+}
+
 function toast(text, error = false, ms = null) {
   const el = $("#toast");
   el.textContent = text;
@@ -1922,15 +1934,16 @@ const Settings = {
     const c = S.cloud;
     if (!c) return "";
     const on = !!st.cloud?.enabled;
-    const kinds = { none: ["No key", "ok"], free: ["Free key", ""], required: ["Paid key", "muted"] };
+    const kinds = { none: ["No key", "ok"], free: ["Free key", ""], required: ["Paid key", "muted"], optional: ["Your own", ""] };
+    const ready = (p) => (p.custom ? p.set_up : p.key === "none" || p.has_key);
     const live = Object.fromEntries((c.live || []).map((r) => [r.route.split("/")[0], r]));
     const state = (p) => {
       const r = live[p.id];
       if (r?.dead) return `<span class="mstatus missing">${esc(r.dead)}</span>`;
       if (r?.resting_s) return `<span class="mstatus missing">resting ${r.resting_s} s</span>`;
       if (r?.ok) return `<span class="mstatus ok">&#10003; ${r.ok} answers</span>`;
-      if (p.key === "none" || p.has_key) return '<span class="mstatus ok">ready</span>';
-      return '<span class="mstatus muted">needs a key</span>';
+      if (ready(p)) return '<span class="mstatus ok">ready</span>';
+      return p.custom ? '<span class="mstatus muted">needs an address and a model</span>' : '<span class="mstatus muted">needs a key</span>';
     };
     return `<div class="card" id="cloud-card" data-section="models">
         <h3>Cloud language model <span class="rec-badge">Recommended for quality</span></h3>
@@ -1943,22 +1956,35 @@ const Settings = {
         <label class="check-row"><input type="checkbox" id="s-cloud-local" ${st.cloud?.local_fallback ? "checked" : ""}> When every cloud service fails, the model on this PC answers (if Ollama is running)</label>
         ${c.via ? `<p class="small">This flight's last answer came from <b>${esc(c.via)}</b>.</p>` : ""}
         <details class="cloud-services" ${this.cloudOpen?.has("_all") ? "open" : ""} data-cloud-fold="_all">
-          <summary><b>Services</b> <span class="muted small">${c.providers.filter((p) => p.key === "none" || p.has_key).length} of ${c.providers.length} ready</span></summary>
+          <summary><b>Services</b> <span class="muted small">${c.providers.filter(ready).length} of ${c.providers.length} ready</span></summary>
         <div class="cloud-list">${c.providers.map((p) => `<details class="cloud-row" data-provider="${p.id}" data-cloud-fold="${p.id}" ${this.cloudOpen?.has(p.id) ? "open" : ""}>
           <summary class="cloud-name"><b>${esc(p.name)}</b> <span class="cloud-kind ${kinds[p.key][1]}">${kinds[p.key][0]}</span> ${state(p)}</summary>
           <div class="cloud-body">
-            <div class="small muted">${esc(p.note)} ${p.signup && p.key !== "none" ? `<a href="${esc(p.signup)}">Get a key</a>` : ""}</div>
-            <div class="small muted">Models, in order: ${p.models.map(esc).join(", ")}</div>
+            ${p.custom ? this.customCloud(p) : `<div class="small muted">${esc(p.note)} ${p.signup && p.key !== "none" ? `<a href="${esc(p.signup)}">Get a key</a>` : ""}</div>
+            <div class="small muted">Models, in order: ${p.models.map(esc).join(", ")}</div>`}
           <div class="cloud-key">${p.key === "none" ? "" : `<input type="password" autocomplete="off" spellcheck="false"
-              placeholder="${p.has_key ? "Key saved: paste a new one to replace it" : p.id === "cloudflare" ? "ACCOUNT_ID:API_TOKEN" : "Paste your API key"}" data-key="${p.id}">
+              placeholder="${p.has_key ? "Key saved: paste a new one to replace it" : p.id === "cloudflare" ? "ACCOUNT_ID:API_TOKEN" : p.custom ? "Its API key, if it needs one" : "Paste your API key"}" data-key="${p.id}">
             <button class="btn small" data-key-save="${p.id}">Save</button>${p.has_key ? `<button class="btn small" data-key-clear="${p.id}">Remove</button>` : ""}`}
-            <button class="btn small" data-cloud-test="${p.id}" ${p.key === "none" || p.has_key ? "" : "disabled"}>Test</button></div>
+            <button class="btn small" data-cloud-test="${p.id}" ${ready(p) ? "" : "disabled"}>Test</button></div>
           <div class="small cloud-test" id="cloud-test-${p.id}"></div></div></details>`).join("")}</div>
         </details>
         <p class="muted small">Qwen Chat's, Qoder's and OpenCode's own unlimited free use is only for their own apps, so LocalTC
           can't use them. The order and each
           service's models can be changed in the settings file ([cloud] order, models).</p>
       </div>`;
+  },
+  // Your own service speaking the OpenAI chat-completions API: its address, its models and a name (the key below, kept
+  // with the others in the system's credential store).
+  customCloud(p) {
+    return `<div class="small muted">Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together,
+        DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.</div>
+      <div class="cloud-custom">
+        <label>Address<input type="text" id="cloud-custom-url" spellcheck="false" value="${esc(p.url || "")}" placeholder="https://api.openai.com/v1"></label>
+        <label>Models, first to last<input type="text" id="cloud-custom-models" spellcheck="false" value="${esc(p.models.join(", "))}" placeholder="gpt-4.1-mini, gpt-4.1"></label>
+        <label>Name<input type="text" id="cloud-custom-name" value="${esc(p.label || "")}" placeholder="Your own (OpenAI-compatible)"></label>
+        <button class="btn small" id="cloud-custom-save">Save</button>
+      </div>
+      <div class="small muted">The address up to and including the version (".../v1"). http:// only on this PC or your network.</div>`;
   },
   // Who speaks for ATC and the copilot: the LocalTC voice library (Kokoro on this PC, each region in its accent), with
   // an accent to hear, Piper standing in until it's downloaded; and the voices of the language the copilot talks in.
@@ -2057,6 +2083,19 @@ const Settings = {
       this.cloudOpen[d.open ? "add" : "delete"](d.dataset.cloudFold);  // stays as it was when the card is drawn again
     }));
     const refresh = (c) => { S.cloud = c; this.render(); };
+    on("#cloud-custom-save", "click", async () => {
+      const url = $("#cloud-custom-url").value.trim(), name = $("#cloud-custom-name").value.trim();
+      const models = $("#cloud-custom-models").value.split(",").map((m) => m.trim()).filter(Boolean);
+      if (url && !models.length) { toast("Give at least one model", true); return; }
+      const problem = url && customUrlProblem(url);
+      if (problem) { toast(problem, true); return; }
+      try {
+        await api("settings", { settings: { cloud: { custom_url: url, custom_models: models, custom_name: name } } });
+        Object.assign(S.settings.settings.cloud, { custom_url: url, custom_models: models, custom_name: name });
+        refresh(await api("cloud"));
+        toast(url ? "Your service saved" : "Your service removed");
+      } catch (e) { fail(e); }
+    });
     $$("[data-key-save]").forEach((b) => (b.onclick = async () => {
       const id = b.dataset.keySave, key = $(`[data-key="${id}"]`).value.trim();
       if (!key) { toast("Paste the key first", true); return; }

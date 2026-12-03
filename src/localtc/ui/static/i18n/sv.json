@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "Ta bort avisningsnålen",
 "Start a flight first.": "Starta en flygning först.",
 "Too far from a taxiway or stand: pin it on one.": "För långt från en taxibana eller uppställningsplats: sätt den på en.",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Där du vill bli avisad före banan: en avisningsplatta, en platta, en uppställningsplats."
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Där du vill bli avisad före banan: en avisningsplatta, en platta, en uppställningsplats.",
+"Address": "Adress",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "Vilken tjänst som helst som talar OpenAI:s chat completions-API: OpenAI, OpenRouter, Together, DeepInfra, ditt företags gateway, eller LM Studios, vLLM:s eller llama.cpp:s server på den här datorn eller i ditt nätverk. Provas först.",
+"Give at least one model": "Ange minst en modell",
+"Its API key, if it needs one": "Dess API-nyckel, om den behöver en",
+"Models, first to last": "Modeller, från första till sista",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "Över internet börjar adressen med https:// (http:// bara på den här datorn eller i ditt nätverk)",
+"That's not an address: it starts with https://": "Det är ingen adress: den börjar med https://",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "Adressen till och med versionen (\".../v1\"). http:// bara på den här datorn eller i ditt nätverk.",
+"Your own": "Din egen",
+"Your own (OpenAI-compatible)": "Din egen (OpenAI-kompatibel)",
+"Your service removed": "Din tjänst borttagen",
+"Your service saved": "Din tjänst sparad",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "behöver en adress och en modell"
 }

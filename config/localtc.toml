@@ -91,6 +91,12 @@ order = ["mistral", "groq", "aistudio", "cloudflare", "nvidia", "siliconflow", "
 copilot = true                # the copilot asks the cloud too (its own connection); off: the model on this PC
 local_fallback = false        # on: every service failing, the local model answers
 timeout_s = 6.0               # per call, every service tried in it
+# Your own service speaking the OpenAI chat-completions API (OpenAI, OpenRouter, LM Studio, vLLM ...), tried first
+# unless order names "custom": its address up to the version (https://, or http:// on this PC or your network), its
+# models first to last, a name. Its key (if it needs one) goes in Settings > Cloud, kept with the others.
+custom_url = ""               # e.g. "https://api.openai.com/v1", "http://localhost:1234/v1"
+custom_models = []            # e.g. ["gpt-4.1-mini", "gpt-4.1"]
+custom_name = ""
 
 [traffic]                     # EXPERIMENTAL. LocalTC's traffic: the real flights around (free ADS-B), FSLTL's models, the gates filled, under ATC's control
 enabled = false               # on: set MSFS's own air traffic and parked aircraft to off (Options > General > Traffic)

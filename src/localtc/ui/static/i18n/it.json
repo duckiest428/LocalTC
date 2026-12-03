@@ -1685,5 +1685,20 @@
 "Remove the de-icing pin": "Rimuovi il segnaposto di sghiacciamento",
 "Start a flight first.": "Prima inizia un volo.",
 "Too far from a taxiway or stand: pin it on one.": "Troppo lontano da una via di rullaggio o una piazzola: mettilo su una.",
-"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Dove vuoi essere sghiacciato prima della pista: una piazzola de-icing, un piazzale, una piazzola di sosta."
+"Where you want to be de-iced before the runway: a pad, an apron, a stand.": "Dove vuoi essere sghiacciato prima della pista: una piazzola de-icing, un piazzale, una piazzola di sosta.",
+"Address": "Indirizzo",
+"Any service that speaks the OpenAI chat-completions API: OpenAI, OpenRouter, Together, DeepInfra, your company's gateway, or LM Studio, vLLM or llama.cpp's server on this PC or your network. Tried first.": "Qualsiasi servizio che parli l'API chat completions di OpenAI: OpenAI, OpenRouter, Together, DeepInfra, il gateway della tua azienda, o il server di LM Studio, vLLM o llama.cpp su questo PC o nella tua rete. Provato per primo.",
+"Give at least one model": "Indica almeno un modello",
+"Its API key, if it needs one": "La sua chiave API, se ne serve una",
+"Models, first to last": "Modelli, dal primo all'ultimo",
+"Over the internet the address starts with https:// (http:// only on this PC or your network)": "Via internet l'indirizzo inizia con https:// (http:// solo su questo PC o nella tua rete)",
+"That's not an address: it starts with https://": "Non è un indirizzo: inizia con https://",
+"The address up to and including the version (\".../v1\"). http:// only on this PC or your network.": "L'indirizzo fino alla versione inclusa (\".../v1\"). http:// solo su questo PC o nella tua rete.",
+"Your own": "Il tuo",
+"Your own (OpenAI-compatible)": "Il tuo (compatibile OpenAI)",
+"Your service removed": "Il tuo servizio rimosso",
+"Your service saved": "Il tuo servizio salvato",
+"gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
+"https://api.openai.com/v1": "https://api.openai.com/v1",
+"needs an address and a model": "servono un indirizzo e un modello"
 }

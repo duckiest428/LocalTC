@@ -240,3 +240,29 @@ controller = "ground"
 text = ["{callsign}, expect about a {minutes} minute delay at the gate, {message}, I'll call you for push.",
         "{callsign}, hold at the gate, {message}, about {minutes} minutes, I'll call you back."]
 pilot_readback = "Holding at the gate, {callsign_short}."
+
+# A de-icing spot the pilot pinned on the EFB's gate map: ground sends the aircraft there first, and to the runway when
+# it asks again.
+[[template]]
+id = "ground.taxi_deice"
+controller = "ground"
+text = [
+    "{callsign}, taxi to the de-icing pad via {taxi_route}, report de-icing complete.",
+    "{callsign}, de-icing pad, taxi via {taxi_route}, advise when de-icing is complete.",
+]
+readback = { optional = ["taxi_route"] }
+pilot_readback = "Taxi to the de-icing pad via {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+controller = "ground"
+text = ["{callsign}, taxi to the de-icing pad via {taxi_route}, hold short runway {hold_short}.",
+        "{callsign}, de-icing pad, taxi via {taxi_route}, hold short of runway {hold_short}."]
+readback = { required = ["hold_short"], optional = ["taxi_route"] }
+pilot_readback = "Taxi to the de-icing pad via {taxi_route}, hold short runway {hold_short}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_direct"
+controller = "ground"
+text = ["{callsign}, taxi to the de-icing pad, report de-icing complete."]
+pilot_readback = "Taxi to the de-icing pad, {callsign_short}."

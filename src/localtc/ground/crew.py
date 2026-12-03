@@ -99,6 +99,20 @@ class RampLink:
     # The cabin crew's or the copilot's turn on boarding and deboarding: ("boarding_start", ...) -> what they say ([]: they'll
     # say it in their own time), or None when there's nobody and the ramp says it itself.
     relay: Callable[[str, float], list[Any] | None] = lambda what, t: None
+    # At the de-icing spot the pilot pinned in the EFB, sent there by ATC: de-iced there, and ATC told when it's done.
+    deice_due: Callable[[], bool] = lambda: False
+    deice_done: Callable[[], None] = lambda: None
+
+
+DEICE_PAD_TAKE_S = 120.0  # GSX asked to de-ice at the pad and not started by then: the crew's own trucks instead
+DEICE_PAD_OWN_S = 240.0  # the crew's own trucks (GSX can't de-ice there, or there's no GSX): this long
+
+
+@dataclass
+class PadDeice:
+    stage: str = "arrived"  # arrived, gsx, own, done
+    t: float = 0.0
+    seen: bool = False  # GSX's de-icing seen under way
 
 
 @dataclass
@@ -156,6 +170,7 @@ class RampCrew:
         self._read_out: dict[str, float] = {}  # GSX's questions read to the pilot, and when
         self._cleaning_waits = False  # the cleaners asked for with passengers still on board: called once they're off
         self._gate_sent: dict[str, float] = {}  # stands GSX has been told of, and when
+        self._pad: PadDeice | None = None  # de-icing at the spot the pilot pinned
         self._cancelled: set[str] = set()
         self._calls: list[tuple[float, int, str, dict]] = []
         self._call_t = -1e9
@@ -1093,7 +1108,55 @@ class RampCrew:
         out += self._due_calls(t)
         out += self._gate_to_gsx(t)
         out += self._parked_elsewhere(t)
+        out += self._deice_pad(t)
         return out
+
+    def _deice_pad(self, t: float) -> list[Any]:
+        """At the de-icing spot the pilot pinned, where ground sent them: GSX's de-icing there once the brake's set
+        (the crew's own trucks where GSX can't, or without GSX), then "call ground for taxi", and ATC told it's done."""
+        if not self.link.deice_due():
+            self._pad = None
+            return []
+        if self._pad is None:
+            if not self.parked:
+                return []  # (still rolling in)
+            self._pad = PadDeice(t=t)
+            if not self.braked:
+                return [self._speech("deice_pad_brake", t)]
+        pad = self._pad
+        if pad.stage == "arrived":
+            if not self.braked:
+                return []
+            svc = self._service("DeIce")
+            if svc is not None and svc.can_trigger and not svc.active and svc.state != "unavailable":
+                if "DeIce" not in self._queue:
+                    self._queue.append("DeIce")
+                pad.stage, pad.t = "gsx", t
+                log.info("Ground crew: de-icing at the pinned spot, by GSX")
+                return [self._speech("deice_pad_start", t)]
+            pad.stage, pad.t = "own", t
+            log.info("Ground crew: de-icing at the pinned spot by the crew's own trucks (GSX's: %s)",
+                     "none" if svc is None else svc.state)
+            return [self._speech("deice_pad_own", t)]
+        if pad.stage == "gsx":
+            svc = self._service("DeIce")
+            pad.seen = pad.seen or (svc is not None and svc.active) or self._gsx_took("DeIce")
+            if pad.seen and svc is not None and not svc.active and svc.state == "completed":
+                return self._deice_pad_done(t)
+            if not pad.seen and t - pad.t > DEICE_PAD_TAKE_S:
+                pad.stage, pad.t = "own", t
+                log.info("Ground crew: GSX never started its de-icing at the pinned spot: the crew's own trucks instead")
+                return [self._speech("deice_pad_own", t)]
+            return []
+        if pad.stage == "own" and t - pad.t >= DEICE_PAD_OWN_S:
+            return self._deice_pad_done(t)
+        return []
+
+    def _deice_pad_done(self, t: float) -> list[Any]:
+        assert self._pad is not None
+        self._pad.stage = "done"
+        self.link.deice_done()
+        return [self._speech("deice_pad_done", t)]
 
     def _gate_to_gsx(self, t: float) -> list[Any]:
         """The gate ground gave, as GSX's parking too, so its services go there. Only where GSX says it can (``gate``, newer

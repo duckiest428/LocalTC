@@ -17,6 +17,7 @@ from localtc.atc_core.airport.taxi_route import TaxiGraph
 
 EXIT_MIN_M = 350.0  # the first exit taken is at least this far ahead of where it's slowed enough
 EXIT_MAX_M = 3500.0
+EXIT_BACK_DEG = 100.0  # an exit turning back further than this from the way it's rolling: only if there's no other
 TAXI_KT = 15.0
 TURN_KT = 8.0
 STAND_KT = 4.0
@@ -35,9 +36,20 @@ ACCEL_KT_S, BRAKE_KT_S = 0.8, 2.0  # an airliner on the taxiway: gently up to sp
 LATERAL_MS2 = 1.2
 TAXI_DECEL_MS2 = 0.7
 LOOK_AHEAD_M = 150.0
-MIN_TURN_KT = 5.0
-MAX_YAW_DEG_S = 12.0  # the nose swings round no faster than this (a nosewheel's steering)
-MIN_STEER_RADIUS_M = 20.0  # ... nor faster than rolling allows: a nose can't swing round on the spot
+MIN_TURN_KT = 3.5  # a tight corner: at a walking pace
+TURN_SAMPLE_M = 4.0  # (the path's points this far apart at least, for that)
+# Steered, not slid: it rolls the way its nose points, and its nose wheel is turned (no quicker than ``STEER_DPS``, no
+# further than ``MAX_STEER_DEG``) for a point a little way along its path, as a pilot on the tiller looks ahead. The
+# nose was swung round after a path followed point by point: it slid sideways through the turns, light as a feather
+# ("turning still looks janky, the plane looks lightweight as hell"; "does the traffic's nose gear not turn?").
+WHEELBASE_M = 16.0  # nose wheel to the main gear (an A320 12.6 m, a 737-800 15.6 m, a 777-300 31 m)
+MAX_STEER_DEG = 65.0
+STEER_DPS = 18.0
+MAX_YAW_DPS = 15.0  # the nose never swings round faster than this: slowed for it on full lock
+STEER_LATERAL_MS2 = 2.0  # at speed, the wheel turned no further than this sideways pull allows
+LOOK_MIN_M, LOOK_S, LOOK_MAX_M = 10.0, 1.6, 60.0  # it steers for the path this far ahead (further the faster it goes)
+CAPTURE_M = 2.0  # a point of its path this close is passed
+SUBSTEPS = 5
 # Rolling out: braked to reach the exit at this speed, not down to a crawl at once and then 2 km of runway at 8 knots
 # (a 777 that landed the other way sat on Dubai's runway two minutes, with the user on final)
 EXIT_KT = 18.0
@@ -58,18 +70,25 @@ class Follower:
     smooth: bool = True  # its corners rounded (``rounded``); a push back isn't
     last_hdg: float | None = None  # the way its nose pointed a second ago
     turn_dps: float = 0.0  # how fast it's turning now (the bridge carries the turn on between two steps)
+    wheelbase_m: float = WHEELBASE_M
+    steer_deg: float = 0.0  # its nose wheel, right positive
+    hold_at: int | None = None  # stopped at this point of its path, not a metre past it (a hold line), until cleared
 
     def __post_init__(self) -> None:
         if self.smooth and len(self.points) > 2:
             keep = max(self.exit_index, 0) + 1  # up to where it leaves the runway, as it was given
             self.points = self.points[:keep] + rounded(self.points[keep - 1:], TURN_RADIUS_M)[1:]
 
-    def step(self, lat: float, lon: float, dt: float = 1.0, *, limit_kt: float | None = None) -> tuple[float, float, float, float]:
+    def step(self, lat: float, lon: float, dt: float = 1.0, *, limit_kt: float | None = None,
+             hdg: float | None = None) -> tuple[float, float, float, float]:
         """A second on: (lat, lon, heading, speed). ``limit_kt``: no faster than this (one ahead in line, the user in
-        the way: 0 to stop), braked down to it."""
-        if self.index >= len(self.points):
-            self.done = True
-            return lat, lon, _bearing(self.points[-2], self.points[-1]) if len(self.points) > 1 else 0.0, 0.0
+        the way: 0 to stop), braked down to it. ``hdg``: the way its nose points, when it's just starting out."""
+        self._passed(lat, lon)
+        if self.index >= len(self.points):  # there (on its last point)
+            self.done, self.turn_dps = True, 0.0
+            last = self.last_hdg if self.last_hdg is not None else (
+                _bearing(self.points[-2], self.points[-1]) if len(self.points) > 1 else (hdg or 0.0))
+            return self.points[-1][0], self.points[-1][1], last, 0.0
         target = self.points[self.index]
         ahead = _metres(lat, lon, *target)
         rest = ahead + sum(_metres(*a, *b) for a, b in zip(self.points[self.index:], self.points[self.index + 1:]))
@@ -80,51 +99,127 @@ class Follower:
                                                                   self.points[self.index + 1:self.exit_index + 1]))
             fits = math.sqrt((EXIT_KT * 0.5144) ** 2 + 2 * ROLLOUT_DECEL_MS2 * to_exit) / 0.5144
             want = max(TURN_KT, min(self.gs_kt, fits))
+            if to_exit < LOOK_AHEAD_M:  # and the turn off, at the speed it's taken at (a sharp one slowly)
+                want = min(want, max(MIN_TURN_KT, self._turn_limit_kt((lat, lon))))
         else:
             want = min(want, self._turn_limit_kt((lat, lon)))
         if rest < NEAR_STAND_M * 3:  # easing in to the end of the line: slowing all the way, not a crawl from 80 m
             want = min(want, math.sqrt((STAND_KT * 0.5144) ** 2 + 2 * 0.4 * max(rest - 10.0, 0.0)) / 0.5144)
+        heading = self.last_hdg if self.last_hdg is not None else hdg if hdg is not None else _bearing((lat, lon), target)
+        look = max(LOOK_MIN_M, min(LOOK_MAX_M, LOOK_S * self.gs_kt * 0.5144))
+        off_deg = abs((_bearing((lat, lon), self._goal(lat, lon, look)) - heading + 180) % 360 - 180)
+        if off_deg > 10.0:  # pointing away from its way (starting off, after the push): round slowly first
+            want = min(want, MIN_TURN_KT + (TAXI_KT - MIN_TURN_KT) * max(0.0, 1.0 - off_deg / 60.0))
+        if abs(self.steer_deg) > 1.0:
+            spin = math.radians(MAX_YAW_DPS) * self.wheelbase_m / math.tan(math.radians(abs(self.steer_deg)))
+            want = min(want, max(3.0, spin / 0.5144))
         if limit_kt is not None:
             want = min(want, max(0.0, limit_kt))
+        if self.hold_at is not None:
+            to_line = 0.0 if self.index > self.hold_at else ahead + sum(
+                _metres(*a, *b) for a, b in zip(self.points[self.index:self.hold_at],
+                                                self.points[self.index + 1:self.hold_at + 1]))
+            want = min(want, math.sqrt(2 * TAXI_DECEL_MS2 * max(to_line - 1.0, 0.0)) / 0.5144)
+            if to_line < 1.5:
+                self.gs_kt = want = 0.0
         braking = 3.0 if self.index <= self.exit_index else BRAKE_KT_S
         self.gs_kt += max(-braking * dt, min(ACCEL_KT_S * dt, want - self.gs_kt))
-        move = self.gs_kt * 0.5144 * dt
-        hdg = _bearing((lat, lon), target)
-        while move >= ahead and self.index < len(self.points):
-            move -= ahead
-            lat, lon = target
-            self.index += 1
+        v = self.gs_kt * 0.5144
+        if v <= 0.0:
+            self.turn_dps, self.last_hdg = 0.0, heading
+            return lat, lon, heading, self.gs_kt
+        if rest <= v * dt + 0.5:  # there this second
+            self.index, self.done, self.turn_dps = len(self.points), True, 0.0
+            self.last_hdg = heading
+            end = self.points[-1]
+            return end[0], end[1], heading, 0.0
+        h = dt / SUBSTEPS
+        look = max(LOOK_MIN_M, min(LOOK_MAX_M, LOOK_S * v))
+        most = min(MAX_STEER_DEG, math.degrees(math.atan(STEER_LATERAL_MS2 / (v * v) * self.wheelbase_m)),
+                   math.degrees(math.atan(math.radians(MAX_YAW_DPS) * self.wheelbase_m / v)))
+        for _ in range(SUBSTEPS):
+            goal = self._goal(lat, lon, look)
+            off = math.radians((_bearing((lat, lon), goal) - heading + 180) % 360 - 180)
+            if abs(off) > math.pi / 2:  # behind it: round on full lock (straight on, it never turned at all)
+                curve = math.copysign(1e3, off or 1.0)
+            else:
+                curve = 2 * math.sin(off) / max(_metres(lat, lon, *goal), 1.0)  # pure pursuit: the arc that meets it
+            wanted = max(-most, min(most, math.degrees(math.atan(curve * self.wheelbase_m))))
+            self.steer_deg += max(-STEER_DPS * h, min(STEER_DPS * h, wanted - self.steer_deg))
+            yaw = math.degrees(v * math.tan(math.radians(self.steer_deg)) / self.wheelbase_m)
+            heading = (heading + yaw * h) % 360
+            lat, lon = _toward((lat, lon), heading, v * h)
+            self._passed(lat, lon, heading, v)
             if self.index >= len(self.points):
-                self.done = True
-                return lat, lon, hdg, 0.0
-            target = self.points[self.index]
-            ahead = _metres(lat, lon, *target)
-            hdg = _bearing((lat, lon), target)
-        k = move / ahead if ahead > 0 else 1.0
-        lat, lon = lat + (target[0] - lat) * k, lon + (target[1] - lon) * k
-        before = self.last_hdg
-        if before is not None and self.gs_kt > 0:  # the nose swings round, it doesn't snap to the next leg
-            turn = (hdg - before + 180) % 360 - 180
-            rate = min(MAX_YAW_DEG_S, math.degrees(self.gs_kt * 0.5144 / MIN_STEER_RADIUS_M))
-            hdg = (before + max(-rate * dt, min(rate * dt, turn))) % 360
-        self.turn_dps = ((hdg - before + 180) % 360 - 180) / dt if before is not None and dt > 0 else 0.0
-        self.last_hdg = hdg
-        return lat, lon, hdg, self.gs_kt
+                self.done, self.turn_dps, self.last_hdg = True, 0.0, heading
+                return self.points[-1][0], self.points[-1][1], heading, 0.0
+        self.turn_dps = math.degrees(v * math.tan(math.radians(self.steer_deg)) / self.wheelbase_m)
+        self.last_hdg = heading
+        return lat, lon, heading, self.gs_kt
 
+    def _passed(self, lat: float, lon: float, heading: float | None = None, v: float = 0.0) -> None:
+        """On past the points behind it: one close by, one it's gone beyond along its leg, or one inside its turning
+        circle, which it can't reach without backing up (it went round and round it)."""
+        if heading is not None:
+            spin = math.radians(MAX_YAW_DPS)
+            radius = max(self.wheelbase_m / math.tan(math.radians(MAX_STEER_DEG)), max(v, 1.0) / spin)
+            u = math.radians(heading)
+        while self.index < len(self.points):
+            b = self.points[self.index]
+            if _metres(lat, lon, *b) < CAPTURE_M:
+                self.index += 1
+                continue
+            if self.index > 0 and _along(self.points[self.index - 1], b, (lat, lon)) >= 1.0:
+                self.index += 1
+                continue
+            if heading is not None and self.index < len(self.points) - 1:
+                dy = (b[0] - lat) * 111_320.0
+                dx = (b[1] - lon) * 111_320.0 * math.cos(math.radians(lat))
+                ahead, right = dx * math.sin(u) + dy * math.cos(u), dx * math.cos(u) - dy * math.sin(u)
+                if min(math.hypot(right - radius, ahead), math.hypot(right + radius, ahead)) < radius * 0.95:
+                    self.index += 1
+                    continue
+            break
+
+    def _goal(self, lat: float, lon: float, look: float) -> tuple[float, float]:
+        """The point of its path ``look`` metres on from where it is (from its foot on the leg it's on)."""
+        i = self.index
+        if i > 0:
+            a, b = self.points[i - 1], self.points[i]
+            u = max(0.0, min(1.0, _along(a, b, (lat, lon))))
+            here = (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
+        else:
+            here = (lat, lon)
+        left = look
+        while i < len(self.points):
+            leg = _metres(*here, *self.points[i])
+            if leg >= left and leg > 0:
+                k = left / leg
+                return here[0] + (self.points[i][0] - here[0]) * k, here[1] + (self.points[i][1] - here[1]) * k
+            left -= leg
+            here = self.points[i]
+            i += 1
+        return self.points[-1]
 
     def _turn_limit_kt(self, here: tuple[float, float]) -> float:
         """The fastest it can go now and still make every turn in the next ``LOOK_AHEAD_M`` at the speed its radius
-        allows, braking at ``TAXI_DECEL_MS2``."""
-        pts = [here, *self.points[self.index:]]
+        allows, braking at ``TAXI_DECEL_MS2``. The path is looked at a few metres at a time: a tight corner rounded
+        into points less than a metre apart is still a tight corner (a turn back of 160 degrees taken at 15 knots)."""
+        pts = [here]
+        gone = 0.0
+        for p in self.points[self.index:]:
+            leg = _metres(*pts[-1], *p)
+            if leg < TURN_SAMPLE_M:
+                continue
+            pts.append(p)
+            gone += leg
+            if gone > LOOK_AHEAD_M:
+                break
         best = TAXI_KT * 0.5144
         gone = 0.0
         for i in range(1, len(pts) - 1):
             leg_in, leg_out = _metres(*pts[i - 1], *pts[i]), _metres(*pts[i], *pts[i + 1])
             gone += leg_in
-            if gone > LOOK_AHEAD_M:
-                break
-            if leg_in < 0.5 or leg_out < 0.5:
-                continue
             angle = math.radians(abs((_bearing(pts[i], pts[i + 1]) - _bearing(pts[i - 1], pts[i]) + 180) % 360 - 180))
             if angle < math.radians(3):
                 continue
@@ -234,10 +329,12 @@ def taxi_in_path(geo: AirportGeometry, graph: TaxiGraph, lat: float, lon: float,
         for edge in edges:
             if edge.runway or _on_runway(graph, edge.to):
                 continue
-            exits.append((along, node, edge.to))
-    for _, on, off in sorted(exits):
-        (ax, ay), (bx, by) = graph.positions[on], graph.positions[off]
-        out_heading = math.degrees(math.atan2(bx - ax, by - ay)) % 360
+            (ax, ay), (bx, by) = graph.positions[node], graph.positions[edge.to]
+            out_heading = math.degrees(math.atan2(bx - ax, by - ay)) % 360
+            back = abs((out_heading - heading + 180) % 360 - 180) > EXIT_BACK_DEG
+            exits.append((back, along, node, edge.to, out_heading))
+    # Forward or across, never back the way it came (a turn of 162 degrees in 20 m, swung round on the spot)
+    for _, _, on, off, out_heading in sorted(exits):
         route = graph.route(off, {("parking", spot)}, heading=out_heading)
         if route is None:
             continue
@@ -255,6 +352,15 @@ def _metres(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dy = (lat2 - lat1) * 111_320.0
     dx = (lon2 - lon1) * 111_320.0 * math.cos(math.radians((lat1 + lat2) / 2))
     return math.hypot(dx, dy)
+
+
+def _along(a: tuple[float, float], b: tuple[float, float], p: tuple[float, float]) -> float:
+    """How far along the leg a to b the point p's foot is: 0 at a, 1 at b."""
+    c = math.cos(math.radians(a[0]))
+    bx, by = (b[1] - a[1]) * c, b[0] - a[0]
+    px, py = (p[1] - a[1]) * c, p[0] - a[0]
+    n = bx * bx + by * by
+    return (px * bx + py * by) / n if n > 0 else 1.0
 
 
 def _bearing(a: tuple[float, float], b: tuple[float, float]) -> float:

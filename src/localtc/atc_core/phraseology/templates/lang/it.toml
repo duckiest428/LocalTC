@@ -1075,3 +1075,18 @@ rejected_vacate_runway = "ricevuto, liberi la pista appena possibile, riporti pr
 id = "common.diversion_cancelled"
 text = ["{callsign}, ricevuto, dirottamento annullato, proceda diretto {destination}, mantenga {altitude}."]
 pilot_readback = "Dirottamento annullato, diretti {destination}, manteniamo {altitude}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice"
+text = ["{callsign}, rulli alla piazzola de-icing via {taxi_route}, riporti sghiacciamento completato."]
+pilot_readback = "Rulliamo alla piazzola de-icing via {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+text = ["{callsign}, rulli alla piazzola de-icing via {taxi_route}, attenda prima della pista {hold_short}."]
+pilot_readback = "Rulliamo alla piazzola de-icing via {taxi_route}, attendiamo prima della pista {hold_short}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_direct"
+text = ["{callsign}, rulli alla piazzola de-icing, riporti sghiacciamento completato."]
+pilot_readback = "Rulliamo alla piazzola de-icing, {callsign_short}."

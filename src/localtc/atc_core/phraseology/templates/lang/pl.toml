@@ -1075,3 +1075,18 @@ rejected_vacate_runway = "przyjąłem, zwolnij pas gdy możliwe, zgłoś gotowo�
 id = "common.diversion_cancelled"
 text = ["{callsign}, przyjąłem, odejście na zapasowe odwołane, lećcie bezpośrednio na {destination}, utrzymujcie {altitude}."]
 pilot_readback = "Odejście na zapasowe odwołane, bezpośrednio na {destination}, utrzymujemy {altitude}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice"
+text = ["{callsign}, kołuj na stanowisko odladzania przez {taxi_route}, zgłoś zakończenie odladzania."]
+pilot_readback = "Kołujemy na stanowisko odladzania przez {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+text = ["{callsign}, kołuj na stanowisko odladzania przez {taxi_route}, czekaj przed pasem {hold_short}."]
+pilot_readback = "Kołujemy na stanowisko odladzania przez {taxi_route}, czekamy przed pasem {hold_short}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_direct"
+text = ["{callsign}, kołuj na stanowisko odladzania, zgłoś zakończenie odladzania."]
+pilot_readback = "Kołujemy na stanowisko odladzania, {callsign_short}."

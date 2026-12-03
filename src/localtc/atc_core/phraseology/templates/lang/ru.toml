@@ -1075,3 +1075,18 @@ rejected_vacate_runway = "понял, освобождайте полосу по
 id = "common.diversion_cancelled"
 text = ["{callsign}, понял, уход на запасной отменён, следуйте прямо на {destination}, сохраняйте {altitude}."]
 pilot_readback = "Уход на запасной отменён, прямо на {destination}, сохраняем {altitude}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice"
+text = ["{callsign}, рулите на площадку противообледенительной обработки по {taxi_route}, доложите окончание обработки."]
+pilot_readback = "Рулим на площадку противообледенительной обработки по {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+text = ["{callsign}, рулите на площадку противообледенительной обработки по {taxi_route}, ожидайте перед полосой {hold_short}."]
+pilot_readback = "Рулим на площадку противообледенительной обработки по {taxi_route}, ожидаем перед полосой {hold_short}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_direct"
+text = ["{callsign}, рулите на площадку противообледенительной обработки, доложите окончание обработки."]
+pilot_readback = "Рулим на площадку противообледенительной обработки, {callsign_short}."

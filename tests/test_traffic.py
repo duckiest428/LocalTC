@@ -998,58 +998,7 @@ def test_the_old_gates_switch_is_the_gates_fill():
     assert _migrate({"traffic": {"fill_gates": False}}) == {"traffic": {}}
 
 
-# --- jetways ---------------------------------------------------------------------------------------------------------
+def test_the_old_jetways_switch_is_dropped_from_a_saved_file():
+    from localtc.config import _migrate
 
-
-def _at(m: TrafficManager, object_id: int, spot) -> None:
-    from localtc.sim_api import TrafficSnapshot, TrafficTarget
-
-    m.on_snapshot(TrafficSnapshot(t=NOW, targets=(TrafficTarget(object_id=object_id, lat=spot.lat, lon=spot.lon, alt_ft=100.0,
-                                                                hdg_true=spot.heading_true, gs_kt=0.0, on_ground=True),)))
-
-
-def test_the_gates_airliners_are_parked_by_the_sims_atc_and_take_the_stand_it_picks():
-    m = manager(parked=True, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0)
-    m.on_own(own(zulu_h=3.0))
-    out = []
-    for i in range(3):
-        tick = m.tick(NOW + i * PARKED_EVERY_S)
-        out += tick + assign(m, tick, NOW + i * PARKED_EVERY_S)
-    [spawn] = [s for s in of(SpawnAiAircraft, out) if s.kind == "parked_atc"]
-    assert spawn.airport == "KTST"
-    plane = next(p for p in m.planes.values() if p.jetway)
-    assert not of(AiTrack, out)  # never moved off the sim's stand
-    other = next(g for g in GATES if (APT.icao, g.index) != plane.spot)
-    _at(m, plane.object_id, other)
-    assert plane.located and plane.spot == (APT.icao, other.index)
-
-
-def test_one_the_sim_parks_on_another_aircraft_is_placed_by_localtc_instead():
-    m = manager(parked=True, gates="fixed", max_gates=2, parked_fill="fixed", max_parked=0)
-    m.on_own(own(zulu_h=3.0))
-    for i in range(4):
-        tick = m.tick(NOW + i * PARKED_EVERY_S)
-        assign(m, tick, NOW + i * PARKED_EVERY_S)
-    assert len([p for p in m.planes.values() if p.object_id is not None]) == 2
-    first, second = [p for p in m.planes.values() if p.object_id is not None][:2]
-    _at(m, first.object_id, GATES[first.spot[1]])
-    made = second.object_id
-    _at(m, made, GATES[first.spot[1]])  # the sim put the second on the first's stand
-    out = m.tick(NOW + 20) + m.tick(NOW + 30)
-    assert RemoveAiAircraft(object_id=made) in out and not second.jetway and second.jetway_tried
-    assert [s.kind for s in of(SpawnAiAircraft, out)] == ["parked"]
-
-
-def test_no_stand_from_the_sim_and_it_is_placed_by_localtc():
-    m = manager(parked=True, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0)
-    m.on_own(own(zulu_h=3.0))
-    first = m.tick(NOW) + m.tick(NOW + PARKED_EVERY_S)
-    assert [s.kind for s in of(SpawnAiAircraft, first)] == ["parked_atc"]  # never answered
-    again = m.tick(NOW + 30)
-    assert [s.kind for s in of(SpawnAiAircraft, again)] == ["parked"]
-
-
-def test_without_jetways_they_are_placed_as_before():
-    m = manager(parked=True, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0, ai_jetways=False)
-    m.on_own(own(zulu_h=3.0))
-    assert [s.kind for s in of(SpawnAiAircraft, m.tick(NOW) + m.tick(NOW + PARKED_EVERY_S))] == ["parked"]
+    assert _migrate({"traffic": {"ai_jetways": True, "gates": "auto"}}) == {"traffic": {"gates": "auto"}}

@@ -1075,3 +1075,18 @@ rejected_vacate_runway = "recebido, livre a pista quando possível, informe pron
 id = "common.diversion_cancelled"
 text = ["{callsign}, ciente, desvio cancelado, prossiga direto {destination}, mantenha {altitude}."]
 pilot_readback = "Desvio cancelado, direto {destination}, mantendo {altitude}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice"
+text = ["{callsign}, role para a área de degelo via {taxi_route}, reporte degelo concluído."]
+pilot_readback = "Rolamos para a área de degelo via {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+text = ["{callsign}, role para a área de degelo via {taxi_route}, aguarde antes da pista {hold_short}."]
+pilot_readback = "Rolamos para a área de degelo via {taxi_route}, aguardamos antes da pista {hold_short}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_direct"
+text = ["{callsign}, role para a área de degelo, reporte degelo concluído."]
+pilot_readback = "Rolamos para a área de degelo, {callsign_short}."

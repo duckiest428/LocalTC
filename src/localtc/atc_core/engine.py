@@ -259,6 +259,14 @@ AT_HOLD_M = 80.0  # this close to a runway's hold line is holding short of it
 # runway left to cross on the way: nearly at the runway, without having to stop at the line first (at 800 m it came
 # with most of O'Hare's taxi still to go).
 TOWER_HANDOFF_M = 300.0
+# A de-icing spot pinned on the EFB's gate map ("put a pin where, ATC gives you taxi to it, and when done we request taxi
+# to the runway"): ground sends the aircraft to the taxiway or stand nearest the pin, no further than DEICE_PIN_M from
+# it; stopped within DEICE_THERE_M of it, it's there (the ramp crew de-ices it: GSX, or their own trucks); taxiing off
+# more than DEICE_LEFT_M away, it's done with it.
+DEICE_PIN_M = 150.0
+DEICE_THERE_M = 50.0
+DEICE_LEFT_M = 200.0
+DEICE_PHASES = ("PARKED", "PUSHBACK", "TAXI_OUT", "RUNWAY_HOLD")
 REAL_ATIS_MAX_AGE_MIN = 90  # a real ATIS older than this (the feed stuck on an old one) isn't the airport's any more
 AT_RUNWAY_END_M = 250.0  # ... or this close to its threshold
 FINAL_OWNED_NM = 10.0  # this flight on final this close: tower isn't sending anybody else onto that runway
@@ -713,6 +721,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._stepped_off: tuple[str, float, float] | None = None  # (station, its _tuned_since, when) left for no one
         self._last_handoff: tuple[float, Facility, Facility] | None = None  # (when, from, to) of the last handoff
         self._crossings: tuple[str, ...] = ()  # runways the taxi route goes across
+        self._deice_pin: tuple[str, float, float, tuple[str, int]] | None = None  # (airport, lat, lon, taxi node)
+        self._deice_stage = ""  # "set" pinned, "taxi" cleared there, "there" being de-iced, "done"
         self._ran_onto: str | None = None  # the runway taxied onto without a clearance, not yet left
         self._descent_told = 0  # times told to start down
         self._descent_told_t = -math.inf
@@ -1129,9 +1139,103 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if geo is None or st.phase is None or P(st.phase) not in TAXI_MAP_PHASES:
             return None
         arriving = "taxi_in" in st.clearances or P(st.phase) is P.TAXI_IN
-        to = (st.assignments.gate or "parking") if arriving else f"runway {st.assignments.departure_runway or ''}".strip()
+        to = (st.assignments.gate or "parking") if arriving else "de-icing" if self._deice_stage == "taxi" \
+            else f"runway {st.assignments.departure_runway or ''}".strip()
         return {"icao": geo.icao, "to": to, "points": [list(geo.frame.to_latlon(x, y)) for x, y in self._taxi_path[1]],
                 "taxiways": list(st.assignments.taxi_route or ())}
+
+    def set_deice_pad(self, icao: str, lat: float, lon: float) -> tuple[bool, str]:
+        """A de-icing spot pinned on the gate map: (taken, why). ``why`` is a word for the page to say it with:
+        "no_flight", "not_origin", "airborne", "on_runway", "too_far", "set", "moved"."""
+        st, own = self.state, self.state.aircraft
+        origin = st.flight.origin
+        geo = self.geometry(origin) if origin else None
+        if geo is None:
+            return False, "no_flight"
+        if icao.upper() != geo.icao:
+            return False, "not_origin"
+        if (own is not None and not own.on_ground) or "takeoff" in st.clearances \
+                or (st.phase is not None and str(st.phase) not in DEICE_PHASES):
+            return False, "airborne"
+        here = geo.xy(lat, lon)
+        if any(r.contains(here) for r in geo.runways):
+            return False, "on_runway"
+        graph = self._taxi_graph(geo)
+        node = graph.nearest_node(lat, lon, kinds=("point", "parking"))
+        if node is None or math.dist(graph.positions[node], here) > DEICE_PIN_M:
+            return False, "too_far"
+        moved = self._deice_stage in ("taxi", "there")
+        self._deice_pin, self._deice_stage = (geo.icao, lat, lon, node), "set"
+        logging.getLogger(__name__).info("De-icing pinned at %s %.5f %.5f (%s %d)", geo.icao, lat, lon, *node)
+        return True, "moved" if moved else "set"
+
+    def clear_deice_pad(self) -> None:
+        if self._deice_pin is not None:
+            logging.getLogger(__name__).info("De-icing pin taken off")
+        self._deice_pin, self._deice_stage = None, ""
+
+    def deice_pad(self) -> dict[str, Any] | None:
+        """The pin, for the gate map: where, and how far along ("set", "taxi", "there", "done")."""
+        if self._deice_pin is None:
+            return None
+        icao, lat, lon, _ = self._deice_pin
+        return {"icao": icao, "lat": lat, "lon": lon, "stage": self._deice_stage}
+
+    def deice_due(self) -> bool:
+        """At the pinned spot and stopped: the ramp crew de-ices it now."""
+        return self._deice_stage == "there"
+
+    def deice_done(self) -> None:
+        """The ramp crew's done: ground sends it to the runway when it asks."""
+        if self._deice_stage == "there":
+            self._deice_stage = "done"
+            logging.getLogger(__name__).info("De-icing at the pin done")
+
+    def _deice_progress(self, own: OwnshipState) -> None:
+        """Arrived at the pinned spot, or taxied off from it."""
+        if self._deice_pin is None or self._deice_stage not in ("taxi", "there"):
+            return
+        geo = self.geometry(self._deice_pin[0])
+        if geo is None:
+            return
+        graph = self._taxi_graph(geo)
+        node = self._deice_pin[3]
+        if node not in graph.positions:
+            return
+        away = math.dist(graph.positions[node], geo.xy(own.lat, own.lon))
+        if self._deice_stage == "taxi" and own.on_ground and away <= DEICE_THERE_M and own.gs_kt < 2.0:
+            self._deice_stage = "there"
+            logging.getLogger(__name__).info("At the de-icing pin (%.0f m from it)", away)
+        elif self._deice_stage == "there" and away > DEICE_LEFT_M:
+            self._deice_stage = "done"  # gone without waiting for the trucks: the runway next
+
+    def _taxi_deice(self, t: float, facility: Facility, own: OwnshipState, geo: AirportGeometry,
+                    note: str | None) -> bool:
+        """Ground's taxi to the pinned de-icing spot; False with no way there (the taxi to the runway then)."""
+        graph = self._taxi_graph(geo)
+        pad = self._deice_pin[3] if self._deice_pin is not None else None
+        start = graph.nearest_node(own.lat, own.lon, kinds=("point", "parking"))
+        route = graph.route(start, {pad}, heading=own.hdg_true) if start is not None and pad is not None else None
+        if route is None:
+            logging.getLogger(__name__).info("No way to the de-icing pin from here: the taxi to the runway instead")
+            self._deice_pin, self._deice_stage = None, ""
+            return False
+        if len(route.nodes) < 2:
+            self._deice_stage = "there"  # already on it
+            self._schedule(t, "common.roger", {}, facility)
+            return True
+        slots: dict[str, Any] = {"taxi_route": route.taxiways}
+        instruction = "ground.taxi_deice" if route.taxiways else "ground.taxi_deice_direct"
+        self._crossings, self._crossed = route.crossings, set()
+        if route.crossings and route.taxiways:
+            instruction = "ground.taxi_deice_hold_short"
+            slots["hold_short"] = self._crossing_side(geo, route.crossings[0], route.nodes)
+        path = (geo.icao, [graph.positions[n] for n in route.nodes if n in graph.positions])
+        self._schedule(t, instruction, slots, facility, clearance="taxi",
+                       on_issue=lambda: (self._assign(taxi_route=route.taxiways),
+                                         setattr(self, "_taxi_path", path), setattr(self, "_deice_stage", "taxi")),
+                       note=note)
+        return True
 
     @property
     def radio_busy_until(self) -> float:
@@ -1662,6 +1766,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             out += self._online_update(own)
 
         self._find_origin(own, ctx.airport)
+        self._deice_progress(own)
         dest = st.flight.destination
         if dest and f"approaches:{dest}" not in self._requested:
             self._requested.add(f"approaches:{dest}")
@@ -2134,6 +2239,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # same name ("13/31") was "crossed" again just off it after landing, with no taxi-in given yet.
             self._crossings, self._crossed = (), set()
             self._crossing_seen.clear()
+            self._deice_pin, self._deice_stage = None, ""  # (de-iced, or not, it's flying now)
         if change.previous is not None and P(change.previous) is P.PARKED and st.assignments.departure_gate is None:
             geo = self.geometry(st.flight.origin) if st.flight.origin else None
             gate = stands.parked_at(geo, own.lat, own.lon, self._real_gates(geo.icao)) if geo is not None else None
@@ -2280,6 +2386,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             self._release(t, st.comms.tuned, self._takeoff_wait, answering=False)
         elif phase is P.TAXI_OUT and self._works_ground(tuned) and not self._vfr and "taxi" in st.clearances \
                 and st.pending is None and own.gs_kt >= 3.0 and not [r for r in self._crossings if r not in self._crossed] \
+                and self._deice_stage not in ("set", "taxi", "there") \
                 and (left := self._taxi_left_m(own)) is not None and left <= TOWER_HANDOFF_M and once("handoff_tower"):
             if (tower := self.facility("tower")) is not None:
                 self._handoff(t, "ground.handoff_tower", st.comms.tuned, tower)
@@ -6793,6 +6900,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return
         end = self._runway_end(self.state.flight.origin, own)
         note = self._atis_note(self.state.flight.origin, atis)
+        if self._deice_stage in ("there", "done"):
+            # Asked for the runway: de-iced (or not waiting for it). The way to the pin isn't the way to the runway.
+            self._deice_pin, self._deice_stage = None, ""
+            self._assign(taxi_route=())
+        if self._deice_stage in ("set", "taxi") and self._deice_pin is not None and self._deice_pin[0] == geo.icao \
+                and self._taxi_deice(t, facility, own, geo, note):
+            return
         given = self.state.assignments.departure_runway or self._expected_runway
         if end is not None and given and given != end.ident:
             # Cleared for another runway, no longer in use: said so, not just a different number in the taxi.

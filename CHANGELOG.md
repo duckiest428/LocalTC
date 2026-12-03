@@ -8,10 +8,17 @@ a new minor version adds features, a patch fixes them.
 
 ### Added
 - **Departures where the live feed has nobody on the ground:** at an airport where the feed shows no aircraft on its
-  ground at all (Montreal had none, so nothing pushed, taxied or took off, and no jetway moved), its gates are filled
-  with LocalTC's airliners as busy as the hour, parked by the sim's ATC so their jetways dock (MSFS 2024), and every
-  few minutes one of them, with a callsign of its colours, asks for its push, taxis out and takes off, in the line
-  with you at the runway and on the frequency. With live aircraft on the ground there, nothing changes.
+  ground at all (Montreal had none, so nothing pushed, taxied or took off), its gates are filled with LocalTC's
+  airliners as busy as the hour, and every few minutes one of them, with a callsign of its colours, asks for its
+  push, taxis out and takes off, in the line with you at the runway and on the frequency. With live aircraft on the
+  ground there, nothing changes.
+- **Pin where you want to be de-iced:** on the EFB's Airport page, the gate map of the airport you're leaving has
+  "Pin a de-icing spot": click a pad, an apron, a stand or a taxiway, and when you ask ground for taxi they send you
+  there first ("taxi to the de-icing pad via C, A, report de-icing complete"). Stopped there with the parking brake
+  set, the ramp crew de-ices you: GSX's de-icing where GSX offers it, the crew's own trucks where it doesn't (or
+  without GSX), and they tell you when it's done. Then ask ground for taxi again, and it's to the runway. Tower
+  doesn't take you over on the way to the pin. The pin can be moved or taken off until you take off. In all ten
+  languages. Not yet tried in the sim, GSX's de-icing away from a gate least of all.
 - **"Number 2 for departure":** at the hold line with others waiting in front of you for the same runway, tower says
   "hold short runway 04L, number 2 for departure" and clears you once you're first, never from the back of the line
   (Kennedy cleared a 737 for takeoff two back in the line and took it away a minute later). The copilot doesn't call
@@ -27,14 +34,6 @@ a new minor version adds features, a patch fixes them.
   and reports it off ("Ops 2, runway 16L vacated"). It never crosses with you, or one of LocalTC's airliners, landing
   or taking off on that runway: "Ops 2, hold short runway 16L, traffic landing", and it waits. They stop for your
   aircraft in front of them, and go when you take off. Heard on the tower's frequency, as the other flights are.
-- **Jetways for the parked airliners at the gates (MSFS 2024):** with LocalTC's airliners at the gates (Settings,
-  Traffic: gates "auto" or "fixed"), each is parked by the sim's own ATC, so its jetway comes out to it, as the
-  sim's own traffic's does; the sim picks the gate, and LocalTC takes that gate as the airliner's. One the sim puts
-  on another aircraft's stand, on your gate or by you is placed by LocalTC as before, without a jetway, and so is one
-  the sim finds no stand for. Taken away, its jetway goes back. Seen in the sim at Seattle: the jetways docked to
-  LocalTC's airliners (an aircraft LocalTC puts on a stand itself, as the live traffic's are, gets none: the sim
-  docks jetways only to the aircraft its ATC parks, and only where it parks them). `[traffic] ai_jetways = false`
-  turns it off; MSFS 2020 places them as before.
 - **ATC says things more than one way, and as its country does:** the clearance has four to five wordings in the
   US and with ICAO (the squawk before the frequency, "maintain" or "climb to", "initial climb"), and taxi, takeoff,
   landing, handoffs, check-ins, descents and approaches have more; each controller has a habit and now and then
@@ -114,6 +113,14 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **The traffic steers as an aircraft does:** LocalTC's airliners and ground vehicles roll the way their nose
+  points, turned by a nose wheel that turns only so fast and so far for the speed and for the length of the
+  aircraft (a 777 swings wider than an A320), looking a little way along the taxiway as a pilot on the tiller
+  does: no more sliding sideways round corners, light as a feather. They slow for the turns, keep to the
+  taxiway's line, never turn off the runway back the way they came, and the nose wheel is turned in the sim too
+  (not yet seen in the sim).
+- **No jetways for the parked airliners any more:** they're placed on their stands by LocalTC, as the live
+  traffic's are (`[traffic] ai_jetways` is dropped from a saved settings file). Your own jetway is as before.
 - **More time to read a clearance back:** "how do you read?" waits a minute after a full IFR clearance (half a minute
   after anything else), long enough to write it down.
 - **Traffic calls only for traffic that matters:** a call when the other aircraft will pass within 3 miles in the

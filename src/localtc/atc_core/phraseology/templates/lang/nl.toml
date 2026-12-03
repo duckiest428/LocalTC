@@ -1075,3 +1075,18 @@ rejected_vacate_runway = "begrepen, verlaat de baan zodra mogelijk, meld gereed 
 id = "common.diversion_cancelled"
 text = ["{callsign}, begrepen, uitwijking geannuleerd, vlieg direct {destination}, handhaaf {altitude}."]
 pilot_readback = "Uitwijking geannuleerd, direct {destination}, handhaven {altitude}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice"
+text = ["{callsign}, taxi naar het de-icingplatform via {taxi_route}, meld de-icing voltooid."]
+pilot_readback = "Taxiën naar het de-icingplatform via {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+text = ["{callsign}, taxi naar het de-icingplatform via {taxi_route}, wacht voor baan {hold_short}."]
+pilot_readback = "Taxiën naar het de-icingplatform via {taxi_route}, wachten voor baan {hold_short}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_direct"
+text = ["{callsign}, taxi naar het de-icingplatform, meld de-icing voltooid."]
+pilot_readback = "Taxiën naar het de-icingplatform, {callsign_short}."

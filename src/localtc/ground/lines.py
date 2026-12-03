@@ -44,6 +44,13 @@ FIXED = {
 }
 
 LINES = {
+    "deice_pad_brake": ("De-icing crew at the pad. Set parking brake and we'll start spraying.",
+                        "We're at the pad with the trucks: set parking brake, then we'll start."),
+    "deice_pad_start": ("Brake's set, starting the de-icing now.", "Thanks, brake set. Spraying now, I'll tell you when you're clean."),
+    "deice_pad_own": ("GSX can't de-ice you here: our own trucks are doing it, a few minutes.",
+                      "Our own trucks are on it, GSX can't de-ice here. A few minutes."),
+    "deice_pad_done": ("De-icing complete, you're clean. Call ground when you're ready to taxi.",
+                       "All done, de-icing complete. Contact ground for your taxi."),
     "ack": ("Copy, {list} coming up.", "No problem: {list}. On the way.", "Sure, I'll get {list} moving.",
             "You got it, {list}.", "{List}, on it."),
     "fuel_level": ("Fuel truck's in position. How much do you want? {low} to {high} percent.",

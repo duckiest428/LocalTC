@@ -81,6 +81,7 @@ class EfbRoutes:
             (post, "efb/scratchpad"): self.api_scratchpad_change,
             (get, "efb/gates"): self.api_gates,
             (post, "efb/gate"): self.api_gate,
+            (post, "efb/deice"): self.api_deice,
             (post, "efb/ops_note"): self.api_ops_note,
             (get, "efb/charts"): self.api_charts,
             (get, "efb/chart"): self.api_chart,
@@ -302,6 +303,8 @@ class EfbRoutes:
         engine = self.engine
         if engine is not None:
             detail["gates"] = engine.gate_map(icao)
+            detail["deice"] = engine.deice_pad()
+            detail["origin"] = engine.state.flight.origin or ""
         return detail
 
     async def api_perf(self, args: dict) -> dict:
@@ -464,6 +467,22 @@ class EfbRoutes:
         if self.ops is None:
             raise HttpError(409, "Start a flight first")
         return self.ops.request_gate(str(args.get("gate", "")).strip())
+
+    async def api_deice(self, args: dict) -> dict:
+        """A de-icing spot pinned on the gate map (``lat``, ``lon``), or taken off (``clear``): ground taxis the
+        aircraft there before the runway, and the ramp crew de-ices it there."""
+        engine = self.engine
+        if engine is None:
+            raise HttpError(409, "Start a flight first")
+        if args.get("clear"):
+            engine.clear_deice_pad()
+            return {"ok": True, "why": "cleared", "deice": None}
+        try:
+            lat, lon = float(args["lat"]), float(args["lon"])
+        except (KeyError, TypeError, ValueError):
+            raise HttpError(400, "lat and lon wanted") from None
+        ok, why = engine.set_deice_pad(_icao(args), lat, lon)
+        return {"ok": ok, "why": why, "deice": engine.deice_pad()}
 
     async def api_ops_note(self, args: dict) -> dict:
         if self.ops is None:

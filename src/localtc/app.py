@@ -304,7 +304,7 @@ def start_traffic(cfg: Config, engine, source: SimSource, bus):
     settings = TrafficSettings(radius_nm=t.radius_nm, max_live=t.max_live, parked=t.parked, max_parked=t.max_parked,
                                parked_fill=t.parked_fill,
                                atc_control=t.atc_control and engine is not None, gates=t.gates, max_gates=t.max_gates,
-                               ai_jetways=t.ai_jetways, ground_vehicles=t.ground_vehicles,
+                               ground_vehicles=t.ground_vehicles,
                                live_delay_s=t.live_delay_s)
     manager = TrafficManager(settings, traffic_atc(engine) if engine is not None else AtcLink(), seed=cfg.atc.seed)
     log.info("Traffic: LocalTC's own (live flights within %.0f nm, parked aircraft %s, ATC %s)",
@@ -391,6 +391,8 @@ def start_ground(cfg: Config, engine, source, bus, backend, get_cabin):
                     cleared_push_way=lambda: {"left": "nose_right", "right": "nose_left"}.get(engine.cleared_tail or "", ""),  # tail left: nose right
                     airline=lambda: _airline_name(engine),
                     request_gate=lambda label: engine.request_gate(engine.state.flight.destination, label),
+                    # At the de-icing spot pinned on the EFB's gate map, stopped: the crew de-ices it there.
+                    deice_due=engine.deice_due, deice_done=engine.deice_done,
                     locale=lambda airport: accent(airport or engine.state.flight.origin), relay=relay)
     from localtc.languages import radio_language
 

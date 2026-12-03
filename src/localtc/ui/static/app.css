@@ -599,6 +599,10 @@ table.lb td { white-space: nowrap; }
 .notam.later { opacity: .6; }
 .error { color: #e2574c; }
 .gatemap { height: 420px; margin-top: 6px; }
+.gatemap.pinning { cursor: crosshair; }
+.deicerow { margin-top: 6px; gap: 6px; align-items: center; }
+#efb-deice-pin.on { outline: 2px solid #4fa3e0; }
+.deicepin { font-size: 20px; line-height: 24px; text-align: center; color: #4fa3e0; text-shadow: 0 0 3px #000; }
 .gk { display: inline-block; padding: 0 6px; margin-right: 6px; border-radius: 6px; font-size: 11px; }
 .gk.free { background: #2fb67c; } .gk.taken { background: #e2574c; } .gk.mine { background: #8a6cf0; } .gk.small { background: #7d858e; }
 .chartsplit { display: grid; grid-template-columns: 280px 1fr; gap: 10px; }

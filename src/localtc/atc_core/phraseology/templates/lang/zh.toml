@@ -1071,3 +1071,18 @@ rejected_vacate_runway = "收到, 可以时脱离跑道, 准备好起飞报告"
 id = "common.diversion_cancelled"
 text = ["{callsign}, 收到, 备降取消, 直飞{destination}, 保持{altitude}。"]
 pilot_readback = "备降取消, 直飞{destination}, 保持{altitude}, {callsign_short}。"
+
+[[template]]
+id = "ground.taxi_deice"
+text = ["{callsign}, 经由{taxi_route}滑行到除冰坪, 除冰完毕报告。"]
+pilot_readback = "经由{taxi_route}滑行到除冰坪, {callsign_short}。"
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+text = ["{callsign}, 经由{taxi_route}滑行到除冰坪, 跑道{hold_short}外等待。"]
+pilot_readback = "经由{taxi_route}滑行到除冰坪, 跑道{hold_short}外等待, {callsign_short}。"
+
+[[template]]
+id = "ground.taxi_deice_direct"
+text = ["{callsign}, 滑行到除冰坪, 除冰完毕报告。"]
+pilot_readback = "滑行到除冰坪, {callsign_short}。"

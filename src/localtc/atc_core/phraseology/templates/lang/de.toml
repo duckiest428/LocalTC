@@ -1075,3 +1075,18 @@ rejected_vacate_runway = "verstanden, verlassen Sie die Piste sobald möglich, m
 id = "common.diversion_cancelled"
 text = ["{callsign}, verstanden, Ausweichlandung aufgehoben, fliegen Sie direkt {destination}, halten Sie {altitude}."]
 pilot_readback = "Ausweichlandung aufgehoben, direkt {destination}, halten {altitude}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice"
+text = ["{callsign}, rollen Sie zur Enteisungsposition über {taxi_route}, melden Sie Enteisung beendet."]
+pilot_readback = "Rollen zur Enteisungsposition über {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+text = ["{callsign}, rollen Sie zur Enteisungsposition über {taxi_route}, halten Sie vor Piste {hold_short}."]
+pilot_readback = "Rollen zur Enteisungsposition über {taxi_route}, halten vor Piste {hold_short}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_direct"
+text = ["{callsign}, rollen Sie zur Enteisungsposition, melden Sie Enteisung beendet."]
+pilot_readback = "Rollen zur Enteisungsposition, {callsign_short}."

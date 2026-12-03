@@ -324,9 +324,6 @@ class TrafficConfig(_Section):
     # (as busy as the airport is at that hour, the real ones counted, never every gate) or "fixed" (``max_gates``)
     gates: Literal["none", "auto", "fixed"] = "none"
     max_gates: int = 12
-    # Jetways to the parked airliners at the gates (MSFS 2024): each is parked by the sim's own ATC, which docks the
-    # jetway, and so the sim picks its gate (one it picks where another aircraft or your gate is: placed as before)
-    ai_jetways: bool = True
     # The sim's own ground vehicles driving between the stands at the airport you're on the ground at, as many as it's
     # big; one crossing a runway asks the tower first, and never crosses with anyone landing or taking off on it
     ground_vehicles: bool = False
@@ -694,7 +691,8 @@ def _migrate(data: dict) -> dict:
     # The schedule and NOTAM sources that needed an account of the pilot's own are gone, and their switches with them;
     # so are the traffic's limits, which LocalTC manages itself.
     for section, key in (("traffic", "scheduled"), ("ops", "notams"), ("traffic", "ground_nm"), ("traffic", "taxiing_out"),
-                         ("traffic", "mix"), ("traffic", "max_live"), ("traffic", "radius_nm"), ("cabin", "applause")):
+                         ("traffic", "mix"), ("traffic", "max_live"), ("traffic", "radius_nm"), ("cabin", "applause"),
+                         ("traffic", "ai_jetways")):
         if isinstance(data.get(section), dict) and key in data[section]:
             data = {**data, section: {k: v for k, v in data[section].items() if k != key}}
     tts = data.get("tts")

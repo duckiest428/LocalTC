@@ -1075,3 +1075,18 @@ rejected_vacate_runway = "bien reçu, dégagez la piste dès que possible, rappe
 id = "common.diversion_cancelled"
 text = ["{callsign}, bien reçu, déroutement annulé, procédez direct {destination}, maintenez {altitude}."]
 pilot_readback = "Déroutement annulé, direct {destination}, maintenons {altitude}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice"
+text = ["{callsign}, roulez aire de dégivrage via {taxi_route}, rappelez dégivrage terminé."]
+pilot_readback = "Roulons aire de dégivrage via {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+text = ["{callsign}, roulez aire de dégivrage via {taxi_route}, maintenez avant la piste {hold_short}."]
+pilot_readback = "Roulons aire de dégivrage via {taxi_route}, maintenons avant la piste {hold_short}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_direct"
+text = ["{callsign}, roulez aire de dégivrage, rappelez dégivrage terminé."]
+pilot_readback = "Roulons aire de dégivrage, {callsign_short}."

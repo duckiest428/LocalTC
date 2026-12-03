@@ -24,7 +24,8 @@ HORIZON_GROUND_S = 8.0  # on the ground: a few seconds at most (one driving on p
 GROUND_WAIT_S = 8.0  # on the ground, shown ahead of the real one: slowed so it's caught up in about this long
 ROLL_DPS = 5.0  # how quickly it rolls into a turn and out (an airliner: a few degrees a second)
 MAX_BANK = 25.0
-YAW_DPS_AIR, YAW_DPS_GROUND = 4.0, 10.0  # the most its nose swings a second
+# The most its nose swings a second (on the ground the traffic steers itself: traffic/ground.py, 15 at most)
+YAW_DPS_AIR, YAW_DPS_GROUND = 4.0, 20.0
 PITCH_DPS = 2.0
 # On the ground, its height follows the ground under it no quicker than this: the sim's ground is asked every second
 # or two, and each answer snapped it up or down a few feet ("the traffic twitches up and down", landed ones "have a
@@ -63,6 +64,7 @@ class Track:
     ground_ft: float | None = None  # the ground under it plus its own height off it (from the sim)
     next_write: float = 0.0
     frozen: bool = False
+    steer_sent: float | None = None  # the nose wheel's angle last sent to the sim
     lights: tuple = field(default_factory=tuple)
     # What's being shown (the nose, the wings, the pitch), changed gently from one write to the next.
     shown: tuple[float, float, float, float] | None = None  # (when, heading, bank, pitch)

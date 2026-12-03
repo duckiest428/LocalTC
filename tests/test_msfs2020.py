@@ -93,13 +93,12 @@ def test_the_older_ai_calls_are_the_ex1_ones_without_the_livery(monkeypatch):
     sc = wire.SimConnectWire()
     h = sc.open("LocalTC")
     for kind, kw in (("parked", {"lat": 47.1, "lon": -122.2, "alt_ft": 400, "heading": 90}),
-                     ("enroute", {"flight_number": 123, "plan": "C:\\x\\plan", "plan_position": 2.5}),
-                     ("parked_atc", {"plan": "KSEA"})):
+                     ("enroute", {"flight_number": 123, "plan": "C:\\x\\plan", "plan_position": 2.5})):
         sc.ai_create(h, kind, 0x71, "Airbus A320 Neo Asobo", "LIV", "TAIL1", **kw)
         sc.ai_create(h, kind, 0x71, "Airbus A320 Neo Asobo", "LIV", "TAIL1", ex1=False, **kw)
         new, old = sent[-2], sent[-1]
         call = struct.unpack_from("<I", old, 8)[0] - 0xF0000000
-        assert call == {"parked": 0x29, "enroute": 0x28, "parked_atc": 0x27}[kind]
+        assert call == {"parked": 0x29, "enroute": 0x28}[kind]
         assert old[16:] == new[16:16 + 256] + new[16 + 512:]  # the title, then all but the livery
         assert struct.unpack_from("<I", old)[0] == len(old) == len(new) - 256
 

@@ -593,3 +593,80 @@ def test_an_arrival_coming_in_for_another_runway_is_flown_round_to_atcs_and_taxi
     assert abs(((touched[2] - geo.end("34L").heading_true) + 180) % 360 - 180) < 15
     assert plane.mode == "parked" and plane.spot is not None
     assert any(c["kind"] == "land" and c["runway"] == "34L" for c in calls)
+
+
+# --- steered, not slid ---------------------------------------------------------------------------------------------
+
+
+def _taxi_in(ident: str, seed: str):
+    geo = AirportGeometry(RJTT)
+    end = geo.end(ident)
+    u = (math.sin(math.radians(end.heading_true)), math.cos(math.radians(end.heading_true)))
+    lat, lon = geo.frame.to_latlon(end.threshold[0] + u[0] * 600, end.threshold[1] + u[1] * 600)
+    points, exit_index = taxi_in_path(geo, TaxiGraph(geo), lat, lon, end.heading_true,
+                                      free_stand(geo, [], 36.0, [], seed=seed))
+    return Follower(points, gs_kt=60.0, exit_index=exit_index, last_hdg=end.heading_true), lat, lon, end
+
+
+def test_the_traffic_rolls_the_way_its_nose_points_and_keeps_to_the_taxiway():
+    """'Turning still looks janky, the plane looks lightweight': the path was followed point by point and the nose
+    swung round after it, sliding sideways through every turn. Now it's steered: it goes where its nose points, its
+    nose wheel turned gradually, the nose never swinging faster than 15 degrees a second."""
+    from localtc.traffic.ground import _along, _bearing, _metres
+
+    for ident, seed in (("04", "ANA1"), ("22", "JAL5"), ("34R", "A")):
+        follower, lat, lon, _ = _taxi_in(ident, seed)
+        path = list(follower.points)
+        for _ in range(3000):
+            was = (lat, lon)
+            lat, lon, hdg, gs = follower.step(lat, lon)
+            if follower.done:
+                break
+            if _metres(*was, lat, lon) > 1.0:
+                moved = _bearing(was, (lat, lon))
+                assert abs((moved - hdg + 180) % 360 - 180) < 8.0  # (a second's curve between the two)
+            assert abs(follower.turn_dps) <= 15.01 and abs(follower.steer_deg) <= 65.0
+            off = min(_metres(lat, lon, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                      for a, b in zip(path, path[1:]) for t in (max(0.0, min(1.0, _along(a, b, (lat, lon)))),))
+            assert off < 12.0, (ident, off)
+        assert follower.done
+
+
+def test_an_arrival_never_turns_off_back_the_way_it_came():
+    for ident in ("04", "22", "34R", "16L"):
+        follower, lat, lon, end = _taxi_in(ident, "A")
+        from localtc.traffic.ground import _bearing
+
+        p = follower.points
+        out = _bearing(p[1], p[2])
+        assert abs((out - end.heading_true + 180) % 360 - 180) <= 100.0, ident
+
+
+def test_its_way_behind_it_turns_it_round_and_never_drives_off():
+    """A vehicle setting off with its way straight behind it drove away from it for ever (a goal dead astern asks
+    for no turn at all)."""
+    from localtc.traffic.ground import _metres, _toward
+
+    start = (35.55, 139.78)
+    behind = _toward(start, 180.0, 60.0)
+    on = _toward(behind, 180.0, 60.0)
+    follower = Follower([start, behind, on], gs_kt=0.0, exit_index=-1, smooth=False, wheelbase_m=3.5)
+    lat, lon = start
+    for _ in range(200):
+        lat, lon, hdg, gs = follower.step(lat, lon, hdg=0.0)
+        assert _metres(lat, lon, *start) < 125.0  # (its way ends 120 m behind where it started)
+        if follower.done:
+            break
+    assert follower.done
+
+
+def test_held_at_its_line_it_stops_there():
+    from localtc.traffic.ground import _metres, _toward
+
+    start = (35.55, 139.78)
+    points = [start] + [_toward(start, 90.0, 10.0 * k) for k in range(1, 20)]
+    follower = Follower(points, gs_kt=15.0, exit_index=-1, smooth=False, wheelbase_m=3.5, hold_at=8, last_hdg=90.0)
+    lat, lon = start
+    for _ in range(120):
+        lat, lon, hdg, gs = follower.step(lat, lon)
+    assert gs == 0.0 and _metres(lat, lon, *points[8]) < 3.0

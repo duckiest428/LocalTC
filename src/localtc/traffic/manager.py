@@ -65,7 +65,7 @@ from localtc.sim_api import (
 from localtc.sim_api.geo import advance, bearing_deg, haversine_nm, unit
 from localtc.traffic import airlines as airline_data
 from localtc.traffic.feed import Flight
-from localtc.traffic.ground import TURN_RADIUS_M, Follower, free_stand, rounded, taxi_in_path
+from localtc.traffic.ground import TURN_RADIUS_M, WHEELBASE_M, Follower, free_stand, rounded, taxi_in_path
 from localtc.traffic.models import ModelPicker
 from localtc.traffic.models import parse as parse_model
 
@@ -131,7 +131,6 @@ PARKED_AROUND_NM = 5.0
 PARKED_SLOW_KT = 40.0  # ... once off the landing roll
 PARKED_LEAVE_NM = 30.0  # and taken away once the user is this far from the airport again
 PARKED_PER_TICK = 1  # made one at a time: the sim loads each model's textures as it comes (all at once stutters)
-JETWAY_WAIT_S = 20.0  # an airliner the sim's ATC was asked to park and didn't (no stand for it): placed as before
 MADE_UP_EVERY_S = (150.0, 420.0)  # no live ground traffic at the user's airport: one of its gates' pushes this often
 MADE_UP_STAND_S = 120.0  # ... after standing there this long at least
 PARKED_EVERY_S = 3.0  # and one every 3 s: ten in ten seconds held a 757's frame rate at 7 while they loaded
@@ -293,7 +292,6 @@ class TrafficSettings:
     # real ones there, and never every gate: GATES_AUTO_MAX at most), or "fixed" (``max_gates`` of them, the hour aside)
     gates: str = "none"
     max_gates: int = 12
-    ai_jetways: bool = True  # the made-up airliners at the gates parked by the sim's ATC: jetways (it picks the gate)
     ground_vehicles: bool = False  # the sim's vehicles driving about the user's airport (vehicles.py)
     live_delay_s: float = 30.0  # LIVE_DELAY_S
 
@@ -406,10 +404,6 @@ class Plane:
     stood_t: float = 0.0  # on its stand, when the real one was last seen standing still (its next move is its push)
     push_due: bool = False  # first heard taxiing out: pushed back as soon as it's made
     departed: bool = False  # took off by LocalTC and handed back to the live data: not an arrival where it took off
-    jetway: bool = False  # parked by the sim's ATC (its jetway docks), on a stand the sim picked
-    located: bool = True  # (a jetway one: its stand known, from where the sim put it)
-    jetway_tried: bool = False  # the sim's ATC was asked and couldn't (or put it where it can't stand): placed by LocalTC
-    asked_t: float = 0.0  # when it was asked of the sim
 
     @property
     def live(self) -> bool:
@@ -453,7 +447,6 @@ class TrafficManager:
         from localtc.traffic.vehicles import VehicleFleet
 
         self.vehicles = VehicleFleet(self)  # the ground vehicles ([traffic] ground_vehicles)
-        self._jetway_undo: list[Plane] = []  # parked by the sim's ATC where it can't stay: made again by LocalTC
         self._gear_again: list[Plane] = []  # gear seen up that should be down: told again on the next tick
         self.airports: dict[str, Airport] = {}
         self._geometry: dict[str, AirportGeometry] = {}
@@ -595,8 +588,6 @@ class TrafficManager:
             if plane.flight is not None and plane.flight.airline:
                 out += [SetAiVar(object_id=ev.object_id, name="ATC AIRLINE", text=plane.flight.airline),
                         SetAiVar(object_id=ev.object_id, name="ATC FLIGHT NUMBER", text=plane.callsign[3:])]
-        if plane.jetway:
-            return out  # where the sim parked it, at its jetway: never moved (its stand is learned from the traffic)
         out += self._track(plane, now)  # from where it was made (the bridge holds it there): eased, not jumped
         return out
 
@@ -614,12 +605,8 @@ class TrafficManager:
                 self._gear_again.append(plane)
 
     def on_snapshot(self, snap: TrafficSnapshot) -> None:
-        self._gear_seen(snap)
-        for target in snap.targets:
-            plane = self.by_object.get(target.object_id)
-            if plane is not None and plane.jetway and not plane.located:
-                self._stood_by_sim(plane, target.lat, target.lon)
         """The sim's traffic: anything not LocalTC's is the sim's own (it should be off while this is on)."""
+        self._gear_seen(snap)
         others = [t for t in snap.targets if t.object_id not in self.by_object]
         self.native = sum(1 for t in others if t.gs_kt > 1.0 or not t.on_ground)
         self.native_spots = [(t.lat, t.lon) for t in others if t.on_ground]
@@ -656,7 +643,6 @@ class TrafficManager:
         if not self.on or self.own is None:
             return []
         out: list[Any] = self._gear_commands()
-        out += self._jetway_undone()
         out += self.vehicles.tick(now, self._vehicles_at() if self.s.ground_vehicles else "")
         out += self._live(now)
         if self.s.parked or self.s.gates != "none":
@@ -1155,40 +1141,6 @@ class TrafficManager:
         geo = self._geo(icao) if icao else None
         return geo is not None and geo.runway_at(lat, lon, 10.0) is not None
 
-    def _stood_by_sim(self, plane: Plane, lat: float, lon: float) -> None:
-        """An airliner the sim's ATC parked (at a jetway): the stand it's on becomes its spot. One the sim put where
-        another of LocalTC's is, on a gate kept for the user or by the user, or nowhere near a stand: taken away and
-        placed by LocalTC on its own spot, without a jetway."""
-        plane.located = True
-        airport = self.airports.get(plane.spot[0]) if plane.spot else None
-        if airport is None or not airport.parking:
-            return
-        here = min(range(len(airport.parking)),
-                   key=lambda i: haversine_nm(lat, lon, airport.parking[i].lat, airport.parking[i].lon))
-        stand = airport.parking[here]
-        others = [p for p in self.planes.values() if p is not plane and p.spot == (plane.spot[0], here)]
-        near_user = self.own is not None and haversine_nm(lat, lon, self.own.lat, self.own.lon) * M_PER_NM < CLEAR_OF_USER_M
-        if haversine_nm(lat, lon, stand.lat, stand.lon) * M_PER_NM > max(stand.radius_m, 25) \
-                or any(p.object_id is not None for p in others) or near_user or self._reserved_at(stand.lat, stand.lon):
-            log.info("Traffic: the sim parked %s at %s, where it can't stay: placed by LocalTC instead, without a jetway",
-                     plane.title, stand.name)
-            self._jetway_undo.append(plane)
-            return
-        for other in others:  # one still to be made there: it takes this one's spot instead
-            other.spot = plane.spot
-        plane.spot = (plane.spot[0], here)
-
-    def _jetway_undone(self) -> list[Any]:
-        """The ones the sim's ATC parked where they can't stay: taken away, made again on their own spots."""
-        out: list[Any] = []
-        for plane in self._jetway_undo:
-            if plane.object_id is not None:
-                out.append(RemoveAiAircraft(object_id=plane.object_id))
-                self.by_object.pop(plane.object_id, None)
-            plane.object_id, plane.jetway, plane.jetway_tried, plane.request_id = None, False, True, 0
-        self._jetway_undo.clear()
-        return out
-
     def _spot_latlon(self, spot: tuple[str, int]) -> tuple[float, float]:
         p = self.airports[spot[0]].parking[spot[1]]
         return p.lat, p.lon
@@ -1346,10 +1298,6 @@ class TrafficManager:
             if icao in self._made_up_at and now >= self._made_up_at[icao]:
                 out += self._made_up_push(icao, mine, now)
             for plane in mine:
-                if plane.jetway and plane.object_id is None and plane.request_id in self.by_request \
-                        and now - plane.asked_t > JETWAY_WAIT_S:
-                    self.by_request.pop(plane.request_id, None)  # the sim had no stand for it: placed by LocalTC
-                    plane.jetway, plane.located, plane.jetway_tried = False, True, True
                 if plane.object_id is None and plane.request_id not in self.by_request and made < PARKED_PER_TICK \
                         and now >= self._parked_next:
                     made += 1
@@ -1364,7 +1312,7 @@ class TrafficManager:
         if sum(p.mode == "taxi_out" for p in self.planes.values()) >= self._taxi_out_places():
             return []
         airport = self.airports[icao]
-        ready = [p for p in mine if p.mode == "parked" and p.object_id is not None and p.located and not p.arrived
+        ready = [p for p in mine if p.mode == "parked" and p.object_id is not None and not p.arrived
                  and p.spot is not None and p.spot[1] < len(airport.parking)
                  and airport.parking[p.spot[1]].kind.startswith("gate") and now - p.created_t >= MADE_UP_STAND_S
                  and (self.own is None or haversine_nm(self.own.lat, self.own.lon, *self._spot_latlon(p.spot)) * M_PER_NM
@@ -1415,7 +1363,7 @@ class TrafficManager:
         elif made_up_only:
             return
         if gates == "none" and on_ground == 0 and self._gates_here and self.s.atc_control and self._feed_fresh(now):
-            # Nothing real on its ground at all (Montreal's feed had nobody there: no departures, no jetways moving):
+            # Nothing real on its ground at all (Montreal's feed had nobody there: no departures):
             # its gates are filled as busy as the hour, and they push and taxi out and go, a few at a time.
             gates = "auto"
             self._made_up_at[icao] = now + rng.uniform(*MADE_UP_EVERY_S) / 2
@@ -1539,12 +1487,9 @@ class TrafficManager:
         plane.request_id = self._request()
         self.by_request[plane.request_id] = plane
         p = airport.parking[plane.spot[1]]
-        # At a gate, the sim's own ATC parks it (its jetway docks): on a stand the sim picks, found from where it is.
-        jetway = self.s.ai_jetways and p.kind.startswith("gate") and not plane.jetway_tried
-        plane.jetway, plane.located, plane.asked_t = jetway, not jetway, now
-        return [SpawnAiAircraft(request_id=plane.request_id, kind="parked_atc" if jetway else "parked", title=plane.title,
+        return [SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title,
                                 livery=plane.livery, lat=p.lat, lon=p.lon, alt_ft=airport.elev_ft, heading=p.heading_true,
-                                on_ground=True, airport=airport.icao if jetway else "")]
+                                on_ground=True)]
 
     # --- ATC ---------------------------------------------------------------------------------------------------
 
@@ -2403,7 +2348,7 @@ class TrafficManager:
             return []
         loc = Local(stand.lat, stand.lon, geo.airport.elev_ft, stand.heading_true, 0.0, 0.0, True, started=now,
                     runway=(icao, end.ident), owned=True, stage="push", stage_t=now, push_to=push_to)
-        loc.follow = Follower(points, gs_kt=0.0, exit_index=-1)
+        loc.follow = Follower(points, gs_kt=0.0, exit_index=-1, wheelbase_m=self._wheelbase(plane))
         plane.mode, plane.local, plane.spot, plane.left_stand, plane.push_due = "taxi_out", loc, None, True, False
         plane.runway = (icao, end.ident)
         self._did(f"{plane.callsign or 'A departure'} pushing back, out to {end.ident}")
@@ -2466,7 +2411,7 @@ class TrafficManager:
                 limit = 0.0  # not across the runway the user has
             elif (gap := self._queued(plane, now)) is not None:
                 limit = math.sqrt(2 * QUEUE_DECEL_MS2 * max(gap - QUEUE_GAP_M, 0.0)) / 0.5144  # in line behind it
-            loc.lat, loc.lon, loc.hdg, gs = loc.follow.step(loc.lat, loc.lon, limit_kt=limit)
+            loc.lat, loc.lon, loc.hdg, gs = loc.follow.step(loc.lat, loc.lon, limit_kt=limit, hdg=loc.hdg)
             if loc.follow.done:
                 loc.stage, loc.stage_t = "hold_short", now
         elif loc.stage == "hold_short":
@@ -2499,13 +2444,15 @@ class TrafficManager:
             user = self._user_runway
             limit = 0.0 if user is not None and user[2] == "landing" and self._users_runway_at(geo, loc.lat, loc.lon, now) \
                 else None
-            loc.lat, loc.lon, loc.hdg, gs = loc.follow.step(loc.lat, loc.lon, limit_kt=limit)
+            loc.lat, loc.lon, loc.hdg, gs = loc.follow.step(loc.lat, loc.lon, limit_kt=limit, hdg=loc.hdg)
             if loc.follow.done:
                 return self._release(plane, now)
         loc.alt_ft = geo.airport.elev_ft
-        turning = loc.follow.turn_dps if loc.follow is not None and loc.stage in ("taxi", "line_up") else 0.0
+        steering = loc.follow is not None and loc.stage in ("taxi", "line_up")
+        turning = loc.follow.turn_dps if steering else 0.0
         out.append(self._send(plane, AiTrack(object_id=plane.object_id, lat=loc.lat, lon=loc.lon, alt_ft=loc.alt_ft,
-                                             hdg=loc.hdg, gs_kt=gs, turn_dps=turning, on_ground=True, blend_s=1.5), now))
+                                             hdg=loc.hdg, gs_kt=gs, turn_dps=turning, on_ground=True, blend_s=1.5,
+                                             steer_deg=loc.follow.steer_deg if steering else 0.0), now))
         return out + self._lights(plane, on_ground=True, gs=abs(gs) if loc.stage != "push" else 0.0, agl=0.0,
                                   lat=loc.lat, lon=loc.lon)
 
@@ -2529,7 +2476,8 @@ class TrafficManager:
         foot = (end.runway.center[0] + u[0] * along, end.runway.center[1] + u[1] * along)
         turn_in = geo.frame.to_latlon(foot[0] + way[0] * LINE_UP_IN_M, foot[1] + way[1] * LINE_UP_IN_M)
         lined = geo.frame.to_latlon(foot[0] + way[0] * (LINE_UP_IN_M + LINE_UP_ON_M), foot[1] + way[1] * (LINE_UP_IN_M + LINE_UP_ON_M))
-        loc.follow = Follower(rounded([(loc.lat, loc.lon), turn_in, lined], TURN_RADIUS_M), gs_kt=0.0, exit_index=-1, last_hdg=loc.hdg)
+        loc.follow = Follower(rounded([(loc.lat, loc.lon), turn_in, lined], TURN_RADIUS_M), gs_kt=0.0, exit_index=-1,
+                              last_hdg=loc.hdg, wheelbase_m=self._wheelbase(plane))
         loc.stage, loc.stage_t = "line_up", now
         return True
 
@@ -2658,6 +2606,15 @@ class TrafficManager:
         out += [(f.lat, f.lon) for f in self.flights.values() if f.on_ground and f.gs_kt < 3 and f.airline == airline]
         return out
 
+    def _wheelbase(self, plane: Plane) -> float:
+        """Nose wheel to main gear, from its wingspan (about two fifths of it), for its steering on the ground."""
+        f = plane.flight
+        kind = (f.type or self.types(f.hex)) if f is not None else ""
+        if not kind and (model := parse_model(plane.title, plane.livery)) is not None:
+            kind = model.type
+        span = wingspan_m(kind) if kind else 0.0
+        return max(8.0, min(32.0, 0.4 * span)) if span > 0 else WHEELBASE_M
+
     def _way_in(self, plane: Plane, geo: AirportGeometry, loc: Local) -> Follower | None:
         """Rolled out with no word from the real one: the way off the runway and in to a free stand its wings fit."""
         graph = self._graph(geo.icao)
@@ -2676,7 +2633,8 @@ class TrafficManager:
         plane.spot = (geo.icao, spot)  # kept for it: nobody else is put there meanwhile
         # On to the exit from the first: the first is where it was a moment ago, and it's rolled on since. Going back for it swung
         # the nose round and drove it sideways across the grass at 110 knots, on every arrival that was taken over.
-        return Follower(points, gs_kt=loc.gs_kt, exit_index=exit_index, spot=spot, index=1, last_hdg=loc.hdg)
+        return Follower(points, gs_kt=loc.gs_kt, exit_index=exit_index, spot=spot, index=1, last_hdg=loc.hdg,
+                        wheelbase_m=self._wheelbase(plane))
 
     def _taxi_in(self, plane: Plane, loc: Local, now: float) -> list[Any]:
         """A second along the way in; on the stand, parked there (and staying, as an arrival does)."""
@@ -2718,7 +2676,7 @@ class TrafficManager:
             return out_call + self._track(plane, now, blend_s=6.0)
         out = out_call + [self._send(plane, AiTrack(object_id=plane.object_id, lat=loc.lat, lon=loc.lon, alt_ft=loc.alt_ft,
                                                     hdg=loc.hdg, gs_kt=loc.gs_kt, turn_dps=follow.turn_dps, on_ground=True,
-                                                    blend_s=1.5), now)]
+                                                    blend_s=1.5, steer_deg=follow.steer_deg), now)]
         return out + self._lights(plane, on_ground=True, gs=loc.gs_kt, agl=0.0, lat=loc.lat, lon=loc.lon)
 
     def _on_spot(self, plane: Plane) -> bool:

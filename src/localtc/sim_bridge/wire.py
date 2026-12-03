@@ -40,13 +40,13 @@ OPEN, MAP_CLIENT_EVENT, TRANSMIT_CLIENT_EVENT, SET_SYSTEM_EVENT_STATE, ADD_CLIEN
 SET_GROUP_PRIORITY, ADD_TO_DATA_DEFINITION, CLEAR_DATA_DEFINITION = 0x09, 0x0C, 0x0D
 REQUEST_DATA_ON_SIM_OBJECT, REQUEST_DATA_ON_SIM_OBJECT_TYPE, SET_DATA_ON_SIM_OBJECT = 0x0E, 0x0F, 0x10
 SUBSCRIBE_TO_SYSTEM_EVENT, UNSUBSCRIBE_FROM_SYSTEM_EVENT = 0x17, 0x18
-AI_CREATE_PARKED_ATC, AI_CREATE_ENROUTE_ATC = 0x27, 0x28
+AI_CREATE_ENROUTE_ATC = 0x28
 AI_CREATE_NON_ATC, AI_CREATE_SIMULATED_OBJECT, AI_RELEASE_CONTROL, AI_REMOVE_OBJECT, AI_SET_FLIGHT_PLAN = \
     0x29, 0x2A, 0x2B, 0x2C, 0x2D
 REQUEST_SYSTEM_STATE = 0x35
 TRANSMIT_CLIENT_EVENT_EX1, ADD_TO_FACILITY_DEFINITION, REQUEST_FACILITY_DATA = 0x44, 0x45, 0x46
 REQUEST_FACILITIES_LIST_EX1, ENUMERATE_INPUT_EVENTS, SET_INPUT_EVENT = 0x49, 0x4F, 0x51
-AI_CREATE_PARKED_ATC_EX1, AI_CREATE_ENROUTE_ATC_EX1, AI_CREATE_NON_ATC_EX1, ENUMERATE_MODELS = 0x57, 0x58, 0x59, 0x5B
+AI_CREATE_ENROUTE_ATC_EX1, AI_CREATE_NON_ATC_EX1, ENUMERATE_MODELS = 0x58, 0x59, 0x5B
 
 
 def _s(text: str, size: int) -> bytes:
@@ -300,9 +300,9 @@ class SimConnectWire:
     def ai_create(self, handle: int, kind: str, request_id: int, title: str, livery: str, tail: str, *,
                   flight_number: int = -1, lat: float = 0, lon: float = 0, alt_ft: float = 0, heading: float = 0,
                   on_ground: bool = True, airspeed_kt: float = 0, plan: str = "", plan_position: float = 0,
-                  pitch: float = 0, bank: float = 0, ex1: bool = True, airport: str = "") -> None:
+                  pitch: float = 0, bank: float = 0, ex1: bool = True) -> None:
         """An AI aircraft: ``parked`` (non-ATC: still where it's put, or moved by LocalTC), ``enroute`` (flying
-        ``plan`` under the sim's AI), or ``parked_atc`` (at a gate of ``airport`` (or ``plan``), an airport ICAO, by the sim).
+        ``plan`` under the sim's AI).
         ``ex1`` False: the calls before MSFS 2024's, without the livery (MSFS 2020, which ignores the newer ones; its
         title is the livery)."""
         head = _s(title, 256) + (_s(livery, 256) if ex1 else b"") + _s(tail, 12)
@@ -310,9 +310,6 @@ class SimConnectWire:
             self._c(handle).send(AI_CREATE_ENROUTE_ATC_EX1 if ex1 else AI_CREATE_ENROUTE_ATC, head
                                  + struct.pack("<i", flight_number) + _s(plan, 260)
                                  + struct.pack("<diI", plan_position, 0, request_id))
-        elif kind == "parked_atc":
-            self._c(handle).send(AI_CREATE_PARKED_ATC_EX1 if ex1 else AI_CREATE_PARKED_ATC,
-                                 head + _s(airport or plan, 5) + struct.pack("<I", request_id))
         else:
             self._c(handle).send(AI_CREATE_NON_ATC_EX1 if ex1 else AI_CREATE_NON_ATC, head + struct.pack(
                 "<6dIII", lat, lon, alt_ft, pitch, bank, heading, int(on_ground), int(airspeed_kt), request_id))

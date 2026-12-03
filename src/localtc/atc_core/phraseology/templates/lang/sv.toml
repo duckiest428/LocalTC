@@ -1075,3 +1075,18 @@ rejected_vacate_runway = "uppfattat, lämna banan när möjligt, rapportera redo
 id = "common.diversion_cancelled"
 text = ["{callsign}, uppfattat, omdirigering avbruten, flyg direkt {destination}, behåll {altitude}."]
 pilot_readback = "Omdirigering avbruten, direkt {destination}, behåller {altitude}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice"
+text = ["{callsign}, taxa till avisningsplattan via {taxi_route}, rapportera avisning klar."]
+pilot_readback = "Taxar till avisningsplattan via {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_hold_short"
+text = ["{callsign}, taxa till avisningsplattan via {taxi_route}, håll före bana {hold_short}."]
+pilot_readback = "Taxar till avisningsplattan via {taxi_route}, håller före bana {hold_short}, {callsign_short}."
+
+[[template]]
+id = "ground.taxi_deice_direct"
+text = ["{callsign}, taxa till avisningsplattan, rapportera avisning klar."]
+pilot_readback = "Taxar till avisningsplattan, {callsign_short}."

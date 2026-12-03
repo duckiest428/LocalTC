@@ -2379,7 +2379,6 @@ const Settings = {
             <span class="hint">Auto goes by the airport's size, the local time there (busy mornings and evenings, a quiet night) and how busy the live traffic shows it today.</span>
             <span class="hint">At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.</span>
             <span class="hint">LocalTC manages the real aircraft itself: how many by the sim's frame rate, and which by where you are, with arrivals, departures and the gates all kept in. Static aircraft cost frames too: fewer if it suffers. From the next flight.</span>
-            <label class="check-row"><input type="checkbox" id="s-traffic-jetways" ${t.ai_jetways !== false ? "checked" : ""}> Jetways to the parked airliners at the gates (MSFS 2024): the sim parks them, so it picks their gates</label>
             <label class="check-row"><input type="checkbox" id="s-traffic-vehicles" ${t.ground_vehicles ? "checked" : ""}> Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)</label>`;
           })()}
         </div>
@@ -2640,7 +2639,6 @@ const Settings = {
     };
     on("#s-traffic-gates", "change", (e) => { parkedLimit(); this.save("traffic", "gates", e.target.value); });
     on("#s-traffic-max-gates", "change", () => this.save("traffic", "max_gates", Number(val("#s-traffic-max-gates"))));
-    on("#s-traffic-jetways", "change", (e) => this.save("traffic", "ai_jetways", e.target.checked));
     on("#s-traffic-vehicles", "change", (e) => this.save("traffic", "ground_vehicles", e.target.checked));
     parkedLimit();
     on("#s-traffic-parked", "change", (e) => {

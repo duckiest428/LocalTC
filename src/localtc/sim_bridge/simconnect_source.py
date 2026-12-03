@@ -111,6 +111,11 @@ REQ_TRAFFIC_IDENT, REQ_TRAFFIC_LIVERY, REQ_MODELS, REQ_AI_REMOVE = 9, 10, 11, 12
 DEF_TRAFFIC_IDENT, DEF_TRAFFIC_LIVERY = 12, 13
 DEF_AI_MOVE, DEF_AI_GROUND, REQ_AI_GROUND = 14, 15, 15  # LocalTC's traffic: moved, and the ground under it
 AI_GROUND_EVERY_S = 1.0
+# Its nose wheel turned as it steers (-16383 left to 16383 right, full lock at STEER_LOCK_DEG): the sim's own steering,
+# and the rudder pedals a little with it. ("Does the traffic's nose gear not turn?")
+AI_STEER_EVENTS = (("AXIS_STEERING_SET", 1.0), ("AXIS_RUDDER_SET", 0.3))
+STEER_LOCK_DEG = 65.0
+STEER_STEP_DEG = 1.0  # sent again when it's turned this much since
 AI_LIGHT_EVENTS = ("LANDING_LIGHTS_SET", "TAXI_LIGHTS_SET", "BEACON_LIGHTS_SET", "STROBES_SET", "NAV_LIGHTS_SET",
                    "LOGO_LIGHTS_SET")
 AI_FREEZE = ("FREEZE_LATITUDE_LONGITUDE_SET", "FREEZE_ALTITUDE_SET", "FREEZE_ATTITUDE_SET")
@@ -610,8 +615,6 @@ class SimConnectSource:
             elif isinstance(command, SetAiVar):
                 self._set_ai_var(dll, handle, command)
             elif isinstance(command, SpawnAiAircraft):
-                if command.kind == "parked_atc" and (self._sim_major < MSFS_2024 or not command.airport):
-                    command = replace(command, kind="parked")  # (MSFS 2020: placed where it was meant to be)
                 if command.kind == "parked":
                     self._ai_spawned[command.request_id] = command
                     if len(self._ai_spawned) > 200:  # never answered: forgotten
@@ -622,7 +625,7 @@ class SimConnectSource:
                                   flight_number=command.flight_number, lat=command.lat, lon=command.lon,
                                   alt_ft=command.alt_ft, heading=command.heading, on_ground=command.on_ground,
                                   airspeed_kt=command.airspeed_kt, plan=command.plan, plan_position=command.plan_position,
-                                  airport=command.airport, **extra)
+                                  **extra)
                 except (SimConnectError, AttributeError) as exc:
                     log.warning("Traffic control couldn't create %s: %s", command.tail or command.title, exc)
             elif isinstance(command, SpawnVehicle):
@@ -841,6 +844,21 @@ class SimConnectSource:
                     dll.request_data_on_sim_object(handle, REQ_AI_GROUND, DEF_AI_GROUND, c.object_id, Period.ONCE)
                 except SimConnectError:
                     pass
+        self._steer_ai(dll, handle, track, c.steer_deg if c.on_ground else 0.0)
+
+    def _steer_ai(self, dll: SimConnectApi, handle: int, track: Track, steer_deg: float) -> None:
+        """Its nose wheel to the angle it's steering at (when it's changed)."""
+        if track.steer_sent is not None and abs(steer_deg - track.steer_sent) < STEER_STEP_DEG:
+            return
+        track.steer_sent = steer_deg
+        share = max(-1.0, min(1.0, steer_deg / STEER_LOCK_DEG))
+        try:
+            for event, part in AI_STEER_EVENTS:
+                dll.transmit_client_event(handle, track.object_id, self._event_id(dll, handle, event),
+                                          int(round(share * part * 16383)), GROUP_PRIORITY_HIGHEST,
+                                          EVENT_FLAG_GROUPID_IS_PRIORITY)
+        except SimConnectError as exc:
+            log.info("Traffic: couldn't steer object %d: %s", track.object_id, exc)
 
     def _light_ai(self, dll: SimConnectApi, handle: int, c: AiLights) -> None:
         try:

@@ -65,8 +65,6 @@ def test_every_call_is_the_packet_the_dll_sends(monkeypatch):
         ("AIRemoveObject", lambda: sc.ai_remove(h, 0x0BADBEEF, 0x73)),
         ("EnumerateSimObjectsAndLiveries", lambda: sc.enumerate_models(h, 0x74)),
         ("SetDataOnSimObject", lambda: sc.set_data_on_sim_object(h, 0x12, 0, bytes(range(8)))),
-        ("AICreateParkedATCAircraft_EX1", lambda: sc.ai_create(h, "parked_atc", 0x75, "Airbus A320 Neo Asobo", "LIV",
-                                                               "TAIL3", plan="KSEA")),
         ("AIReleaseControl", lambda: sc.ai_release_control(h, 0x0BADBEEF, 0x76)),
         ("ClearDataDefinition", lambda: sc.clear_data_definition(h, 0x12)),
         # (The taxi guidance's arrows. Captured from the DLL with a listener standing in for the sim, 2026-10-20.)

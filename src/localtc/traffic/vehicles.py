@@ -207,7 +207,7 @@ class VehicleFleet:
             v.crossings.append(Crossing(runway=runway, hold=max(0, i - 1), off=j))
             i = j
         points = [geo.frame.to_latlon(*p) for p in dense]
-        v.follow = Follower([(v.lat, v.lon), *points], gs_kt=0.0, exit_index=-1, smooth=False)
+        v.follow = Follower([(v.lat, v.lon), *points], gs_kt=0.0, exit_index=-1, smooth=False, wheelbase_m=3.5)
         for c in v.crossings:  # (the vehicle's own position is the path's first point)
             c.hold, c.off = c.hold + 1, c.off + 1
         v.stand = to
@@ -225,28 +225,28 @@ class VehicleFleet:
                 return out
         limit: float | None = None
         index = v.follow.index
+        v.follow.hold_at = None
         for c in v.crossings:
             if c.cleared or index > c.off:
                 if c.cleared and index >= c.off and not c.said_vacated:
                     c.said_vacated = True
                     out += self._call(v, "vehicle_vacated", c.runway, now)
                 continue
+            v.follow.hold_at = c.hold  # slowing for the line in time, never past it until cleared
             if index >= c.hold - 2:  # at its hold line: not on until it's free and cleared
                 out += self._ask(v, c, now)
-                if not c.cleared:
-                    limit = 0.0
-                    if index >= c.hold:
-                        v.follow.index = c.hold  # (never past the line)
+                if c.cleared:
+                    v.follow.hold_at = None
             break
         own = self.m.own
         if own is not None and haversine_nm(v.lat, v.lon, own.lat, own.lon) * 1852 < USER_GAP_M + 30:
             ahead = math.degrees(math.atan2(own.lon - v.lon, own.lat - v.lat)) % 360
             if abs((ahead - v.hdg + 180) % 360 - 180) < 60:
                 limit = 0.0  # the user's aircraft in front: waits
-        lat, lon, hdg, gs = v.follow.step(v.lat, v.lon, 1.0, limit_kt=limit)
+        lat, lon, hdg, gs = v.follow.step(v.lat, v.lon, 1.0, limit_kt=limit, hdg=v.hdg)
         v.lat, v.lon, v.hdg = lat, lon, hdg
         out.append(AiTrack(object_id=v.object_id, lat=lat, lon=lon, hdg=hdg, gs_kt=gs, on_ground=True,
-                           turn_dps=v.follow.turn_dps))
+                           turn_dps=v.follow.turn_dps, steer_deg=v.follow.steer_deg))
         return out
 
     def _ask(self, v: Vehicle, c: Crossing, now: float) -> list[Any]:

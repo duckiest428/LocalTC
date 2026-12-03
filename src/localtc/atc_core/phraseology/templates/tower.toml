@@ -50,6 +50,14 @@ readback = { required = ["hold_short"] }
 pilot_readback = "Holding short runway {hold_short}, {callsign_short}."
 
 [[template]]
+id = "tower.hold_short_number"
+controller = "tower"
+text = ["{callsign}, hold short runway {hold_short}, number {message} for departure.",
+        "{callsign}, number {message} for departure, hold short of runway {hold_short}."]
+readback = { required = ["hold_short"] }
+pilot_readback = "Holding short runway {hold_short}, number {message}, {callsign_short}."
+
+[[template]]
 id = "tower.handoff_departure"
 controller = "tower"
 text = [

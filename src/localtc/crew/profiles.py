@@ -57,6 +57,10 @@ class Write:
     keys: dict[str, int] = field(default_factory=dict)
     release: int = 0
     clear: int = 0  # a keypad's key that rubs out a digit (CLR): pressed once a digit first, the code typed after
+    # A keypad on the aircraft's own input events instead of clickspots (the iniBuilds A330's transponder,
+    # "AIRLINER_TCAS_1"): each key's input event, and its CLR's
+    key_inputs: dict[str, str] = field(default_factory=dict)
+    clear_input: str = ""
     gap_s: float = 0.0  # between one click and the next (0: the usual): a slow keypad's
     # A switch to put somewhere first, when the value wants it ("fine" = an FCU altitude that isn't a whole thousand:
     # the 100/1,000 switch at 100): ``fine_var`` reads ``fine_value`` there, ``fine_codes`` put it there.
@@ -66,7 +70,7 @@ class Write:
 
     @property
     def clicks(self) -> bool:
-        return bool(self.click_up or self.click_down or self.knobs or self.press or self.keys)
+        return bool(self.click_up or self.click_down or self.knobs or self.press or self.keys or self.key_inputs)
 
 
 # A reading of the aircraft's own variables, for a field of the sim's state ("L:VC_GEAR_Lever >= 50"): the variable, and

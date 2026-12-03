@@ -329,6 +329,10 @@ pilot_readback = "{station}{frequency}, {callsign_short}。"
 id = "clearance.standby"
 text = ["{callsign}, 正在申请放行, 稍等。", "{callsign}, 稍等, 放行马上就好。"]
 
+[[template]]
+id = "clearance.standby_number"
+text = ["{callsign}, 您是第{message}个放行, 稍等。"]
+
 # --- common -------------------------------------------------------------------------------------------------------
 
 [[template]]
@@ -837,6 +841,11 @@ pilot_readback = "跑道{runway}进跑道等待, {callsign_short}。"
 id = "tower.hold_short_traffic"
 text = ["{callsign}, 跑道{hold_short}外等待, {message}。"]
 pilot_readback = "跑道{hold_short}外等待, {callsign_short}。"
+
+[[template]]
+id = "tower.hold_short_number"
+text = ["{callsign}, 跑道{hold_short}外等待, 你是第{message}个起飞。"]
+pilot_readback = "跑道{hold_short}外等待, 第{message}个, {callsign_short}。"
 
 [[template]]
 id = "tower.handoff_departure"

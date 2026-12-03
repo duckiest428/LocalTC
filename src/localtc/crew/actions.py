@@ -230,6 +230,9 @@ def _clicks(custom: Write, key: str, target: float) -> tuple[SimCommand, ...]:
 def _keys(custom: Write, key: str, text: str) -> tuple[SimCommand, ...]:
     """Typed on the aircraft's keypad: each character's key, then its release; the window rubbed out first (CLR
     once a digit: it takes one off, and a full window takes no more digits)."""
+    if custom.key_inputs:  # its keys are input events: each pressed in turn
+        names = [custom.clear_input] * (len(text) if custom.clear_input else 0) + [custom.key_inputs[ch] for ch in text]
+        return (ClickSequence(name=key, codes=(), inputs=tuple(names), gap_s=custom.gap_s or 0.4),)
     codes: list[int] = []
     for code in [custom.clear] * (len(text) if custom.clear else 0) + [custom.keys[ch] for ch in text]:
         codes += [code, code + custom.release] if custom.release else [code]
@@ -436,7 +439,7 @@ def _plan(cmd: Command, c: Cockpit) -> Plan | str:  # noqa: C901 - one branch pe
                     said, spoken, reads="ap_vs_sel")
     if a == "squawk":
         w = p.actions.get("squawk")
-        typed = _keys(w, "squawk", v) if w is not None and w.keys else None
+        typed = _keys(w, "squawk", v) if w is not None and (w.keys or w.key_inputs) else None
         return Plan(a, v, (typed or _write(p, "squawk", SendSimEvent(name="XPNDR_SET", value=int(v, 16))),),
                     _own(lambda o: o.squawk == v), f"Squawk {v} set.", f"squawk {speech.squawk(v)} set",
                     already=f"Squawk's already {v}.", reads="squawk")

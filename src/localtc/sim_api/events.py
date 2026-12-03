@@ -782,6 +782,8 @@ class TrafficControlStatus(Event, tag="traffic_control_status"):
     fsltl: bool = False
     note: str = ""  # a problem, said plainly ("MSFS's own traffic is on: ...")
     recent: tuple[str, ...] = ()  # what it did last, newest first: "Delta 123 told to go around: you're on 28C"
+    # The ground vehicles driving about the user's airport, for the Live Map: (name, lat, lon, heading) ("Ops 2")
+    vehicles: tuple[tuple[str, float, float, float], ...] = ()
 
 
 SimEvent = Union[OwnshipState, AircraftIdentity, TrafficSnapshot, SimLifecycle, ConnectionStatus, AirportData,

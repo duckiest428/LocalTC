@@ -368,7 +368,7 @@ def test_the_instruction_is_repeated_before_the_readback_in_chatty():
                                          instruction_id="center.descend"))
         if pilot_first:
             out += pm.observe(Transcript(t=3.0, text="descend and maintain 8,000, Japanair 5", source="voice"))
-        return said(out + fly(pm, [air(1.5 + 0.5 * i, alt_indicated_ft=15000) for i in range(10)]))
+        return said(out + fly(pm, [air(1.5 + 0.5 * i, alt_indicated_ft=15000) for i in range(20)]))  # (ATC heard first)
 
     assert "Descend and maintain 8,000." in run(False)
     assert "Descend and maintain 8,000." not in run(True)

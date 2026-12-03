@@ -40,6 +40,7 @@ GATES_PER_VEHICLE = 6  # one for every six gates (stands), at least MIN_VEHICLES
 MIN_VEHICLES = 2
 MAX_VEHICLES = 10  # ... and never more (each is a model the sim draws)
 SPAWN_EVERY_S = 4.0  # one at a time
+NOT_MADE_S = 30.0  # asked for and not made in this long: the sim won't
 STEP_M = 10.0  # the route's points: one every 10 m (where a runway starts and ends is found on them)
 RUNWAY_MARGIN_M = 45.0  # held this far off a runway's side: its hold line
 WAIT_AT_STAND_S = (45.0, 240.0)  # parked a while at the end of each trip
@@ -76,6 +77,7 @@ class Vehicle:
     crossings: list[Crossing] = field(default_factory=list)
     wait_until: float = 0.0
     stand: int = -1
+    asked_t: float = 0.0  # when the sim was asked to make it
 
     @property
     def ident(self) -> str:
@@ -90,6 +92,7 @@ class VehicleFleet:
         self.vehicles: dict[str, Vehicle] = {}
         self.by_request: dict[int, Vehicle] = {}
         self._spawn_next = 0.0
+        self._unmade: set[str] = set()  # titles the sim never made: not asked for again
 
     # --- the sim's answers --------------------------------------------------------------------------------------
 
@@ -101,6 +104,7 @@ class VehicleFleet:
         if self.vehicles.get(v.key) is not v:
             return [RemoveAiAircraft(object_id=object_id)]  # gone while it was being made
         v.object_id = object_id
+        log.info("Vehicles: %s %d (%s) made at %s", v.telephony, v.number, v.title, self.icao)
         return [AiTrack(object_id=object_id, lat=v.lat, lon=v.lon, hdg=v.hdg, gs_kt=0.0, on_ground=True)]
 
     # --- every second -------------------------------------------------------------------------------------------
@@ -123,6 +127,13 @@ class VehicleFleet:
         for v in list(self.vehicles.values()):
             if v.object_id is not None:
                 out += self._drive(v, geo, graph, now)
+            elif now - v.asked_t > NOT_MADE_S:
+                # Never made: the sim hasn't that vehicle (its title isn't installed), or refused it there. Said in the
+                # log (none showed on the map at Montreal, and nothing said why), and another tried in its place.
+                log.info("Vehicles: the sim never made %s (%s) at %s", v.key, v.title, self.icao)
+                self.vehicles.pop(v.key, None)
+                self.by_request.pop(v.request_id, None)
+                self._unmade.add(v.title)
         return out
 
     def clear(self) -> list[Any]:
@@ -154,11 +165,13 @@ class VehicleFleet:
         if self.m.own is not None and haversine_nm(lat, lon, self.m.own.lat, self.m.own.lon) * 1852 < 60:
             return []  # not right by the user
         v = Vehicle(key=f"veh:{self.icao}:{n}:{now:.0f}", kind=kind, telephony=telephony, number=number,
-                    title=rng.choice(titles), lat=lat, lon=lon, hdg=stand.heading_true, stand=stand.index,
+                    title=rng.choice([t for t in titles if t not in self._unmade] or titles), lat=lat, lon=lon, hdg=stand.heading_true, stand=stand.index,
                     wait_until=now + rng.uniform(5.0, 60.0))
-        v.request_id = self.m._request()
+        v.request_id, v.asked_t = self.m._request(), now
         self.vehicles[v.key] = v
         self.by_request[v.request_id] = v
+        log.info("Vehicles: asking the sim for %s %d (%s) at %s, %d of %d", v.telephony, v.number, v.title, self.icao,
+                 len(self.vehicles), self._how_many(geo))
         return [SpawnVehicle(request_id=v.request_id, title=v.title, lat=lat, lon=lon, heading=v.hdg)]
 
     # --- driving ------------------------------------------------------------------------------------------------

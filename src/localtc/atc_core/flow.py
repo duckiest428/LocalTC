@@ -197,13 +197,20 @@ class FlowMixin:
         if geo is None or own.vs_fpm > -500 or P(st.phase) not in (P.ARRIVAL, P.CRUISE):
             return False
         miles = geo.distance_nm(own.lat, own.lon)
-        above = own.alt_indicated_ft - (geo.airport.elev_ft + miles * FT_PER_NM)
+        points = self._route_points()
+        i = self._next_fix(own, points)
+        # High against the miles still to fly on the route (the arrival's fixes round to the final), not the straight
+        # line to the field: Fort Lauderdale's CUUDA3 had a dozen fixes to go when Miami Center turned the flight off
+        # it, "vectors for descent", 5,000 ft "high" by the crow's flight.
+        flown = miles
+        if i is not None and len(points) > i:
+            legs = [(points[k][1], points[k][2]) for k in range(i, len(points))]
+            flown = haversine_nm(own.lat, own.lon, *legs[0]) + sum(haversine_nm(*a, *b) for a, b in zip(legs, legs[1:], strict=False))
+        above = own.alt_indicated_ft - (geo.airport.elev_ft + max(miles, flown) * FT_PER_NM)
         if not DESCENT_VECTOR_FROM_NM <= miles <= DESCENT_VECTOR_TO_NM or above < TOO_HIGH_FT:
             return False
         if not self._flow_due("vectors_descent", t, VECTOR_EVERY_S):
             return False
-        points = self._route_points()
-        i = self._next_fix(own, points)
         fix = points[i][0] if i is not None and points[i][0] != st.flight.destination else ""
         # Away from the airport's side, to lengthen the way there.
         wanted = own.hdg_true + DESCENT_VECTOR_DEG * (-1 if ((bearing_deg(own.lat, own.lon, geo.airport.lat, geo.airport.lon) - own.hdg_true) % 360) < 180 else 1)

@@ -49,6 +49,9 @@ class RealAtis:
     wind: Wind | None = None
     variable: tuple[int, int] | None = None
     cavok: bool = False
+    # Landing and departing runways named each on their own and the same ("LDG RWY IFR 24R AND 24L ... DEP RWY IFR 24L
+    # AND 24R", Montreal's): both used both ways, as it says (one list for both, "LNDG/DEPG RWYS 4/8", is worked apart)
+    apart: bool = False
 
 
 def parse(text: str, kind: str = "both", *, source: str = "", zulu: str = "") -> RealAtis | None:
@@ -102,14 +105,18 @@ def parse(text: str, kind: str = "both", *, source: str = "", zulu: str = "") ->
         landing = tuple(dict.fromkeys((*listed, *by_runway))) or landing or in_use
     departing = departing or (in_use if kind != "arrival" else ())
     found = _remarks(upper)
-    if source == "atis.guru":  # (wrapped by datalink, each country's its own: what's safely read out, the closures)
-        found = tuple(r for r in found if NEWS.search(r))
+    if source == "atis.guru":  # (wrapped by datalink, each country's its own: what's safely read out, the closures,
+        # and an operation the airport says is on: Montreal's "SIMULTANEOUS INSTRUMENT AND VISUAL APPROACHES TO
+        # PARALLEL RUNWAYS IN EFFECT" was on the real one and never said)
+        found = tuple(r for r in found if NEWS.search(r) or (OPS_NOTE.search(r) and not CODES.search(r)))
     found = tuple(dict.fromkeys((*found, *_wrapped_remarks(upper))))
     # (a line datalink cut short, "NOTICE FOR PILOTS", is in the whole one put together)
     found = tuple(r for r in found if not any(o != r and o.startswith(r.rstrip(".,")) for o in found))
     notices = tuple(dict.fromkeys(n for r in found for n in read_notices(r)))
     wind, variable = _spelled_wind(upper)
     return RealAtis(letter=letter, zulu=zulu, kind=kind, landing=landing, departing=departing, approach=approach,
+                    apart=bool(landing) and not both_ways and set(landing) == set(departing)
+                    and _runways_after(upper, r"(?:LANDING|LDG|LNDG|ARRIVALS?|ARR)") != (),
                     approaches=by_runway, offered=tuple(offered), weather=_weather(upper), text=" ".join(text.split()),
                     remarks=found, notices=notices, source=source, wind=wind, variable=variable,
                     cavok=bool(re.search(r"\bCAVOK\b", upper)))
@@ -177,7 +184,7 @@ def _first_runways(upper: str) -> tuple[str, ...]:
 
 # What starts a sentence LocalTC's ATIS already says its own way: the runways and approaches in use
 OWN_WORDS = re.compile(r"^(?:SIMUL|EXP|EXPC|EXPECT|LNDG|LDG|LANDING|DEPG|DEPARTING|DEPS?|ARR(?:IVALS?)?|ILS|RNAV|GPS|"
-                       r"VISUAL|VIS|APCHS?|RWYS? IN USE|RY|INST|"
+                       r"VISUAL|VIS|APCHS?|APPROACH(?:ES)? IN USE|RWYS? IN USE|RY|INST|"
                        # ... and the weather, the transition level and the runways in Europe's words (the observation
                        # spelled out, "WIND 330/08KT. VISIBILITY MORE THAN 10 KILOMETERS. QNH 1023")
                        r"(?:SURFACE )?WIND|VISIBILITY|CAVOK|CLOUDS?|TEMPERATURE|TEMP|DEW ?POINT|QNH|QFE|METAR|AUTO|TREND|"
@@ -185,11 +192,18 @@ OWN_WORDS = re.compile(r"^(?:SIMUL|EXP|EXPC|EXPECT|LNDG|LDG|LANDING|DEPG|DEPARTI
                        # (a runway's notice is the airport's news: "RWY 16C CLSD" is read out)
                        r"(?:RWY|RUNWAY)S?(?!.*\b(?:CLSD|CLOSED|U/S|WIP|SHORTENED|AVBL|AVAILABLE|WET|CONTAMINATED)\b)|ARRIVAL|DEPARTURE|SINGLE "
                        r"RUNWAY|DEPENDENT|INDEPENDENT|PARALLEL)\b")
+# A clause in a runway sentence that's its own news: who it's for, and what to expect ("ACFT FILED OVER RBV ...")
+TOLD_TOO = re.compile(r"(?:ALL\s+)?(?:ACFT|AIRCRAFT|PILOTS?|HEAVY|HEAVIES|PROPS?|JETS?|TURBOPROPS?|GA|GENERAL AVIATION)\b")
 # The network's notes on a VATSIM controller's ATIS: not the airport's ("submit their TOBT at vats.im/vdgs")
 NETWORK = re.compile(r"VATS|DISCORD|HTTPS?\b|WWW\.|\.(?:COM|NET|ORG|IM)\b|\bTOBT\b|\bVDGS\b|\bCPDLC\b|\bHOPPIE\b|"
                      r"\bDATALINK\b|\bPDC\b|\bCHARTS?\b|\bCONTROLLER\b|\bONLINE\b")
 
 
+# An operation an ATIS says is on, a whole sentence (not datalink's broken lines): read out (``parse``)
+OPS_NOTE = re.compile(r"\b(?:IN EFFECT|IN PROGRESS|IN PROG|IN OPERATION|IN OPR|WIND ?SHEAR|CAUTION|SIMULTANEOUS|CONDITION CODES|"
+                      r"BE ADVISED|ADVISE)\b")
+# ... and not a table of codes ("CRFI 24L NR/NR/NR", "VALID DEC 02 2042 - DEC 03 0442")
+CODES = re.compile(r"\d/\d|\bNR/|\bVALID\b|\bCRFI\b")
 NEWS = re.compile(r"^(?:TWYS?|TAXIWAYS?|RWYS?|RUNWAYS?|GATE|STAND|APRON|EXIT|ILS|LOC|GP)\b.*\b(?:CLSD|CLOSED|U/S|WIP|OUT OF SERVICE)\b|"
                   r"\b(?:BIRD|WILDLIFE|CAUTION)\b|^NOTICE FOR PILOTS\b|^WHEN READY CONTACT\b")
 
@@ -201,8 +215,22 @@ def _remarks(upper: str) -> tuple[str, ...]:
     for sentence in re.split(r"(?<=[A-Z0-9)])\.\s+|\.\.\.+\s*", upper):
         s = sentence.strip(" .")
         if not s or re.fullmatch(r"\d{4}Z", s) or re.search(r"\b(?:ATIS|INFO(?:RMATION)?)\s+(?:[A-Z]{4}\s+)?[A-Z]\b", s) or re.search(r"\b\d{5}(?:G\d{2})?KT\b", s) \
-                or re.search(r"\bA\d{4}\b|\bQ\d{4}\b|\bRMK\b", s) or OWN_WORDS.match(s) or NETWORK.search(s):
+                or re.search(r"\bA\d{4}\b|\bQ\d{4}\b|\bRMK\b", s) or NETWORK.search(s):
             continue
+        if OWN_WORDS.match(s):
+            # The runways in use, said in LocalTC's own words; a clause after them that isn't is kept (Kennedy's "DEPG
+            # RY 4L, ACFT FILED OVER RBV OR DIXIE EXPECT RY 31L KE FOR DEP" lost the second half with the first)
+            rest = [c.strip() for c in s.split(",") if TOLD_TOO.match(c.strip())]
+            if not rest:
+                continue
+            s = ", ".join(rest)
+        if re.match(r"VALID\b", s) or re.fullmatch(r"CRFI\s+\d{1,2}[LRC]?\s+(?:NR/?)+", s):
+            continue  # a condition report's dates, a friction index not reported: nothing to say
+        # Canada's runway surface condition, "RSC 24L 6/6/6 DRY, DRY, DRY": its codes and the surface, in words
+        if (m := re.fullmatch(r"RSC\s+(\d{1,2}[LRC]?)\s+(\d)/(\d)/(\d)\s+(.*)", s)) is not None:
+            surfaces = list(dict.fromkeys(w.strip() for w in m.group(5).split(",") if w.strip()))
+            s = (f"RWY {m.group(1)} CONDITION CODES {m.group(2)} {m.group(3)} {m.group(4)}"
+                 + (f", {' '.join(surfaces)}" if surfaces else ""))
         out.append(s)
     return tuple(out)
 
@@ -235,10 +263,11 @@ def _runways_after(upper: str, lead: str) -> tuple[str, ...]:
     # "26L", "RWY 16L", "RWY8"; and how it's used: "1R FULL LENGTH AND 1L AT BRAVO" (the second was lost)
     # ("DEPG RWYS RWY 28R AND 28L", Fort Lauderdale's: the word twice. Not read, the first runways anywhere were taken,
     # 10L from "RY 10L ALS OTS", and LocalTC's departures went off 10L head-on into arrivals landing 28R.)
-    item = rf"(?:{RUNWAY}\s*){{0,2}}\d{{1,2}}[LRC]?\b(?:\s+(?:FULL\s+LENGTH|(?:AT|FROM|INTXN|INT)\s+[A-Z][A-Z0-9]*))?"
+    # ("LDG RWY IFR 24R AND 24L AND VFR 24L", Montreal's: the flight rules each is for, between)
+    item = rf"(?:{RUNWAY}\s*){{0,2}}(?:(?:IFR|VFR)\s+)?\d{{1,2}}[LRC]?\b(?:\s+(?:FULL\s+LENGTH|(?:AT|FROM|INTXN|INT)\s+[A-Z][A-Z0-9]*))?"
     # (Two runways with only a space between them, "DEPS EXP RWYS 22L 28R": the next a full ident, so "28R FROM
     # NOVEMBER 5" isn't a runway 05.)
-    sep = rf"(?:\s*(?:,|AND|OR|/|&)\s*|\s+(?=(?:{RUNWAY}\s*)?\d{{2}}[LRC]?\b(?!\s*(?:FT|THSD))))"
+    sep = rf"(?:\s*(?:,|AND|OR|/|&)\s*|\s+(?=(?:{RUNWAY}\s*)?(?:(?:IFR|VFR)\s+)?\d{{2}}[LRC]?\b(?!\s*(?:FT|THSD))))"
     for m in re.finditer(rf"\b{lead}\b[\s,]*(?:AND\s+)?((?:{item}(?:{sep})?)+)", upper):
         found += [_ident(r) for r in re.findall(r"\d{1,2}[LRC]?(?![0-9])", m.group(1))]
     return tuple(dict.fromkeys(r for r in found if 1 <= int(r[:2]) <= 36))

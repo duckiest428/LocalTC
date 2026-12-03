@@ -91,6 +91,7 @@ class ClickSequence(SimCommand, tag="click_sequence"):
     codes: tuple[int, ...]
     event: str = "ROTOR_BRAKE"
     gap_s: float = 0.15
+    inputs: tuple[str, ...] = ()  # input events pressed one after another instead (a keypad on them): ``codes`` unused
 
 
 class WatchVars(SimCommand, tag="watch_vars"):

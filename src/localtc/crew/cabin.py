@@ -1491,7 +1491,9 @@ class CabinCrew:
         if (said := self._incident_answer(body, t)) is not None:
             return said
         if self.turnaround is not None and self.turnaround.role == "departure" and re.search(
-                r"\b(?:how long|when|status|eta|how's|how is|are we|are the)\b.*\b(?:boarding|doors?|crew|on board|on time|schedule)\b", low):
+                r"\b(?:how long|how much (?:longer|more|time)|time left|how many (?:more )?minutes|when|status|eta|how's|"
+                r"how is|are we|are the)\b.*\b(?:boarding|doors?|crew|on board|on time|schedule)\b", low):
+            # ("How much time left do we have for boarding?" was "Sorry, Captain, I didn't quite catch that")
             if self.talks_in in cabin_words.REPLIES:  # (the plan's words are English: how it stands, in the captain's language)
                 return reply(*self._where_we_are(t))
             timing = self.turnaround.answer("cabin", low)

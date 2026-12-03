@@ -326,6 +326,10 @@ const AtcMap = (() => {
     <div class="lg-src lg-ifr">Airspace: VATSpy &amp; SimAware TRACON projects, CC BY-SA 4.0</div>
     <div class="lg-src lg-vfr">Airspace classes are simplified (typical sizes), not for real navigation</div>`;
   function trafficIcon(t) {
+    if (t.vehicle) {  // a ground vehicle LocalTC drives (an ops car, a tug): a small box, its name beside it
+      return L.divIcon({ className: "", html: `<div style="transform:rotate(${Number(t.hdg) || 0}deg);width:8px;height:12px;border-radius:2px;background:#f2b134;border:1px solid #1d1d1d"></div>
+      <div class="tfc-label" style="margin-left:8px;margin-top:-12px">${esc(t.callsign || "")}</div>`, iconSize: [8, 12], iconAnchor: [4, 6] });
+    }
     const color = !t.ground ? COLOURS.air : (Number(t.gs) || 0) >= TAXIING_KT ? COLOURS.taxi : COLOURS.parked;
     const alt = t.ground ? "GND" : `${Math.round((t.alt || 0) / 100).toString().padStart(3, "0")}`;
     const kind = kindOf(t.type, t.category);

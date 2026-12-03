@@ -24,7 +24,7 @@ MULTIPLIERS = {"hundred": 100, "thousand": 1000}
 _DIGIT_ALT = "|".join([*DIGIT_WORDS, r"\d"])
 POINT_WORDS = {"point", "decimal", "."}
 PHONETIC = {
-    "alpha": "a", "alfa": "a", "bravo": "b", "charlie": "c", "charley": "c", "delta": "d", "echo": "e", "foxtrot": "f", "golf": "g",
+    "alpha": "a", "alfa": "a", "bravo": "b", "charlie": "c", "charley": "c", "delta": "d", "echo": "e", "foxtrot": "f", "foxtrott": "f", "fuxtrot": "f", "fuxetrop": "f", "foxtrop": "f", "fuxtrop": "f", "golf": "g",
     "hotel": "h", "india": "i", "juliet": "j", "juliett": "j", "kilo": "k", "lima": "l", "mike": "m",
     "november": "n", "oscar": "o", "papa": "p", "quebec": "q", "romeo": "r", "sierra": "s", "tango": "t",
     "uniform": "u", "victor": "v", "whiskey": "w", "whisky": "w", "xray": "x", "x-ray": "x", "yankee": "y", "zulu": "z",
@@ -57,6 +57,8 @@ def normalize(text: str) -> list[Token]:
     lowered = re.sub(r"\b(?:toc|tock|tok|tuck) off\b", "takeoff", lowered)  # "request clearance to TOC off": "unable"
     # "Niner" heard as "nine or" (or "nine er") before a digit: "fly heading 0, 9 or 5" was 095, and got "negative".
     lowered = re.sub(rf"\b(\d*)(?:nine|9),? (?:or|er|a)\b,? (?=(?:{_DIGIT_ALT})\b)", r"\1 niner ", lowered)
+    # A taxiway's number heard as "for" between two taxiways: "via A, Foxtrot, Bravo for Bravo" was B4, B.
+    lowered = re.sub(rf"\b({'|'.join(PHONETIC)}) (?:for|fore) (?=(?:{'|'.join(PHONETIC)})\b)", r"\1 four ", lowered)
     # ... or as an "R" after the 9 inside a number: "flight level 39R0" (390)
     lowered = re.sub(r"(?<=\d9)r(?=\d)", "", lowered)
     lowered = re.sub(r"\b(?:an? )?(?:i less|eye less|i l s|i els|iless)\b", "an ils", lowered)  # "an I-less for 26 left"

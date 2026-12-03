@@ -296,6 +296,15 @@ text = [
     "{callsign}, your clearance isn't in yet, stand by.",
 ]
 
+# Others asked delivery for theirs just before: the pilot's place in the line ("number 2 for clearance").
+[[template]]
+id = "clearance.standby_number"
+controller = "clearance"
+text = [
+    "{callsign}, number {message} for clearance, stand by.",
+    "{callsign}, you're number {message} for your clearance, stand by.",
+]
+
 [fragments]
 hold_fix = "hold at {fix}"
 altitude = "maintain {altitude}"

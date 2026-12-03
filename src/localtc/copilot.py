@@ -564,6 +564,8 @@ class Copilot(CallWords):
             if [r for r in engine._crossings if r not in engine._crossed] \
                     or not engine._at_departure_runway(st.assignments.departure_runway or ""):
                 return  # at a runway to cross on the way (Pueblo's 35, on the way to 08R): not ready for departure there
+            if engine.departures_ahead(st.assignments.departure_runway or ""):
+                return  # others in the line in front: ready once first in it, not "holding short" from three back
             self._call_once("departure", engine.facility("tower"), t, self._ready_for_departure)
         elif self._vfr() and st.aircraft is not None and not st.aircraft.on_ground:
             self._vfr_calls(t, st.aircraft)

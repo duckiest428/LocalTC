@@ -7,6 +7,19 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **Departures where the live feed has nobody on the ground:** at an airport where the feed shows no aircraft on its
+  ground at all (Montreal had none, so nothing pushed, taxied or took off, and no jetway moved), its gates are filled
+  with LocalTC's airliners as busy as the hour, parked by the sim's ATC so their jetways dock (MSFS 2024), and every
+  few minutes one of them, with a callsign of its colours, asks for its push, taxis out and takes off, in the line
+  with you at the runway and on the frequency. With live aircraft on the ground there, nothing changes.
+- **"Number 2 for departure":** at the hold line with others waiting in front of you for the same runway, tower says
+  "hold short runway 04L, number 2 for departure" and clears you once you're first, never from the back of the line
+  (Kennedy cleared a 737 for takeoff two back in the line and took it away a minute later). The copilot doesn't call
+  ready for departure until you're first. In all ten languages.
+- **"Number 3 for your clearance":** clearance delivery always says "stand by" first, and with other flights asking
+  for theirs just before, says where you are in the line and gives yours after them. In all ten languages.
+- **Ground vehicles on the Live Map,** as small boxes with their names ("Ops 2"); the log says when the sim makes one,
+  and when it doesn't (its vehicle isn't installed), and another is tried.
 - **Ground vehicles** (off unless turned on: Settings, Traffic): the sim's own ops cars, follow-me, maintenance
   trucks, tugs, catering, buses and a fire truck drive between the stands on the taxiways of the airport you're on
   the ground at, as many as it's big (two to ten). One whose way crosses a runway stops short of it and asks the
@@ -101,6 +114,13 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **More time to read a clearance back:** "how do you read?" waits a minute after a full IFR clearance (half a minute
+  after anything else), long enough to write it down.
+- **Traffic calls only for traffic that matters:** a call when the other aircraft will pass within 3 miles in the
+  next four minutes, or is within 2 miles and closing, and never for one behind you unless it's that close; two
+  minutes apart at least. Fort Lauderdale's approach called four in five minutes, one six miles behind crossing away.
+- **The copilot sets what ATC said once ATC has said it:** a heading or altitude is set about four seconds after the
+  call starts, not before the words were out ("telling the future"), and a heading ATC has since changed isn't set.
 - **On the ground, the airport's own traffic first:** the live aircraft at the gates and taxiing out get the places
   before the arrivals (half to the gates, nearly a third to the departures, the arrivals a sixth), and a share that
   isn't used goes to the next in that order; up to 30% of the places taxi out at once while you're on the ground.
@@ -138,6 +158,40 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **The ATIS says what the real one says, whatever LocalTC doesn't put in its own words:** Montreal's "simultaneous
+  instrument and visual approaches to parallel runways in effect" and its runways' condition codes ("runway 24L
+  condition codes 6 6 6, dry") were left out, and its two runways each way were split into one for landing and one
+  for departures; Kennedy's "aircraft filed over RBV or DIXIE expect runway 31L" was dropped with the runway line it
+  was in, and "approach in use ILS RY 4L, RNAV Y 4R" was read out again as it's written. "NUM" is "numerous".
+- **Centre handoffs after you tuned it yourself:** switched to Montreal Centre before departure handed you over, the
+  flight stayed on it all the way to Pittsburgh. The centre you tune is now the one that hands you on.
+- **The approach after a STAR that ends on a downwind:** Fort Lauderdale's CUUDA3 ends 11 miles out abeam the final;
+  the base turn now comes there, with its lead, instead of the downwind going on to 23 miles.
+- **"Check heading" while turning:** a heading check waits while you're turning onto the heading.
+- **"Start your descent now" while descending:** judged on the last minute, not on a moment's level-off between two of
+  the arrival's constraints.
+- **A wrong frequency read back to departure is corrected,** not answered by the handoff said again; "Departure
+  12.42" (a digit dropped) is taken as the readback it is.
+- **Pushback tail with the route starting ahead:** "push approved" with no tail direction when the taxi route's first
+  point was straight ahead; the tail is now from the route further on, else the runway's side.
+- **The push isn't over before it's over:** "pushback complete" came while GSX paused the push ("do not set parking
+  brake"); it's now on GSX's "set parking brake", or the aircraft stopped well back. "Set the parking brake" is said
+  once more after 45 s, then left to you, and the engines' "good start" answer doesn't open GSX's "interrupt
+  pushback?" while it's still pushing.
+- **GSX's question answered after its menu closed:** "yeah" to de-icing, said as the menu closed, was dropped; the
+  menu is opened again and the answer given, and the same question coming back within 90 s gets the same answer.
+- **Double "flaps up" call:** a flaps call queued before you called the flaps yourself is dropped.
+- **"Fuxtrot", "foxtrott"** are Foxtrot, and "Bravo for Bravo" is B4 B.
+- **"Factors into final"** (speech-to-text for "vectors") asks for vectors.
+- **"How much time left do we have for boarding?"** gets the boarding's minutes from the cabin, not "say again?".
+- **The iniBuilds A330's squawk:** the sim's transponder event doesn't reach its panel ("squawk 6044 failed"); the
+  copilot now types it on the aircraft's own keypad (its input events), CLR first. Not yet tried in the sim.
+- **"Vacate left j8"** says J8.
+- **"Expect about a nine delay"** says nine minutes; parked aircraft by the runway's end aren't counted in the line.
+- **An AI aircraft never drives through yours:** one that had waited its longest for you went on through your
+  aircraft; once it's waited its longest with you stopped right on its way, it's taken away instead.
+- **A live aircraft left on a runway with no reports** (lining up when the feed lost it, standing at an angle on
+  Kennedy's 04L while LocalTC's arrivals went around for it) is taken away after 45 s.
 - **"Let me know if we need to divert" isn't a diversion:** told of a passenger who'd fainted, "give them water, keep
   an eye on them, let me know if we need to divert" was taken as the decision to divert, and ATC sent the flight to an
   air base. What's said after "let me know if", "if", "in case" is for later: the cabin carries on and keeps watching.

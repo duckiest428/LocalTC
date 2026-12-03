@@ -29,7 +29,7 @@ MISHEARD = {
     "higer": "higher", "hire": "higher", "hier": "higher",
     "localiser": "localizer", "glideslope": "glide slope", "glidepath": "glide slope",
     "takeoffs": "takeoff", "deviate's": "deviate", "diversion's": "diversion",
-    "vectored": "vectors", "vectoring": "vectors",
+    "vectored": "vectors", "vectoring": "vectors", "factors": "vectors", "victors": "vectors", "vectros": "vectors",
     "holdings": "holding", "hole": "hold",
     "tallyho": "tally ho", "insight": "in sight",
     "pushing": "pushback",

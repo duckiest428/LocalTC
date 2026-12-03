@@ -30,7 +30,8 @@ CONTRACTIONS = {
     # Los Angeles' "CTC L A GC ON 121.75 FOR PUSH OR TAXI ON A", "HAZD WX INFO ... AVBL FM FSS"
     "CTC": "contact", "GC": "ground control", "HAZD": "hazardous", "WX": "weather", "FM": "from",
     "FSS": "flight service", "VCTY": "vicinity", "PROG": "progress", "INST": "instrument", "INSTR": "instrument",
-    "RQST": "request", "SVC": "service", "CNTR": "center",
+    "RQST": "request", "SVC": "service", "CNTR": "center", "NUM": "numerous", "RY": "runway", "OPNS": "operations",
+    "OPERATING": "operating",
 }
 # Words that keep their letters: said as they're written ("ILS", "TACAN")
 KEEP = {"ILS", "RNAV", "GPS", "VOR", "DME", "TACAN", "NDB", "SIGMET", "AIRMET", "PAPI", "VASI", "NOTAMS", "VFR", "IFR", "AIP",

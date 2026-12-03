@@ -30,5 +30,8 @@ def test_one_push_not_seven(recorded):
 
 
 def test_the_runway_from_the_clearance_is_kept_while_its_in_use(recorded):
+    cleared = next(line for line in recorded.lines if " ATC " in line and "Montreal Clearance" in line and "expect runway" in line)
     taxi = next(line for line in recorded.lines if " ATC " in line and "Montreal Ground" in line and "taxi to runway" in line)
-    assert "runway 06L" in taxi and " via " in taxi, taxi
+    # (Its ATIS M: "DEP RWY IFR AND VFR 06R", read as departures on 06R since Montreal's ATIS is read list by list.)
+    assert "expect runway 06R" in cleared, cleared
+    assert "runway 06R" in taxi and " via " in taxi, taxi

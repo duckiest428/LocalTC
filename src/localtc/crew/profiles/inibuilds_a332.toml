@@ -32,6 +32,13 @@ knob = "AIRLINER_MCU_ALT"
 step = 1000
 learn = true
 
+# The transponder's keypad on the pedestal: its own input events (XPNDR_SET "didn't show" in the sim, 6044 at
+# Fort Lauderdale). CLR once a digit first, so the code goes into an empty window. Not yet tried in the sim.
+[actions.squawk]
+key_inputs = { "0" = "AIRLINER_TCAS_ZERO", "1" = "AIRLINER_TCAS_1", "2" = "AIRLINER_TCAS_2", "3" = "AIRLINER_TCAS_3", "4" = "AIRLINER_TCAS_4", "5" = "AIRLINER_TCAS_5", "6" = "AIRLINER_TCAS_6", "7" = "AIRLINER_TCAS_7" }
+clear_input = "AIRLINER_TCAS_CLR"
+gap_s = 0.4
+
 [actions.altitude_push]
 input = "AIRLINER_MCU_ALT_PUSH"
 on = 1

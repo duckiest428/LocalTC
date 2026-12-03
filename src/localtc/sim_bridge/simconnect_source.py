@@ -776,8 +776,8 @@ class SimConnectSource:
         while self._hand is None and self._hands:
             command = self._hands.popleft()
             if isinstance(command, ClickSequence):
-                self._hand = (list(command.codes), now, command)
-                log.info("Copilot: %s (%s)", command.name, " ".join(map(str, command.codes)))
+                self._hand = (list(command.inputs or command.codes), now, command)
+                log.info("Copilot: %s (%s)", command.name, " ".join(map(str, command.inputs or command.codes)))
             else:
                 self._start_knob(dll, handle, command)
         if self._hand is None:
@@ -786,7 +786,10 @@ class SimConnectSource:
             if isinstance(self._hand[2], ClickSequence):
                 codes, next_t, seq = self._hand
                 if now >= next_t:
-                    if codes:
+                    if codes and seq.inputs:
+                        self._set_input_event(dll, handle, SetInputEvent(name=codes.pop(0), value=1.0))
+                        self._hand = (codes, now + seq.gap_s, seq)
+                    elif codes:
                         self._click(dll, handle, seq.event, codes.pop(0))
                         self._hand = (codes, now + seq.gap_s, seq)
                     else:

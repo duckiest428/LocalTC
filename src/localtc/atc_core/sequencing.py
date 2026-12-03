@@ -370,6 +370,8 @@ class SequenceMixin:
         for target in self._traffic.values():
             if not target.on_ground or geo.distance_nm(target.lat, target.lon) > 3.0:
                 continue
+            if self._at_parking(geo, target.lat, target.lon):
+                continue  # at a gate near the runway's end: parked, not in the line ("14 in line" at Kennedy)
             on = geo.runway_at(target.lat, target.lon)
             if on is not None and target.gs_kt > 40:
                 continue  # rolling: gone

@@ -524,11 +524,13 @@ def test_the_headsets_calls_in_order_following_the_aircraft():
     assert any("Cleared to start" in s for s in said(c.tick(3.0)))
     assert any("Set parking brake" in s for s in said(c.update(state_with(c, services=services(Departure="completing")), 4.0)))
     assert not said(c.tick(5.0))
-    assert any("confirm" in s for s in said(c.tick(25.0)))  # and again till it's set: an aircraft rolls otherwise
+    assert not said(c.tick(25.0))  # not every 20 seconds ("bro chill with the brakes")
+    assert any("confirm" in s for s in said(c.tick(50.0)))  # said once more: an aircraft rolls otherwise
+    assert not said(c.tick(100.0))  # and then left to the pilot
     c.own = own(brake=True, engines=True)
-    c.tick(26.0)
+    c.tick(101.0)
     c.state = state_with(c, services=services(Departure="completed"))
-    out = c.tick(27.0)
+    out = c.tick(102.0)
     assert any("right" in s and "hand signal" in s for s in said(out)) and c._push is None
 
 

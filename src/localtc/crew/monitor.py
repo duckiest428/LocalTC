@@ -78,6 +78,8 @@ ATIS_RUNWAY_ONLY = True  # a new ATIS letter is news only when the runway, appro
 EXPIRES_S = {SAFETY: 8.0, ROUTINE: 25.0, CHATTER: 15.0}  # not said by then: too late to be worth it
 SPEECH_S_PER_CHAR = 0.065  # how long ATC's words take; the frequency is busy meanwhile
 AFTER_ATC_S = 1.5  # and a moment after, for the readback to start
+ATC_VOICE_S = 2.5  # ATC's words are made into speech first (two or three seconds): heard only then
+ATC_SET_AFTER_S = ATC_VOICE_S + 2.0  # a setting ATC gave is made once it's been heard, never as ATC starts talking
 READBACK_GRACE_S = 7.0  # an instruction that wants a readback: the pilot's turn first
 STERILE_FT = 10000.0
 ENGINE_OUT_S = 4.0  # an engine fewer for this long in the air is a failure (a second's reading isn't)
@@ -307,7 +309,8 @@ class Monitor(WatchMixin):
         if self.first_t is None:
             self.first_t = t
         if isinstance(ev, AtcTransmission):
-            self.busy_until = max(self.busy_until, t + len(ev.spoken or ev.text) * SPEECH_S_PER_CHAR + AFTER_ATC_S)
+            self.busy_until = max(self.busy_until, t + ATC_VOICE_S + len(ev.spoken or ev.text) * SPEECH_S_PER_CHAR
+                                  + AFTER_ATC_S)
             self.last_atc_t = t
             self.pilot_since_atc = False
             self._on_atc(ev)
@@ -467,10 +470,10 @@ class Monitor(WatchMixin):
 
     def _call(self, key: str, priority: int, t: float, text: str | list[str], *, commands: tuple[Command, ...] = (),
               again_s: float | None = None, urgent: bool = False, radio: str = "", before_readback: bool = False,
-              valid: Callable[[], bool] | None = None, moment: bool = False) -> bool:
+              valid: Callable[[], bool] | None = None, moment: bool = False, after_s: float = 0.0) -> bool:
         """Queue ``text`` (one of the wordings, picked) under ``key``, once (or again after ``again_s``). ``valid``:
         checked again when its turn comes (a heading reminder after ATC gave a new one isn't said). ``moment``: a
-        callout of the moment, said at once or not at all."""
+        callout of the moment, said at once or not at all. ``after_s``: not before this long from now."""
         if self._said(key, again_s, t) or any(q.key == key for q in self.queue):
             return False
         if key.startswith(PROMPTS) and t - self.declined_t < DECLINE_QUIET_S and priority < SAFETY:
@@ -486,7 +489,7 @@ class Monitor(WatchMixin):
         self.f.said[key] = t
         st = self.engine.state if self.engine is not None else None
         airports = (st.flight.origin or "", st.flight.destination or "") if st is not None else ()
-        self.queue.append(Call(key, words, max(priority, VERBOSITY[self.verbosity]) if commands else priority, t,
+        self.queue.append(Call(key, words, max(priority, VERBOSITY[self.verbosity]) if commands else priority, t + after_s,
                                spoken=spoken(words, airports), commands=commands if self.hands else (), urgent=urgent,
                                radio=radio, before_readback=before_readback, valid=valid, moment=moment))
         return True
@@ -1055,10 +1058,13 @@ class Monitor(WatchMixin):
                 name = "up" if up == 0 else self._flaps(up)
                 if self.hands:
                     self.flap_step_t = t
+                    # (Not once the pilot's called the flaps themselves: "Flaps up." "Flaps up." "Speed checked, flaps up.")
                     self._call(f"flaps_retract:{up}", ROUTINE, t, f"Speed checked, flaps {name}.",
-                               commands=(Command("flaps", "up" if up == 0 else p.detent_name(up, self.c.flap_positions)),))
+                               commands=(Command("flaps", "up" if up == 0 else p.detent_name(up, self.c.flap_positions)),),
+                               valid=lambda asked=t: self.commanded.get("flaps", -1e9) < asked)
                 else:
-                    self._call(f"flaps_retract:{up}", ROUTINE, t, f"Speed checked, flaps {name}?")
+                    self._call(f"flaps_retract:{up}", ROUTINE, t, f"Speed checked, flaps {name}?",
+                               valid=lambda asked=t: self.commanded.get("flaps", -1e9) < asked)
             elif not vfe and agl > 3000 and own.ias_kt > 210:
                 self._call("flaps_still_out", ROUTINE, t, "Flaps are still out.")
         if departing and not own.gear_down and flaps == 0 and agl > 1500:
@@ -1074,8 +1080,10 @@ class Monitor(WatchMixin):
             if target and self.hands and s is not None and abs(s.ap_altitude_sel - target) > 50 and self.f.takeoff_t is not None \
                     and not already:
                 self.f.said["alt_set_to"] = float(target)
+                # Once ATC's been heard saying it: the altitude moved as the controller started talking ("telling the
+                # future").
                 self._call(f"set_alt:{target}", ROUTINE, t, f"{speech.altitude_display(target)} set.",
-                           commands=(Command("altitude", str(target)),),
+                           commands=(Command("altitude", str(target)),), after_s=ATC_SET_AFTER_S,
                            valid=lambda: st.assignments.altitude_ft == target)  # (another since: that one instead)
         # (No "one thousand to go": the captain hears it before every level-off, and pilots found it noise.)
         self.level_t = (self.level_t if self.level_t is not None else t) if abs(own.vs_fpm) < 300 else None
@@ -1119,7 +1127,8 @@ class Monitor(WatchMixin):
             self.heading_off_since = None
             if self.hands and s is not None and abs(((s.ap_heading_sel - heading) + 180) % 360 - 180) > 2:
                 self._call(f"set_hdg:{heading}:{t:.0f}", ROUTINE, t, f"Heading {heading:03d} set.",
-                           commands=(Command("heading", str(heading)),))
+                           commands=(Command("heading", str(heading)),), after_s=ATC_SET_AFTER_S,
+                           valid=lambda: st.assignments.heading == heading)
         elif heading is None:
             self.cleared_heading = None
         if self.cleared_heading is not None and t - self.cleared_heading[1] > 45 and not self._on_approach():

@@ -28,6 +28,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "ifr_kpae_kbfi"
 
 
 def parked_engine(com1: float = 127.25, **cfg) -> tuple[AtcEngine, OwnshipState]:
+    cfg.setdefault("standby_chance", 0.0)  # the clearance at once (its "stand by" first is tested on its own)
     engine = AtcEngine(EngineConfig(seed=3, **cfg))
     spot = kpae().parking[0]
     own = OwnshipState(
@@ -134,17 +135,16 @@ def test_service_on_the_bus_with_cached_destination(tmp_path):
 
 def test_stand_by_means_a_while():
     """ "Stand by for your clearance", and the clearance a dozen seconds later sounded like nobody went to get it: it
-    comes 20 to 35 s on (a minute and a half felt slow)."""
-    for seed in range(1, 40):
-        engine, own = parked_engine(destination="KBFI", cruise_ft=12000)
+    comes 20 to 35 s on (a minute and a half felt slow). And it always comes first: never the clearance at once."""
+    for seed in range(1, 10):
+        engine, own = parked_engine(destination="KBFI", cruise_ft=12000, standby_chance=1.0)
         engine.cfg.seed = seed
         said = say(engine, own, 5, "Paine Clearance, 172LT, IFR to Boeing Field, ready to copy")
-        if not any(getattr(o, "instruction_id", "") == "clearance.standby" for o in said):
-            continue
+        assert [o.instruction_id for o in transmissions(said)] == ["clearance.standby"]
         clearance = next(item for item in engine._scheduled if item.instruction_id.startswith("clearance.ifr"))
         assert 20 <= clearance.due - 5 <= 40, clearance.due
-        return
-    raise AssertionError("no stand by in 40 seeds")
+    from localtc.atc_core.engine import EngineConfig as Config
+    assert Config().standby_chance == 1.0
 
 
 def test_stopped_again_after_landing_is_still_at_the_destination():

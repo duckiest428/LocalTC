@@ -150,6 +150,7 @@ class AppController:
         self.jobs: dict[str, dict] = {}
         self.muted = False
         self.online_view: dict = {}  # the online network's controllers, for the ATC tab (``_online``)
+        self._vehicles: list[dict] = []  # the ground vehicles LocalTC drives, for the Live Map
         self._network_shown = False  # the network's pilots are on the Live Map (``_network_traffic``)
         self.account_prompt = False
         self.model_move: dict | None = None  # the new language model to ask about, once (models.model_move)
@@ -870,7 +871,7 @@ class AppController:
             self.traffic = [{"id": t.object_id, "callsign": t.atc_id or f"{t.airline} {t.flight_number}".strip(),
                              "type": _model(t.atc_model), "lat": t.lat, "lon": t.lon, "alt": round(t.alt_ft),
                              "hdg": round(t.hdg_true), "gs": round(t.gs_kt), "ground": t.on_ground} for t in ev.targets]
-            self.publish("traffic", self.traffic)
+            self.publish("traffic", self.traffic + self._vehicles)
             return
         if isinstance(ev, PhaseChanged) and ev.phase == "PARKED" and ev.previous == "TAXI_IN" and self.source_kind == "live":
             try:  # arrived: the plan isn't the next flight's, even if the app's closed before the flight is ended
@@ -884,6 +885,11 @@ class AppController:
             self.traffic_control = {"mode": ev.mode, "source": ev.source, "live": ev.live, "parked": ev.parked,
                                     "native": ev.native, "fsltl": ev.fsltl, "note": ev.note, "recent": list(ev.recent)}
             self.publish("traffic_control", self.traffic_control)
+            vehicles = [{"id": f"veh:{name}", "callsign": name, "type": "", "lat": lat, "lon": lon, "alt": 0, "hdg": hdg,
+                         "gs": 0, "ground": True, "vehicle": True} for name, lat, lon, hdg in ev.vehicles]
+            if vehicles or self._vehicles:
+                self._vehicles = vehicles  # on the Live Map with the aircraft (the sim lists aircraft only)
+                self.publish("traffic", self.traffic + self._vehicles)
             return
         if isinstance(ev, AtcThinking):
             self.publish("thinking", {"station": ev.station, "mhz": ev.frequency_mhz, "busy": ev.busy})

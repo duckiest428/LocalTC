@@ -332,6 +332,10 @@ pilot_readback = "{station} {frequency}, {callsign_short}."
 id = "clearance.standby"
 text = ["{callsign}, Freigabe wird angefragt, bleiben Sie dran.", "{callsign}, warten Sie auf Ihre Freigabe."]
 
+[[template]]
+id = "clearance.standby_number"
+text = ["{callsign}, Nummer {message} für die Freigabe, bleiben Sie dran."]
+
 # --- common -------------------------------------------------------------------------------------------------------
 
 [[template]]
@@ -841,6 +845,11 @@ pilot_readback = "Piste {runway}, aufrollen und warten, {callsign_short}."
 id = "tower.hold_short_traffic"
 text = ["{callsign}, halten Sie vor Piste {hold_short}, {message}."]
 pilot_readback = "Halten vor Piste {hold_short}, {callsign_short}."
+
+[[template]]
+id = "tower.hold_short_number"
+text = ["{callsign}, halten Sie vor Piste {hold_short}, Nummer {message} zum Abflug."]
+pilot_readback = "Halten vor Piste {hold_short}, Nummer {message}, {callsign_short}."
 
 [[template]]
 id = "tower.handoff_departure"

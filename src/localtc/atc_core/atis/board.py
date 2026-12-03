@@ -166,9 +166,11 @@ class AtisBoard:
             # The runway in use and its parallels long enough for an airliner: departures spread over them.
             departing = [end] + [o for o, _ in parallels(geo, end, closed)
                                  if o.runway.runway.length_m >= DEPARTURE_PARALLEL_M and allowed(o)]
-        if real_landing and set(real_landing) == set(real_departing):
+        if real_landing and set(real_landing) == set(real_departing) and not getattr(runways, "apart", False):
             # A real ATIS's "LNDG/DEPG RWYS 4/8": arrivals and departures apart, as the airport works them (one naming
             # them apart is followed as it says; the sim's own weather: mixed, departures spread over the parallels).
+            # Not one that names each list on its own, both the same: Montreal's "LDG RWY IFR 24R AND 24L ... DEP RWY
+            # IFR 24L AND 24R" lands and departs on both, and LocalTC's said "landing 24L, departing 24R".
             landing, departing = runway_use.segregate(landing, departing, runway_use.terminal_xy(geo))
         if kind == "departure":
             end = departing[0]

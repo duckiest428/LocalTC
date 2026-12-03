@@ -200,6 +200,9 @@ DONE_HOLDING = re.compile(r"\b(do(n'?t| not) need (the |this |a |to )?hold|no lo
                           r"(the |this )?hold|back on (track|course|route)|continue (the |our |on )?(course|route)|"
                           r"ready to (continue|proceed)|resume (the |our )?(route|navigation))", re.IGNORECASE)
 SILENT_PILOT_S = 30.0  # an instruction unanswered this long: "how do you read?", then once more, then give up
+# ... a clearance with its route, level, frequency and squawk, longer: it's written down before it's read back
+# (Montreal's "how do you read?" came 30 seconds after one, the pilot about to answer)
+SILENT_CLEARANCE_S = 60.0
 NUDGE_REPLY_S = 4.0  # after the pilot answers "how do you read", the instruction follows this soon
 STALE_READBACK_S = 45.0  # answered with something else and then quiet this long: repeat it once, then stop waiting
 MISSED_CHECKIN_S = 45.0  # on the new frequency but quiet this long: the controller calls first
@@ -207,7 +210,9 @@ ANSWER_FIRST_S = 30.0  # the controller's own call waits this long at most for i
 # Called in good time (Dubai's "11 o'clock, 3 miles, same direction" was "way too late"), one call a minute at most,
 # and the same aircraft not again (made twice, it was called twice 16 s apart)
 TRAFFIC_NM, TRAFFIC_ALT_FT, TRAFFIC_REPEAT_S = 8.0, 1200.0, 300.0
-TRAFFIC_GAP_S = 60.0
+TRAFFIC_GAP_S = 120.0  # one call at a time, two minutes apart at least (four calls in five minutes into Fort Lauderdale)
+TRAFFIC_CPA_NM, TRAFFIC_CPA_S = 3.0, 240.0  # called when it will pass this close within this long: a factor, not scenery
+TRAFFIC_CLOSE_NM = 2.0  # this close and closing: called whatever the geometry
 TRAFFIC_SAME_NM = 2.0  # one called this close to where another was called, a moment ago: the same aircraft
 TRAFFIC_MIN_KT = 40.0  # slower than this and not on the ground: a sim glitch, not something flying
 TRAFFIC_FIELD_NM, TRAFFIC_FIELD_AGL_FT = 5.0, 1000.0  # this low this close to an airport: the tower's, no call
@@ -217,7 +222,8 @@ STANDBY_S = (20.0, 35.0)  # after "stand by for your clearance", the clearance t
 INITIAL_MIN_FT = 4000  # the initial altitude of an IFR clearance: at least this ...
 INITIAL_STEPS_FT = (0, 1000, 2000, 4000, 5000)  # ... a few steps above 3,000 ft over the field ...
 INITIAL_MAX_FT = 10000  # ... and no higher than this (unless the field itself is that high)
-STANDBY_CHANCE = 0.2  # clearance delivery sometimes has to go get it
+STANDBY_CHANCE = 1.0  # clearance delivery goes and gets it: "stand by", then the clearance (never at once, pilots said)
+CLEARANCE_TURN_S = 45.0  # another flight's clearance keeps delivery busy this long: the pilot asking then is next in line
 MAX_TAILWIND_REQUEST_KT = 10.0  # a pilot's runway request is granted up to this much tailwind
 MAX_READBACK_ATTEMPTS = 3  # then ATC repeats the instruction once more and stops asking
 STT_WAIT_S = 8.0  # with voice input: how long ATC waits after push-to-talk for the transcript
@@ -245,6 +251,9 @@ GIVE_WAY_CLOSEST_M = 80.0  # ... passing closer than this (wing tips 35 m out ea
 GIVE_WAY_TURNING_DEG_S = 3.0  # turning faster than this on the ground: the nose isn't where it's going
 GIVE_WAY_SURE_KT = 6.0  # taxiing at least this fast, square across: then the direction is said
 HANDOFF_LISTENING_S = 120.0  # the controller who handed a flight off still hears it on the old frequency this long
+QUEUE_AHEAD_M, QUEUE_AHEAD_DEG = 350.0, 70.0  # waiting this close in front, near enough dead ahead: in the line ahead
+QUEUE_MOVING_KT = 12.0  # faster than this it's taxiing somewhere, not waiting in the line
+QUEUE_STUCK_S = 300.0  # not moved in this long: stuck, not waiting
 AT_HOLD_M = 80.0  # this close to a runway's hold line is holding short of it
 # Ground hands a departure to tower this far from the end of its taxi route (the hold short), taxiing, with no
 # runway left to cross on the way: nearly at the runway, without having to stop at the line first (at 800 m it came
@@ -557,6 +566,7 @@ class EngineConfig:
     # "": English only.
     radio_language: str = ""
     standby_s: tuple[float, float] = STANDBY_S  # after "stand by for your clearance", the clearance this long later
+    standby_chance: float = STANDBY_CHANCE  # how often "stand by" comes first (0: the clearance at once)
     destination: str | None = None
     cruise_ft: int | None = None
     callsign: str | None = None  # overrides the sim's ATC ID
@@ -711,6 +721,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._crossing: str | None = None  # the runway cleared across and not yet left behind
         self._via_floor: int | None = None  # the altitude a "descend via" ends at, while it is the clearance
         self._takeoff_wait: str | None = None  # the runway a departure is being held for
+        self._descent_trail: list[tuple[float, float]] = []  # (t, altitude) the last minute and a half, for "descend now"
+        self._queue_seen: dict[int, tuple[float, float, float]] = {}  # the line at the runway: where each was, since when
         self._filed_sid: str | None = None  # the plan's SID, before the clearance chose by the runway (_sid_from)
         self._held_since: tuple[str, float] | None = None  # held short of it for landing traffic since (departure_waiting)
         self._takeoff_hold: str | None = None  # why: "arrival" (holding short) or "occupied" (lined up)
@@ -734,6 +746,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         # The rest of an exchange with another flight, each line said in its turn (all at once, the radio log showed
         # the readback before the controller's words had been heard).
         self._later: list[RadioChatter] = []
+        self._delivery: dict[str, list[float]] = {}  # an airport's delivery: when it gave other flights theirs
         self._tuned_t = -math.inf  # when the frequency last changed
         self._departures: dict[str, tuple] = {}  # an airport's SIDs, from the sim
         self.cleared_tail: str | None = None  # the way ground cleared the push: "left", "right"; None straight, or not yet
@@ -2424,7 +2437,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             city = ground.station.rsplit(" ", 1)[0] if " " in ground.station else ground.station
             welcome = st.flight.destination == geo.icao and self._random().random() < WELCOME_SHARE
             self._schedule(t, "tower.exit_vacate_welcome" if welcome else "tower.exit_vacate",
-                           {"side": way_off[0], "exit": way_off[1], "station": ground.station, "frequency": ground.mhz,
+                           {"side": way_off[0], "exit": way_off[1].upper(), "station": ground.station, "frequency": ground.mhz,
                             "city": city}, st.comms.tuned, handoff_to=ground)
         else:
             self._handoff(t, "tower.exit_contact_ground", st.comms.tuned, ground)
@@ -2594,6 +2607,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if facility is None or want is None or facility.controller != want \
                 or (facility.airport or "").upper() != icao.upper():
             return []
+        if kind == "clearance" and any(s.instruction_id.startswith("clearance.ifr") for s in self._scheduled):
+            return []  # the pilot's clearance is being got: the other flight waits its turn behind it
         vehicle = ident.startswith("VEH:")
         callsign = _vehicle_callsign(ident) if vehicle else Callsign.named(ident)
         if not callsign.ident:
@@ -2655,6 +2670,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                                     self._voice_locale(facility, "pilot", callsign.ident), ident=callsign.ident))
             at += self._speech_s(spoken) + CHATTER_TURN_S
         self._radio_busy_until = max(self._radio_busy_until, at)
+        if kind == "clearance":
+            self._delivery.setdefault(icao.upper(), []).append(at)
         return self._paced(out)
 
     def _traffic_request(self, kind: str, facility: Facility, callsign: Callsign, shown: str, slots: dict[str, Any],
@@ -3091,7 +3108,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # around" to an A380 touching down; the rollout's end, where it's dropped anyway, was 28 seconds on)
             st.pending = None
             return []
-        if pending is not None and last_pilot < pending.issued_t and t - last_atc >= SILENT_PILOT_S \
+        silent_s = SILENT_CLEARANCE_S if pending is not None and pending.instruction_id.startswith("clearance.") \
+            and len(pending.required) >= 3 else SILENT_PILOT_S
+        if pending is not None and last_pilot < pending.issued_t and t - last_atc >= silent_s \
                 and pending.required:
             # (Nothing required, as "readback correct, contact ground when ready": no "did you copy?" for it.)
             issued = st.issued.get(pending.instruction_id)
@@ -3169,6 +3188,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             self._traffic_nm[oid] = nm
             if abs(target.alt_ft - own.alt_msl_ft) > TRAFFIC_ALT_FT or nm > TRAFFIC_NM or (not closing and nm > 2.5):
                 continue
+            miss_nm, miss_s = _closest_approach(own, target)
+            if not (nm <= TRAFFIC_CLOSE_NM and closing) and not (miss_nm <= TRAFFIC_CPA_NM and 0 <= miss_s <= TRAFFIC_CPA_S):
+                # Going to pass well clear (a 737 six miles behind crossing away, a Cessna at 9 o'clock heading off):
+                # not a factor, and a call for each one buried the frequency.
+                continue
+            clock_at = round(((_bearing(own.lat, own.lon, target.lat, target.lon) - own.hdg_true) % 360) / 30) % 12 or 12
+            if 5 <= clock_at <= 7 and nm > TRAFFIC_CLOSE_NM:
+                continue  # behind: nothing the pilot can look for, until it's right there
             near = [g for g in fields if g.distance_nm(target.lat, target.lon) <= TRAFFIC_FIELD_NM]
             if any(target.alt_ft - g.airport.elev_ft < TRAFFIC_FIELD_AGL_FT for g in near) or \
                     (not fields and target.alt_ft < TRAFFIC_FIELD_AGL_FT):
@@ -3410,6 +3437,19 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return
         if self._takeoff_hold == "occupied" and not answering and not self._lined_up(runway):
             return  # told to line up: the takeoff clearance waits until it is lined up
+        if not self._lined_up(runway) and (ahead := self.departures_ahead(runway)):
+            # Others waiting in front at the hold line: their turn first (Kennedy's 04L cleared a departure for takeoff
+            # still two back in the line, and took it away again a minute later). "Number 2 for departure".
+            told = self._takeoff_wait == runway and (self._takeoff_hold or "").startswith("queue")  # (not again as it moves up)
+            self._takeoff_wait, self._takeoff_hold = runway, f"queue{len(ahead)}"
+            if answering or not told:
+                n = len(ahead) + 1
+                self._schedule(t, "tower.hold_short_number", {"hold_short": runway,
+                                                               "message": Phrase(str(n), speech.number_words(n))},
+                               facility, delay=answering)
+            return
+        if self._takeoff_hold is not None and self._takeoff_hold.startswith("queue"):
+            self._takeoff_hold = None  # first in line now: on to the runway's own checks
         if self._takeoff_hold == "behind" or self.conditions.active("behind_landing", runway) is not None:
             return  # lining up behind the landing traffic: watched (``_watch_behind_landing``)
         blocked = self._departure_blocked(runway, lined_up=self._takeoff_hold == "occupied")
@@ -3890,7 +3930,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return False
         since, heading, checks = given
         off = abs(((own.hdg_mag - heading + 540) % 360) - 180)
-        if t - since < HEADING_TURN_S or off <= HEADING_OFF_DEG:
+        last, self._heading_off_last = getattr(self, "_heading_off_last", None), (t, off)
+        turning = last is not None and 0 < t - last[0] <= 5.0 and (last[1] - off) / (t - last[0]) >= 0.5
+        if t - since < HEADING_TURN_S or off <= HEADING_OFF_DEG or turning:
+            # (Turning onto it: left alone. "Verify heading, fly heading 127" came with the aircraft in the turn: "bro
+            # chill we are turning to 127".)
             self._heading_off_since = None
             return False
         if self._heading_off_since is None:
@@ -4096,7 +4140,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return []
         if pending is not None and ".handoff_" in pending.instruction_id and own is not None and not own.on_ground \
                 and (to := st.comms.expected) is not None and to.station != facility.station \
-                and not frequencies(normalize(ev.text)) and "emergency" not in st.flags:
+                and not frequencies(normalize(ev.text), to.mhz) \
+                and not any(tok.kind == "number" and "." in tok.text for tok in normalize(ev.text)) \
+                and "emergency" not in st.flags:
+            # (A frequency in it, even half heard, is the readback: "Departure 12.42" for 120.42 was answered with the
+            # handoff word for word, never checked or corrected.)
             # Handed on, and the pilot calls with something else on the old frequency ("airborne" to the tower that
             # said "contact Milan Radar Departure"): the handoff said again, not "say again".
             st.exchanges.append(Exchange(t, "pilot", facility.controller, ev.text, None))
@@ -5046,6 +5094,35 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return ctx.hold_short.runway.name == end.runway.name
         return math.dist(geo.xy(own.lat, own.lon), end.threshold) <= AT_RUNWAY_END_M
 
+    def departures_ahead(self, runway: str) -> list[TrafficTarget]:
+        """Aircraft waiting in front of this one for ``runway``: on the ground, short of it (not on it), nearer its
+        threshold than this one and close ahead of the nose, stopped or creeping up the line. One that hasn't moved in
+        ``QUEUE_STUCK_S`` isn't waiting for anything (an AI given up on the hold line): left out."""
+        own = self.state.aircraft
+        geo = self.geometry(self.state.flight.origin)
+        end = geo.end(runway) if geo is not None else None
+        if own is None or end is None or not own.on_ground:
+            return []
+        t = own.t
+        mine = math.dist(geo.xy(own.lat, own.lon), end.threshold)
+        ahead = []
+        for oid, target in self._traffic.items():
+            if not target.on_ground or target.gs_kt > QUEUE_MOVING_KT or self._parked(target):
+                continue
+            seen = self._queue_seen.get(oid)
+            if seen is None or _distance_nm(seen[0], seen[1], target.lat, target.lon) * 1852 > 5.0:
+                self._queue_seen[oid] = seen = (target.lat, target.lon, t)
+            if t - seen[2] > QUEUE_STUCK_S:
+                continue
+            nm = _distance_nm(own.lat, own.lon, target.lat, target.lon)
+            if nm * 1852 > QUEUE_AHEAD_M or geo.runway_at(target.lat, target.lon) is not None:
+                continue
+            bearing = abs(((_bearing(own.lat, own.lon, target.lat, target.lon) - own.hdg_true + 540) % 360) - 180)
+            if bearing > QUEUE_AHEAD_DEG or math.dist(geo.xy(target.lat, target.lon), end.threshold) >= mine:
+                continue
+            ahead.append(target)
+        return ahead
+
     def _lined_up(self, runway: str) -> bool:
         ctx = self.tracker.context
         return ctx.on_runway and ctx.runway_end is not None and ctx.runway_end.ident == runway
@@ -5505,8 +5582,15 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         end = geo.end(runway) if geo is not None else None
         if geo is None or end is None:
             return None
-        leg = vectors.vector(geo, end, own.lat, own.lon, slow=own.gs_kt < vectors.SLOW_KT, after=self._vector_leg,
-                             side=self._vector_side, heading_true=own.hdg_true, visual=self._visual_vectors,
+        after, side = self._vector_leg, self._vector_side
+        if after is None and abs(((own.hdg_true - end.heading_true + 540) % 360) - 180) > 135:
+            # Off the end of an arrival that flew it out on a downwind (Fort Lauderdale's CUUDA3, ending 11 miles out
+            # abeam the final): on the downwind already, the base turn given with its lead, not a leg late.
+            out, lateral = vectors.frame(geo, end, own.lat, own.lon)
+            if 2.0 <= abs(lateral) <= 9.0 and out > 0:
+                after, side = "downwind", (1.0 if lateral >= 0 else -1.0)
+        leg = vectors.vector(geo, end, own.lat, own.lon, slow=own.gs_kt < vectors.SLOW_KT, after=after,
+                             side=side, heading_true=own.hdg_true, visual=self._visual_vectors,
                              speed_kt=own.gs_kt)
         # Too high to turn in: out on a downwind first. With some give either way, so it doesn't flip at the line (Bozeman:
         # base, downwind, base, 100 ft either side of it): turned onto base already, it stays there unless well over
@@ -6560,7 +6644,15 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         squawk = self._squawk()
         if any(item.instruction_id.startswith("clearance.ifr") for item in self._scheduled):
             return  # asked again while we're getting it
-        if self.cfg.unscripted and random.Random(zlib.crc32(f"standby{self._callsign().ident}{self.cfg.seed}".encode())).random() < STANDBY_CHANCE:
+        # Others who asked just before: the pilot's place in the line, each of them a while ahead ("number 2 for
+        # clearance"); traffic asking after waits behind the pilot (``_traffic_call``).
+        ahead = [x for x in self._delivery.get((st.flight.origin or facility.airport or "").upper(), [])
+                 if 0 <= t - x < CLEARANCE_TURN_S or x > t]
+        if self.cfg.unscripted and ahead:
+            self._schedule(t, "clearance.standby_number", {"message": str(len(ahead) + 1)}, facility,
+                           expects_readback=False)
+            t += random.Random(self.cfg.seed + 1).uniform(*self.cfg.standby_s) + CLEARANCE_TURN_S * (len(ahead) - 1)
+        elif self.cfg.unscripted and random.Random(zlib.crc32(f"standby{self._callsign().ident}{self.cfg.seed}".encode())).random() < self.cfg.standby_chance:
             self._schedule(t, "clearance.standby", {}, facility)
             # The clearance comes once delivery has it: "stand by" followed a dozen seconds later sounded like
             # nobody went to get anything.
@@ -6677,12 +6769,21 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 continue
             relative = (math.degrees(math.atan2(east, north)) - own.hdg_true + 540) % 360 - 180
             if abs(relative) < PUSHBACK_STRAIGHT_DEG:
-                return None
+                # Off the nose: pushed back, the aircraft turns one way or the other all the same. Further along the
+                # route says which ("push and start approved" alone at Montreal's gate 75: "where am I supposed to
+                # tail to?").
+                continue
             if abs(relative) > PUSHBACK_BEHIND_DEG and far < PUSHBACK_LOOK_FAR_M:
                 # Straight behind: the taxilane the push ends on, not yet which way along it the route goes (a
                 # degree either side of the tail decided it). Further along the route says.
                 continue
             return "left" if relative > 0 else "right"  # the route to the right: tail left, nose round to the right
+        # The whole route straight ahead or behind: the runway's side says it.
+        x, y = end.threshold
+        if math.hypot(x - here[0], y - here[1]) > PUSHBACK_LOOK_FAR_M:
+            relative = (math.degrees(math.atan2(x - here[0], y - here[1])) - own.hdg_true + 540) % 360 - 180
+            if PUSHBACK_STRAIGHT_DEG / 5 <= abs(relative) <= 180 - PUSHBACK_STRAIGHT_DEG / 5:
+                return "left" if relative > 0 else "right"
         return None
 
     def _taxi_out(self, t: float, facility: Facility, own: OwnshipState | None, atis: str | None = None) -> None:
@@ -6980,8 +7081,18 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         target = st.assignments.altitude_ft
         if own.t - getattr(self, "_altitude_given_t", -math.inf) < DESCENT_GIVEN_GRACE_S:
             return False  # just given: "start your descent now" 31 s after "descend and maintain 3,000" was no time
+        trail = self._descent_trail
+        if not trail or own.t - trail[-1][0] >= 5.0:
+            trail.append((own.t, own.alt_indicated_ft))
+        while trail and own.t - trail[0][0] > 90.0:
+            trail.pop(0)
         if geo is None or target is None or self._descent_told >= DESCENT_TOLD_MOST or own.vs_fpm < -300 \
                 or own.alt_indicated_ft < target + 3000 or own.t - self._descent_told_t < DESCENT_TOLD_EVERY_S:
+            return False
+        # Over the last minute, not this second: a descent levelling off a moment between two of the arrival's
+        # constraints heard "start your descent now" (Memphis, descending via the TRSSH2 at 2,000 feet a minute).
+        minute_ago = next((alt for when, alt in trail if own.t - when >= 60.0), None)
+        if minute_ago is None or minute_ago - own.alt_indicated_ft > 500:
             return False
         needed = self.route.descent_distance_nm(geo.airport.lat, geo.airport.lon, int(own.alt_indicated_ft), geo.airport.elev_ft)
         return geo.distance_nm(own.lat, own.lon) <= needed - DESCENT_PAST_NM
@@ -7961,6 +8072,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         """A new centre to be handed to, or None to stay put. Sectors are wide: a handoff needs a
         genuinely different centre and a decent stretch of flying since the last one, so that passing
         an airport doesn't set off a string of frequency changes."""
+        tuned = self.state.comms.tuned
+        if self._sector is None and tuned is not None and tuned.controller == "center":
+            # On a centre nobody handed the flight to (the pilot went over on their own, taking another flight's
+            # "contact Montreal Centre" for theirs): that centre is the sector now. Unset, no centre ever handed it
+            # on again: Montreal Centre all the way to Pittsburgh.
+            self._sector, self._sector_since = tuned, own.t
+            self._radar_seen.setdefault(tuned.station, tuned)
         if self.center_area(own) is not None:
             # A real boundary: handed over on crossing it, once the flight is clearly across (not skimming it).
             candidate = self._sector_candidate(own)
@@ -8281,6 +8399,21 @@ def _distance_nm(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 def _bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dlon = math.radians(lon2 - lon1) * math.cos(math.radians((lat1 + lat2) / 2))
     return math.degrees(math.atan2(dlon, math.radians(lat2 - lat1))) % 360
+
+
+def _closest_approach(own: OwnshipState, target: TrafficTarget) -> tuple[float, float]:
+    """How close the two will pass (nm) and in how long (s), each flying straight on as now. Behind it: (now, 0)."""
+    dlat = math.radians(target.lat - own.lat) * 3440.065
+    dlon = math.radians(target.lon - own.lon) * math.cos(math.radians((own.lat + target.lat) / 2)) * 3440.065
+    own_v = (own.gs_kt * math.sin(math.radians(own.hdg_true)), own.gs_kt * math.cos(math.radians(own.hdg_true)))
+    tgt_v = (target.gs_kt * math.sin(math.radians(target.hdg_true)), target.gs_kt * math.cos(math.radians(target.hdg_true)))
+    rx, ry = dlon, dlat  # nm, east and north
+    vx, vy = tgt_v[0] - own_v[0], tgt_v[1] - own_v[1]  # kt
+    speed2 = vx * vx + vy * vy
+    hours = -(rx * vx + ry * vy) / speed2 if speed2 > 1e-6 else 0.0
+    if hours <= 0:
+        return math.hypot(rx, ry), 0.0
+    return math.hypot(rx + vx * hours, ry + vy * hours), hours * 3600.0
 
 
 def _east_north(lat1: float, lon1: float, lat2: float, lon2: float) -> tuple[float, float]:

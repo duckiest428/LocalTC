@@ -23,6 +23,7 @@ from localtc.ground.lines import SPOKEN, Words, spoken_list
 from localtc.ground.menu import Close, MenuRun, Open, Pick, Want, find, has_words, is_question, norm, real_entries, row_of
 from localtc.ground.menu import stand as _stand
 from localtc.sim_api import OwnshipState, RampSpeech
+from localtc.sim_api.geo import haversine_nm
 from localtc.sim_api.ramp import RAMP_MHZ, on_ramp
 
 log = logging.getLogger(__name__)
@@ -52,7 +53,10 @@ READ_AGAIN_S = 60.0  # one of GSX's questions isn't read out again sooner than t
 GATE_AGAIN_S = 60.0
 CALL_WAIT_S = 45.0  # a call that couldn't be said this long (ATC talking, the pilot keyed): dropped
 DOOR_AGAIN_S = 120.0
-BRAKE_AGAIN_S = 20.0
+BRAKE_AGAIN_S = 45.0  # "set parking brake" said again after this long, once ("bro chill with the brakes")
+ANSWER_LATER_S = 90.0  # an answer given with GSX's menu shut: put in if the question's back within this
+PUSH_STILL_S = 8.0  # stopped this long, well back from the stand: the push is done (GSX pauses on the way)
+PUSH_DONE_M = 25.0  # ... this far from where it stood at least
 FULL_SERVICE = ("GPU", "Cleaning", "Catering", "Refueling", "Water", "Lavatory")
 RELAYED = ("Boarding", "Deboarding")
 OPERATOR_CHOICE = "gsx choice"
@@ -105,6 +109,8 @@ class Push:
     told: set[str] = field(default_factory=set)
     brake_said_t: float = 0.0
     release_t: float = 0.0  # when the pilot was told to release the brake
+    start: tuple[float, float] | None = None  # where the aircraft stood as the push began
+    still_since: float | None = None  # stopped since (a pause in the push isn't its end)
 
 
 class RampCrew:
@@ -143,6 +149,9 @@ class RampCrew:
         self._push: Push | None = None
         self._offer: tuple[str, Any] | None = None  # asked the pilot: ("push", direction), ("finish", service)
         self._asking: Menu | None = None  # a question of GSX's read out, waiting for the pilot
+        # The pilot's answer to it once GSX had shut its menu: (its title, the words of the row, when), put in as soon as
+        # the menu's open again (Montreal's "Yeah" to the de-icing question was "say again?")
+        self._answered: tuple[str, tuple[str, ...], float] | None = None
         self._seen_question: Menu | None = None
         self._read_out: dict[str, float] = {}  # GSX's questions read to the pilot, and when
         self._cleaning_waits = False  # the cleaners asked for with passengers still on board: called once they're off
@@ -541,21 +550,31 @@ class RampCrew:
                 and (found := find(menu, GOOD_START_ROW)).index is not None:
             self._asking = None
             return self._picked(menu, found.index, t)
+        word = ("yes", "confirm", "ok") if yes else ("no", "cancel", "back")
         if self._asking is not None and menu is not None:
-            word = ("yes", "confirm", "ok") if yes else ("no", "cancel", "back")
             found = find(menu, word)
             if found.index is not None:
                 return self._picked(menu, found.index, t)
+        if self._asking is not None and menu is None:
+            return self._answer_later(word, t)
         return [self._speech("ok", t)] if not yes else [self._speech("say_again", t)]
 
     def _option(self, number: int, t: float) -> list[Any]:
         menu = self.state.menu
+        if self._asking is not None and menu is None and 1 <= number <= len(real_entries(self._asking)):
+            return self._answer_later((real_entries(self._asking)[number - 1][1],), t)
         if self._asking is None or menu is None:
             return [self._speech("say_again", t)]
         real = real_entries(menu)
         if not 1 <= number <= len(real):
             return [self._speech("say_again", t)]
         return self._picked(menu, real[number - 1][0], t)
+
+    def _answer_later(self, words: tuple[str, ...], t: float) -> list[Any]:
+        """The question's page shut before the pilot answered: GSX's menu opened again, the answer put in then."""
+        asked = self._asking
+        self._answered = (asked.title, words, t) if asked is not None else None
+        return [Open(), self._speech("ok", t)]
 
     def _by_label(self, text: str, t: float) -> list[Any] | None:
         """The answer to a question read out, said by name: "Swissport"."""
@@ -685,8 +704,13 @@ class RampCrew:
             out.append(self._speech("release_again", t))
         after = self._start_after_push()
         if push.stage == "pushing":
+            if push.start is None:
+                push.start = (own.lat, own.lon)
             if own.gs_kt > 0.5:
                 push.told.add("moved")
+                push.still_since = None
+            elif push.still_since is None:
+                push.still_since = t
             if "start" not in push.told and own.gs_kt > 0.5 and not after:
                 push.told.add("start")
                 out.append(self._speech("cleared_start", t))
@@ -695,11 +719,22 @@ class RampCrew:
             # service showing "available" while GSX waits on which way to go.)
             # (Stopped, for the brake: GSX's words about the brake as it rolled back had "Pushback complete. Set parking
             # brake" said three seconds into the push, in the same breath as "cleared to start engines".)
-            if ("brake" in message and "release" not in message and moved and own.gs_kt < 0.5) or svc.state == "completing" \
-                    or (moved and not svc.active and own.gs_kt < 0.5 and self.state.menu is None):
+            # (A pause isn't the end: "Pushback complete" came three seconds into Montreal's push, GSX still pushing,
+            # then "set parking brake" every 20 seconds. Well back from the stand and stopped a while, or GSX done.)
+            # GSX saying to set it is the end ("do not set the parking brake", its words through the push, isn't).
+            set_it = bool(re.search(r"\bset (?:the )?parking brake", message)) and "release" not in message \
+                and not re.search(r"\b(?:do not|don't|dont|not)\b", message)
+            back = push.start is not None and haversine_nm(own.lat, own.lon, *push.start) * 1852.0 >= PUSH_DONE_M
+            stopped_s = t - push.still_since if push.still_since is not None and own.gs_kt < 0.5 else 0.0
+            still = stopped_s >= PUSH_STILL_S and (back or stopped_s >= 3 * PUSH_STILL_S)
+            if (set_it and moved and own.gs_kt < 0.5) or svc.state == "completing" \
+                    or (moved and not svc.active and still and self.state.menu is None):
                 push.stage = "set_brake"
         if push.stage == "set_brake":
-            if not self.braked and ("brake" not in push.told or t - push.brake_said_t >= BRAKE_AGAIN_S):
+            if not self.braked and ("brake" not in push.told
+                                    or ("brake_again" not in push.told and t - push.brake_said_t >= BRAKE_AGAIN_S)):
+                if "brake" in push.told:
+                    push.told.add("brake_again")  # reminded once, then left to the pilot
                 out.append(self._speech("brake_again" if "brake" in push.told else "set_brake", t))
                 push.told.add("brake")
                 push.brake_said_t = t
@@ -731,6 +766,10 @@ class RampCrew:
 
     def _question(self, menu: Menu, t: float) -> list[Any]:
         """A page of GSX's that's asking something. Answered when it's known and ours to answer, otherwise read out."""
+        if (answered := self._answered) is not None and t - answered[2] <= ANSWER_LATER_S \
+                and norm(menu.title) == norm(answered[0]) and (found := find(menu, answered[1])).index is not None:
+            self._answered = None
+            return self._picked(menu, found.index, t)
         if menu == self._seen_question or not self._is_ours(t):
             return []
         self._seen_question = menu
@@ -864,6 +903,9 @@ class RampCrew:
             self._seen_question = None
             return [Pick(found.index, menu.entries[found.index]), self._speech("good_start", t)]
         svc = self._service("Departure")
+        if self._push is not None and self._push.stage in ("connecting", "pushing", "set_brake") \
+                or (self.own is not None and self.own.gs_kt > 0.5):
+            return []  # still being pushed: GSX's menu then is "Interrupt pushback?" (opened twice at Montreal)
         if svc is None or self.state.menu is not None or not any(w in norm(svc.status) for w in ENGINE_WAIT) \
                 or t - self._engine_open_t < ENGINE_OPEN_AGAIN_S or self._run is not None:
             return []

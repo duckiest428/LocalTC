@@ -185,6 +185,15 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **Gates the scenery calls small, with an airliner's room around them, take airliners:** Bogotá's airline gates
+  are "small" in its scenery (a 9 to 15 m radius, a regional jet's) though they're 39 to 84 m apart, so only 7 of
+  its 32 took an A320: its gates stood nearly empty, what was parked at the rest were American Eagle and Japanese
+  regional jets, and the replayed Avianca, LATAM and Iberia departures were turned away for want of a gate. A gate's
+  room now counts as well as the scenery's word: one whose neighbours leave an A320's or a 737's wings room takes
+  one (the airport's own airline's, of its fleet's models in turn); a heavy goes to the roomiest gates when the
+  scenery has none that big; and a replayed departure with every gate taken takes the place of one LocalTC parked
+  to fill them, as a live one does. Bogotá at 3:30 pm: 21 of its 32 gates taken, with real Avianca, LATAM, Satena,
+  Wingo, Iberia and Turkish departures among them, where 3 were before.
 - **The ATIS says what the real one says, whatever LocalTC doesn't put in its own words:** Montreal's "simultaneous
   instrument and visual approaches to parallel runways in effect" and its runways' condition codes ("runway 24L
   condition codes 6 6 6, dry") were left out, and its two runways each way were split into one for landing and one

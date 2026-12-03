@@ -291,11 +291,17 @@ def _toward(p: tuple[float, float], bearing: float, metres: float) -> tuple[floa
 
 def free_stand(geo: AirportGeometry, taken: Iterable[tuple[float, float]], span_m: float, near: list[tuple[float, float]],
                seed: str) -> int | None:
-    """A free gate the wings fit, near ``near`` (the airline's own aircraft) when there are any, else any."""
+    """A free gate the wings fit (by the room around it: ``AirportGeometry.stand_radii``), near ``near`` (the airline's
+    own aircraft) when there are any, else any."""
     taken = list(taken)
+    radii = geo.stand_radii
+    if span_m > 0 and not any(fits_stand(r, span_m) for p, r in zip(geo.airport.parking, radii)
+                              if p.kind.startswith("gate")):
+        # The scenery has no gate that big (Bogotá's 787s and A350s, its biggest 23 m): the ones with the room for it.
+        radii = tuple(max(r, room) for r, room in zip(radii, geo.stand_rooms))
     stands = []
-    for p in geo.airport.parking:
-        if not p.kind.startswith("gate") or not fits_stand(p.radius_m, span_m):
+    for p, radius in zip(geo.airport.parking, radii):
+        if not p.kind.startswith("gate") or not fits_stand(radius, span_m):
             continue
         xy = geo.xy(p.lat, p.lon)
         if any(math.dist(xy, geo.xy(a, b)) < max(p.radius_m, 15.0) for a, b in taken):

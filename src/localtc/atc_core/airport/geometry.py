@@ -15,6 +15,9 @@ from localtc.sim_api.geo import METERS_PER_NM, LocalFrame, angle_diff, haversine
 # along the approach (Montreal's 737 rolling out on 24L, 1,600 m off 24R's centreline at its threshold, held a
 # departure short of 24R as "landing").
 LATERAL_AT_THRESHOLD_M, LATERAL_SPLAY = 250.0, 0.15
+# A gate's room by its neighbours (``AirportGeometry.stand_radii``): its wings this far from the next one's (ICAO's
+# stand clearance for an A320 or a 737), and no bigger than an A321's or a 737-9's that way.
+WINGTIP_CLEAR_M, ROOM_MAX_M = 4.5, 18.0
 
 
 @dataclass(frozen=True)
@@ -166,6 +169,28 @@ class AirportGeometry:
             end = min(runway.ends, key=lambda e: math.dist(e.threshold, xy))
             result.append(HoldShort(point=point, xy=xy, runway=runway, end=end))
         return tuple(result)
+
+    @cached_property
+    def stand_radii(self) -> tuple[float, ...]:
+        """Each parking spot's radius as the room around it says, by its index: a gate the scenery calls small, its
+        neighbours far enough apart for an A320's or a 737's wings, takes one (Bogotá's airline gates are "small", 9 to
+        15 m, and 39 to 84 m apart: every Avianca A320 was turned away from them). Never bigger than ``ROOM_MAX_M``
+        that way: a heavy needs the scenery's own say-so. The rest as the scenery has them."""
+        return tuple(p.radius_m if not p.kind.startswith("gate") or p.radius_m <= 0 or p.radius_m >= ROOM_MAX_M
+                     else max(p.radius_m, min(ROOM_MAX_M, room))
+                     for p, room in zip(self.airport.parking, self.stand_rooms))
+
+    @cached_property
+    def stand_rooms(self) -> tuple[float, ...]:
+        """Each parking spot's room, as a radius, by its index: half the way to the nearest other spot, its wings
+        ``WINGTIP_CLEAR_M`` from the next one's (0: none near it to say)."""
+        spots = [(p, self.xy(p.lat, p.lon)) for p in self.airport.parking]
+        around = [xy for p, xy in spots if p.kind.startswith(("gate", "ramp", "dock"))]
+        out = []
+        for _, xy in spots:
+            gap = min((math.dist(xy, q) for q in around if q is not xy), default=0.0)
+            out.append(max(0.0, (gap - WINGTIP_CLEAR_M) / 2.0))
+        return tuple(out)
 
     def runway_at(self, lat: float, lon: float, margin_m: float = 5.0) -> RunwayGeometry | None:
         xy = self.xy(lat, lon)

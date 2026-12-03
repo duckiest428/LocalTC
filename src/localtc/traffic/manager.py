@@ -226,6 +226,8 @@ HUB_GATES, REGIONAL_GATES = 40, 10  # an airport with this many gates is a hub; 
 # A large "GA" ramp spot at an airline airport is a remote airliner stand (Haneda's scenery calls its 157 remote stands
 # RAMP_GA_LARGE): it gets an airliner of its size, not a light aircraft.
 REMOTE_STAND_M = 18.0
+# A stand this big takes an A320 or a 737 (``fits_stand``: half its 36 m span, a metre given): smaller, a regional jet.
+MEDIUM_STAND_M = 17.0
 # The ground, LocalTC's: pushed back this far onto the taxiway at a walking pace, engines started for this long, then
 # the taxi; an arrival this close in and this low is LocalTC's to land and taxi in; a departure LocalTC took off goes
 # back to the live data once up this high and this close to the real one.
@@ -918,8 +920,15 @@ class TrafficManager:
         if not d.type:
             d.type = self.picker.fleet_type(d.airline)  # nobody could say: its airline's usual (SkyWest's CRJ/E175)
         model = self.picker.pick(d.type, d.airline, d.category) if geo is not None else None
-        index = free_stand(geo, self._taken(icao), wingspan_m(d.type), self._airline_near(d.airline, icao),
-                           seed=f"{d.callsign}{icao}") if model is not None else None
+        span, near, seed = wingspan_m(d.type), self._airline_near(d.airline, icao), f"{d.callsign}{icao}"
+        index = free_stand(geo, self._taken(icao), span, near, seed=seed) if model is not None else None
+        out: list[Any] = []
+        if index is None and model is not None:
+            # Every gate it fits taken: one LocalTC parked there gives way to it, as to a live one.
+            index = free_stand(geo, self._taken(icao, filler=False), span, near, seed=seed)
+            if index is not None and not self._reserved_at(*self._spot_latlon((icao, index))):
+                for other in [p for p in self.planes.values() if p.spot == (icao, index) and p.key.startswith("parked:")]:
+                    out += self._remove(other)
         if index is None or self._reserved_at(*self._spot_latlon((icao, index))):
             d.state = "gone"
             log.info("Traffic: %s (a replayed %s departure) not loaded: %s", d.callsign, icao,
@@ -937,9 +946,9 @@ class TrafficManager:
         plane.sent = (p.lat, p.lon, airport.elev_ft, p.heading_true, 0.0, 0.0, 0.0, now)
         d.state = "loaded"
         self._did(f"{d.callsign} at {p.name or 'a gate'}, off it at {_hhmm(d.push_t)}Z (today's, replayed)")
-        return [SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title, livery=plane.livery,
-                                tail=(d.registration or d.callsign)[:9], lat=p.lat, lon=p.lon, alt_ft=airport.elev_ft,
-                                heading=p.heading_true, on_ground=True)]
+        return out + [SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title,
+                                      livery=plane.livery, tail=(d.registration or d.callsign)[:9], lat=p.lat,
+                                      lon=p.lon, alt_ft=airport.elev_ft, heading=p.heading_true, on_ground=True)]
 
     def _scene(self) -> str:
         """Where the user is, for how the places are shared out."""
@@ -1453,9 +1462,12 @@ class TrafficManager:
                                                       airport.parking[i].lon))
             used: dict[tuple[str, str], list[tuple[str, str]]] = {}  # (size, airline) -> the models drawn with
             n = 0
+            radii = geo.stand_radii if (geo := self._geo(icao)) is not None else ()
             for i in spots[:max(0, count)]:
                 spot = airport.parking[i]
-                model = self._parked_model(spot.kind, spot.radius_m, airlines, rng, used)
+                radius = radii[i] if i < len(radii) else spot.radius_m
+                kind = "gate_medium" if radius > spot.radius_m and radius >= MEDIUM_STAND_M else spot.kind
+                model = self._parked_model(kind, radius, airlines, rng, used)
                 if model is None:
                     continue
                 plane = Plane(f"parked:{icao}:{i}", 0, model[0], model[1], spot=(icao, i), mode="parked", created_t=now)
@@ -1510,17 +1522,19 @@ class TrafficManager:
                             return m
                 return next((m for t in CARGO_TYPES if (m := self.picker.painted(t, rng)) is not None), None)
             return self._reuse(used, ("ramp_cargo", ""), rng, cargo)
-        size = "heavy" if "heavy" in kind or radius_m >= 30 else "small" if "small" in kind or radius_m < 18 else "medium"
+        small = "small" in kind or radius_m < MEDIUM_STAND_M
+        size = "heavy" if "heavy" in kind or radius_m >= 30 else "small" if small else "medium"
         names = list(airlines)
         weights = [airlines[n] for n in names]
         airline = rng.choices(names, weights)[0] if names else ""
 
         def pick() -> tuple[str, str] | None:
+            drawn = used.get((size, airline), [])  # (another of its fleet before one of these again: Avianca's four)
             for name in [airline] + [n for n in rng.choices(names, weights, k=3) if n != airline] if names else [""]:
-                for kind_code in rng.sample(TYPES_BY_SIZE[size], k=len(TYPES_BY_SIZE[size])):
-                    model = self.picker.pick(kind_code, name)
-                    if model is not None and _liveried(model):
-                        return model
+                found = [m for kind_code in rng.sample(TYPES_BY_SIZE[size], k=len(TYPES_BY_SIZE[size]))
+                         if (m := self.picker.pick(kind_code, name)) is not None and _liveried(m)]
+                if found:
+                    return next((m for m in found if m not in drawn), found[0])
             # None of the airlines here installed in that size: another airline's colours, never a white one.
             return next((m for t in rng.sample(TYPES_BY_SIZE[size], k=len(TYPES_BY_SIZE[size]))
                          if (m := self.picker.painted(t, rng)) is not None), None)
@@ -2652,9 +2666,11 @@ class TrafficManager:
             self._graphs[icao] = ((closed, pieces), TaxiGraph(geo, closed=closed, closed_paths=pieces))
         return self._graphs[icao][1]
 
-    def _taken(self, icao: str) -> list[tuple[float, float]]:
-        """Where aircraft stand at ``icao``: LocalTC's on their stands, the live ones standing, the user's gate."""
-        out = [self._spot_latlon(p.spot) for p in self.planes.values() if p.spot is not None and p.spot[0] == icao]
+    def _taken(self, icao: str, filler: bool = True) -> list[tuple[float, float]]:
+        """Where aircraft stand at ``icao``: LocalTC's on their stands (``filler`` False: not the ones it parked to
+        fill the gates), the live ones standing, the user's gate."""
+        out = [self._spot_latlon(p.spot) for p in self.planes.values() if p.spot is not None and p.spot[0] == icao
+               and (filler or not p.key.startswith("parked:"))]
         out += [(f.lat, f.lon) for f in self.flights.values() if f.on_ground and f.gs_kt < 3]
         out += list(self.atc.reserved()) + list(self.native_spots)
         if self.own is not None and self.own.on_ground:

@@ -1700,5 +1700,9 @@
 "Your service saved": "Je dienst opgeslagen",
 "gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
 "https://api.openai.com/v1": "https://api.openai.com/v1",
-"needs an address and a model": "heeft een adres en een model nodig"
+"needs an address and a model": "heeft een adres en een model nodig",
+"Auto: where the live feed has nobody moving on the ground": "Auto: waar de live feed niemand op de grond ziet bewegen",
+"Most airports' receivers don't hear the aircraft on the ground, so nothing pushes back or taxis out there. There, the flights that really left the airport today come back 75 minutes later: at a gate 45 minutes before their push, with their own callsign, aircraft, livery and destination, then pushed back, taxied and flown out on their real track. From OpenSky and the live feed, no account.": "De ontvangers van de meeste vliegvelden horen de vliegtuigen op de grond niet, dus daar duwt niemand terug of taxiet uit. Daar komen de vluchten die vandaag echt vertrokken zijn 75 minuten later terug: aan een gate 45 minuten voor hun pushback, met hun eigen roepnaam, toestel, livery en bestemming, en dan teruggeduwd, uitgetaxied en weggevlogen op hun echte route. Uit OpenSky en de live feed, zonder account.",
+"On: at every airport": "Aan: op elk vliegveld",
+"Today's real departures, replayed": "De echte vertrekken van vandaag, opnieuw"
 }

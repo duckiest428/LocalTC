@@ -115,6 +115,16 @@ class ModelPicker:
             self._cache[key] = self._pick(*key)
         return self._cache[key]
 
+    def fleet_type(self, airline: str) -> str:
+        """The type an airline has most of among the installed models (its own colours), "" when it has none: what a
+        flight of its, of an aircraft nobody could say the type of, most likely is."""
+        airline = (airline or "").upper()
+        counts: dict[str, int] = {}
+        for m in self._fsltl:
+            if airline and airline in m.airlines:
+                counts[m.type] = counts.get(m.type, 0) + 1 + (m.airlines[0] == airline)
+        return max(sorted(counts), key=lambda t: counts[t], default="")
+
     def painted(self, code: str, rng) -> tuple[str, str] | None:
         """One of the type in an airline's colours, any airline's (a parked one never stands there unpainted)."""
         kin = [m for m in self._fsltl if family(m.type) == family(code.upper()) and not m.generic and m.airlines]

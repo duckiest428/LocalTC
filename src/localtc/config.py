@@ -334,6 +334,10 @@ class TrafficConfig(_Section):
     # big; one crossing a runway asks the tower first, and never crosses with anyone landing or taking off on it
     ground_vehicles: bool = False
     live_delay_s: float = 30.0  # each real flight shown this far behind, between two positions known
+    # Where the live feed has nobody moving on the airport's ground (most airports: the receivers don't hear that low),
+    # today's real departures from it are replayed 75 minutes late: each at a gate 45 minutes before its push, then
+    # pushed, taxied and flown out like the live ones (traffic/replayed.py). "auto" there, "on" at every airport, "off".
+    replay_departures: Literal["auto", "on", "off"] = "auto"
     atc_control: bool = True  # real flights sent around, held short or stopped to give way for the user
     control: str = ""
     max_reinjected: int = 0

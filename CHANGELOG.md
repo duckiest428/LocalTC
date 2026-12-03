@@ -7,11 +7,18 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
-- **Departures where the live feed has nobody on the ground:** at an airport where the feed shows no aircraft on its
-  ground at all (Montreal had none, so nothing pushed, taxied or took off), its gates are filled with LocalTC's
-  airliners as busy as the hour, and every few minutes one of them, with a callsign of its colours, asks for its
-  push, taxis out and takes off, in the line with you at the runway and on the frequency. With live aircraft on the
-  ground there, nothing changes.
+- **Today's real departures where the live feed has nobody on the ground:** most airports' receivers don't hear the
+  aircraft on the ground (Montreal's feed had nobody there, so nothing pushed back, taxied or took off). There, the
+  flights that really left the airport today come back 75 minutes later, with their own callsign, aircraft,
+  registration, livery and destination, in the real order and spacing. Each is at a gate 45 minutes before its push,
+  gets its clearance, pushes back on time, taxis out in the line with you and takes off, then flies the real one's
+  track where the live feed heard it climb out (the real one isn't shown as well). They come from OpenSky's public list
+  of the airport's departures (no account: today's, by UTC day), the live feed, and adsbdb for each one's aircraft and
+  route; one nobody could say the type of flies its airline's usual model. LocalTC decides by itself: nobody moving on
+  the airport's ground in the feed's first few minutes there. Settings, Traffic: Auto, On (every airport) or Off. Tried
+  in the sim at Phoenix (turned on): real Southwest, United, Alaska, American and FedEx flights at the gates, pushed
+  back at their real times, taxied out, and the first ones took off. Flying on along the real track hasn't been seen in
+  the sim yet. Few just after midnight UTC, when OpenSky's day starts.
 - **Your own cloud model service, with your own key:** Settings, AI & models, Cloud language model has "Your own
   (OpenAI-compatible)": any service that speaks the OpenAI chat-completions API (OpenAI, OpenRouter, Together,
   DeepInfra, a company gateway, or LM Studio, vLLM or llama.cpp's server on your PC or network). Give its address,

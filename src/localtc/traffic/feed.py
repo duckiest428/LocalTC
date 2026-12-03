@@ -204,6 +204,37 @@ class FlightBook:
                 self.types[f.hex] = (now, self._ask_type(f.hex))
         return asked
 
+    def fill(self, departures: list, most: int = 16) -> int:
+        """Replayed departures (``replayed.Departure``) given their aircraft (type, registration) and route, ``most``
+        asks per call; each asked once. How many asked."""
+        now, asked = time.time(), 0
+        for d in sorted(departures, key=lambda d: d.push_t):  # (the soonest at their gates first)
+            if asked >= most:
+                break
+            if d.looked:
+                continue
+            if not d.type:
+                asked += 1
+                d.type, reg = self._ask_aircraft(d.hex)
+                d.registration = d.registration or reg
+                self.types[d.hex] = (now, d.type)
+            if d.callsign not in self.routes or not self.routes[d.callsign][1]:
+                asked += 1
+                self.routes[d.callsign] = (now, *self._ask_route(d.callsign))
+            route = self.route(d.callsign)
+            if route is not None and route.destination:
+                d.destination = route.destination
+            d.looked = True
+        return asked
+
+    def _ask_aircraft(self, hex_: str) -> tuple[str, str]:
+        """(ICAO type, registration) of an aircraft by its hex, ("", "") when adsbdb doesn't know it."""
+        try:
+            a = self._fetch(AIRCRAFT_URL.format(hex=hex_))["response"]["aircraft"]
+            return str(a.get("icao_type") or "").upper(), str(a.get("registration") or "").upper()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, urllib.error.URLError):
+            return "", ""
+
     def _ask_route(self, callsign: str) -> tuple[str, str, str]:
         try:
             r = self._fetch(ROUTE_URL.format(callsign=callsign))["response"]["flightroute"]

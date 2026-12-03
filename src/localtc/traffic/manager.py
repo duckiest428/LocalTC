@@ -68,6 +68,7 @@ from localtc.traffic.feed import Flight
 from localtc.traffic.ground import TURN_RADIUS_M, WHEELBASE_M, Follower, free_stand, rounded, taxi_in_path
 from localtc.traffic.models import ModelPicker
 from localtc.traffic.models import parse as parse_model
+from localtc.traffic.replayed import HEX_PREFIX, Departure, Replays
 
 log = logging.getLogger(__name__)
 
@@ -121,6 +122,7 @@ LINE_UP_IN_M, LINE_UP_ON_M = 60.0, 70.0  # a held departure joins the centreline
 # the controller to tell it (``_calls``). A new one appears this long after it's first heard.
 LIVE_DELAY_S = 30.0
 HISTORY_S = 240.0
+REPLAY_CLEARANCE_S = 10 * 60.0  # a replayed departure's clearance on delivery this long before its push
 PARKED_STAY_S = 45 * 60.0  # an arrival on its stand stays this long (turning round), then goes
 CALLS_GAP_S = 20.0  # the controllers' calls to the real flights at one airport this far apart at least
 # ... and each said within this long of when it was due, or not at all: saved up while the user was on another
@@ -131,8 +133,6 @@ PARKED_AROUND_NM = 5.0
 PARKED_SLOW_KT = 40.0  # ... once off the landing roll
 PARKED_LEAVE_NM = 30.0  # and taken away once the user is this far from the airport again
 PARKED_PER_TICK = 1  # made one at a time: the sim loads each model's textures as it comes (all at once stutters)
-MADE_UP_EVERY_S = (150.0, 420.0)  # no live ground traffic at the user's airport: one of its gates' pushes this often
-MADE_UP_STAND_S = 120.0  # ... after standing there this long at least
 PARKED_EVERY_S = 3.0  # and one every 3 s: ten in ten seconds held a 757's frame rate at 7 while they loaded
 LIVE_PER_TICK = 2
 GATES_AUTO_MAX = 0.75  # "auto" leaves a quarter of the gates free at least (the real arrivals, the user's)
@@ -294,6 +294,9 @@ class TrafficSettings:
     max_gates: int = 12
     ground_vehicles: bool = False  # the sim's vehicles driving about the user's airport (vehicles.py)
     live_delay_s: float = 30.0  # LIVE_DELAY_S
+    # Today's real departures replayed at the user's airport (replayed.py): "auto" where the live feed has nobody moving
+    # on its ground, "on" always, "off" never
+    replay_departures: str = "auto"
 
 
 @dataclass
@@ -451,8 +454,6 @@ class TrafficManager:
         self.airports: dict[str, Airport] = {}
         self._geometry: dict[str, AirportGeometry] = {}
         self.parked_at: set[str] = set()  # airports filled with parked aircraft
-        self._made_up_checked: set[str] = set()  # airports looked at, with the feed in, for anything real on the ground
-        self._made_up_at: dict[str, float] = {}  # airports with no live ground traffic: when the next made-up push is
         self._parked_next = 0.0  # when the next parked aircraft may be made
         self.native = 0
         self.native_spots: list[tuple[float, float]] = []  # the sim's own aircraft standing about
@@ -474,6 +475,8 @@ class TrafficManager:
         self._fps_t, self._fps_high = 0.0, 0
         self._gates_here = 0  # the gates at the airport being filled (what kind of airport it is)
         self._ga_standing: Counter = Counter()  # ... and the models on its GA ramps so far
+        self.replays = Replays(self.s.replay_departures)  # real departures replayed where the feed has no ground
+        self._replay_next = 0.0  # when the next replayed departure may be made (one at a time, as the parked ones)
 
     # --- what happens ------------------------------------------------------------------------------------------
 
@@ -496,6 +499,9 @@ class TrafficManager:
         mine = "".join(self.atc.user_callsign().split()).upper()
         # (The real DAL1827 was flying beside the user's DAL1827, and taxied in to a gate at La Guardia.)
         fresh = {f.hex: f for f in flights if f.hex and not (mine and "".join(f.callsign.split()).upper() == mine)}
+        if self.replays.active and (a := self.airports.get(self.replays.active)) is not None:
+            kept = self.replays.observe(list(fresh.values()), (a.icao, a.lat, a.lon, a.elev_ft), self.routes, now)
+            fresh = {f.hex: f for f in kept}
         for hex_, f in fresh.items():
             old = self.flights.get(hex_)
             if old is not None and (stuck(old, f) or _still(old, f)) and self._reckons(hex_, old, f.t):
@@ -645,6 +651,7 @@ class TrafficManager:
         out: list[Any] = self._gear_commands()
         out += self.vehicles.tick(now, self._vehicles_at() if self.s.ground_vehicles else "")
         out += self._live(now)
+        out += self._replay(now)
         if self.s.parked or self.s.gates != "none":
             out += self._parked(now)
         out += self._dedupe()
@@ -775,6 +782,7 @@ class TrafficManager:
                 lat, lon = self._spot_latlon(plane.spot) if plane.spot is not None else \
                     (plane.sent[0], plane.sent[1]) if plane.sent is not None else (self.own.lat, self.own.lon)
                 quiet = f is None or now - f.t > STALE_S  # (a departure still heard at its gate waits for its push)
+                quiet = quiet and self.replays.by_key(key) is None  # (a replayed one waits for its own)
                 if f is not None and key not in keep:
                     out += self._remove(plane)  # one too many (or now too far to see)
                 elif (quiet and now - plane.parked_t > PARKED_STAY_S) or self._dist_nm(lat, lon) > PARKED_LEAVE_NM:
@@ -833,6 +841,86 @@ class TrafficManager:
             made += 1
             out += self._create_live(f, spot, now)
         return out
+
+    # --- real departures, replayed (replayed.py) --------------------------------------------------------------------
+
+    def _replay(self, now: float) -> list[Any]:
+        """At the user's airport, where the feed has nobody moving on its ground: today's real departures from it, each
+        at a gate ``LOAD_BEFORE_S`` before its push, pushed back on time, its track after takeoff the real one's."""
+        r = self.replays
+        icao = self._vehicles_at() or None
+        if icao is None and r.watch is not None and (a := self.airports.get(r.watch.icao)) is not None \
+                and self._dist_nm(a.lat, a.lon) <= PARKED_LEAVE_NM:
+            icao = a.icao  # (rolling fast, or just off the ground: still there)
+        a = self.airports.get(icao) if icao else None
+        if a is None or not r.at(a.icao, a.elev_ft, a.lat, a.lon, self.flights, self._feed_fresh(now), now):
+            if a is None and r.watch is None:
+                return []
+            if a is None:
+                r.at(None, 0.0, 0.0, 0.0, self.flights, False, now)
+            return []
+        out: list[Any] = []
+        r.forget(now)
+        for d in r.to_load(now):
+            if now < self._replay_next:
+                break
+            if not d.type and not d.looked:
+                continue  # its aircraft still being looked up
+            self._replay_next = now + PARKED_EVERY_S
+            out += self._create_replay(d, now)
+        for d in list(r.departures.values()):
+            if d.state not in ("loaded", "pushed"):
+                continue
+            plane = self.planes.get(d.key)
+            if plane is None:
+                d.state = "gone"  # taken away (one too many, the airport left)
+                continue
+            if d.state == "loaded":
+                if now >= d.push_t - REPLAY_CLEARANCE_S and plane.spot is not None:
+                    route = self.routes(d.callsign)
+                    where = (route.destination_name or route.destination) if route is not None else d.destination
+                    if where:
+                        out += self._try_call(plane, "clearance", plane.spot[0], "", now, destination=where)
+                if now >= d.push_t and plane.mode == "parked":
+                    plane.push_due, d.state = True, "pushed"  # (``_live`` pushes it back when there's room)
+                continue
+            track = r.replayed(d, now)
+            if track and now - track[-1].t <= LOST_S:
+                hex_ = track[-1].hex
+                self.flights[hex_] = track[-1]
+                self.history[hex_] = [f for f in track if track[-1].t - f.t <= HISTORY_S] or track[-1:]
+                self._moved_t[hex_] = track[-1].t
+        return out
+
+    def _create_replay(self, d: Departure, now: float) -> list[Any]:
+        """A replayed departure at a gate its wings fit, near its airline's others: parked, waiting for its push."""
+        icao = d.airport
+        geo, airport = self._geo(icao), self.airports.get(icao)
+        if not d.type:
+            d.type = self.picker.fleet_type(d.airline)  # nobody could say: its airline's usual (SkyWest's CRJ/E175)
+        model = self.picker.pick(d.type, d.airline, d.category) if geo is not None else None
+        index = free_stand(geo, self._taken(icao), wingspan_m(d.type), self._airline_near(d.airline, icao),
+                           seed=f"{d.callsign}{icao}") if model is not None else None
+        if index is None or self._reserved_at(*self._spot_latlon((icao, index))):
+            d.state = "gone"
+            log.info("Traffic: %s (a replayed %s departure) not loaded: %s", d.callsign, icao,
+                     "no model for it" if model is None else "no free gate")
+            return []
+        spot = (icao, index)
+        p = airport.parking[index]
+        f = Flight(hex=HEX_PREFIX + d.hex, callsign=d.callsign, registration=d.registration, type=d.type,
+                   category=d.category or "A3", lat=p.lat, lon=p.lon, alt_ft=None, on_ground=True, gs_kt=0.0,
+                   track=p.heading_true, vs_fpm=0.0, squawk="", t=now)
+        plane = Plane(d.key, self._request(), model[0], model[1], callsign=d.callsign, flight=f, spot=spot,
+                      mode="parked", created_t=now, said=self._said.setdefault(d.key, set()))
+        plane.parked_t = now
+        self._add(plane)
+        plane.sent = (p.lat, p.lon, airport.elev_ft, p.heading_true, 0.0, 0.0, 0.0, now)
+        d.state = "loaded"
+        self._did(f"{d.callsign} at {p.name or 'a gate'}, off it at {_hhmm(d.push_t)}Z (today's, replayed)")
+        return [SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title, livery=plane.livery,
+                                tail=(d.registration or d.callsign)[:9], lat=p.lat, lon=p.lon, alt_ft=airport.elev_ft,
+                                heading=p.heading_true, on_ground=True)]
 
     def _scene(self) -> str:
         """Where the user is, for how the places are shared out."""
@@ -1283,7 +1371,6 @@ class TrafficManager:
             a = self.airports.get(icao)
             if a is None or (icao not in here and haversine_nm(self.own.lat, self.own.lon, a.lat, a.lon) > PARKED_LEAVE_NM):
                 self.parked_at.discard(icao)
-                self._made_up_checked.discard(icao)
                 for plane in [p for p in self.planes.values() if not p.live and p.spot and p.spot[0] == icao]:
                     out += self._remove(plane)
         made = 0
@@ -1293,10 +1380,6 @@ class TrafficManager:
             if icao not in self.parked_at:
                 self.parked_at.add(icao)
                 self._plan_parked(icao, now)
-            elif icao not in self._made_up_checked and self._feed_fresh(now):
-                self._plan_parked(icao, now, made_up_only=True)  # the feed in since: anything real on the ground?
-            if icao in self._made_up_at and now >= self._made_up_at[icao]:
-                out += self._made_up_push(icao, mine, now)
             for plane in mine:
                 if plane.object_id is None and plane.request_id not in self.by_request and made < PARKED_PER_TICK \
                         and now >= self._parked_next:
@@ -1305,35 +1388,8 @@ class TrafficManager:
                     out += self._create_parked(plane, airport, now)
         return out
 
-    def _made_up_push(self, icao: str, mine: list[Plane], now: float) -> list[Any]:
-        """One of the made-up airliners at the gates pushes, taxis out and goes, with a callsign of its colours."""
-        rng = random.Random(zlib.crc32(f"{icao}:{int(now)}:{self.seed}".encode()))
-        self._made_up_at[icao] = now + rng.uniform(*MADE_UP_EVERY_S)
-        if sum(p.mode == "taxi_out" for p in self.planes.values()) >= self._taxi_out_places():
-            return []
-        airport = self.airports[icao]
-        ready = [p for p in mine if p.mode == "parked" and p.object_id is not None and not p.arrived
-                 and p.spot is not None and p.spot[1] < len(airport.parking)
-                 and airport.parking[p.spot[1]].kind.startswith("gate") and now - p.created_t >= MADE_UP_STAND_S
-                 and (self.own is None or haversine_nm(self.own.lat, self.own.lon, *self._spot_latlon(p.spot)) * M_PER_NM
-                      > CLEAR_OF_USER_M)]
-        rng.shuffle(ready)
-        ready.sort(key=lambda p: not p.push_due)  # (one waiting to ask for its push first)
-        for plane in ready:
-            model = parse_model(plane.title, plane.livery)
-            if model is None or not model.airlines:
-                continue  # whose it is can't be told: no callsign to give it
-            plane.callsign = plane.callsign or f"{model.airlines[0]}{rng.randint(101, 2989)}"
-            out = self._start_taxi_out(plane, now)
-            if plane.mode == "taxi_out" or plane.push_due:
-                if plane.push_due:
-                    self._made_up_at[icao] = now + 20.0  # its push asked for when the frequency's free: soon again
-                return out
-        return []
-
-    def _plan_parked(self, icao: str, now: float, made_up_only: bool = False) -> None:
-        """Which spots get an aircraft (and which), worked out once per visit: the same every time for the same hour.
-        ``made_up_only``: only the gates, and only if nothing real is on the ground there (once the feed is in)."""
+    def _plan_parked(self, icao: str, now: float) -> None:
+        """Which spots get an aircraft (and which), worked out once per visit: the same every time for the same hour."""
         airport = self.airports[icao]
         live_here = sum(1 for f in self.flights.values() if haversine_nm(f.lat, f.lon, airport.lat, airport.lon) < 8)
         share = self.occupancy(airport, live_here)
@@ -1355,25 +1411,10 @@ class TrafficManager:
                 continue
             free[p.kind.startswith("gate")].append(i)
         made: list[str] = []
-        gates = self.s.gates
-        on_ground = sum(1 for f in self.flights.values() if f.on_ground
-                        and haversine_nm(f.lat, f.lon, airport.lat, airport.lon) < 3)
-        if self._feed_fresh(now):
-            self._made_up_checked.add(icao)
-        elif made_up_only:
-            return
-        if gates == "none" and on_ground == 0 and self._gates_here and self.s.atc_control and self._feed_fresh(now):
-            # Nothing real on its ground at all (Montreal's feed had nobody there: no departures):
-            # its gates are filled as busy as the hour, and they push and taxi out and go, a few at a time.
-            gates = "auto"
-            self._made_up_at[icao] = now + rng.uniform(*MADE_UP_EVERY_S) / 2
-            self._did(f"Nothing real on the ground at {icao}: made-up airliners at its gates, departing now and then")
-        elif made_up_only:
-            return
         for at_gate, fill, most in ((False, self.s.parked_fill if self.s.parked else "none", self.s.max_parked),
-                                    (True, gates, self.s.max_gates)):
+                                    (True, self.s.gates, self.s.max_gates)):
             spots = free[at_gate]
-            if fill == "none" or not spots or (made_up_only and not at_gate):
+            if fill == "none" or not spots:
                 continue
             rng.shuffle(spots)
             if fill == "fixed":

@@ -1700,5 +1700,9 @@
 "Your service saved": "O teu serviço guardado",
 "gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
 "https://api.openai.com/v1": "https://api.openai.com/v1",
-"needs an address and a model": "precisa de um endereço e um modelo"
+"needs an address and a model": "precisa de um endereço e um modelo",
+"Auto: where the live feed has nobody moving on the ground": "Auto: onde o feed ao vivo não tem ninguém a mover-se no chão",
+"Most airports' receivers don't hear the aircraft on the ground, so nothing pushes back or taxis out there. There, the flights that really left the airport today come back 75 minutes later: at a gate 45 minutes before their push, with their own callsign, aircraft, livery and destination, then pushed back, taxied and flown out on their real track. From OpenSky and the live feed, no account.": "Os recetores da maioria dos aeroportos não ouvem os aviões no chão, por isso ali ninguém faz pushback nem rola. Ali, os voos que realmente partiram hoje do aeroporto voltam 75 minutos depois: numa porta 45 minutos antes do pushback, com o seu próprio indicativo, avião, pintura e destino, e depois fazem pushback, rolam e partem na sua trajetória real. Do OpenSky e do feed ao vivo, sem conta.",
+"On: at every airport": "Ligado: em todos os aeroportos",
+"Today's real departures, replayed": "As partidas reais de hoje, repetidas"
 }

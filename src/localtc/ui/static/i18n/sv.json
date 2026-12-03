@@ -1700,5 +1700,9 @@
 "Your service saved": "Din tjänst sparad",
 "gpt-4.1-mini, gpt-4.1": "gpt-4.1-mini, gpt-4.1",
 "https://api.openai.com/v1": "https://api.openai.com/v1",
-"needs an address and a model": "behöver en adress och en modell"
+"needs an address and a model": "behöver en adress och en modell",
+"Auto: where the live feed has nobody moving on the ground": "Auto: där liveflödet inte ser någon röra sig på marken",
+"Most airports' receivers don't hear the aircraft on the ground, so nothing pushes back or taxis out there. There, the flights that really left the airport today come back 75 minutes later: at a gate 45 minutes before their push, with their own callsign, aircraft, livery and destination, then pushed back, taxied and flown out on their real track. From OpenSky and the live feed, no account.": "De flesta flygplatsers mottagare hör inte flygplanen på marken, så där trycker ingen ut eller taxar. Där kommer de flighter som verkligen lämnade flygplatsen i dag tillbaka 75 minuter senare: vid en gate 45 minuter före sin pushback, med egen anropssignal, flygplan, målning och destination, och trycks sedan ut, taxar och flyger iväg på sin riktiga bana. Från OpenSky och liveflödet, utan konto.",
+"On: at every airport": "På: på varje flygplats",
+"Today's real departures, replayed": "Dagens riktiga avgångar, i repris"
 }

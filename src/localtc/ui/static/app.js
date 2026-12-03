@@ -2418,6 +2418,10 @@ const Settings = {
             <span class="hint">Auto goes by the airport's size, the local time there (busy mornings and evenings, a quiet night) and how busy the live traffic shows it today.</span>
             <span class="hint">At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.</span>
             <span class="hint">LocalTC manages the real aircraft itself: how many by the sim's frame rate, and which by where you are, with arrivals, departures and the gates all kept in. Static aircraft cost frames too: fewer if it suffers. From the next flight.</span>
+            <div class="row"><label>Today's real departures, replayed<select id="s-traffic-replay">${[["auto", "Auto: where the live feed has nobody moving on the ground"],
+              ["on", "On: at every airport"], ["off", "Off"]].map(([v, label]) =>
+              `<option value="${v}" ${v === (t.replay_departures || "auto") ? "selected" : ""}>${label}</option>`).join("")}</select></label></div>
+            <span class="hint">Most airports' receivers don't hear the aircraft on the ground, so nothing pushes back or taxis out there. There, the flights that really left the airport today come back 75 minutes later: at a gate 45 minutes before their push, with their own callsign, aircraft, livery and destination, then pushed back, taxied and flown out on their real track. From OpenSky and the live feed, no account.</span>
             <label class="check-row"><input type="checkbox" id="s-traffic-vehicles" ${t.ground_vehicles ? "checked" : ""}> Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)</label>`;
           })()}
         </div>
@@ -2679,6 +2683,7 @@ const Settings = {
     on("#s-traffic-gates", "change", (e) => { parkedLimit(); this.save("traffic", "gates", e.target.value); });
     on("#s-traffic-max-gates", "change", () => this.save("traffic", "max_gates", Number(val("#s-traffic-max-gates"))));
     on("#s-traffic-vehicles", "change", (e) => this.save("traffic", "ground_vehicles", e.target.checked));
+    on("#s-traffic-replay", "change", (e) => this.save("traffic", "replay_departures", e.target.value));
     parkedLimit();
     on("#s-traffic-parked", "change", (e) => {
       const fill = e.target.value;

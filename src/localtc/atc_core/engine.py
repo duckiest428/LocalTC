@@ -6333,6 +6333,15 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return self._ride_message(own, text)
         if topic == "clearance":
             return self._clearance_message()
+        if topic == "plan":  # "do you have our flight plan?": what's on file, the clearance's to come if it isn't given
+            if not st.flight.destination:
+                return None
+            rules = "VFR" if st.flight.rules == "VFR" else "IFR"
+            text = f"affirmative, {rules} to {{destination}} on file"
+            if own is not None and own.on_ground and rules == "IFR" and "ifr" not in st.clearances:
+                text += ", ready to copy your clearance?"
+            return Phrase(*self.library.fill(text, {"destination": self._airport_name(st.flight.destination)},
+                                             context="answer plan"))
         parts: list[tuple[str, dict[str, Any]]] = []
         altimeter = round(own.altimeter_setting_inhg, 2) if own and 25 < own.altimeter_setting_inhg < 33 else None
         if (airport := st.comms.tuned.airport if st.comms.tuned is not None else None) is not None:

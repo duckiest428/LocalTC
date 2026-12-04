@@ -1329,6 +1329,26 @@ async def warm_whisper(transcriber, wait_s: float | None = None) -> float:
         return loaded_in + await run()
 
 
+def card_memory() -> tuple[int, int] | None:
+    """The graphics card's memory now, (free, total) bytes, for Whisper's room check; None when it can't be told."""
+    from localtc.llm import vram
+
+    found = vram.card()
+    return (found.free, found.total) if found is not None else None
+
+
+def whisper_yields_to_sim() -> None:
+    """Whisper on the graphics card: this process's work there below the sim's (as Ollama's is), so a call heard
+    fills the gaps between the sim's frames rather than holding them up. Windows only; never fails."""
+    from localtc.llm import priority
+
+    try:
+        if priority.lower(os.getpid(), cpu=False):
+            log.info("Whisper's work on the graphics card below the sim's")
+    except Exception as exc:  # noqa: BLE001 - a precaution
+        log.debug("Couldn't lower Whisper's priority on the graphics card: %s", exc)
+
+
 async def start_voice(cfg: Config, bus: EventBus, source: SimSource, recorder, engine) -> VoiceInput:
     """Microphone, Whisper and the push-to-talk switch for a session."""
     from localtc.stt.audio import AudioCapture
@@ -1342,17 +1362,21 @@ async def start_voice(cfg: Config, bus: EventBus, source: SimSource, recorder, e
     talked = language(cfg.crew.language) if cfg.crew.enabled else None  # the copilot talked to in another language
     on_radio = radio_language(cfg)  # ATC called in your language answers in it
     multilingual = talked is not None or bool(on_radio)
+    memory = card_memory if v.card_check else None
     transcriber = WhisperTranscriber(radio_model(cfg) if multilingual else v.model, device=v.device,
-                                     compute_type=v.compute_type, models_dir=v.models_dir or None, beam_size=v.beam_size)
+                                     compute_type=v.compute_type, models_dir=v.models_dir or None, beam_size=v.beam_size,
+                                     card_memory=memory)
     talked_to = transcriber
     if multilingual and whisper_model(cfg) != radio_model(cfg):  # your language: a model of its own
         talked_to = WhisperTranscriber(whisper_model(cfg), device=v.device, compute_type=v.compute_type,
-                                       models_dir=v.models_dir or None, beam_size=v.beam_size)
+                                       models_dir=v.models_dir or None, beam_size=v.beam_size, card_memory=memory)
         log.info("Loading %s ...", talked_to.description, extra=CONSOLE)
         await warm_whisper(talked_to)
     log.info("Loading %s ...", transcriber.description, extra=CONSOLE)
     seconds = await warm_whisper(transcriber)
     log.info("%s ready (%.1f s)", transcriber.description, seconds, extra=CONSOLE)
+    if "cuda" in (transcriber.choice.device, talked_to.choice.device):
+        whisper_yields_to_sim()
     if v.device == "cuda" and transcriber.choice.device != "cuda":
         # The graphics card picked, and Whisper on the CPU: said why, where the pilot reads it ("the settings say the
         # card, and it settles on the CPU" was all a pilot could tell).

@@ -23,12 +23,16 @@ QUESTION_CUES = (("what",), ("what's",), ("whats",), ("which",), ("any", "idea")
 TOPIC_WORDS = {"altimeter": "altimeter", "altimeters": "altimeter", "altimator": "altimeter", "baro": "altimeter",
                "barometer": "altimeter", "qnh": "altimeter", "barrow": "altimeter", "wind": "wind", "winds": "wind",
                "weather": "weather", "metar": "weather", "runway": "runway", "squawk": "squawk", "code": "squawk",
+               "transponder": "squawk",  # "what is our assigned transponder?" (it got "say again")
+              
                "altitude": "altitude", "frequency": "frequency", "atis": "atis", "information": "atis",
                "turbulence": "ride", "chop": "ride", "ride": "ride", "rides": "ride", "bumpy": "ride", "pirep": "ride",
                "pireps": "ride", "icing": "ride", "tops": "ride"}
 # ... and from two, the way speech-to-text breaks "altimeter" up: "alt-terminator", "all timer".
 # (The clearance asked about, never the word alone: "Clearance, how's the weather?" calls clearance delivery.)
 TOPIC_PHRASES = {("our", "clearance"): "clearance", ("my", "clearance"): "clearance", ("we", "cleared"): "clearance",
+                 # "do you have our flight plan?" (it got "say again"): what's on file
+                 ("flight", "plan"): "plan", ("our", "plan"): "plan", ("my", "plan"): "plan",
                  ("alt", "terminator"): "altimeter", ("all", "timer"): "altimeter", ("alti", "meter"): "altimeter",
                  ("alt", "meter"): "altimeter", ("ultimate", "er"): "altimeter"}
 

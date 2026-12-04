@@ -198,6 +198,18 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **The clearance from the tower, where there's no delivery or ground:** at Bandar Abbas, with only a tower, "IFR to
+  Sanandaj, requesting clearance" got "unable, clearance not available" however it was asked, and on whichever
+  frequency, so the flight left without a squawk. The tower (or the centre, at a field without one) gives it now. A
+  first call that says IFR at the gate asks for the clearance however long it is ("Bandar Abbas International to
+  Sanandaj in the Boeing 707, IFR"); "do you have our flight plan?" is answered ("affirmative, IFR to Sanandaj on
+  file, ready to copy your clearance?"), and "what is our assigned transponder?" gets the squawk.
+- **Whisper on the graphics card leaves the sim its room:** a PC froze whole, the screens black and the sound gone
+  until it was switched off, the moment a call went to Whisper on the graphics card while the sim loaded a new
+  airport. Whisper now loads on the card only with room left there for the sim (1.5 GB, or a sixth of the card), and
+  each call is heard on the CPU when the sim needs the card at that moment (that call a little slower; the card again
+  for the next). Its work on the card runs below the sim's priority, as the language model's does, and the log says
+  how much the card had free at each call. `[voice] card_check = false` keeps it on the card regardless.
 - **No plan filed, the destination said in the request:** "IFR to Toronto, ready to copy" is cleared to Toronto
   Pearson International airport by name, not "CYYZ airport", when the clearance is worded before the destination's
   layout has come from the sim.

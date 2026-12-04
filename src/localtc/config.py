@@ -379,6 +379,9 @@ class VoiceConfig(_Section):
     device: Literal["auto", "cpu", "cuda"] = "auto"
     compute_type: str = "auto"
     models_dir: str = ""  # blank = %LOCALAPPDATA%\LocalTC\models
+    # Whisper on the graphics card only with room left there for the sim (``stt.whisper.CARD_RESERVE_GB``): a call the
+    # card has no room for is heard on the CPU. False: the card whatever it has free.
+    card_check: bool = True
     beam_size: int = 5
     vocabulary: bool = True  # prompt Whisper with aviation words and this flight's names
     pre_roll_ms: int = 300  # audio kept from just before the key went down

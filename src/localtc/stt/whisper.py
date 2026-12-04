@@ -17,9 +17,18 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 
 log = logging.getLogger(__name__)
+
+# The graphics card shared with the sim: Whisper loads on it, and hears a call on it, only with this much left free for
+# the sim (the larger of the two; the sim's own reserve, as the language model leaves it), and its own work beside. A
+# PC with Whisper medium on its card froze whole, the screens black and the sound gone until it was switched off, the
+# moment a call went to Whisper as a new airport loaded in the sim.
+CARD_RESERVE_GB, CARD_RESERVE_SHARE = 1.5, 6
+CARD_WORK_GB = 0.5  # a call's working memory on the card, on top of the model
+GB = 1024**3
 
 SAMPLE_RATE = 16000
 # The most a call can say: a few words a second (a fast radio call is 4), and room for the callsign. (The prompt and
@@ -100,7 +109,7 @@ _CARD_FAILED = ""
 # Models already loaded in this run, by (folder, device, compute type): a flight restarted uses the same one again
 # rather than loading it a second time (the newest few kept).
 _LOADED: dict[tuple[str, str, str], Any] = {}
-_KEEP_LOADED = 2
+_KEEP_LOADED = 3  # (the card's, a second language's, and the CPU's stand-in for a call the card had no room for)
 
 
 def card_failed() -> str:
@@ -211,8 +220,12 @@ class SttResult:
 
 class WhisperTranscriber:
     def __init__(self, model: str = "auto", *, device: str = "auto", compute_type: str = "auto",
-                 models_dir: str | Path | None = None, beam_size: int = 5, allow_download: bool = True) -> None:
+                 models_dir: str | Path | None = None, beam_size: int = 5, allow_download: bool = True,
+                 card_memory: Callable[[], tuple[int, int] | None] | None = None) -> None:
         self.choice = choose(model, device, compute_type)
+        # The card's memory now, (free, total) bytes, or None when it can't be told: the sim's share kept (above)
+        self.card_memory = card_memory
+        self._cpu_said = False
         if device == "cuda" and self.choice.device == "cpu":
             log.warning("Whisper on the CPU: the graphics card failed earlier in this run (%s)", _CARD_FAILED)
         self.models_dir = Path(models_dir) if models_dir else default_models_dir()
@@ -244,6 +257,8 @@ class WhisperTranscriber:
                 self.stand_in_for = self.choice.model
                 self.choice = Choice(other, self.choice.device, self.choice.compute_type)
                 path = model_path(other, self.models_dir)
+        if self.choice.device == "cuda" and not self._card_room(path, loading=True):
+            self.choice = Choice(self.choice.model, "cpu", "int8")
         if self.choice.device == "cuda":
             # The CUDA libraries' folders, whatever chose the card: only the "auto" check added them, so with the
             # graphics card picked in the settings cuBLAS was never found ("cublas64_12.dll is not found") and Whisper
@@ -260,6 +275,28 @@ class WhisperTranscriber:
             self.choice = Choice(self.choice.model, "cpu", "int8")
             self._model = _loaded(path, "cpu", "int8")
         log.info("%s ready", self.description)
+
+    def _card_room(self, path: Path, *, loading: bool = False) -> bool:
+        """Whether the card has the room, the sim's reserve left: for the model and a call (``loading``), or for a call
+        with the model already on it. True when it can't be told."""
+        try:
+            memory = self.card_memory() if self.card_memory is not None else None
+        except Exception:  # noqa: BLE001 - a precaution: never in the way of hearing the pilot
+            memory = None
+        if memory is None:
+            return True
+        free, total = memory
+        model = (path / "model.bin").stat().st_size if loading and (path / "model.bin").exists() else 0
+        reserve = max(int(CARD_RESERVE_GB * GB), total // CARD_RESERVE_SHARE)
+        room = free - model - int(CARD_WORK_GB * GB) >= reserve
+        if not room and (loading or not self._cpu_said):
+            log.warning("Whisper %s on the CPU: the graphics card has %.1f GB free of %.1f GB, and the sim keeps %.1f GB "
+                        "(answers take a little longer)", "loads" if loading else "hears this call",
+                        free / GB, total / GB, reserve / GB)
+            self._cpu_said = not loading
+        elif not loading:
+            log.info("Whisper hears the call on the graphics card (%.1f GB free of %.1f GB)", free / GB, total / GB)
+        return room
 
     def to_cpu(self, why: str) -> None:
         """The graphics card failed (or never answered): the CPU from now on, for the rest of this run."""
@@ -312,10 +349,14 @@ class WhisperTranscriber:
 
     def _transcribe(self, audio, *, prompt: str, hotwords: str, language: str) -> SttResult:
         self.load()
+        model = self._model
+        if self.choice.device == "cuda" and self.card_memory is not None and len(audio) > SAMPLE_RATE                 and not self._card_room(model_path(self.choice.model, self.models_dir)):
+            # The sim needs the card now (a new airport loading): this call on the CPU, the model there kept for the next
+            model = _loaded(model_path(self.choice.model, self.models_dir), "cpu", "int8")
         started = time.monotonic()
         seconds = len(audio) / SAMPLE_RATE
         initial, max_new = self.budget(prompt, hotwords, min(TOKENS_MAX, int(TOKENS_BASE + TOKENS_PER_S * seconds)))
-        segments, _info = self._model.transcribe(
+        segments, _info = model.transcribe(
             audio,
             language=language if not self.choice.model.endswith(".en") else "en",
             beam_size=self.beam_size,

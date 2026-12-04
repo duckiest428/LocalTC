@@ -696,7 +696,10 @@ def by_keyword(tokens: list[Token], role: str | None, phase: str | None) -> Inte
         return None
     # Only a short call, or one that asks: "we've burnt a thousand kilos of fuel holding here and traffic ..." is talk,
     # not a request for a hold; "holding at runway 23, waiting to cross" keeps the taxi it's waiting on.
-    if sum(t.kind == "word" for t in tokens) > SHORT_CALL and not _has_any(tokens, ("request",)):
+    # (At the gate, a call saying IFR is the clearance asked for, however long: "Bandar Abbas International to Sanandaj
+    # in the Boeing 707, IFR" got "say again".)
+    ifr_call = phase in ("PARKED", "PUSHBACK") and _has_any(tokens, ("ifr",), ("i", "f", "r"))
+    if sum(t.kind == "word" for t in tokens) > SHORT_CALL and not _has_any(tokens, ("request",)) and not ifr_call:
         return None
     found = [(intent, values) for words, intent, values in KEYWORDS
              if _has_any(tokens, *words) and is_expected(intent, role, phase) and intent not in ALWAYS]

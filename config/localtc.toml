@@ -129,6 +129,7 @@ model = "auto"                # auto: small.en with an NVIDIA GPU, base.en other
 device = "auto"               # auto | cpu | cuda
 compute_type = "auto"
 models_dir = ""               # blank = %LOCALAPPDATA%\LocalTC\models (filled by localtc setup)
+card_check = true             # Whisper on the graphics card only with room left there for the sim (else that call on the CPU)
 beam_size = 5
 vocabulary = true             # prime Whisper with aviation words and this flight's callsign, stations, runways
 pre_roll_ms = 300

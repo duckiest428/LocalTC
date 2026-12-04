@@ -33,6 +33,17 @@ def world() -> tuple[WorldAirport, ...]:
     return tuple(out)
 
 
+@lru_cache(maxsize=1)
+def _by_icao() -> dict[str, WorldAirport]:
+    return {a.icao: a for a in world()}
+
+
+def world_named(icao: str) -> str:
+    """The airport's name in the world list ("Toronto Pearson International Airport"), or "" if it isn't there."""
+    found = _by_icao().get((icao or "").upper())
+    return found.name if found else ""
+
+
 def within(south: float, west: float, north: float, east: float, *, limit: int = MAX_SHOWN) -> list[WorldAirport]:
     """The airports in a map's view (west past east: across the date line), the large ones first when there are more
     than ``limit``."""

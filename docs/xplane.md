@@ -75,16 +75,21 @@ The copilot asks for MSFS's key events by name; the bridge does them X-Plane's w
 | altimeter | `sim/instruments/barometer_up` / `_down`, a hundredth at a time from where it is (the 737 keeps its own: a write goes straight back) | yes |
 | seatbelt sign | `sim/systems/seatbelt_sign_toggle` | yes |
 | gear | `sim/flight_controls/landing_gear_up` / `_down` | not on the ground |
-| autopilot, its modes, autothrottle | `sim/autopilot/servos_on`, `servos_toggle`, `heading`, `NAV`, `approach`, `altitude_hold`, `vertical_speed`, `level_change`, `autothrottle_toggle` | to check in flight |
-| spoilers armed, out | write `speedbrake_ratio` -0.5 / 1 / 0 | to check in flight |
-| APU, APU bleed | `sim/electrical/APU_start`, `APU_off`; write `sim/cockpit2/bleedair/actuators/apu_bleed` | to check |
-| parking brake | write `parking_brake_ratio` | to check |
+| autopilot, its modes, autothrottle | `sim/autopilot/servos_on`, `servos_toggle`, `heading`, `NAV`, `approach`, `altitude_hold`, `vertical_speed`, `level_change`, `autothrottle_toggle` | yes, on the ground (on, heading mode, off); the modes in flight to check |
+| spoilers armed, out | write `speedbrake_ratio` -0.5 / 1 / 0 | yes (armed, disarmed) |
+| APU, APU bleed | `sim/electrical/APU_start`, `APU_off`; write `sim/cockpit2/bleedair/actuators/apu_bleed` | the 737 ignores the sim's APU commands: its profile turns its own knob (below) |
+| parking brake | write `parking_brake_ratio` | yes |
+| autobrake | write `sim/cockpit2/switches/auto_brake_level` (0 RTO, 1 off, 2-5 the levels): low 2, medium 3, max 5, "autobrake 3" 4 | yes |
+| logo lights | none: X-Plane has no standard logo light (each aircraft its own generic light) | no |
 
 **Aircraft profiles** (`crew/profiles/*.toml`) say which simulator they're for (`sim = "xplane"`; one naming an aircraft
 is MSFS's unless it says). An X-Plane profile names X-Plane's own controls: an *event* with a `/` is a command
 (`laminar/B738/autopilot/cmd_a_press`), a variable with a `/` a dataref, and `reads` and `WatchVars` take datarefs.
-None of the shipped profiles is X-Plane's yet: the stock profile (the sim's own datarefs and commands) is what the
-default aircraft take, and was enough for everything above on the 737.
+The default aircraft take the stock profile (the sim's own datarefs and commands). One X-Plane profile is shipped:
+`xplane_b738.toml`, for X-Plane's 737-800 (and the Zibo mod, with the same `laminar/B738` commands): its autobrake
+positions, and its APU by its own three-way knob (`laminar/B738/spring_toggle_switch/APU_start_pos_dn`, a click to on,
+then held at start for 5 s: 3 s wasn't enough for it, 4 s was; checked, the knob back at on after). An X-Plane profile's
+event may be several commands in turn, each held a while: `"a@0.2, b@5"`.
 
 **First add-ons to profile**, by how many fly them and what the stock profile can't do: the Zibo 737-800 (free, the
 most flown; its own `laminar/B738/...` switches for lights and the MCP), the ToLiss A319/A320/A321/A340 (`AirbusFBW/...`;
@@ -115,9 +120,17 @@ From X-Plane's own files, found through `x-plane_install_12.txt` (Windows: `%LOC
 
 ## Traffic
 
-ATC sees X-Plane's TCAS targets: X-Plane's own AI, and any traffic plugin's that writes them (LiveTraffic, xPilot,
-a network client). LocalTC's own traffic (the live flights and the parked aircraft it flies in the sim) needs a plugin
-on X-Plane's SDK to put aircraft in the world, and isn't run with X-Plane yet. The options, for that phase:
+**ATC works with X-Plane's own traffic** as it does with MSFS's own: X-Plane's TCAS targets (its AI, and any traffic
+plugin's that publishes them: LiveTraffic, xPilot, a network client) within `[live] traffic_radius_m` (50 km, as MSFS's
+are asked for) are the traffic ATC sees. Each is named by its flight id (`sim/cockpit2/tcas/targets/flight_id`: an
+airline callsign, or a registration once it's seen moving) and typed by its ICAO type. From them ATC takes the runways
+in use (the way they take off and land), calls them as traffic ("Boeing 737, 12 o'clock, 4 miles"), keeps the runway
+and the taxiways clear of them, and talks to them now and then on the frequency, guessing what each is doing, as it
+does with MSFS's AI. It can't move them: holding one short or sending one around is the plugin's or X-Plane's.
+
+**LocalTC's own traffic is MSFS only** (the setup guide and Settings say so): the live flights it flies, the gates it
+fills and the ground vehicles. With X-Plane, `app.py` doesn't start it. Putting aircraft into X-Plane's world needs a
+plugin on X-Plane's SDK. The options, for that phase:
 
 | | What | Licence | Install | Effort |
 |---|---|---|---|---|
@@ -125,16 +138,17 @@ on X-Plane's SDK to put aircraft in the world, and isn't run with X-Plane yet. T
 | b | XPMP2, the multiplayer library LiveTraffic uses (CSL models, TCAS through the override), inside that plugin | its LICENSE file to be read before linking (not confirmed here) | the same, plus CSL model packages (Bluebell, X-CSL) | medium: XPMP2 does the models and TCAS |
 | c | an existing traffic plugin as the source (LiveTraffic: MIT, Windows/macOS/Linux) | MIT (and a separate program, run beside) | the user installs LiveTraffic | low, but LocalTC can't move its aircraft (no ATC control of them) |
 
-**Recommended: (b)**, a small LocalTC plugin built on XPMP2, so ATC sequencing treats X-Plane's LocalTC traffic as it
-treats MSFS's. Until then (c) works today with nothing from LocalTC: LiveTraffic's aircraft are TCAS targets, and ATC
-sees and calls them (it can't hold or sequence them).
+(c) is what works today. The web API can't stand in for a plugin: `override_TCAS` is writable only by the plugin that
+has the AI aircraft acquired.
 
 ## Ground services (research)
 
 X-Plane has no GSX. Better Pushback (a free pushback plugin with its own commands) and the SAM plugin (jetways, marshallers,
 with SAM-enabled scenery) are the usual ones; JarDesign's Ground Handling Deluxe does the trucks. (Their licences and
 platforms still to be read from their own pages before anything is built against them.) LocalTC's ground
-crew talks to GSX's API: an adapter for Better Pushback's commands (push, stop) is the first step there.
+crew talks to GSX's API: an adapter for Better Pushback's commands (push, stop) is the first step there. Until then
+the ground crew isn't started with X-Plane (GSX installed for MSFS on the same PC would otherwise be asked), and
+Settings says it's MSFS's only.
 
 ## macOS and Linux
 
@@ -161,5 +175,6 @@ the files LocalTC reads are the same in both. Developed and checked here on a li
 - **Phase B, hands and profiles**: the stock hands done and checked (table above); profiles carry their simulator.
   **Not done**: profiles for Zibo, ToLiss and the others (they need the aircraft installed).
 - **Phase C, airports and procedures from X-Plane's files**: done (Custom Scenery and Custom Data included).
-- **Phase D, LocalTC's traffic**: not built; ATC sees X-Plane's and plugins' traffic. The plugin is the next step.
-- **Phase E, ground services and macOS/Linux**: researched (above); nothing built.
+- **Phase D, traffic**: ATC works with X-Plane's and plugins' traffic as with MSFS's own (above). LocalTC's own traffic
+  isn't built for X-Plane: the plugin is the next step.
+- **Phase E, ground services and macOS/Linux**: researched (above); nothing built. The ground crew is off with X-Plane.

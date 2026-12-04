@@ -12,10 +12,14 @@ a new minor version adds features, a patch fixes them.
   to pick one), talks to X-Plane's own web API on this PC, and reads the airports (runways, frequencies, the taxi network
   and its hold lines, the gates and stands), the SIDs, STARs and approaches from X-Plane's own files, custom scenery and
   a Navigraph cycle included. While it's connected, X-Plane's own ATC can't retune your radios. The copilot works the
-  radios, the transponder, the lights, the flaps, the autopilot's dials and the altimeter. ATC sees X-Plane's AI and a
-  traffic plugin's (LiveTraffic, for example); LocalTC's own traffic is MSFS's for now. Tried in X-Plane 12.4 with its
-  737 at Toronto: the clearance asked for and read back, the squawk set by the copilot, and the taxi out on X-Plane's
-  own taxiways, drawn on the Live Map. What each part reads and does, and what's next, in docs/xplane.md.
+  radios, the transponder, the lights, the flaps, the autopilot and its modes, the parking brake, the autobrake, the
+  speedbrake and the altimeter, and X-Plane's 737's APU by its own knob. ATC works with X-Plane's own traffic and a
+  traffic plugin's (LiveTraffic, for example), as it does with MSFS's: it sees them within 27 nm, takes the runways in
+  use from the way they're going, calls them as traffic by their type, spaces you with them and talks to them on the
+  frequency. LocalTC's own traffic (the live flights it flies, the gates it fills) and the ground crew are MSFS's only
+  for now, and say so in the setup guide and Settings. Tried in X-Plane 12.4 with its 737 at Toronto: the clearance
+  asked for and read back, the squawk set by the copilot, and the taxi out on X-Plane's own taxiways, drawn on the Live
+  Map. What each part reads and does, and what's next, in docs/xplane.md.
 - **Today's real departures where the live feed has nobody on the ground:** most airports' receivers don't hear the
   aircraft on the ground (Montreal's feed had nobody there, so nothing pushed back, taxied or took off). There, the
   flights that really left the airport today come back 75 minutes later, with their own callsign, aircraft,
@@ -194,6 +198,9 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **No plan filed, the destination said in the request:** "IFR to Toronto, ready to copy" is cleared to Toronto
+  Pearson International airport by name, not "CYYZ airport", when the clearance is worded before the destination's
+  layout has come from the sim.
 - **A diversion goes where the pilot says, and only an emergency is one:** asking to divert for fuel over Arkansas
   went wrong at every step, and now:
   - an airport named by its code, said or spelled ("Kilo Bravo Victor X-ray", "K4 A5"), is the one diverted to, its

@@ -1,0 +1,22 @@
+# X-Plane 12's Boeing 737-800 (Laminar's, and the Zibo mod built on it: the same laminar/B738 commands). The sim's
+# own controls work for everything checked (lights, flaps, the MCP's dials and modes, the autopilot, the transponder,
+# the radios, the parking brake, the autobrake, the speedbrake) but the APU, the aircraft's own three-way knob: off, on,
+# and start, which springs back to on (checked 2026-12-04: the sim's APU_start doesn't move it).
+[aircraft]
+name = "Boeing 737-800 (X-Plane)"
+sim = "xplane"
+match = ["Boeing 737-800", "B738"]
+spoilers = true
+reversers = true
+speed_check_kt = 80
+rollout_call_kt = 60
+ceiling_ft = 41000
+# X-Plane's autobrake switch as it reads (sim/cockpit2/switches/auto_brake_level)
+autobrake = ["rto", "off", "1", "2", "3", "max"]
+
+[actions.apu_start]
+# from off: a click to on, then held at start (3 s wasn't enough for it, 4 s was)
+event = "laminar/B738/spring_toggle_switch/APU_start_pos_dn@0.2, laminar/B738/spring_toggle_switch/APU_start_pos_dn@5"
+
+[actions.apu_stop]
+event = "laminar/B738/spring_toggle_switch/APU_start_pos_up@0.2"

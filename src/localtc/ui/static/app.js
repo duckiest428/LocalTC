@@ -1451,8 +1451,8 @@ const Setup = {
   traffic() {
     const on = !!S.settings.settings.traffic?.enabled;
     return `<p>The other aircraft around you: the sim's own traffic, or LocalTC's.</p>
-      <div class="wbox wwarn"><b class="exp-badge">EXPERIMENTAL</b>
-        <p><b>LocalTC's traffic</b>: the real flights around you, live from free ADS-B sources, flown in the sim with their
+      <div class="wbox wwarn"><b class="exp-badge">EXPERIMENTAL</b> <b class="exp-badge">MSFS ONLY</b>
+        <p><b>LocalTC's traffic</b> (MSFS 2020 and 2024 only): the real flights around you, live from free ADS-B sources, flown in the sim with their
           airline's FSLTL model; the gates filled with the airlines that fly there; and ATC controlling them, holding them
           short or sending them around when you have the runway and stopping them to give way to you on the ground.</p>
         <p><b>It's still in progress:</b> now and then an aircraft stops somewhere odd, turns late or holds the others up.
@@ -1461,6 +1461,9 @@ const Setup = {
           traffic and parked aircraft off) and any traffic add-on (FSLTL's injector, AIG and the like). With both on you'll see
           aircraft twice.</p>
         <label class="check-row"><input type="checkbox" id="w-traffic" ${on ? "checked" : ""}> Turn on LocalTC's traffic</label></div>
+      <p class="muted small"><b>With X-Plane</b> LocalTC adds no aircraft: ATC works with X-Plane's own traffic, or a traffic
+        plugin's (LiveTraffic and the like). It sees them, takes the runways in use from them, spaces you with them and talks
+        to them on the frequency, as it does with MSFS's own traffic.</p>
       <p class="muted small">FSLTL's free models give each aircraft its airline's colours; without them the sim's own models stand
         in. Turn it on or off any time in Quick Settings &rarr; Traffic.</p>`;
   },
@@ -2338,7 +2341,8 @@ const Settings = {
         <div class="master-row">
           <div><b>Ground crew</b><div class="muted small">The turnaround and the push by voice, with no menus: on the ramp
             frequency, or on the intercom starting with "ramp": "catering, fuel and a GPU please", "what's still outstanding?",
-            "cancel catering", "pushback, nose left". The cabin crew look after boarding and deboarding.</div></div>
+            "cancel catering", "pushback, nose left". The cabin crew look after boarding and deboarding. MSFS only for now:
+            with X-Plane there's no ground crew yet.</div></div>
           <label class="toggle" title="Ground crew on or off"><input type="checkbox" id="s-ground" ${st.ground.enabled ? "checked" : ""}><span></span></label>
         </div>
         <div id="ground-opts" class="${st.ground.enabled ? "" : "off"}">
@@ -2396,12 +2400,13 @@ const Settings = {
 
       <div class="card" data-section="traffic">
         <h3>Traffic</h3>
-        <div class="master-row"><div><b>LocalTC's traffic</b> <span class="exp-badge">EXPERIMENTAL</span>
+        <div class="master-row"><div><b>LocalTC's traffic</b> <span class="exp-badge">EXPERIMENTAL</span> <span class="exp-badge">MSFS ONLY</span>
           <div class="muted small">On: the real flights around you (live from free ADS-B sources) fly in the sim with their own
             airline's FSLTL model, the gates fill with the airlines that fly there, as busy as the airport is at that hour, and
             ATC controls them: sent around or held short when you have the runway, stopped to give way to you on the ground,
             and the gate you're given kept clear. <b>Turn MSFS's own air traffic and parked aircraft off</b>
-            (Options &gt; General &gt; Traffic) or both are there. Off: MSFS's traffic as it is.
+            (Options &gt; General &gt; Traffic) or both are there. Off: MSFS's traffic as it is. With X-Plane this does
+            nothing: ATC works with X-Plane's own traffic, or a traffic plugin's.
             <span id="traffic-status">${trafficStatus(S.state.traffic_control)}</span></div></div>
           <label class="toggle" title="LocalTC's traffic on or off"><input type="checkbox" id="s-traffic" ${st.traffic?.enabled ? "checked" : ""}><span></span></label>
         </div>

@@ -764,7 +764,9 @@ async def run_session(
             if cabin is not None:
                 cabin.turnaround = turnaround
                 cabin.critical = lambda: "emergency" in engine.state.flags
-            if cfg.ground.enabled and session.source_kind == "live":  # the ramp: their frequency, and "ramp, ..." on the intercom
+            # The ramp: their frequency, and "ramp, ..." on the intercom. Not with X-Plane: its ground services (Better
+            # Pushback, SAM ...) aren't GSX, and GSX installed for MSFS on the same PC would be asked for nothing there.
+            if cfg.ground.enabled and session.source_kind == "live" and not is_xplane(session):
                 ground = start_ground(cfg, engine, source, bus, backend, lambda: cabin)
                 if ground is not None:
                     ground.crew.turnaround = turnaround

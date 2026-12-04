@@ -252,3 +252,93 @@ def test_the_bridge_sends_the_sims_events_and_takes_the_copilots_commands(tmp_pa
     assert ("sim/cockpit2/radios/actuators/com1_frequency_hz_833", 118300) in api.written
     assert ("sim/operation/override/override_autotune", 1) in api.written  # X-Plane's ATC kept off the radios
     assert ("sim/operation/override/override_autotune", 0) in api.written  # ... and given back at the end
+
+
+# --- gaps found after the first flights on X-Plane -------------------------------------------------------------------
+
+def test_the_autobrake_and_a_profiles_own_commands_held_in_turn():
+    level = "sim/cockpit2/switches/auto_brake_level"  # 0 RTO, 1 off, 2-5 the levels
+    assert translate(SendSimEvent(name="AUTOBRAKE_LO_SET")) == [Write(level, 2)]
+    assert translate(SendSimEvent(name="AUTOBRAKE_HI_SET")) == [Write(level, 5)]
+    assert translate(SendSimEvent(name="AUTOBRAKE_DISARM")) == [Write(level, 1)]
+    assert translate(SendSimEvent(name="SET_AUTOBRAKE_CONTROL", value=3)) == [Write(level, 4)]  # "autobrake 3"
+    knob = "laminar/B738/spring_toggle_switch/APU_start_pos_dn"
+    assert translate(SendSimEvent(name=f"{knob}@0.2, {knob}@5")) == [Press(knob, 0.2), Press(knob, 5.0)]
+
+
+def test_x_planes_737_has_its_profile_there_and_not_in_msfs():
+    from localtc.crew.profiles import for_aircraft, load_all
+
+    xp = for_aircraft(load_all(None, sim="xplane"), "Boeing 737-800", "B738")
+    assert xp.sim == "xplane" and xp.autobrake[:2] == ("rto", "off") and "laminar/B738" in xp.actions["apu_start"].event
+    assert for_aircraft(load_all(None, sim="msfs"), "Boeing 737-800", "B738").sim != "xplane"
+
+
+def test_atc_calls_x_planes_traffic_by_its_type():
+    """X-Plane's AI (or LiveTraffic's) is what ATC sees and calls, as MSFS's own traffic is."""
+    import math
+
+    import msgspec
+    from test_unscripted import cruising_engine, transmissions
+
+    from localtc.sim_api.events import TrafficSnapshot
+
+    engine, own = cruising_engine()
+    engine.state.comms.last_pilot_t = own.t
+    engine.handle(own)
+    heading = math.radians(own.hdg_true)
+
+    def ahead(nm: float) -> TrafficSnapshot:  # as X-Plane's TCAS arrays have it, the user's aircraft first
+        lat = own.lat + nm / 60 * math.cos(heading)
+        lon = own.lon + nm / 60 * math.sin(heading) / math.cos(math.radians(own.lat))
+        v = {"tcas_count": 2, "tcas_lat": [own.lat, lat], "tcas_lon": [own.lon, lon],
+             "tcas_ele": [0, (own.alt_msl_ft + 500) / 3.28084], "tcas_psi": [0, (own.hdg_true + 180) % 360],
+             "tcas_speed": [0, 250 / 1.94384], "tcas_wow": [0, 0], "tcas_hex": [0, 0xA1B2C3]}
+        return TrafficSnapshot(t=own.t, targets=dr.traffic(v, ["", "B738"], ["", "DAL123"]))
+
+    t = own.t + 20
+    out = transmissions(engine, [msgspec.structs.replace(ahead(4.0), t=t), msgspec.structs.replace(own, t=t),
+                                 msgspec.structs.replace(ahead(3.6), t=t + 3), msgspec.structs.replace(own, t=t + 3)])
+    call = next(o for o in out if o.instruction_id == "common.traffic")
+    assert "12 o'clock" in call.text and "Boeing 737" in call.text
+
+
+def test_x_planes_traffic_as_far_out_as_msfss(tmp_path):
+    api = FakeApi()
+    cfg = LiveConfig(sim="xplane", xplane_path=str(install(tmp_path)), ownship_hz=10.0, nearest_airport_interval_s=0.0,
+                     traffic_interval_s=0.2, traffic_radius_m=50_000)
+    near_far = {"tcas_count": 3, "tcas_lat": [40.0035, 40.1, 41.5], "tcas_lon": [-100.0, -100.0, -100.0],
+                "tcas_ele": [0, 1000, 1000], "tcas_psi": [0, 0, 0], "tcas_speed": [0, 100, 100], "tcas_wow": [1, 0, 0],
+                "tcas_hex": [0, 1, 2]}
+
+    async def run():
+        from localtc.sim_api.events import TrafficSnapshot
+
+        source = XPlaneSource(cfg, cache_dir=tmp_path, api=api)
+        await asyncio.wait_for(source.start(), 10)
+        source._values.update(near_far)
+        got = []
+
+        async def read():
+            async for e in source.events():
+                if isinstance(e, TrafficSnapshot) and e.targets:
+                    got.append(e)
+
+        task = asyncio.create_task(read())
+        await asyncio.sleep(1.0)
+        await source.stop()
+        task.cancel()
+        return got
+
+    got = asyncio.run(run())
+    assert got and {t.object_id for t in got[-1].targets} == {1}  # 6 nm away: there; 90 nm: not
+
+
+def test_the_clearance_names_a_destination_taken_from_the_request_before_its_scenery_is_in():
+    from test_engine import parked_engine, say, transmissions
+
+    engine, own = parked_engine()
+    out = transmissions(say(engine, own, 5, "Paine Clearance, 172LT, IFR to Toronto, ready to copy"))
+    clearance = next(o for o in out if o.instruction_id.startswith("clearance.ifr"))
+    assert engine.state.flight.destination == "CYYZ" and "CYYZ" not in clearance.text
+    assert "Toronto Pearson International" in clearance.text and "Airport airport" not in clearance.text

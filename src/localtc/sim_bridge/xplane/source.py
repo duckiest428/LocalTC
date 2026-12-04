@@ -58,6 +58,7 @@ NEAREST_FETCH_NM = 30.0  # the nearest airport's layout fetched by itself within
 SYSTEMS_EVERY_S, IDENTITY_EVERY_S, FPS_EVERY_S = 1.0, 2.0, 5.0
 JUMP_NM = 5.0  # moved this far between two readings: a new flight (or the aircraft moved in the map)
 BARO_STEPS_MAX, BARO_STEP_S = 300, 0.03  # the altimeter's knob: a hundredth of an inch a click
+PRESS_GAP_S = 1.0  # between a held command let go and the next (a knob turned a step at a time)
 OWN_VARIATION_NM = 150.0  # an airport this near: the aircraft's own magnetic variation is its
 
 
@@ -272,6 +273,9 @@ class XPlaneSource:
                 types = data_values(self._refs_by_key("tcas_type"), self._values.get("tcas_type"), 8)
                 flights = data_values(self._refs_by_key("tcas_flight"), self._values.get("tcas_flight"), 8)
                 targets = dr.traffic(v, types, flights)
+                if own is not None and self._cfg.traffic_radius_m > 0:  # as near as MSFS's are asked for
+                    reach_nm = self._cfg.traffic_radius_m / 1852.0
+                    targets = tuple(x for x in targets if haversine_nm(own.lat, own.lon, x.lat, x.lon) <= reach_nm)
                 self._emit(TrafficSnapshot(t=t, targets=self._speeds.apply(targets, t)))
             if now >= next_fps and v.get("frame_period"):
                 next_fps = now + FPS_EVERY_S
@@ -359,6 +363,8 @@ class XPlaneSource:
             if isinstance(op, Press):
                 if not await api.command(op.command, op.duration_s):
                     log.info("X-Plane has no command %s", op.command)
+                elif op.duration_s:
+                    await asyncio.sleep(op.duration_s + PRESS_GAP_S)  # held, and let go, before the next
             elif isinstance(op, Write):
                 ref = api.refs.get(op.dataref) or (await asyncio.to_thread(api.lookup, [op.dataref])).get(op.dataref)
                 if ref is None:

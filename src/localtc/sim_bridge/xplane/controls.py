@@ -58,6 +58,9 @@ FLAPS_MAX = 16383  # MSFS's FLAPS_SET full travel
 # MSFS's TRANSPONDER STATE (0 off, 1 standby, 2 test, 3 on, 4 alt, 5 ground) as X-Plane's mode
 XPDR_STATES = {0: 0, 1: 1, 2: 4, 3: 2, 4: 3, 5: 5}
 FLAP_HANDLE = "sim/cockpit2/controls/flap_handle_request_ratio"
+# X-Plane's autobrake switch: 0 RTO, 1 off, 2-5 the levels up to max
+AUTOBRAKE = "sim/cockpit2/switches/auto_brake_level"
+AUTOBRAKE_LEVELS = {"AUTOBRAKE_DISARM": 1, "AUTOBRAKE_LO_SET": 2, "AUTOBRAKE_MED_SET": 3, "AUTOBRAKE_HI_SET": 5}
 
 
 def translate(command: SimCommand, flap_detents: int = 0) -> list[Op]:
@@ -77,8 +80,12 @@ def translate(command: SimCommand, flap_detents: int = 0) -> list[Op]:
     if not isinstance(command, SendSimEvent):
         return []
     name, value = command.name.strip(), command.value
-    if "/" in name:
-        return [Press(name)]
+    if "/" in name:  # a profile's own commands: several in turn ("a, b"), each held a while if it says ("b@3")
+        out = []
+        for part in (p.strip() for p in name.split(",")):
+            command_name, _, hold = part.partition("@")
+            out.append(Press(command_name.strip(), float(hold) if hold.strip() else 0.0))
+        return out
     if name in PRESSES:
         return [Press(PRESSES[name])]
     if name in LIGHTS:
@@ -103,4 +110,8 @@ def translate(command: SimCommand, flap_detents: int = 0) -> list[Op]:
         return [Write(FLAP_HANDLE, round(ratio, 3))]
     if name == "APU_BLEED_AIR_SOURCE_SET":
         return [Write("sim/cockpit2/bleedair/actuators/apu_bleed", 1 if value else 0)]
+    if name in AUTOBRAKE_LEVELS:
+        return [Write(AUTOBRAKE, AUTOBRAKE_LEVELS[name])]
+    if name == "SET_AUTOBRAKE_CONTROL":  # "autobrake 3": the third level, past RTO and off (a 737's knob as it reads)
+        return [Write(AUTOBRAKE, max(1, min(5, int(value) + 1)))]
     return []

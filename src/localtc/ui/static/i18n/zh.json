@@ -4,7 +4,6 @@
 "(CC-BY-SA)": "(CC-BY-SA)",
 "(Class {0})": "（{0} 类）",
 "(FAA){0}{1}": "(FAA){0}{1}",
-"(Options > General > Traffic) or both are there. Off: MSFS's traffic as it is.": "（选项 > 常规 > 交通），否则两者会同时存在。关闭：保持 MSFS 原有交通。",
 "(no landing)": "（未着陆）",
 "(optional)": "（可选）",
 "(or {0})": "（或 {0}）",
@@ -39,7 +38,6 @@
 ": once, and flights then work offline. {0}": "：只需一次，之后飞行可离线进行。{0}",
 ": the free plan, no card needed.": "：免费套餐，无需信用卡。",
 ": the plan, then the flight). Off:": "：先计划，后飞行）。关闭：",
-": the real flights around you, live from free ADS-B sources, flown in the sim with their airline's FSLTL model; the gates filled with the airlines that fly there; and ATC controlling them, holding them short or sending them around when you have the runway and stopping them to give way to you on the ground.": "：你周围的真实航班，实时来自免费的 ADS-B 数据源，在模拟器中以其航空公司的 FSLTL 模型飞行；登机口由在那里运营的航空公司占用；管制会指挥它们：当你使用跑道时让它们在跑道外等待或复飞，在地面上让它们停下给你让路。",
 ": your flight live on the website, full screen, with the radio beside the map.": "：你的航班在网站上实时显示，全屏，无线电通话就在地图旁边。",
 ": your weeks, months and years of flying as a story.": "：把你一周、一个月、一年的飞行讲成一个故事。",
 "A cabin crew behind the flight deck door: boarding music and the welcome at the gate, the safety demonstration, the seatbelt sign, the drinks, the descent and the arrival, in the airline's own languages. They call you on the interphone, and answer when you start with \"cabin\": \"cabin, could I get a coffee?\". Do you want them?": "驾驶舱门后的客舱机组：登机时的音乐和登机口的欢迎、安全演示、安全带指示灯、饮料、下降和到达，使用航空公司自己的语言。他们会通过内话呼叫你，当你以 “cabin” 开头时会回答你：“cabin, could I get a coffee?”。需要他们吗？",
@@ -945,7 +943,6 @@
 "The same at every airport. Say \"tune ramp\" and the copilot sets it.": "每个机场都一样。说 \"调机坪频率\"，副驾驶就会调好。",
 "The same voice reads back on the radio. Needs the multi-speaker ATC voice (LibriTTS). A personality changes only the routine and conversational lines: the safety calls (stall, overspeed, wind shear, minimums, \"not cleared to land\") keep their standard words for every one.": "同一个声音在无线电中复诵。需要多说话人的管制声音（LibriTTS）。个性只改变例行和闲聊的语句：安全喊话（失速、超速、风切变、最低标准、“not cleared to land”）对所有人都保持标准措辞。",
 "The sim's own tug and jetway": "模拟器自带的拖车和廊桥",
-"The turnaround and the push by voice, with no menus: on the ramp frequency, or on the intercom starting with \"ramp\": \"catering, fuel and a GPU please\", \"what's still outstanding?\", \"cancel catering\", \"pushback, nose left\". The cabin crew look after boarding and deboarding.": "用语音完成过站和推出，无需菜单：在机坪频率上，或在内话中以 \"地勤\" 开头：\"配餐、加油和地面电源\"、\"还剩什么？\"、\"取消配餐\"、\"推出，机头向左\"。登机和下机由客舱机组负责。",
 "The voice library": "语音库",
 "The voices are the LocalTC voice library: every controller with the accent of where they are (a 340 MB download, with the others). Until it's here, a simpler voice speaks.": "语音来自 LocalTC 语音库：每位管制员都带着所在地区的口音（340 MB，与其他内容一起下载）。下载完成前，由一个更简单的语音来说。",
 "The volume of ATC, the ATIS, other flights, the copilot and the radio's clicks, and your microphone": "管制、ATIS、其他航班、副驾驶和无线电咔嗒声的音量，以及你的麦克风",
@@ -1710,5 +1707,11 @@
 "X-Plane web API port": "X-Plane Web API 端口",
 "ATC and a first officer for MSFS 2020 and 2024 and X-Plane 12, running on this computer. A couple of minutes here sets up what's worth choosing before your first flight. First, your language:": "适用于 MSFS 2020、2024 和 X-Plane 12 的 ATC 与副驾驶，在这台电脑上运行。在这里花几分钟，设置好首次飞行前值得选择的内容。首先，选择你的语言：",
 "Load your aircraft in MSFS 2020 or 2024 or X-Plane 12, at a gate, cold and dark or ready to go.": "在 MSFS 2020、2024 或 X-Plane 12 中加载你的飞机，停在登机口，冷舱或准备就绪均可。",
-"Version 12.1.4 or later, with nothing to install: LocalTC talks to X-Plane's own web API and reads its airports, procedures and gates from X-Plane's folder. While it's connected, X-Plane's own ATC can't retune your radios: call on LocalTC's push-to-talk key, not in X-Plane's ATC window. LocalTC's own traffic needs MSFS for now; in X-Plane, ATC sees X-Plane's AI or a traffic plugin's (LiveTraffic, for example).": "需要 12.1.4 或更新版本，无需安装任何东西：LocalTC 通过 X-Plane 自带的 Web API 通信，并从 X-Plane 文件夹读取机场、程序和登机口。连接期间，X-Plane 自带的 ATC 无法改动你的无线电频率：请用 LocalTC 的通话键呼叫，而不是在 X-Plane 的 ATC 窗口里。LocalTC 自己的交通目前需要 MSFS；在 X-Plane 中，ATC 会看到 X-Plane 的 AI 或插件提供的交通（例如 LiveTraffic）。"
+"Version 12.1.4 or later, with nothing to install: LocalTC talks to X-Plane's own web API and reads its airports, procedures and gates from X-Plane's folder. While it's connected, X-Plane's own ATC can't retune your radios: call on LocalTC's push-to-talk key, not in X-Plane's ATC window. LocalTC's own traffic needs MSFS for now; in X-Plane, ATC sees X-Plane's AI or a traffic plugin's (LiveTraffic, for example).": "需要 12.1.4 或更新版本，无需安装任何东西：LocalTC 通过 X-Plane 自带的 Web API 通信，并从 X-Plane 文件夹读取机场、程序和登机口。连接期间，X-Plane 自带的 ATC 无法改动你的无线电频率：请用 LocalTC 的通话键呼叫，而不是在 X-Plane 的 ATC 窗口里。LocalTC 自己的交通目前需要 MSFS；在 X-Plane 中，ATC 会看到 X-Plane 的 AI 或插件提供的交通（例如 LiveTraffic）。",
+"(MSFS 2020 and 2024 only): the real flights around you, live from free ADS-B sources, flown in the sim with their airline's FSLTL model; the gates filled with the airlines that fly there; and ATC controlling them, holding them short or sending them around when you have the runway and stopping them to give way to you on the ground.": "（仅限 MSFS 2020 和 2024）：你周围的真实航班，实时来自免费的 ADS-B 数据源，在模拟器中以其航空公司的 FSLTL 模型飞行；登机口由在那里运营的航空公司占用；管制会指挥它们：当你使用跑道时让它们在跑道外等待或复飞，在地面上让它们停下给你让路。",
+"(Options > General > Traffic) or both are there. Off: MSFS's traffic as it is. With X-Plane this does nothing: ATC works with X-Plane's own traffic, or a traffic plugin's.": "（选项 > 常规 > 交通），否则两者会同时存在。关闭：保持 MSFS 原有交通。 在 X-Plane 中此项无效：ATC 使用 X-Plane 自带的交通，或交通插件的交通。",
+"The turnaround and the push by voice, with no menus: on the ramp frequency, or on the intercom starting with \"ramp\": \"catering, fuel and a GPU please\", \"what's still outstanding?\", \"cancel catering\", \"pushback, nose left\". The cabin crew look after boarding and deboarding. MSFS only for now: with X-Plane there's no ground crew yet.": "用语音完成过站和推出，无需菜单：在机坪频率上，或在内话中以 \"地勤\" 开头：\"配餐、加油和地面电源\"、\"还剩什么？\"、\"取消配餐\"、\"推出，机头向左\"。登机和下机由客舱机组负责。 目前仅限 MSFS：X-Plane 暂无地勤。",
+"With X-Plane": "使用 X-Plane 时",
+"MSFS ONLY": "仅限 MSFS",
+"LocalTC adds no aircraft: ATC works with X-Plane's own traffic, or a traffic plugin's (LiveTraffic and the like). It sees them, takes the runways in use from them, spaces you with them and talks to them on the frequency, as it does with MSFS's own traffic.": "LocalTC 不会添加飞机：ATC 使用 X-Plane 自带的交通，或交通插件的交通（如 LiveTraffic）。它能看到这些飞机，据此确定使用中的跑道，为你与它们保持间隔，并在频率上与它们通话，就像对待 MSFS 自带的交通一样。"
 }

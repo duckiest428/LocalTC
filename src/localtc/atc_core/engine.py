@@ -1305,8 +1305,15 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
     # --- ATIS and weather ------------------------------------------------------------------------
 
     def _airport_name(self, icao: str) -> str:
+        """An airport as said on the radio: its scenery's name; before that's loaded (a destination taken from the
+        clearance request, the call worded before its data is in), the world list's, with no "Airport" on the end (the
+        clearance says "cleared to Montreal airport"); else its code."""
         geo = self.geometry(icao)
-        return speech.airport_name(geo.airport.name, icao) if geo is not None else icao
+        if geo is not None:
+            return speech.airport_name(geo.airport.name, icao)
+        from localtc.airports.world import world_named
+        name = world_named(icao)
+        return speech.airport_name(re.sub(r"\s+Airport$", "", name, flags=re.I), icao) if name else icao
 
     def _atis_airport(self, mhz: float) -> str | None:
         """The airport whose ATIS (or AWOS/ASOS) broadcasts on ``mhz``, if any: the nearest, if several do."""
@@ -6816,8 +6823,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         cruise = st.flight.cruise_ft or 5000
         initial = min(cruise, self._initial_altitude())
         departure = self.facility("departure") or self._center()
-        dest_geo = self.geometry(dest)
-        destination = speech.airport_name(dest_geo.airport.name, dest) if dest_geo else dest
+        destination = self._airport_name(dest)
         squawk = self._squawk()
         if any(item.instruction_id.startswith("clearance.ifr") for item in self._scheduled):
             return  # asked again while we're getting it

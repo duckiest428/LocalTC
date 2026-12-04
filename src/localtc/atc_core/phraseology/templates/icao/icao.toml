@@ -272,8 +272,18 @@ text = ["{callsign}, turn {turn} heading {heading}, radar vectors to {destinatio
 pilot_readback = "Turn {turn} heading {heading}, descend to {altitude}, vectors to {destination}, {callsign_short}."
 
 [[template]]
+id = "common.divert_quiet"
+text = ["{callsign}, turn {turn} heading {heading}, radar vectors to {destination}, {distance} miles, descend to {altitude} when ready, expect runway {runway}."]
+pilot_readback = "Turn {turn} heading {heading}, descend to {altitude}, vectors to {destination}, {callsign_short}."
+
+[[template]]
 id = "common.divert_level"
 text = ["{callsign}, turn {turn} heading {heading}, radar vectors to {destination}, {distance} miles, maintain {altitude}, expect runway {runway}, emergency services will be standing by."]
+pilot_readback = "Turn {turn} heading {heading}, maintain {altitude}, vectors to {destination}, {callsign_short}."
+
+[[template]]
+id = "common.divert_level_quiet"
+text = ["{callsign}, turn {turn} heading {heading}, radar vectors to {destination}, {distance} miles, maintain {altitude}, expect runway {runway}."]
 pilot_readback = "Turn {turn} heading {heading}, maintain {altitude}, vectors to {destination}, {callsign_short}."
 
 [[template]]

@@ -189,10 +189,14 @@ class AtcService:
         # ... and the airport whose ATIS is tuned: Claremore's was tuned on the way in, with no plan filed, and never
         # played (no METAR asked for, and none of the sim's weather seen there).
         tuned = getattr(self.engine, "_atis_tuned", None)
-        for icao in dict.fromkeys(a for a in (flight.origin, flight.destination, tuned) if a):
+        # ... and the airports a diversion might go to: one in fog is no place to send anyone.
+        around = getattr(self.engine, "weather_wanted", lambda: ())()
+        for icao in dict.fromkeys(a for a in (flight.origin, flight.destination, tuned, *around) if a):
             try:
                 report = self.weather_source(icao) if self.weather_source is not None else None
-                atis = self.atis_source(icao, max_age_s=ATIS_NEAR_S) if self.atis_source is not None and self._near(icao)                     else self.atis_source(icao) if self.atis_source is not None else None
+                atis = None if icao not in (flight.origin, flight.destination, tuned) \
+                    else self.atis_source(icao, max_age_s=ATIS_NEAR_S) if self.atis_source is not None and self._near(icao) \
+                    else self.atis_source(icao) if self.atis_source is not None else None
             except Exception:  # noqa: BLE001 - the weather is a nicety: never stops ATC
                 log.exception("METAR or ATIS for %s failed", icao)
                 continue

@@ -27,6 +27,7 @@ MAX_PROMPT_CHARS = 700  # Whisper keeps the last 224 prompt tokens; stay well in
 class VocabularyHints:
     callsign: str = ""  # as written, e.g. "DP69" or "N172LT"
     callsign_spoken: str = ""  # e.g. "Delta Papa 69", "Cessna 2 Lima Tango"
+    type_word: str = ""  # a registration's type as said before it: "Cessna", "Baron"
     stations: tuple[str, ...] = ()  # "Montreal Tower", "Quebec Ground", ...
     airports: tuple[str, ...] = ()  # "Montreal", "Quebec"
     runways: tuple[str, ...] = ()  # every runway end at the airports in play, e.g. "06L", "24R"
@@ -80,7 +81,8 @@ def build_prompt(hints: VocabularyHints) -> str:
     parts += list(hints.extra)
     if hints.callsign:
         spoken = f" ({hints.callsign_spoken})" if hints.callsign_spoken and hints.callsign_spoken != hints.callsign else ""
-        parts.append(f"This is {hints.callsign}{spoken}.")  # last: nearest to the audio, strongest effect
+        said = f"{hints.type_word} {hints.callsign}" if hints.type_word else hints.callsign
+        parts.append(f"This is {said}{spoken}.")  # last: nearest to the audio, strongest effect
     prompt = " ".join(parts)
     return prompt[-MAX_PROMPT_CHARS:] if len(prompt) > MAX_PROMPT_CHARS else prompt
 
@@ -90,8 +92,8 @@ def without_prompt(text: str, hints: VocabularyHints) -> str:
     moment of doubtful sound, the pilot having said nothing of the kind)."""
     if not hints.callsign:
         return text
-    lead = re.compile(r"^\s*this is (?:%s)[.,]?\s*" % "|".join(
-        re.escape(c) for c in (hints.callsign, hints.callsign_spoken) if c), re.I)
+    lead = re.compile(r"^\s*this is (?:%s )?(?:%s)[.,]?\s*" % (re.escape(hints.type_word) or "(?!)", "|".join(
+        re.escape(c) for c in (hints.callsign, hints.callsign_spoken) if c)), re.I)
     return lead.sub("", text)
 
 
@@ -494,6 +496,32 @@ def _callsign(text: str, hints: VocabularyHints) -> str:
     return text
 
 
+# What speech-to-text makes of a type said before the registration: "Cessna" was "says no", "this isn't" and "it says"
+# ("Says no for Charlie Tango", "This isn't a November 44 Charlie Tango", "It says N44 Charlie Tango").
+TYPE_HEARD = {"cessna": ("says no", "says n", "this isn't a", "this isn't", "this is not", "it says", "sez no", "says na",
+                         "sasna", "sesna", "cesna")}
+MIN_TYPE_LIKE = 0.7
+_BEFORE_TAIL = r"(?=[ ,.-]+(?:november\b|n\d|\d|(?:for|four|fore)\b))"
+
+
+def _type_word(text: str, hints: VocabularyHints) -> str:
+    """The registration's type word where what was heard in its place can only be it: words that sound like it just
+    before the registration or its last three."""
+    word = hints.type_word
+    if not word or not text:
+        return text
+    heard = sorted(TYPE_HEARD.get(word.lower(), ()), key=len, reverse=True)
+    if heard:
+        text = re.sub(rf"\b(?:{'|'.join(map(re.escape, heard))}){_BEFORE_TAIL}", word, text, flags=re.I)
+
+    def alike(m: re.Match) -> str:
+        said = re.sub(r"[^a-z]", "", m.group(1).lower())
+        like = difflib.SequenceMatcher(None, said, word.lower().replace(" ", "")).ratio()
+        return word if said != word.lower() and like >= MIN_TYPE_LIKE else m.group(0)
+
+    return re.sub(rf"\b([A-Za-z]{{4,}}){_BEFORE_TAIL}", alike, text, flags=re.I)
+
+
 def match_names(text: str, hints: VocabularyHints) -> str:
     """``text`` with the flight's own names as they're written, where what was heard can only be them."""
     if not text:
@@ -543,4 +571,4 @@ def match_names(text: str, hints: VocabularyHints) -> str:
         return f"RNAV to {named}" if named else m.group(0)
 
     text = RNAV_TO.sub(rnav, text)
-    return _letters(_callsign(text, hints), hints)
+    return _letters(_callsign(_type_word(text, hints), hints), hints)

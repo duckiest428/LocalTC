@@ -50,8 +50,10 @@ const AtcMap = (() => {
     return L.polyline(chain([[from.lat, from.lon], [to.lat, to.lon]]), { ...ROUTE, dashArray: "6 6" }).addTo(layer);
   }
 
-  /** An airport's runways as lines, and its code. ``a.runways``: {name, lat, lon, heading_true, length_m}. */
-  function runways(layer, a) {
+  /** An airport's runways as lines, and its code. ``a.runways``: {name, lat, lon, heading_true, length_m}. ``minor``: not
+      one of the flight's own airports (one fetched on the way, for the traffic or ATC): its code ranked low, and left
+      off zoomed out (``.map-far``), where a long flight had strung dozens of strips' codes along its route. */
+  function runways(layer, a, { minor = false } = {}) {
     const shift = near(a.lon) - a.lon;
     for (const r of a.runways || []) {
       if (r.lat == null || r.lon == null || !r.length_m) continue;
@@ -62,7 +64,7 @@ const AtcMap = (() => {
         r.closed ? { color: "#ff3b30", weight: 5, opacity: 0.9, dashArray: "10 6" } : { color: "#d9dde2", weight: 4, opacity: 0.9 })
         .addTo(layer).bindTooltip(`${esc(a.icao)} ${esc(r.name)}`);
     }
-    L.marker(at(a.lat, a.lon), { icon: L.divIcon({ className: "", html: `<div class="tfc-label" data-rank="85" style="color:#e9d38a;font-weight:700">${esc(a.icao)}</div>`, iconSize: [0, 0] }),
+    L.marker(at(a.lat, a.lon), { icon: L.divIcon({ className: "", html: `<div class="tfc-label${minor ? " apt-minor" : ""}" data-rank="${minor ? 30 : 85}" style="color:#e9d38a;font-weight:700">${esc(a.icao)}</div>`, iconSize: [0, 0] }),
       interactive: false, keyboard: false }).addTo(layer);
   }
 
@@ -72,6 +74,14 @@ const AtcMap = (() => {
       canvas ``renderer``: thousands of taxiway pieces drawn as two lines, not thousands of elements. */
   function ground(g, a) {
     const r = g.renderer, quiet = { renderer: r, interactive: false };
+    // The real taxiways' bends and joins the scenery has no taxi path for (OpenStreetMap's: ``real_taxiways``), drawn so
+    // no taxiway looks cut off where it turns into the next one; thinner and dimmer than the scenery's own, which ATC's
+    // taxi routes follow
+    const real = (a.real_taxiways || []).map((l) => chain(l));
+    if (real.length) {
+      L.polyline(real, { ...quiet, color: "#16120a", weight: 7, opacity: 0.6, lineCap: "round", lineJoin: "round" }).addTo(g.base);
+      L.polyline(real, { ...quiet, color: "#e9b949", weight: 2, opacity: 0.6, lineCap: "round", lineJoin: "round" }).addTo(g.base);
+    }
     const segs = (a.taxiways || []).map((s) => chain([s.a, s.b]));
     if (segs.length) {
       L.polyline(segs, { ...quiet, color: "#16120a", weight: 10, opacity: 0.85, lineCap: "round" }).addTo(g.base);
@@ -325,28 +335,44 @@ const AtcMap = (() => {
       <span><span class="atc-badge b-terminal">A</span>Dep/App</span></div>
     <div class="lg-src lg-ifr">Airspace: VATSpy &amp; SimAware TRACON projects, CC BY-SA 4.0</div>
     <div class="lg-src lg-vfr">Airspace classes are simplified (typical sizes), not for real navigation</div>`;
-  function trafficIcon(t) {
-    if (t.vehicle) {  // a ground vehicle LocalTC drives (an ops car, a tug): a small box, its name beside it
-      return L.divIcon({ className: "", html: `<div style="transform:rotate(${Number(t.hdg) || 0}deg);width:8px;height:12px;border-radius:2px;background:#f2b134;border:1px solid #1d1d1d"></div>
-      <div class="tfc-label" style="margin-left:8px;margin-top:-12px">${esc(t.callsign || "")}</div>`, iconSize: [8, 12], iconAnchor: [4, 6] });
+  function trafficIcon(t, zoom = 12) {
+    if (t.vehicle) {  // a ground vehicle LocalTC drives (an ops car, a tug): a small box, its name beside it close in
+      const name = zoom >= 16 ? `<div class="tfc-label small" data-rank="15" style="margin-left:8px;margin-top:-12px">${esc(t.callsign || "")}</div>` : "";
+      return L.divIcon({ className: "", html: `<div style="transform:rotate(${Number(t.hdg) || 0}deg);width:8px;height:12px;border-radius:2px;background:#f2b134;border:1px solid #1d1d1d"></div>${name}`,
+        iconSize: [8, 12], iconAnchor: [4, 6] });
     }
-    const color = !t.ground ? COLOURS.air : (Number(t.gs) || 0) >= TAXIING_KT ? COLOURS.taxi : COLOURS.parked;
-    const alt = t.ground ? "GND" : `${Math.round((t.alt || 0) / 100).toString().padStart(3, "0")}`;
+    const moving = (Number(t.gs) || 0) >= TAXIING_KT;
+    const color = !t.ground ? COLOURS.air : moving ? COLOURS.taxi : COLOURS.parked;
     const kind = kindOf(t.type, t.category);
     const size = { heavy: 24, light: 16, heli: 16, regional: 18, turboprop: 18 }[kind] || 20;
-    return L.divIcon({ className: "", html: `<div style="transform:rotate(${Number(t.hdg) || 0}deg);width:${size}px;height:${size}px">${PLANE(color, size, kind)}</div>
-      <div class="tfc-label" style="margin-left:${size - 2}px;margin-top:-${size - 2}px">${esc(t.callsign || "")}<br>${alt} ${esc(t.type || "")}</div>`,
+    // Its label by how close in the map is (a hub's gates were a heap of names, one on another): in the air, the
+    // callsign, then its level and type closer in; on the ground no level ("GND" read as a frequency), the parked
+    // ones only close in. Ranked for ``declutter``: one that would sit on another's is hidden, never the aircraft.
+    const cs = esc(t.callsign || ""), type = esc(t.type || "");
+    let text = "", rank = 0;
+    if (!t.ground && zoom >= 6) {
+      text = zoom >= 9 ? `${cs}<br>${Math.round((t.alt || 0) / 100).toString().padStart(3, "0")} ${type}` : cs;
+      rank = 72;
+    } else if (t.ground && moving && zoom >= 13) {
+      text = zoom >= 16 && type ? `${cs}<br>${type}` : cs;
+      rank = 62;
+    } else if (t.ground && zoom >= 15) {
+      text = zoom >= 17 && type ? `${cs}<br>${type}` : cs;
+      rank = 25;
+    }
+    const label = text && cs ? `<div class="tfc-label${zoom < 14 ? " small" : ""}" data-rank="${rank}" style="margin-left:${size - 2}px;margin-top:-${size - 2}px">${text}</div>` : "";
+    return L.divIcon({ className: "", html: `<div style="transform:rotate(${Number(t.hdg) || 0}deg);width:${size}px;height:${size}px">${PLANE(color, size, kind)}</div>${label}`,
       iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
   }
   /** The traffic ``list`` on ``map``, its markers kept in ``markers`` (a Map by id) from one update to the next. */
   function traffic(map, markers, list) {
-    const seen = new Set();
+    const seen = new Set(), zoom = map.getZoom();
     for (const t of list || []) {
       if (t.lat == null || t.lon == null) continue;
       seen.add(t.id);
       const pos = at(t.lat, t.lon), m = markers.get(t.id);
-      if (m) { m.setLatLng(pos); m.setIcon(trafficIcon(t)); }
-      else markers.set(t.id, L.marker(pos, { icon: trafficIcon(t), interactive: false }).addTo(map));
+      if (m) { m.setLatLng(pos); m.setIcon(trafficIcon(t, zoom)); }
+      else markers.set(t.id, L.marker(pos, { icon: trafficIcon(t, zoom), interactive: false }).addTo(map));
     }
     for (const [id, m] of markers) if (!seen.has(id)) { m.remove(); markers.delete(id); }
   }
@@ -471,7 +497,8 @@ const AtcMap = (() => {
     if (!container) return;
     const items = [];
     for (const el of container.querySelectorAll("[data-rank]")) {
-      const marker = el.closest(".leaflet-marker-icon") || el;
+      // (A traffic label goes on its own: the aircraft stays drawn, whatever its name would have sat on.)
+      const marker = el.classList.contains("tfc-label") ? el : el.closest(".leaflet-marker-icon") || el;
       let box = null;
       for (const part of [marker, ...marker.querySelectorAll("*")]) {
         const r = part.getBoundingClientRect();

@@ -63,7 +63,7 @@ def test_the_prompt_names_the_flight_but_never_the_numbers_to_read_back():
     assert "Paine Clearance" in prompt and "Boeing Tower" in prompt and "34L" in prompt and "14R" in prompt
     assert engine.state.assignments.squawk not in prompt
     assert "124.675" not in prompt.replace("Contact departure 124.675", "")  # only in the fixed style sentence
-    assert prompt.endswith("This is N172LT (November 172 Lima Tango).")
+    assert prompt.endswith("This is Cessna N172LT (November 172 Lima Tango).")  # (the type, as said before it)
 
 
 def test_spoken_callsign():

@@ -20,6 +20,7 @@ Whether an airport gets them (``mode`` "auto"): the feed's first ``DETECT_S`` th
 """
 
 import logging
+import re
 import time
 import urllib.error
 from dataclasses import dataclass, field, replace
@@ -47,6 +48,9 @@ TRACK_BUSY_S = 30 * 60.0  # OpenSky saying it's busy (its anonymous allowance): 
 TRACK_STEP_S = 5.0  # its track's corners joined up, a position every this often (as the feed gives them)
 OPENSKY_EVERY_S = 15 * 60.0  # asked again this often (its anonymous use is limited)
 OPENSKY_BACK_S = REPLAY_S + 10 * 60.0  # how far back it's asked for
+# An aircraft's callsign: an airline's (ASA123, DAL1234AB) or a registration (N123AB, CFABC, G-ABCD, D-EABC).
+FLIGHT_LIKE = re.compile(r"[A-Z]{3}[0-9]{1,4}[A-Z]{0,2}|N[0-9][0-9A-Z]{1,4}|[A-Z]{1,2}-?[A-Z]{3,4}|JA[0-9A-Z]{4}|HL[0-9]{4}"
+                         r"|B-?[0-9]{4,5}")
 HEX_PREFIX = "~"  # a replay's hex: never a real one's (the feed strips "~" from those)
 
 
@@ -83,6 +87,15 @@ class Departure:
     def airline(self) -> str:
         cs = self.callsign
         return cs[:3] if len(cs) >= 4 and cs[:3].isalpha() and cs[3].isdigit() else ""
+
+
+def aircraft(f: Flight) -> bool:
+    """An aircraft, not one of the airport's vehicles with a transponder of its own (Detroit's "F73", a fire truck or a
+    follow-me, kept the replay off: "the feed has the departures taxiing out"): not a surface vehicle's ADS-B category
+    (C1-C3), and with a type, or a callsign an aircraft's (an airline's, a registration)."""
+    if (f.category or "").upper().startswith("C"):
+        return False
+    return bool(f.type) or bool(FLIGHT_LIKE.fullmatch((f.callsign or "").strip().upper()))
 
 
 @dataclass
@@ -133,7 +146,7 @@ class Replays:
         w.since = w.since or now
         out = [f for f in flights.values() if f.on_ground and MOVING_KT <= f.gs_kt <= TAXI_MAX_KT
                and not f.hex.startswith(HEX_PREFIX) and haversine_nm(f.lat, f.lon, lat, lon) <= GROUND_NM
-               and not arriving(f)]
+               and not arriving(f) and aircraft(f)]
         w.moving += len(out)
         if w.moving:
             w.on = False

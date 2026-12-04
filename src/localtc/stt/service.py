@@ -312,7 +312,8 @@ class VoiceService:
             if code == self.radio_language and sure >= self._radio_sure():
                 log.info("The radio call was in %s (%.2f): ATC answers in it", code, sure)
                 self._said_in = self._radio_last = code
-                radio = VocabularyHints(callsign=hints.callsign, callsign_spoken="", stations=hints.stations,
+                radio = VocabularyHints(callsign=hints.callsign, callsign_spoken="", type_word=hints.type_word,
+                                        stations=hints.stations,
                                         airports=hints.airports, runways=hints.runways, taxiways=hints.taxiways,
                                         procedures=hints.procedures, fixes=hints.fixes,
                                         style=RADIO_STYLE_IN.get(code, " "))
@@ -350,6 +351,7 @@ class VoiceService:
             # Emirates 98." from 11 s of "... request IFR to Dubai as filed"). Heard again with only the callsign and
             # the stations to go on, and the longer kept.
             short = build_prompt(VocabularyHints(callsign=hints.callsign, callsign_spoken=hints.callsign_spoken,
+                                                 type_word=hints.type_word,
                                                  stations=hints.stations, style=" "))
             again = await asyncio.to_thread(transcriber.transcribe, speech, prompt=short.strip(), hotwords="", **kwargs)
             redone = match_names(fixup(again.text), hints) if again.no_speech < NO_SPEECH else ""

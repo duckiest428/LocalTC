@@ -185,6 +185,53 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **A diversion goes where the pilot says, and only an emergency is one:** asking to divert for fuel over Arkansas
+  went wrong at every step, and now:
+  - an airport named by its code, said or spelled ("Kilo Bravo Victor X-ray", "K4 A5"), is the one diverted to, its
+    layout asked of the sim when ATC hasn't it yet; a name is matched by its own words, never by "Regional" or
+    "County" (Batesville Regional had become Millington Regional Jetport, Searcy County Ozark-Franklin County);
+  - the airport ATC offered is the one the pilot takes ("I'll take it", "as you suggested", or its name as heard);
+  - "requesting approach to" another airport is a diversion, not "say again";
+  - the nearest suitable is chosen from the airports around the aircraft now (they're asked for first), with their
+    weather: one in fog with no instrument approach counts as far further, an instrument approach as closer, and, with
+    no emergency, an airport behind the flight as further (it was offered Drake Field 68 miles back the way it came,
+    and sent to an RNAV strip in zero visibility);
+  - "emergency equipment will be standing by" only with an emergency declared;
+  - "emergency equipment not necessary" or "negative, no emergency" never declares one ("say nature of emergency"
+    was the answer, and an emergency it then cancelled was still running);
+  - the language model's reading of a call as an emergency needs one of its words (a clearance request, "IFR to
+    Memphis", was answered "say nature of emergency");
+  - "low fuel, we need to divert" gets the diversion, not "advise if you need any assistance" as well;
+  - the direct ATC gave round a SIGMET, taken ("we are direct BRBBQ"), isn't "unable".
+- **A light aircraft's callsign as pilots say it and as speech-to-text hears it:** a Baron is "Baron 43B", not "B55
+  43B" (a type the sim gives as a code is said by its name, or its maker's); "Cessna" heard as "says no", "this isn't"
+  or "it says" before the registration is Cessna, and the speech-to-text is told the type as well; "4 Charlie Tango"
+  or "for Charlie Tango" is this flight's (it got "read back callsign"); "Searcy County, 9 miles" is no other flight
+  calling (County is an airline's name, and a number with miles after it no flight number).
+- **The clearance at a field with no clearance delivery:** "IFR to Memphis, request clearance" to the centre, parked,
+  was "unable, IFR not available at this time" whenever the language model couldn't place it; the grammar's reading
+  stands. "Ready to copy" on the clearance frequency is the clearance (it was taken for "ready to taxi" and sent to
+  ground), and "request back at the start" is the push and start. Ready for departure there, the centre releases the
+  flight ("released for departure, runway 18, report airborne"), not "cleared for takeoff", which is a tower's.
+- **The taxi out stops on this side of the departure runway:** at Phoenix, J, C, R, F13 crossed 25R to the hold line
+  beyond it, a few metres nearer the threshold than the one on the way; now J, C, R, E, E13. (Pueblo's 08R had the
+  same: across the runway to the line beyond.)
+- **No heading that's the one already flown:** on its arrival, already flying the way approach's vectors would send
+  it, the flight is left on its own navigation with the descent alone ("fly heading 031" on the HANBL3's own 031 leg).
+- **Live departures already out on the taxiways when you load:** made where they are, taxiing on or holding short at
+  the runway, not at a gate pushing back minutes behind their real ones (or not at all). An airport's vehicles with a
+  transponder of their own don't count as departures taxiing out (Detroit's "F73" kept its replayed departures off),
+  and the destination's replayed departures are at its gates and on its taxiways while you're coming in to it (40
+  miles out), not only once you're on the ground.
+- **The Live Map at a busy airport and on a long flight:**
+  - each aircraft's name by how close in the map is: the parked ones' only close in, the taxiing ones' at an airport's
+    scale, those in the air further out (their level and type closer in), smaller further out, and one that would sit
+    on another's left off (the most important kept, never the aircraft); no "GND" beside the ones on the ground;
+  - the small airports fetched on the way (for the traffic, or a diversion) keep their runways but not their codes
+    zoomed out, nor over anything more important: a long flight had strung dozens of strips' codes along its route;
+  - the real taxiways' bends and joins the scenery has no taxi path for are drawn too, thinner (from OpenStreetMap,
+    with the gates), so a taxiway no longer looks cut off where it turns into the next; and a big airport's gates and
+    taxiways are found when OpenStreetMap has the airport as a point (Detroit had 29 of its taxiways and no gates).
 - **Gates the scenery calls small, with an airliner's room around them, take airliners:** Bogotá's airline gates
   are "small" in its scenery (a 9 to 15 m radius, a regional jet's) though they're 39 to 84 m apart, so only 7 of
   its 32 took an A320: its gates stood nearly empty, what was parked at the rest were American Eagle and Japanese

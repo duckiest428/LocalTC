@@ -60,14 +60,14 @@ class GateData:
     taxiways: tuple[RealTaxiway, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
-        return {"icao": self.icao, "source": self.source, "version": 2,
+        return {"icao": self.icao, "source": self.source, "version": 3,
                 "gates": [[g.ref, g.lat, g.lon, int(g.international)] for g in self.gates],
                 "taxiways": [[w.ref, [[round(la, 6), round(lo, 6)] for la, lo in w.line]] for w in self.taxiways]}
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> "GateData":
-        if data.get("version", 1) < 2:
-            raise ValueError("cached before taxiways were kept")
+        if data.get("version", 1) < 3:
+            raise ValueError("cached before taxiways were kept, or by a query that missed a big airport's (version 2)")
         return cls(str(data["icao"]), tuple(RealGate(str(r), float(la), float(lo), bool(i)) for r, la, lo, i in data["gates"]),
                    str(data.get("source", "OpenStreetMap")),
                    tuple(RealTaxiway(str(r), tuple((float(a), float(b)) for a, b in line)) for r, line in data.get("taxiways", ())))

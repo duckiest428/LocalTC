@@ -1730,7 +1730,14 @@ class AppController:
                 gate_map = engine.gate_map(icao)
             except Exception:  # noqa: BLE001 - the gates by the scenery's names instead
                 log.debug("No gate map for %s", icao, exc_info=True)
-        return await asyncio.to_thread(layout, airport, gate_map, use=use, closed=closed, closed_runways=closed_runways)
+        real = None
+        if engine is not None and hasattr(engine, "_real_gates"):
+            try:
+                real = engine._real_gates(icao)  # OpenStreetMap's taxiways, for the bends the scenery leaves out
+            except Exception:  # noqa: BLE001 - drawn without them
+                log.debug("No real taxiways for %s", icao, exc_info=True)
+        return await asyncio.to_thread(layout, airport, gate_map, use=use, closed=closed, closed_runways=closed_runways,
+                                       real_taxiways=real.taxiways if real is not None else ())
 
     async def api_zones(self, args: dict) -> dict:
         """The Live Map's ATC layer: who works which airspace, and who the flight is talking to."""

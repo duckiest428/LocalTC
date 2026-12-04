@@ -577,8 +577,18 @@ text = ["{callsign}, drehen Sie {turn} Steuerkurs {heading}, Radarführung nach 
 pilot_readback = "Drehen {turn} Steuerkurs {heading}, sinken {altitude}, Radarführung nach {destination}, {callsign_short}."
 
 [[template]]
+id = "common.divert_quiet"
+text = ["{callsign}, drehen Sie {turn} Steuerkurs {heading}, Radarführung nach {destination}, {distance} Meilen, Sinkflug nach eigenem Ermessen, halten Sie {altitude}, erwarten Sie Piste {runway}."]
+pilot_readback = "Drehen {turn} Steuerkurs {heading}, sinken {altitude}, Radarführung nach {destination}, {callsign_short}."
+
+[[template]]
 id = "common.divert_level"
 text = ["{callsign}, drehen Sie {turn} Steuerkurs {heading}, Radarführung nach {destination}, {distance} Meilen, halten Sie {altitude}, erwarten Sie Piste {runway}, die Rettungskräfte stehen bereit."]
+pilot_readback = "Drehen {turn} Steuerkurs {heading}, halten {altitude}, Radarführung nach {destination}, {callsign_short}."
+
+[[template]]
+id = "common.divert_level_quiet"
+text = ["{callsign}, drehen Sie {turn} Steuerkurs {heading}, Radarführung nach {destination}, {distance} Meilen, halten Sie {altitude}, erwarten Sie Piste {runway}."]
 pilot_readback = "Drehen {turn} Steuerkurs {heading}, halten {altitude}, Radarführung nach {destination}, {callsign_short}."
 
 [[template]]
@@ -1090,3 +1100,8 @@ pilot_readback = "Rollen zur Enteisungsposition über {taxi_route}, halten vor P
 id = "ground.taxi_deice_direct"
 text = ["{callsign}, rollen Sie zur Enteisungsposition, melden Sie Enteisung beendet."]
 pilot_readback = "Rollen zur Enteisungsposition, {callsign_short}."
+
+[[template]]
+id = "common.released"
+text = ["{callsign}, Abflug freigegeben, Piste {runway}, melden Sie in der Luft."]
+pilot_readback = "Abflug freigegeben, Piste {runway}, melden in der Luft, {callsign_short}."

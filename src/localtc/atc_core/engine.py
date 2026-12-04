@@ -100,6 +100,7 @@ from localtc.atc_core.values import (
     Phrase,
     Wind,
     clean_sim_name,
+    spoken_type,
 )
 from localtc.atc_core.atis import real as real_atis
 from localtc.atc_core.airport import closures
@@ -162,8 +163,11 @@ from localtc.sim_api import (
 
 P = FlightPhase
 # "Cancel the emergency", "cancelling mayday", "no longer an emergency", "negative, cancel distress": over.
-CANCEL_EMERGENCY = re.compile(r"\b(?:cancel(?:l?ing|led)?|no longer|negative)\b[\w ,.]{0,25}?\b(?:emergency|mayday|distress"
-                              r"|pan[ -]?pan)\b", re.IGNORECASE)
+CANCEL_EMERGENCY = re.compile(r"\b(?:cancel(?:l?ing|led)?|no longer|negative|(?:there is|there's) no|not an?)\b[\w ,.]{0,25}?"
+                              r"\b(?:emergency|mayday|distress|pan[ -]?pan)\b"
+                              # "Emergency equipment not necessary": nor is the emergency
+                              r"|\bemergency (?:equipment|services|vehicles|trucks)\b[\w ,.]{0,20}?\b(?:not|no longer|un)"
+                              r"(?: |-)?(?:necessary|needed|required)\b", re.IGNORECASE)
 ROUTES_FROM_KEPT = 400  # other aircraft's routes from where they were, kept this many at most
 STAR_INTERCEPT_AGL_FT = 3000  # an ILS final joined about this high above the field, where nothing better is known
 KNOWN_FIX_RATIO = 0.6  # a misheard fix name this like a known one is that one ("knob" and NOBKE: 0.67)
@@ -1033,7 +1037,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 self.state.flight.callsign = Callsign.from_sim(event.atc_id, event.airline, event.flight_number, event.atc_type)
             elif self.cfg.callsign and self.state.flight.callsign is not None:
                 # Keep the type for abbreviated callsigns ("Boeing 38B") even when the ident is overridden.
-                cs = replace(self.state.flight.callsign, type_name=clean_sim_name(event.atc_type))
+                cs = replace(self.state.flight.callsign, type_name=spoken_type(clean_sim_name(event.atc_type)))
                 number = re.fullmatch(r"[A-Z]{3}(\d[0-9A-Z]*)", cs.ident)
                 if not cs.telephony and event.airline.strip() and number is not None:
                     # An airline code LocalTC doesn't know (SimBrief's IEA482): the livery's own callsign, as the pilot
@@ -2318,7 +2322,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if self.cfg.unscripted and phase in AIRBORNE_PHASES:
             ifr = not self._vfr  # vectors, and altitude and heading checks, are for IFR flights
             tuned_facility = st.comms.tuned
-            if self._runway_conflict(own) or self._emergency_handling(own) or self._diversion_vectors(own) \
+            if self._runway_conflict(own) or self._emergency_handling(own) or self._diversion_waiting(own) \
+                    or self._diversion_vectors(own) \
                     or (ifr and self._low_altitude(own)) \
                     or self._sequence_on_final(own) \
                     or (ifr and self.cfg.unscripted and self._seq_watch(own, tuned_facility)) \
@@ -3565,6 +3570,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if blocked is None:
             self._takeoff_wait = self._takeoff_hold = None
             instruction, slots = self._vfr_takeoff(runway) if self._vfr else self._ifr_takeoff(runway)
+            if facility is not None and facility.controller in ("center", "departure", "approach"):
+                # No tower here: the centre releases it ("cleared for takeoff" from Kansas City Center, at Claremore).
+                instruction, slots = "common.released", {"runway": runway}
             notes = [n for n in (self._wake_caution(runway, t, landing=False), self._no_delay(t, runway, self._arrival_beyond(runway)),
                                  self._caution_note(st.flight.origin, wind=True)) if n is not None]
             note = Phrase(", ".join(n.display for n in notes), ", ".join(n.spoken for n in notes)) if notes else None
@@ -4370,7 +4378,10 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 return out + self._phrase(interp, facility, t, "reply", otherwise=self._unplaced_fallback(ev, pending))
             self._schedule(t, "common.say_again", {}, facility)
             return out
-        if interp.intent != "emergency" and (problem := self._problem(ev.text, facility, t)) is not None:
+        if interp.intent not in ("emergency", "request_diversion", "request_return") \
+                and (problem := self._problem(ev.text, facility, t)) is not None:
+            # (Not for "low fuel, we need to divert to Batesville": the diversion is the answer to it, not "advise if
+            # you need any assistance" as well.)
             out.append(problem)
             if interp.kind == "unknown" or (interp.kind != "readback" and interp.intent in (
                     None, "other", "question", "report_problem", "acknowledge")):
@@ -4403,6 +4414,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 if clearance.instruction_id == pending.instruction_id:
                     st.clearances.pop(kind)
             pending = None
+        if facility.controller in ("departure", "center", "approach"):
+            interp = self._diversion_words(interp, own)
         if interp.kind == "readback":
             out += self._on_readback(interp, facility, t)
             if interp.then is not None and interp.then.intent not in ("emergency", "acknowledge", "pleasantry", "other", None):
@@ -5259,7 +5272,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return
         elif known:
             fix = found  # "knob" is NOBKE: the fix of the route it sounds like
-        if own is not None and str(fix) != name and not self.validate(own, fix=str(fix)).ok:
+        # The fix ATC gave it already, round the weather ("when able, proceed direct BRBBQ"): the pilot taking it, not
+        # asking. ("We are direct BRBBQ" was told "unable", twice: the direct went through the SIGMET it was given for.)
+        given = any(a.state == "active" and a.kind in ("deviation", "reroute") and a.fix.upper() == str(fix).upper()
+                    for a in self.amendments)
+        if own is not None and str(fix) != name and not given and not self.validate(own, fix=str(fix)).ok:
             self._schedule(t, "common.unable", {}, facility)  # (no fix of this flight's, through a hazard, or into the ground)
             return
         if own is not None and self.cfg.unscripted and (minutes := self._direct_held(own, str(fix))) is not None:
@@ -5456,6 +5473,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             turn = "right" if ((heading - own.hdg_mag) % 360) < 180 else "left"
         new_heading = (turn is not None or present) and not (
             assigned is not None and abs(((heading - assigned + 540) % 360) - 180) < REVECTOR_DEG)  # still turning onto it
+        if present and (self.cfg.star or self.cfg.route):
+            # Flying its own arrival or route, already the way the vectors would send it: left to it, with the descent
+            # alone, until a turn is needed. ("Fly heading 031" on the HANBL3's own 031 leg: "why tell us a heading
+            # we're already flying?")
+            new_heading = present = False
         # Down with the miles left to fly, never a climb. On its own (no turn to go with it) only a real step.
         level = st.assignments.altitude_ft or int(round(own.alt_indicated_ft, -2))
         via_ended = False

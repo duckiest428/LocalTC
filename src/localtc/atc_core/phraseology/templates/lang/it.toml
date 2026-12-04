@@ -577,8 +577,18 @@ text = ["{callsign}, viri a {turn} prua {heading}, vettori per {destination}, {d
 pilot_readback = "Viriamo a {turn} prua {heading}, scendiamo e manteniamo {altitude}, vettori per {destination}, {callsign_short}."
 
 [[template]]
+id = "common.divert_quiet"
+text = ["{callsign}, viri a {turn} prua {heading}, vettori per {destination}, {distance} miglia, discesa a sua discrezione, mantenga {altitude}, preveda pista {runway}."]
+pilot_readback = "Viriamo a {turn} prua {heading}, scendiamo e manteniamo {altitude}, vettori per {destination}, {callsign_short}."
+
+[[template]]
 id = "common.divert_level"
 text = ["{callsign}, viri a {turn} prua {heading}, vettori per {destination}, {distance} miglia, mantenga {altitude}, preveda pista {runway}, i mezzi di soccorso saranno pronti."]
+pilot_readback = "Viriamo a {turn} prua {heading}, manteniamo {altitude}, vettori per {destination}, {callsign_short}."
+
+[[template]]
+id = "common.divert_level_quiet"
+text = ["{callsign}, viri a {turn} prua {heading}, vettori per {destination}, {distance} miglia, mantenga {altitude}, preveda pista {runway}."]
 pilot_readback = "Viriamo a {turn} prua {heading}, manteniamo {altitude}, vettori per {destination}, {callsign_short}."
 
 [[template]]
@@ -1090,3 +1100,8 @@ pilot_readback = "Rulliamo alla piazzola de-icing via {taxi_route}, attendiamo p
 id = "ground.taxi_deice_direct"
 text = ["{callsign}, rulli alla piazzola de-icing, riporti sghiacciamento completato."]
 pilot_readback = "Rulliamo alla piazzola de-icing, {callsign_short}."
+
+[[template]]
+id = "common.released"
+text = ["{callsign}, partenza autorizzata, pista {runway}, riportate in volo."]
+pilot_readback = "Partenza autorizzata, pista {runway}, riporterò in volo, {callsign_short}."

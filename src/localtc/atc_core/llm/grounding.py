@@ -113,6 +113,10 @@ INTENT_CUES: dict[str, tuple[set[str], ...]] = {  # every set needs at least one
     "request_transition": ({"transition", "through", "zone", "transit", "overfly", "cross", "crossing"},),
     "request_closed_traffic": ({"circuit", "circuits", "pattern", "closed", "touch", "goes", "lap"},),
     "radio_check": ({"radio", "check", "read", "hear"},),
+    # "It says N44CT is IFR to Memphis" was taken for an emergency: "say nature of emergency" to a clearance request.
+    "emergency": ({"mayday", "emergency", "pan", "declare", "declaring", "fire", "smoke", "fumes", "failure", "failed",
+                   "medical", "sick", "unconscious", "ill", "heart", "strike", "bird", "fuel", "pressurization",
+                   "depressurization", "decompression", "hydraulic", "hydraulics", "engine", "lost", "bomb", "threat"},),
     # Asking for a repeat says so: a question the model filed as "say again" got the last transmission repeated.
     "say_again": ({"say", "again", "repeat", "missed", "pardon", "come", "didn't", "didnt", "last", "garbled", "broken",
                    "blocked", "unreadable"},),
@@ -131,6 +135,14 @@ def missing_cue(intent: str, tokens: list[Token]) -> str | None:
     if intent == "ready_for_departure" and "position" in words and not words & {"ready", "departure", "takeoff"}:
         # "Hold position, Frontier 4204": the readback of a hold, not ready (ground handed the flight to tower for it)
         return "ready_for_departure needs ready, departure or takeoff: \"hold position\" is a readback"
+    if intent in ("ready_to_taxi", "ready_for_departure") and "copy" in words and not words & {"taxi", "takeoff", "runway"}:
+        # "Ground, American 1287, A4 to Detroit, ready to copy" on the clearance frequency: sent to ground as ready to taxi
+        return f"{intent} doesn't fit: \"ready to copy\" asks for the IFR clearance (request_ifr_clearance)"
+    if intent == "emergency" and not words & {"mayday", "pan"}:
+        from localtc.atc_core.readback.intents import NOT_AN_EMERGENCY, _has_any
+
+        if _has_any(tokens, *NOT_AN_EMERGENCY):
+            return "the pilot said it isn't an emergency (or that the equipment isn't needed): not emergency"
     for cues in INTENT_CUES.get(intent, ()):
         if not words & cues:
             return f"{intent} needs a word like {', '.join(sorted(cues)[:5])}, and the pilot said none"

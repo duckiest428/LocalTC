@@ -577,8 +577,18 @@ text = ["{callsign}, draai {turn} koers {heading}, radarvectoren naar {destinati
 pilot_readback = "Draaien {turn} koers {heading}, dalen naar {altitude}, radarvectoren naar {destination}, {callsign_short}."
 
 [[template]]
+id = "common.divert_quiet"
+text = ["{callsign}, draai {turn} koers {heading}, radarvectoren naar {destination}, {distance} mijl, daal naar eigen inzicht, handhaaf {altitude}, verwacht baan {runway}."]
+pilot_readback = "Draaien {turn} koers {heading}, dalen naar {altitude}, radarvectoren naar {destination}, {callsign_short}."
+
+[[template]]
 id = "common.divert_level"
 text = ["{callsign}, draai {turn} koers {heading}, radarvectoren naar {destination}, {distance} mijl, handhaaf {altitude}, verwacht baan {runway}, de hulpdiensten staan klaar."]
+pilot_readback = "Draaien {turn} koers {heading}, handhaven {altitude}, radarvectoren naar {destination}, {callsign_short}."
+
+[[template]]
+id = "common.divert_level_quiet"
+text = ["{callsign}, draai {turn} koers {heading}, radarvectoren naar {destination}, {distance} mijl, handhaaf {altitude}, verwacht baan {runway}."]
 pilot_readback = "Draaien {turn} koers {heading}, handhaven {altitude}, radarvectoren naar {destination}, {callsign_short}."
 
 [[template]]
@@ -1090,3 +1100,8 @@ pilot_readback = "Taxiën naar het de-icingplatform via {taxi_route}, wachten vo
 id = "ground.taxi_deice_direct"
 text = ["{callsign}, taxi naar het de-icingplatform, meld de-icing voltooid."]
 pilot_readback = "Taxiën naar het de-icingplatform, {callsign_short}."
+
+[[template]]
+id = "common.released"
+text = ["{callsign}, vrijgegeven voor vertrek, baan {runway}, meld in de lucht."]
+pilot_readback = "Vrijgegeven voor vertrek, baan {runway}, meld in de lucht, {callsign_short}."

@@ -19,9 +19,13 @@ from localtc.atc_core.airport.real_gates import GateData, parse_overpass
 log = logging.getLogger(__name__)
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-QUERY = ('[out:json][timeout:90];nwr["aeroway"="aerodrome"]["icao"="{icao}"]->.a;'
-         '(node(around.a:500)["aeroway"="gate"];node(around.a:500)["aeroway"="parking_position"]["ref"];'
-         'way(around.a:500)["aeroway"="terminal"];way(around.a:500)["aeroway"="taxiway"]["ref"];);out tags geom;')
+# Around the airport's outline, or 3 km round it where OpenStreetMap has it as a point: 500 m round Detroit's point had
+# 29 of its taxiways and none of its gates.
+_AROUND = ('node(around.{s}:{m})["aeroway"="gate"];node(around.{s}:{m})["aeroway"="parking_position"]["ref"];'
+           'way(around.{s}:{m})["aeroway"="terminal"];way(around.{s}:{m})["aeroway"="taxiway"]["ref"];')
+QUERY = ('[out:json][timeout:90];nwr["aeroway"="aerodrome"]["icao"="{icao}"]->.a;node.a->.p;way.a->.w;rel.a->.r;('
+         + _AROUND.format(s="p", m=3000) + _AROUND.format(s="w", m=500) + _AROUND.format(s="r", m=500)
+         + ');out tags geom;')
 MAX_AGE_S = 60 * 86400  # gates change slowly: a cached airport is fetched again after 60 days
 RETRY_S = 600.0  # a failed fetch (offline, Overpass busy) is tried again after this long
 TIMEOUT_S = 90.0

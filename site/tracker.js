@@ -128,7 +128,7 @@ const Tracker = {
   ensureMap() {
     if (this.map) { setTimeout(() => this.map.invalidateSize(), 0); return; }
     this.map = L.map("tr-map").setView([39, -98], 4);  // no world-copy jumping: atcmap.js keeps it all in one copy
-    this.map.on("zoomend", () => this.declutter());
+    this.map.on("zoomend", () => { this.traffic(this.lastTraffic); this.declutter(); });  // (the labels by the zoom)
     this.tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { referrerPolicy: "strict-origin-when-cross-origin", maxZoom: 16,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(this.map);
     // Bottom to top, as in the app: the zones, the runways, the route, the path flown, then the aircraft.
@@ -324,7 +324,9 @@ const Tracker = {
   // The traffic around, labelled as on the app's Live Map (atcmap.js).
   traffic(list) {
     if (!this.map) return;
+    this.lastTraffic = list;
     AtcMap.traffic(this.map, this.tfc, list);
+    this.declutter();  // (names that would sit on one another: the less important ones hidden)
   },
   /* The channels, as on the phone: COM1 and COM2 (ATC, you, and the copilot when it works the radio) and INT (you and
      the copilot on the intercom, when it's on in the app). The one picked is what the log shows and where a typed line

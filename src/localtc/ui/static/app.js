@@ -2956,7 +2956,11 @@ const MapView = {
     this.map = L.map("map", { zoomControl: true, attributionControl: true, maxZoom: 19 }).setView([47.9, -122.28], 9);
     this.map.createPane("ground").style.zIndex = 390;  // under the routes, the zones and the aircraft (400 and up)
     this.groundRenderer = L.canvas({ padding: 0.5, pane: "ground" });
-    this.map.on("zoomend", () => { this.groundZoom(); this.declutter(); });
+    // (The traffic's labels by how close in the map is: drawn again for the new zoom.)
+    this.map.on("zoomend", () => {
+      this.map.getContainer().classList.toggle("map-far", this.map.getZoom() < 9);  // (the small airports' codes off)
+      this.groundZoom(); this.traffic(this.lastTraffic); this.network(this.lastNetwork); this.declutter();
+    });
     // atcmap.js: the same legend as the website's Flight Tracker, folded away with its header (who you talk to stays).
     const legend = $("#map-legend");
     legend.innerHTML = `<button type="button" class="lg-fold" aria-expanded="true" title="Show or hide the legend">Legend</button>${AtcMap.LEGEND}`;
@@ -3111,13 +3115,17 @@ const MapView = {
   },
   traffic(list) {
     if (!this.map) return;
+    this.lastTraffic = list;
     AtcMap.traffic(this.map, this.tfc, list);  // atcmap.js: the website's Flight Tracker draws them the same way
+    this.declutter();  // (names that would sit on one another: the less important ones hidden)
   },
   // VATSIM / IVAO hybrid: the network's pilots around the flight that the sim doesn't show (its type says which
   // network), drawn as traffic too. The nearest are in the sim already, and drawn from there.
   network(list) {
     if (!this.map) return;
+    this.lastNetwork = list;
     AtcMap.traffic(this.map, this.net, list);
+    this.declutter();
   },
   plan(p) {
     if (!this.map) return;
@@ -3151,7 +3159,9 @@ const MapView = {
   drawAirport(a) {
     if (!this.map || this.drawnAirports.has(a.icao)) return;
     this.drawnAirports.add(a.icao);
-    AtcMap.runways(this.map, a);
+    const plan = S.state.plan || {};
+    const mine = [plan.origin, plan.destination, plan.alternate, S.flight?.origin, S.flight?.destination].includes(a.icao);
+    AtcMap.runways(this.map, a, { minor: !mine });
     this.declutter();
     this.layout(a.icao);
   },

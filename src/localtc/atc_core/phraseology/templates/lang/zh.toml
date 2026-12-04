@@ -574,8 +574,18 @@ text = ["{callsign}, {turn}转航向{heading}, 雷达引导去{destination}, {di
 pilot_readback = "{turn}转航向{heading}, 下降到{altitude}保持, 雷达引导去{destination}, {callsign_short}。"
 
 [[template]]
+id = "common.divert_quiet"
+text = ["{callsign}, {turn}转航向{heading}, 雷达引导去{destination}, {distance}海里, 自行决定下降, 保持{altitude}, 预计跑道{runway}。"]
+pilot_readback = "{turn}转航向{heading}, 下降到{altitude}保持, 雷达引导去{destination}, {callsign_short}。"
+
+[[template]]
 id = "common.divert_level"
 text = ["{callsign}, {turn}转航向{heading}, 雷达引导去{destination}, {distance}海里, 保持{altitude}, 预计跑道{runway}, 救援设备会待命。"]
+pilot_readback = "{turn}转航向{heading}, 保持{altitude}, 雷达引导去{destination}, {callsign_short}。"
+
+[[template]]
+id = "common.divert_level_quiet"
+text = ["{callsign}, {turn}转航向{heading}, 雷达引导去{destination}, {distance}海里, 保持{altitude}, 预计跑道{runway}。"]
 pilot_readback = "{turn}转航向{heading}, 保持{altitude}, 雷达引导去{destination}, {callsign_short}。"
 
 [[template]]
@@ -1086,3 +1096,8 @@ pilot_readback = "经由{taxi_route}滑行到除冰坪, 跑道{hold_short}外等
 id = "ground.taxi_deice_direct"
 text = ["{callsign}, 滑行到除冰坪, 除冰完毕报告。"]
 pilot_readback = "滑行到除冰坪, {callsign_short}。"
+
+[[template]]
+id = "common.released"
+text = ["{callsign}, 可以离场, 跑道{runway}, 起飞后报告。"]
+pilot_readback = "可以离场, 跑道{runway}, 起飞后报告, {callsign_short}。"

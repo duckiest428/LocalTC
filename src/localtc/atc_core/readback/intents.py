@@ -272,6 +272,14 @@ def tail_side(tokens: list[Token]) -> str | None:
 EMERGENCY_WORDS = (("smoke",), ("on", "fire"), ("engine", "fire"), ("cabin", "fire"), ("cockpit", "fire"), ("fire", "in"),
                    ("fire", "on", "board"), ("fire", "warning"), ("engine", "failure"), ("engine", "failed"), ("lost", "an", "engine"),
                    ("immediate", "land"), ("immediate", "landing"), ("land", "immediately"))
+# "Emergency" said of something else, or said not to be one: "emergency equipment not necessary" declared an emergency
+# on a flight that had just cancelled one.
+NOT_AN_EMERGENCY = (("not", "an", "emergency"), ("no", "emergency"), ("not", "emergency"), ("not", "declaring"),
+                    ("negative", "emergency"), ("negative", "on", "an", "emergency"), ("negative", "on", "the", "emergency"),
+                    ("not", "necessary"), ("not", "needed"), ("not", "required"), ("unnecessary",),
+                    ("no", "need"), ("don't", "need"), ("do", "not", "need"), ("won't", "need"), ("cancel",))
+EMERGENCY_COMPOUNDS = (("emergency", "equipment"), ("emergency", "services"), ("emergency", "vehicles"),
+                       ("emergency", "trucks"), ("emergency", "crews"))
 NEED_TIME = (("more", "time"), ("not", "ready"), ("not", "quite", "there"), ("not", "quite", "ready"), ("few", "minutes"),
              ("few", "more", "minutes"), ("a", "minute"), ("a", "moment"), ("give", "us", "a"), ("little", "more", "time"),
              ("bit", "more", "time"), ("need", "a", "minute"), ("standby", "for", "a"))
@@ -355,8 +363,11 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
     b_in_flight = bool(class_b) and _has_any(tokens, *checkin_words)
 
     # (Not "a passenger feels sick but it's not an emergency".)
-    if _has_any(tokens, ("mayday",), ("pan", "pan")) or _has_any(tokens, ("emergency",), *EMERGENCY_WORDS) \
-            and not _has_any(tokens, ("not", "an", "emergency"), ("no", "emergency"), ("not", "emergency"), ("not", "declaring")):
+    # "Emergency" alone, unless it's the word in "emergency equipment" (asking for the trucks, or saying they aren't needed)
+    declared = _has_any(tokens, ("declare",), ("declaring",), ("declared",)) \
+        or _has_any(tokens, ("emergency",)) and not _has_any(tokens, *EMERGENCY_COMPOUNDS)
+    if _has_any(tokens, ("mayday",), ("pan", "pan")) or (declared or _has_any(tokens, *EMERGENCY_WORDS)) \
+            and not _has_any(tokens, *NOT_AN_EMERGENCY):
         add(EMERGENCY)
     if _has_any(tokens, ("std",), ("qne",), ("on", "standard"), ("standard", "pressure"), ("standard", "altimeter"),
                 ("standard", "setting"), ("set", "standard"), ("to", "standard")) \
@@ -382,6 +393,8 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
         add("request_ifr_clearance", atis=_atis(tokens), **vfr)
     pushing = _has_any(tokens, ("pushback",), ("push", "back"), ("push", "and", "start"), ("push", "start"),
                        ("back", "and", "start"), ("bush", "back"), ("push", "pack"),  # speech-to-text: "request back and start"
+                       ("back", "at", "the", "start"), ("back", "in", "start"), ("back", "and", "startup"),  # "request back at the start"
+                       ("push", "and", "startup"), ("back", "an", "start"),
                        ("request", "push"), ("ready", "for", "push"), ("ready", "to", "push"))
     tail = tail_side(tokens)
     if pushing and _has_any(tokens, *PUSH_READBACK) and not _has_any(tokens, *REQUEST_WORDS):
@@ -587,9 +600,10 @@ PROBLEM_WORDS = (("failure",), ("failed",), ("inoperative",), ("malfunction",), 
 
 
 def reports_problem(tokens: list[Token]) -> str | None:
-    """ "equipment" when the pilot asks for the trucks, "problem" for a failure report, else None."""
+    """ "equipment" when the pilot asks for the trucks, "problem" for a failure report, else None. ("Emergency equipment
+    not necessary" is neither: "roger, equipment standing by" was the answer to it.)"""
     if _has_any(tokens, *EQUIPMENT_WORDS):
-        return "equipment"
+        return None if _has_any(tokens, *NOT_AN_EMERGENCY) else "equipment"
     return "problem" if _has_any(tokens, *PROBLEM_WORDS) else None
 
 

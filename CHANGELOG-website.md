@@ -13,6 +13,9 @@ Every version of localtc.tech, newest first. It carries the same version as Loca
 - **The features fit the page again:** the copilot's chapter and every one after it had been squeezed into the last
   tile of ATC's (taxi guidance, whose words had gone), their text a word a line beside the photos. The section's
   heading is "Features".
+- **The Flight Tracker's traffic is readable at a busy airport:** each aircraft's name by how close in the map is (the
+  parked ones' only close in, those in the air further out), one that would sit on another's left off (never the
+  aircraft), and no "GND" beside the ones on the ground.
 - **The maps show again:** Live Flights, the Flight Tracker and the dashboard's maps were squares of "Access blocked":
   their pages send no referrer, and OpenStreetMap's tile servers now refuse a tile asked for without one. The tiles
   go with the site's address (localtc.tech, never the page's); everything else still sends none.

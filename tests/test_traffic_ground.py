@@ -148,9 +148,11 @@ def made_at(out) -> list[tuple[float, float]]:
     return [(round(c.lat, 6), round(c.lon, 6)) for c in out if isinstance(c, SpawnAiAircraft)]
 
 
-def test_a_real_one_on_the_ground_is_made_on_a_stand_never_where_its_reported():
+def test_a_real_one_on_the_ground_is_made_on_a_stand_or_taxiing_where_it_is_never_on_a_runway():
     """O'Hare: a SkyWest made where it was reported, rolling on the user's runway, and tower stopped the user's takeoff
-    for it; departures jumped about the apron. On the ground LocalTC picks: a stand, never the reported spot."""
+    for it; departures jumped about the apron. One standing at the gates is parked on a stand LocalTC picks; one taxiing
+    out, away from the gates, is made there taxiing on (Phoenix: made at gates and pushed back minutes behind their real
+    ones); one on a runway never."""
     m = manager()
     m.routes = lambda cs: Route("RJTT", "RJCC") if cs == "ANA1" else None
     geo = AirportGeometry(RJTT)
@@ -166,8 +168,24 @@ def test_a_real_one_on_the_ground_is_made_on_a_stand_never_where_its_reported():
         out += m.tick(NOW + k)
     stands = {(round(p.lat, 6), round(p.lon, 6)) for p in RJTT.parking}
     assert "live:01" not in m.planes  # rolling on a runway: never made there
-    assert len(made_at(out)) == 2 and set(made_at(out)) <= stands
-    assert m.planes["live:03"].push_due and m.planes["live:02"].mode == "parked"
+    parked, taxiing = m.planes["live:02"], m.planes["live:03"]
+    assert parked.mode == "parked" and (round(parked.sent[0], 6), round(parked.sent[1], 6)) in stands
+    assert taxiing.mode == "taxi_out" and taxiing.local.stage == "taxi"
+    assert abs(taxiing.local.lat - (gates[5].lat - 0.001)) < 1e-4  # where the real one is, not back at a gate
+
+
+def test_a_real_one_holding_short_when_first_heard_is_made_holding_short():
+    m = manager()
+    geo = AirportGeometry(RJTT)
+    hold = geo.hold_shorts[0]
+    lat, lon = geo.frame.to_latlon(*hold.xy)
+    out = []
+    for k in range(3):
+        m.on_feed([real("04", "JAL7", lat + 0.00005, lon, t=NOW + k)], "test", NOW + k)
+        out += m.tick(NOW + k)
+    plane = m.planes["live:04"]
+    assert plane.mode == "taxi_out" and plane.local.stage == "hold_short" and plane.local.runway[1] == hold.end.ident
+    assert {"pushback", "taxi_out"} <= plane.said  # (its push and taxi were long before: not asked for again)
 
 
 def test_a_departures_push_and_taxi_are_localtcs_and_it_goes_once_the_real_one_has():

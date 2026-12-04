@@ -192,7 +192,15 @@ class TaxiGraph:
                   if (r := self.route(start, {("point", h.point.index)}, hold_short=end.ident))]
         if not routes:
             return None
-        best, _ = min(routes, key=lambda rd: (end.runway.name in rd[0].crossings, len(rd[0].crossings), rd[1], rd[0].length_m))
+
+        def across(route: TaxiRoute) -> bool:
+            # Over the departure runway itself on the way to a hold line on its far side: Phoenix's F13 line south of
+            # 25R, 7 m nearer the threshold than E's, had the flight from the terminal cross 25R to stop beyond it.
+            return any(end.runway.distance_to(self.positions[n]) <= end.runway.half_width
+                       for n in route.nodes[:-1] if n in self.positions)
+
+        best, _ = min(routes, key=lambda rd: (end.runway.name in rd[0].crossings or across(rd[0]), len(rd[0].crossings),
+                                              rd[1], rd[0].length_m))
         return best
 
     def runway_exit(self, lat: float, lon: float, heading_true: float, *, ahead_m: float = 2500.0,

@@ -34,9 +34,17 @@ def _words(tokens: list[Token]) -> list[str]:
             for t in tokens]
 
 
+# A number with one of these after it is a distance, a height or a speed, not a flight number: "Searcy County, 9 miles
+# north" (County is an airline's name) was taken for another aircraft calling.
+UNITS = {"mile", "miles", "nm", "feet", "foot", "ft", "knots", "knot", "kt", "kts", "degrees", "o'clock", "oclock",
+         "minutes", "minute", "thousand", "hundred", "dme", "percent", "pounds", "lbs", "gallons", "hours", "hour"}
+
+
 def _flight_number(tokens: list[Token], i: int) -> str | None:
-    """The flight number starting at token ``i``: a number of 1-4 digits (not a frequency or an altitude)."""
+    """The flight number starting at token ``i``: a number of 1-4 digits (not a frequency, an altitude or a distance)."""
     if i >= len(tokens) or tokens[i].kind != "number":
+        return None
+    if i + 1 < len(tokens) and tokens[i + 1].text.lower() in UNITS:
         return None
     text = tokens[i].text.replace(",", "")
     return text if text.isdigit() and 1 <= len(text) <= 4 else None
@@ -112,8 +120,23 @@ def judge(tokens: list[Token], expected: Callsign | None) -> Verdict:
     return verdict
 
 
+SOUNDS_LIKE_DIGIT = {"for": "4", "fore": "4", "to": "2", "too": "2", "ate": "8", "won": "1", "tree": "3"}  # before a letter
+
+
+def _tail_said(tokens: list[Token], expected: Callsign) -> bool:
+    """The registration's last three said ("4 Charlie Tango", "four CT" for N44CT): this flight, whatever else was heard
+    in the call (speech-to-text makes "Cessna" "says no" or "this isn't")."""
+    tail = expected.suffix.lower()
+    said = "".join(t.text.lower() if t.kind in ("number", "letter")
+                   else SOUNDS_LIKE_DIGIT.get(t.text.lower(), " ") if i + 1 < len(tokens) and tokens[i + 1].kind == "letter"
+                   else " " for i, t in enumerate(tokens))
+    return len(tail) == 3 and tail in said
+
+
 def _judge_registration(tokens: list[Token], expected: Callsign | None) -> Verdict:
     """A registration (N172LT): only another airline's callsign is recognisably somebody else."""
+    if expected is not None and _tail_said(tokens, expected):
+        return "ours"
     words = _words(tokens)
     for i in range(len(words)):
         for name in _AIRLINES.get(words[i], ()):

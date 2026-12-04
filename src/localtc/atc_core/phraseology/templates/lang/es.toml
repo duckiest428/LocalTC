@@ -577,8 +577,18 @@ text = ["{callsign}, vire a la {turn} rumbo {heading}, vectores a {destination},
 pilot_readback = "Viramos a la {turn} rumbo {heading}, descendemos y mantenemos {altitude}, vectores a {destination}, {callsign_short}."
 
 [[template]]
+id = "common.divert_quiet"
+text = ["{callsign}, vire a la {turn} rumbo {heading}, vectores a {destination}, {distance} millas, descienda a su discreción, mantenga {altitude}, prevea pista {runway}."]
+pilot_readback = "Viramos a la {turn} rumbo {heading}, descendemos y mantenemos {altitude}, vectores a {destination}, {callsign_short}."
+
+[[template]]
 id = "common.divert_level"
 text = ["{callsign}, vire a la {turn} rumbo {heading}, vectores a {destination}, {distance} millas, mantenga {altitude}, prevea pista {runway}, los servicios de emergencia estarán preparados."]
+pilot_readback = "Viramos a la {turn} rumbo {heading}, mantenemos {altitude}, vectores a {destination}, {callsign_short}."
+
+[[template]]
+id = "common.divert_level_quiet"
+text = ["{callsign}, vire a la {turn} rumbo {heading}, vectores a {destination}, {distance} millas, mantenga {altitude}, prevea pista {runway}."]
 pilot_readback = "Viramos a la {turn} rumbo {heading}, mantenemos {altitude}, vectores a {destination}, {callsign_short}."
 
 [[template]]
@@ -1090,3 +1100,8 @@ pilot_readback = "Rodamos a la plataforma de deshielo vía {taxi_route}, mantene
 id = "ground.taxi_deice_direct"
 text = ["{callsign}, ruede a la plataforma de deshielo, notifique deshielo completado."]
 pilot_readback = "Rodamos a la plataforma de deshielo, {callsign_short}."
+
+[[template]]
+id = "common.released"
+text = ["{callsign}, autorizado a salir, pista {runway}, notifique en el aire."]
+pilot_readback = "Autorizado a salir, pista {runway}, notificaré en el aire, {callsign_short}."

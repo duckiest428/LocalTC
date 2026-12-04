@@ -409,9 +409,23 @@ readback = { required = ["heading", "altitude"], optional = ["destination"] }
 pilot_readback = "Turn {turn} heading {heading}, descend and maintain {altitude}, vectors to {destination}, {callsign_short}."
 
 [[template]]
+id = "common.divert_quiet"
+controller = "any"
+text = ["{callsign}, turn {turn} heading {heading}, vectors to {destination}, {distance} miles, descend at your discretion, maintain {altitude}, expect runway {runway}."]
+readback = { required = ["heading", "altitude"], optional = ["destination"] }
+pilot_readback = "Turn {turn} heading {heading}, descend and maintain {altitude}, vectors to {destination}, {callsign_short}."
+
+[[template]]
 id = "common.divert_level"
 controller = "any"
 text = ["{callsign}, turn {turn} heading {heading}, vectors to {destination}, {distance} miles, maintain {altitude}, expect runway {runway}, emergency equipment will be standing by."]
+readback = { required = ["heading", "altitude"], optional = ["destination"] }
+pilot_readback = "Turn {turn} heading {heading}, maintain {altitude}, vectors to {destination}, {callsign_short}."
+
+[[template]]
+id = "common.divert_level_quiet"
+controller = "any"
+text = ["{callsign}, turn {turn} heading {heading}, vectors to {destination}, {distance} miles, maintain {altitude}, expect runway {runway}."]
 readback = { required = ["heading", "altitude"], optional = ["destination"] }
 pilot_readback = "Turn {turn} heading {heading}, maintain {altitude}, vectors to {destination}, {callsign_short}."
 
@@ -523,3 +537,12 @@ text = ["{callsign}, {message}.", "{callsign}, unable a better level, {message}.
 id = "common.confirm_clearance"
 controller = "any"
 text = ["{callsign}, affirm, {message}.", "{callsign}, you're {message}."]
+
+# A field with no tower: the centre or departure releases the departure ("cleared for takeoff" is a tower's).
+[[template]]
+id = "common.released"
+controller = "any"
+text = ["{callsign}, released for departure, runway {runway}, report airborne.",
+        "{callsign}, runway {runway}, released for departure, report airborne."]
+readback = { optional = ["runway"] }
+pilot_readback = "Released for departure, runway {runway}, will report airborne, {callsign_short}."

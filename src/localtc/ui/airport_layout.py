@@ -15,6 +15,11 @@ TAXI_KINDS = ("taxi", "path")  # the surfaces aircraft taxi on (not runways, roa
 LABEL_SPACING_M = 350.0  # a taxiway's name again this far along it
 LABELS_PER_TAXIWAY = 6
 HOLD_BAR_M = 12.0  # half the width of a hold-short bar
+# The real taxiways (OpenStreetMap's) where the scenery has no taxi path: a stretch further than this from every one of
+# its paths is drawn too (the curves joining one taxiway to the next, which many sceneries leave out: the map showed
+# OSM's grey bends under the scenery's yellow, and some taxiways looked missing).
+UNCOVERED_M = 14.0
+CELL_M = 60.0
 
 
 def _offset(lat: float, lon: float, heading_deg: float, metres: float) -> tuple[float, float]:
@@ -120,14 +125,64 @@ def gates(airport: Airport, gate_map: dict | None = None) -> list[dict[str, Any]
     return out
 
 
+def uncovered(airport: Airport, real: tuple = ()) -> list[list[list[float]]]:
+    """The stretches of the real taxiways (``real``: ``RealTaxiway``s, each a line of (lat, lon)) that none of the
+    scenery's taxi paths lies along: polylines of [lat, lon]."""
+    if not real:
+        return []
+    k = math.cos(math.radians(airport.lat))
+    xy = lambda la, lo: ((lo - airport.lon) * M_PER_DEG * k, (la - airport.lat) * M_PER_DEG)  # noqa: E731
+    points = {p.index: xy(p.lat, p.lon) for p in airport.taxi_points}
+    grid: dict[tuple[int, int], list[tuple[tuple[float, float], tuple[float, float]]]] = {}
+    for path in airport.taxi_paths:
+        if path.kind not in TAXI_KINDS and path.kind != "runway" or path.start not in points or path.end not in points:
+            continue
+        a, b = points[path.start], points[path.end]
+        for cx in range(int(min(a[0], b[0]) // CELL_M) - 1, int(max(a[0], b[0]) // CELL_M) + 2):
+            for cy in range(int(min(a[1], b[1]) // CELL_M) - 1, int(max(a[1], b[1]) // CELL_M) + 2):
+                grid.setdefault((cx, cy), []).append((a, b))
+
+    def near(p: tuple[float, float]) -> bool:
+        for a, b in grid.get((int(p[0] // CELL_M), int(p[1] // CELL_M)), ()):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            u = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy or 1.0)))
+            if math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy) <= UNCOVERED_M:
+                return True
+        return False
+
+    out: list[list[list[float]]] = []
+    for way in real:
+        line = list(way.line)
+        dense: list[tuple[float, float]] = []  # a point every 10 m or so: a long straight piece is judged along it
+        for (la1, lo1), (la2, lo2) in zip(line, line[1:]):
+            steps = max(1, int(_dist_m((la1, lo1), (la2, lo2)) // 10))
+            dense += [(la1 + (la2 - la1) * i / steps, lo1 + (lo2 - lo1) * i / steps) for i in range(steps)]
+        dense += line[-1:]
+        run: list[list[float]] = []
+        for i, (la, lo) in enumerate(dense):
+            if not near(xy(la, lo)):
+                if not run and i:  # from the last point on the scenery's, so the stretch meets it
+                    run.append(_round(dense[i - 1]))
+                run.append(_round((la, lo)))
+                continue
+            if run:
+                run.append(_round((la, lo)))
+                if len(run) >= 3:
+                    out.append(run)
+                run = []
+        if len(run) >= 3:
+            out.append(run)
+    return out
+
+
 def layout(airport: Airport, gate_map: dict | None = None, *, use: dict[str, str] | None = None,
            closed: tuple[frozenset[str], frozenset[int]] | None = None,
-           closed_runways: frozenset[str] = frozenset()) -> dict[str, Any]:
+           closed_runways: frozenset[str] = frozenset(), real_taxiways: tuple = ()) -> dict[str, Any]:
     """``use``: the runway ends in use (``runways``); ``closed``: the closed taxiways (``taxiways``); ``closed_runways``:
-    the runway ends closed."""
+    the runway ends closed; ``real_taxiways``: OpenStreetMap's, for what the scenery leaves out (``uncovered``)."""
     segments, labels, holds = taxiways(airport, closed)
     return {"icao": airport.icao, "runways": runways(airport, use, closed_runways), "taxiways": segments, "taxiway_labels": labels,
-            "holds": holds, "gates": gates(airport, gate_map)}
+            "holds": holds, "gates": gates(airport, gate_map), "real_taxiways": uncovered(airport, real_taxiways)}
 
 
 def runway_use(landing: tuple[str, ...], departing: tuple[str, ...]) -> dict[str, str]:

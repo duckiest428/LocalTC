@@ -577,8 +577,18 @@ text = ["{callsign}, {turn} разворотом курс {heading}, векто�
 pilot_readback = "{turn} разворотом курс {heading}, снижаемся {altitude}, векторение на {destination}, {callsign_short}."
 
 [[template]]
+id = "common.divert_quiet"
+text = ["{callsign}, {turn} разворотом курс {heading}, векторение на {destination}, {distance} миль, снижение по вашему усмотрению, сохраняйте {altitude}, рассчитывайте полосу {runway}."]
+pilot_readback = "{turn} разворотом курс {heading}, снижаемся {altitude}, векторение на {destination}, {callsign_short}."
+
+[[template]]
 id = "common.divert_level"
 text = ["{callsign}, {turn} разворотом курс {heading}, векторение на {destination}, {distance} миль, сохраняйте {altitude}, рассчитывайте полосу {runway}, аварийно-спасательные службы будут наготове."]
+pilot_readback = "{turn} разворотом курс {heading}, сохраняем {altitude}, векторение на {destination}, {callsign_short}."
+
+[[template]]
+id = "common.divert_level_quiet"
+text = ["{callsign}, {turn} разворотом курс {heading}, векторение на {destination}, {distance} миль, сохраняйте {altitude}, рассчитывайте полосу {runway}."]
 pilot_readback = "{turn} разворотом курс {heading}, сохраняем {altitude}, векторение на {destination}, {callsign_short}."
 
 [[template]]
@@ -1090,3 +1100,8 @@ pilot_readback = "Рулим на площадку противообледен�
 id = "ground.taxi_deice_direct"
 text = ["{callsign}, рулите на площадку противообледенительной обработки, доложите окончание обработки."]
 pilot_readback = "Рулим на площадку противообледенительной обработки, {callsign_short}."
+
+[[template]]
+id = "common.released"
+text = ["{callsign}, вылет разрешён, полоса {runway}, доложите в воздухе."]
+pilot_readback = "Вылет разрешён, полоса {runway}, доложу в воздухе, {callsign_short}."

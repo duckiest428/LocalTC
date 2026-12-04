@@ -577,8 +577,18 @@ text = ["{callsign}, skręć w {turn} kurs {heading}, wektory do {destination}, 
 pilot_readback = "Skręcamy w {turn} kurs {heading}, zniżamy się do {altitude}, wektory do {destination}, {callsign_short}."
 
 [[template]]
+id = "common.divert_quiet"
+text = ["{callsign}, skręć w {turn} kurs {heading}, wektory do {destination}, {distance} mil, zniżanie według uznania, utrzymuj {altitude}, spodziewaj się pasa {runway}."]
+pilot_readback = "Skręcamy w {turn} kurs {heading}, zniżamy się do {altitude}, wektory do {destination}, {callsign_short}."
+
+[[template]]
 id = "common.divert_level"
 text = ["{callsign}, skręć w {turn} kurs {heading}, wektory do {destination}, {distance} mil, utrzymuj {altitude}, spodziewaj się pasa {runway}, służby ratownicze będą w gotowości."]
+pilot_readback = "Skręcamy w {turn} kurs {heading}, utrzymujemy {altitude}, wektory do {destination}, {callsign_short}."
+
+[[template]]
+id = "common.divert_level_quiet"
+text = ["{callsign}, skręć w {turn} kurs {heading}, wektory do {destination}, {distance} mil, utrzymuj {altitude}, spodziewaj się pasa {runway}."]
 pilot_readback = "Skręcamy w {turn} kurs {heading}, utrzymujemy {altitude}, wektory do {destination}, {callsign_short}."
 
 [[template]]
@@ -1090,3 +1100,8 @@ pilot_readback = "Kołujemy na stanowisko odladzania przez {taxi_route}, czekamy
 id = "ground.taxi_deice_direct"
 text = ["{callsign}, kołuj na stanowisko odladzania, zgłoś zakończenie odladzania."]
 pilot_readback = "Kołujemy na stanowisko odladzania, {callsign_short}."
+
+[[template]]
+id = "common.released"
+text = ["{callsign}, zezwalam na odlot, pas {runway}, zgłoś się po starcie."]
+pilot_readback = "Zezwolenie na odlot, pas {runway}, zgłoszę się po starcie, {callsign_short}."

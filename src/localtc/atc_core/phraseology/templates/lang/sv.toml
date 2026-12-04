@@ -577,8 +577,18 @@ text = ["{callsign}, sväng {turn} kurs {heading}, radarvektorer till {destinati
 pilot_readback = "Svänger {turn} kurs {heading}, sjunker till {altitude}, radarvektorer till {destination}, {callsign_short}."
 
 [[template]]
+id = "common.divert_quiet"
+text = ["{callsign}, sväng {turn} kurs {heading}, radarvektorer till {destination}, {distance} mil, sjunk efter eget gottfinnande, bibehåll {altitude}, räkna med bana {runway}."]
+pilot_readback = "Svänger {turn} kurs {heading}, sjunker till {altitude}, radarvektorer till {destination}, {callsign_short}."
+
+[[template]]
 id = "common.divert_level"
 text = ["{callsign}, sväng {turn} kurs {heading}, radarvektorer till {destination}, {distance} mil, bibehåll {altitude}, räkna med bana {runway}, räddningstjänsten står beredd."]
+pilot_readback = "Svänger {turn} kurs {heading}, bibehåller {altitude}, radarvektorer till {destination}, {callsign_short}."
+
+[[template]]
+id = "common.divert_level_quiet"
+text = ["{callsign}, sväng {turn} kurs {heading}, radarvektorer till {destination}, {distance} mil, bibehåll {altitude}, räkna med bana {runway}."]
 pilot_readback = "Svänger {turn} kurs {heading}, bibehåller {altitude}, radarvektorer till {destination}, {callsign_short}."
 
 [[template]]
@@ -1090,3 +1100,8 @@ pilot_readback = "Taxar till avisningsplattan via {taxi_route}, håller före ba
 id = "ground.taxi_deice_direct"
 text = ["{callsign}, taxa till avisningsplattan, rapportera avisning klar."]
 pilot_readback = "Taxar till avisningsplattan, {callsign_short}."
+
+[[template]]
+id = "common.released"
+text = ["{callsign}, klar för avgång, bana {runway}, rapportera i luften."]
+pilot_readback = "Klar för avgång, bana {runway}, rapporterar i luften, {callsign_short}."

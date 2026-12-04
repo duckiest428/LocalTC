@@ -122,6 +122,9 @@ LINE_UP_IN_M, LINE_UP_ON_M = 60.0, 70.0  # a held departure joins the centreline
 # the controller to tell it (``_calls``). A new one appears this long after it's first heard.
 LIVE_DELAY_S = 30.0
 HISTORY_S = 240.0
+# Coming in to the destination this close: its replayed departures at the gates and taxiing out by the time the user
+# lands ("make sure a healthy amount of departures are still there when we come into approach").
+REPLAY_ARRIVING_NM = 40.0
 REPLAY_CLEARANCE_S = 10 * 60.0  # a replayed departure's clearance on delivery this long before its push
 PARKED_STAY_S = 45 * 60.0  # an arrival on its stand stays this long (turning round), then goes
 CALLS_GAP_S = 20.0  # the controllers' calls to the real flights at one airport this far apart at least
@@ -273,6 +276,9 @@ SPOT_LEAVE_M = 20.0  # one on its stand leaves it (pushed back) only when the re
 # An arrival stays on its stand this long whatever the real one does: still taxiing in behind LocalTC's (it was parked
 # first), stopping and going again on the way, its position wandering at the gate. Every one of them was a pushback.
 TURNAROUND_S = 1500.0
+# A real departure first heard this far from every stand is out on the taxiways (``_join_taxi_out``); this near a
+# holding point and stopped, it's holding short there.
+JOIN_AWAY_FROM_STANDS_M, JOIN_HOLD_M = 80.0, 60.0
 MOVING_OFF_KT = 5.0  # first heard on the ground this fast (not the receivers' knot or two at a gate): it's taxiing
 OVERLAP_M = 30.0  # a live one standing this close to another of LocalTC's isn't made (two on one stand)
 TAXI_TTL_S = 20 * 60.0  # one LocalTC taxies in itself, this long at most
@@ -854,6 +860,11 @@ class TrafficManager:
         if icao is None and r.watch is not None and (a := self.airports.get(r.watch.icao)) is not None \
                 and self._dist_nm(a.lat, a.lon) <= PARKED_LEAVE_NM:
             icao = a.icao  # (rolling fast, or just off the ground: still there)
+        dest = self.atc.destination()
+        arriving = icao is None and self.own is not None and not self.own.on_ground and bool(dest) \
+            and (b := self.airports.get(dest)) is not None and self._dist_nm(b.lat, b.lon) <= REPLAY_ARRIVING_NM
+        if arriving:
+            icao = dest  # on the way in: its departures at the gates and out on the taxiways when the user's down
         a = self.airports.get(icao) if icao else None
         if a is None or not r.at(a.icao, a.elev_ft, a.lat, a.lon, self.flights, self._feed_fresh(now), now,
                                  arriving=lambda f: self._landed_here(f, a.icao)):
@@ -864,7 +875,8 @@ class TrafficManager:
             return []
         out: list[Any] = []
         r.forget(now)
-        here = self._vehicles_at() == a.icao  # on its ground: at the gates; else seen once it's flying
+        # On its ground, or coming in to it: at the gates; else seen once it's flying
+        here = self._vehicles_at() == a.icao or arriving
         for d in r.to_load(now) if here else ():
             if now < self._replay_next:
                 break
@@ -1082,6 +1094,8 @@ class TrafficManager:
         departing = route is not None and route.origin == icao and not arriving
         if not standing and not departing:
             return []
+        if (joined := self._join_taxi_out(f, icao, geo, now, standing)) is not None:
+            return joined  # out on the taxiways already, or holding short: there, as the real one is
         spot = self._spot_for(f) if standing else None
         kind = f.type or self.types(f.hex)
         if spot is None:
@@ -1108,6 +1122,58 @@ class TrafficManager:
                                    tail=(f.registration or f.callsign)[:9], lat=p.lat, lon=p.lon,
                                    alt_ft=geo.airport.elev_ft, heading=p.heading_true, on_ground=True))
         return out
+
+    def _join_taxi_out(self, f: Flight, icao: str, geo: AirportGeometry, now: float, standing: bool) -> list[Any] | None:
+        """A real departure first heard out on the taxiways, away from the gates (taxiing, or standing at a runway's
+        holding point): made there, taxiing on to the runway or holding short, as the real one is. At Phoenix, loaded
+        with departures already out at the runways, they were made at gates and pushed back minutes behind their real
+        ones, or not at all. None when it's at the gates (parked, or pushed back from there, as before), on a runway
+        (never made in front of the user), or nowhere this can say."""
+        graph = self._graph(icao)
+        if graph is None or geo.runway_at(f.lat, f.lon, 10.0) is not None:
+            return None
+        stand_m = min((haversine_nm(f.lat, f.lon, p.lat, p.lon) * M_PER_NM for p in geo.airport.parking
+                       if p.kind.startswith(("gate", "ramp"))), default=math.inf)
+        if stand_m < JOIN_AWAY_FROM_STANDS_M:
+            return None
+        held = geo.nearest_hold_short(f.lat, f.lon)
+        at_hold = held is not None and held[1] <= JOIN_HOLD_M
+        if standing and not at_hold:
+            return None  # stopped somewhere on the taxiways: nothing to say where it's going
+        kind = f.type or self.types(f.hex)
+        model = self.picker.pick(kind, f.airline, f.category)
+        if model is None:
+            return None
+        key = f"live:{f.hex}"
+        plane = Plane(key, self._request(), model[0], model[1], callsign=f.callsign or f.registration, flight=f,
+                      created_t=now, said=self._said.setdefault(key, set()))
+        if at_hold:
+            end = held[0].end  # (the end nearer that holding point: the one it's waiting for)
+            lat, lon = geo.frame.to_latlon(*held[0].xy)
+            hdg = (end.heading_true + 90) % 360  # (facing in towards the runway as near as anything says)
+            loc = Local(lat, lon, geo.airport.elev_ft, hdg, 0.0, 0.0, True, started=now, runway=(icao, end.ident),
+                        owned=True, stage="hold_short", stage_t=now, push_to=(lat, lon))
+        else:
+            end = self._departure_end(plane, geo)
+            route = graph.departure_route(f.lat, f.lon, end) if end is not None else None
+            nodes = [n for n in route.nodes if n in graph.positions] if route is not None else []
+            if end is None or len(nodes) < 2:
+                return None
+            lat, lon, hdg = f.lat, f.lon, f.track
+            points = [(lat, lon)] + [geo.frame.to_latlon(*graph.positions[n]) for n in nodes[1:]]
+            loc = Local(lat, lon, geo.airport.elev_ft, hdg, 0.0, 0.0, True, started=now, runway=(icao, end.ident),
+                        owned=True, stage="taxi", stage_t=now, push_to=(lat, lon))
+            loc.follow = Follower(points, gs_kt=min(f.gs_kt, 20.0), exit_index=-1, last_hdg=hdg,
+                                  wheelbase_m=self._wheelbase(plane))
+        plane.mode, plane.local, plane.left_stand, plane.runway = "taxi_out", loc, True, (icao, end.ident)
+        plane.said |= {"clearance", "pushback", "taxi_out"}  # (the real one had those long before: not asked again)
+        self._add(plane)
+        plane.sent = (lat, lon, geo.airport.elev_ft, hdg, 0.0, 0.0, 0.0, now)
+        self._did(f"{plane.callsign or 'A departure'} {'holding short of' if at_hold else 'taxiing out to'} {end.ident}"
+                  f", as the real one is")
+        return [SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title, livery=plane.livery,
+                                tail=(f.registration or f.callsign)[:9], lat=lat, lon=lon, alt_ft=geo.airport.elev_ft,
+                                heading=hdg, on_ground=True)]
 
     def _feed_fresh(self, now: float) -> bool:
         """The sources answering, and other flights heard just now: one gone quiet is out of their sight, not the

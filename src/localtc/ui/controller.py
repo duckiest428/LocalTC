@@ -599,7 +599,9 @@ class AppController:
             self.system(f"Developer mode: replaying the recording {cfg.replay.path}, not the sim "
                         "(Quick Settings > Sim to change)", "warn")
         else:
-            self.system("Connecting to MSFS (2020 or 2024, whichever is running) ...")
+            self.system({"msfs": "Connecting to MSFS (2020 or 2024, whichever is running) ...",
+                         "xplane": "Connecting to X-Plane 12 ..."}.get(
+                cfg.live.sim, "Connecting to the simulator (MSFS 2020 or 2024, or X-Plane 12: whichever is running) ..."))
             if cfg.atc.taxi_guide:
                 # A new version of the arrows' package, put in with the sim running: the sim still has the old one,
                 # its files gone, and shows no arrows at all until it's restarted (a whole flight without them, the

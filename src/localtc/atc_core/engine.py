@@ -330,6 +330,10 @@ FACT_TOPICS = {
     "clearance": {"clearance", "cleared", "confirm", "assigned", "verify"},
 }
 NEARBY_NM = 20.0  # the departure or destination airport this close: the sim's weather here is its weather
+DESTINATION_CUES = {"to", "for", "destination", "into", "towards", "bound"}  # ... the place named after one of these
+NOT_A_PLACE = {"flight", "level", "request", "requesting", "clearance", "runway", "with", "information", "feet",
+               "thousand", "hundred", "copy", "ready", "please", "filed", "plan", "route"}
+DEST_ASKED_S = 180.0  # "say destination": the next call naming an airport this soon is the answer
 CALLSIGN_ASKED_S = 60.0  # "say again your callsign" -- the callsign, this soon after: the earlier call was this flight's
 CONVERSATION_S = 180.0  # this flight and this controller talked this recently: still the same conversation
 CONVERSE_WORDS = 4  # a clear call this long that no procedure fits: in the model's modes, the model replies to it
@@ -4416,6 +4420,12 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             pending = None
         if facility.controller in ("departure", "center", "approach"):
             interp = self._diversion_words(interp, own)
+        if interp.kind != "readback" and t - getattr(self, "_dest_asked_t", -math.inf) <= DEST_ASKED_S \
+                and self.state.flight.destination is None and self._destination_said(ev.text or "") is not None:
+            # The answer to "say destination" ("destination CYUL, requesting flight level 330"): the clearance asked for,
+            # not a request for a level to be answered as a question.
+            self._dest_asked_t = -math.inf
+            interp = Interpretation(kind="request", intent="request_ifr_clearance", text=ev.text, values=interp.values)
         if interp.kind == "readback":
             out += self._on_readback(interp, facility, t)
             if interp.then is not None and interp.then.intent not in ("emergency", "acknowledge", "pleasantry", "other", None):
@@ -6757,10 +6767,48 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
 
     # --- instructions ----------------------------------------------------------------------------------
 
+    def _destination_said(self, text: str) -> str | None:
+        """The airport a call names as where it's going, anywhere: its code ("CYUL", "Kilo Sierra Echo Alpha") or its
+        city or name among the world's airline airports ("IFR to Montreal": Montreal's large airport first)."""
+        from localtc.airports.world import world
+        from localtc.atc_core.diversion import GENERIC_NAME_WORDS, code_candidates, spelled_code
+
+        airports = world()
+        codes = {a.icao for a in airports} | set(self.tracker.context_builder.airports)
+        code = next((c for c in code_candidates(text) if c in codes), None) or spelled_code(text)
+        if code:
+            return code
+        called = {w.lower() for f in self.facilities for w in f.station.split()}
+        # A place by name only where the call says it's going there ("IFR to Montreal", "destination Montreal"): "flight
+        # level 330" had made it High Level, Alberta
+        words = [tok.text for tok in normalize(text) if tok.kind == "word"]
+        said = {w for i, w in enumerate(words) if len(w) > 3 and any(x in DESTINATION_CUES for x in words[max(0, i - 2):i])}
+        said -= called | GENERIC_NAME_WORDS | NOT_A_PLACE
+        if not said:
+            return None
+        found = [a for a in airports if a.city.lower() in said or ({w for w in re.split(r"[\s\-/,]+", a.city.lower())
+                                                                     if len(w) > 3} & said)]
+        found = found or [a for a in airports if {w for w in re.split(r"[\s\-/,]+", a.name.lower())
+                                                  if len(w) > 3} - GENERIC_NAME_WORDS & said]
+        origin = self.state.flight.origin
+        found = [a for a in found if a.icao != origin]
+        return max(found, key=lambda a: a.large).icao if found else None
+
     def _ifr_clearance(self, t: float, facility: Facility, interp: Interpretation) -> None:
         st = self.state
         dest = st.flight.destination
+        if dest is None and (named := self._destination_said(interp.text or "")) is not None:
+            # "IFR to Montreal", with no plan filed: that's where it's going (and the altitude, if it says one)
+            st.flight.destination = named
+            self.tracker.context_builder.destination = named
+            if named not in self._requested:
+                self._requested.add(named)
+                self.airport_requests.append(named)
+            if not st.flight.cruise_ft and (alt := interp.values.get("altitude")) and int(alt) >= 3000:
+                st.flight.cruise_ft = int(alt)
+            dest = named
         if dest is None:
+            self._dest_asked_t = t
             self._schedule(t, "clearance.say_destination", {}, facility)
             return
         if interp.values.get("atis"):

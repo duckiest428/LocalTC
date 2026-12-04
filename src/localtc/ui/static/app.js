@@ -1136,7 +1136,7 @@ const Setup = {
   language() {
     return `<div class="whero"><img src="/static/logo.svg" alt="" width="64" height="64">
       <h2>Welcome to LocalTC</h2>
-      <p>ATC and a first officer for MSFS 2020 and 2024, running on this computer. A couple of minutes here sets up what's worth
+      <p>ATC and a first officer for MSFS 2020 and 2024 and X-Plane 12, running on this computer. A couple of minutes here sets up what's worth
         choosing before your first flight. First, your language:</p></div>
       ${Language.picker("w")}
       <p class="muted small">Everything here saves as you go, and all of it can be changed later in Quick Settings and the gear.</p>`;
@@ -1433,10 +1433,15 @@ const Setup = {
       <label class="check-row"><input type="checkbox" id="w-require-plan" ${ui.require_plan !== false ? "checked" : ""}> <span>Require a flight
         plan to start a flight. Off: press <b>Start</b> and fly, and <b>File Plan</b> gives ATC your plan whenever you have it.</span></label>
       <div class="wbox"><b>Each flight</b><ol class="small">
-        <li>Load your aircraft in MSFS 2020 or 2024, at a gate, cold and dark or ready to go.</li>
+        <li>Load your aircraft in MSFS 2020 or 2024 or X-Plane 12, at a gate, cold and dark or ready to go.</li>
         <li><b>New Flight</b> imports your plan; then <b>Start</b>. The light turns green when the sim's connected.</li>
         <li>Tune COM1 and call clearance: "Request IFR to Denver". Read back what ATC gives you, and check in after each handoff.</li>
-      </ol></div>`;
+      </ol></div>
+      <div class="wbox"><b>X-Plane 12</b>
+        <p class="small">Version 12.1.4 or later, with nothing to install: LocalTC talks to X-Plane's own web API and reads its
+          airports, procedures and gates from X-Plane's folder. While it's connected, X-Plane's own ATC can't retune your radios:
+          call on LocalTC's push-to-talk key, not in X-Plane's ATC window. LocalTC's own traffic needs MSFS for now; in X-Plane,
+          ATC sees X-Plane's AI or a traffic plugin's (LiveTraffic, for example).</p></div>`;
   },
   wire_flight() {
     $("#w-simbrief").onchange = () => this.save("ui", "simbrief_user", $("#w-simbrief").value.trim());
@@ -2460,13 +2465,16 @@ const Settings = {
 
       <div class="card">
         <h3>Sim</h3>
-        <div class="row"><label>Connect to<select id="s-source"><option value="live" ${st.ui.source === "live" ? "selected" : ""}>MSFS (live)</option>
+        <div class="row"><label>Connect to<select id="s-source"><option value="live" ${st.ui.source === "live" ? "selected" : ""}>A simulator (live)</option>
           <option value="replay" ${st.ui.source === "replay" ? "selected" : ""}>A recorded flight (replay, for development)</option></select></label></div>
-        <span class="hint" ${st.ui.source === "replay" ? "hidden" : ""}>MSFS 2020 or 2024: LocalTC finds the one running and connects to it, with nothing to set.</span>
+        <div class="row" ${st.ui.source === "replay" ? "hidden" : ""}><label>Simulator<select id="s-sim">${[["auto", "Whichever is running"], ["msfs", "MSFS 2020 or 2024"], ["xplane", "X-Plane 12"]]
+          .map(([v, label]) => `<option value="${v}" ${(st.live.sim || "auto") === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+          <label style="flex:0 1 160px" ${(st.live.sim || "auto") === "msfs" ? "hidden" : ""}>X-Plane web API port<input id="s-xp-port" type="number" min="1" max="65535" value="${st.live.xplane_port || 8086}"></label></div>
+        <span class="hint" ${st.ui.source === "replay" ? "hidden" : ""}>LocalTC finds the simulator running and connects to it. X-Plane 12.1.4 or later: its web API is on by default (if it's been turned off: X-Plane's Settings, Network, allow incoming connections). While connected, LocalTC keeps X-Plane's own ATC from retuning your radios.</span>
         <div class="row" ${st.ui.source === "replay" ? "" : "hidden"}><label>Recording<input id="s-replay" value="${esc(st.replay.path)}"></label>
           <label style="flex:0 1 100px">Speed<input id="s-replay-speed" type="number" step="0.5" min="0" value="${st.replay.speed}"></label></div>
-        <label class="check-row" ${st.ui.source === "replay" ? "hidden" : ""}><input type="checkbox" id="s-sc-builtin" ${(st.live.connection || "builtin") === "builtin" ? "checked" : ""}> Built-in SimConnect: nothing to install</label>
-        <span class="hint" ${st.ui.source === "replay" ? "hidden" : ""}>Off: through the MSFS SDK's SimConnect.dll instead (installed with the SDK). From the next flight.</span>
+        <label class="check-row" ${st.ui.source === "replay" || st.live.sim === "xplane" ? "hidden" : ""}><input type="checkbox" id="s-sc-builtin" ${(st.live.connection || "builtin") === "builtin" ? "checked" : ""}> Built-in SimConnect: nothing to install</label>
+        <span class="hint" ${st.ui.source === "replay" || st.live.sim === "xplane" ? "hidden" : ""}>Off: through the MSFS SDK's SimConnect.dll instead (installed with the SDK). From the next flight.</span>
         <label class="check-row"><input type="checkbox" id="s-tiles" ${st.ui.map_tiles ? "checked" : ""}> Map background from OpenStreetMap (needs the internet)</label>
         <div class="row"><label>Keep LocalTC above other windows<select id="s-on-top">${[["off", "Never"], ["flying", "While flying (above the sim)"], ["always", "Always"]]
           .map(([v, label]) => `<option value="${v}" ${st.ui.on_top === v ? "selected" : ""}>${label}</option>`).join("")}</select></label></div>
@@ -2733,6 +2741,8 @@ const Settings = {
     on("#s-replay", "change", () => this.save("replay", "path", val("#s-replay").trim()));
     on("#s-replay-speed", "change", () => this.save("replay", "speed", Number(val("#s-replay-speed"))));
     on("#s-sc-builtin", "change", (e) => this.save("live", "connection", e.target.checked ? "builtin" : "dll"));
+    on("#s-sim", "change", async (e) => { await this.save("live", "sim", e.target.value); this.render(); });
+    on("#s-xp-port", "change", (e) => this.save("live", "xplane_port", Math.max(1, Math.min(65535, Number(e.target.value) || 8086))));
     on("#s-tiles", "change", async (e) => { await this.save("ui", "map_tiles", e.target.checked); S.state.map_tiles = e.target.checked; MapView.tiles(); });
     on("#s-dev", "change", async (e) => { await this.save("ui", "dev_mode", e.target.checked); this.render(); });
     on("#s-setup-again", "click", () => { $("#dlg-settings").close(); Setup.open(); });

@@ -7,6 +7,15 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **X-Plane 12:** LocalTC's ATC, copilot, EFB, logbook, Live Map and companion app with X-Plane 12 (12.1.4 or later), as
+  with MSFS 2020 and 2024, nothing to install. LocalTC finds whichever simulator is running (Settings, Sim: Simulator,
+  to pick one), talks to X-Plane's own web API on this PC, and reads the airports (runways, frequencies, the taxi network
+  and its hold lines, the gates and stands), the SIDs, STARs and approaches from X-Plane's own files, custom scenery and
+  a Navigraph cycle included. While it's connected, X-Plane's own ATC can't retune your radios. The copilot works the
+  radios, the transponder, the lights, the flaps, the autopilot's dials and the altimeter. ATC sees X-Plane's AI and a
+  traffic plugin's (LiveTraffic, for example); LocalTC's own traffic is MSFS's for now. Tried in X-Plane 12.4 with its
+  737 at Toronto: the clearance asked for and read back, the squawk set by the copilot, and the taxi out on X-Plane's
+  own taxiways, drawn on the Live Map. What each part reads and does, and what's next, in docs/xplane.md.
 - **Today's real departures where the live feed has nobody on the ground:** most airports' receivers don't hear the
   aircraft on the ground (Montreal's feed had nobody there, so nothing pushed back, taxied or took off). There, the
   flights that really left the airport today come back 75 minutes later, with their own callsign, aircraft,

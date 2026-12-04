@@ -48,7 +48,11 @@ def test_make_source_selects_by_config(tmp_path):
     assert isinstance(make_source(replay_config(tmp_path)), ReplaySource)
     cfg = Config()
     cfg.source.kind = "live"
+    assert type(make_source(cfg)).__name__ == "AutoSource"  # (whichever simulator is running)
+    cfg.live.sim = "msfs"
     assert type(make_source(cfg)).__name__ == "SimConnectSource"
+    cfg.live.sim = "xplane"
+    assert type(make_source(cfg)).__name__ == "XPlaneSource"
     with pytest.raises(ConfigError):
         make_source(Config())  # replay without a path
 

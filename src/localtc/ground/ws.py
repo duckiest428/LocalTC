@@ -20,11 +20,11 @@ class WebSocket:
         self.reader, self.writer = reader, writer
 
     @classmethod
-    async def connect(cls, host: str, port: int, timeout_s: float = 5.0) -> "WebSocket":
-        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port, limit=2 ** 20), timeout_s)
+    async def connect(cls, host: str, port: int, timeout_s: float = 5.0, path: str = "/") -> "WebSocket":
+        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port, limit=2 ** 24), timeout_s)
         key = base64.b64encode(os.urandom(16))
-        writer.write(b"GET / HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                     b"Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (host.encode(), port, key))
+        writer.write(b"GET %s HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                     b"Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (path.encode(), host.encode(), port, key))
         await writer.drain()
         try:
             head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout_s)

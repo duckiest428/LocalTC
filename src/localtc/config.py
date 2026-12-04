@@ -58,6 +58,11 @@ class LiveConfig(_Section):
     connect_timeout_s: float = 0.0  # 0 = wait indefinitely
     nearest_airport_interval_s: float = 60.0  # 0 disables automatic airport data fetches
     traffic_identity: bool = False  # ask who the sim's own AI traffic is (model, livery, destination): debug traffic
+    # Which simulator: "auto" (whichever is running: MSFS 2020/2024 or X-Plane 12), "msfs" or "xplane".
+    sim: Literal["auto", "msfs", "xplane"] = "auto"
+    xplane_port: int = 8086  # X-Plane's web API (its --web_server_port)
+    xplane_path: str = ""  # X-Plane's folder, where it can't be found from x-plane_install_12.txt
+    xplane_autotune_off: bool = True  # X-Plane's own ATC kept from retuning COM1 while LocalTC is connected
 
 
 class ReplayConfig(_Section):

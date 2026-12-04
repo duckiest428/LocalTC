@@ -97,6 +97,9 @@ def read_var(expr: str, values: dict[str, float]) -> float | bool | None:
 class Profile:
     name: str = "stock"
     match: tuple[str, ...] = ()
+    # The simulator it's for: "msfs", "xplane", or "" both (the stock profile). A profile naming an aircraft is MSFS's
+    # unless it says: its input events and L:vars mean nothing to X-Plane, whose aircraft have datarefs and commands.
+    sim: str = ""
     flaps: str = "set"  # "set": FLAPS_SET with the handle position; "detents": FLAPS_UP, FLAPS_1..3, FLAPS_DOWN
     detents: tuple[str, ...] = ()  # names by handle index ("up", "1", "2", "3", "full"); () counted from the aircraft
     aliases: dict[str, str] = field(default_factory=dict)
@@ -204,6 +207,7 @@ def parse(data: dict) -> Profile:
                for name, spec in data.get("actions", {}).items()}
     return Profile(
         name=str(a.get("name", "stock")), match=tuple(a.get("match", ())), flaps=str(a.get("flaps", "set")),
+        sim=str(a.get("sim", "msfs" if a.get("match") else "")).lower(),
         detents=tuple(str(d).lower() for d in a.get("detents", ())),
         aliases={str(k).lower(): str(v).lower() for k, v in a.get("aliases", {}).items()},
         vfe=tuple(float(v) for v in a.get("vfe", ())), gear_extend_kt=float(a.get("gear_extend_kt", 0)),
@@ -221,8 +225,9 @@ def parse(data: dict) -> Profile:
     )
 
 
-def load_all(user_dir: Path | None = None) -> list[Profile]:
-    """The pilot's profiles first (they win), then the shipped ones; ``stock`` last."""
+def load_all(user_dir: Path | None = None, sim: str = "") -> list[Profile]:
+    """The pilot's profiles first (they win), then the shipped ones; ``stock`` last. ``sim``: only that simulator's
+    ("msfs", "xplane"; "" every one)."""
     out: list[Profile] = []
     for directory in (user_dir, SHIPPED):
         if directory is None or not directory.is_dir():
@@ -232,6 +237,8 @@ def load_all(user_dir: Path | None = None) -> list[Profile]:
                 out.append(parse(tomllib.loads(path.read_text(encoding="utf-8"))))
             except (OSError, tomllib.TOMLDecodeError, TypeError, ValueError) as exc:
                 log.warning("Aircraft profile %s not used: %s", path.name, exc)
+    if sim:
+        out = [p for p in out if p.sim in ("", sim)]
     return sorted(out, key=lambda p: not p.match)  # the catch-all stock profile after the specific ones
 
 

@@ -609,11 +609,23 @@ def build_engine(cfg: Config, backend=None):  # noqa: C901
     return engine
 
 
+def is_xplane(session: SessionInfo) -> bool:
+    return session.sim_product.startswith("X-Plane")
+
+
+def airport_cache(session: SessionInfo) -> AirportCache:
+    """The airports' layouts as the sim had them, one folder per sim: X-Plane's scenery isn't MSFS's."""
+    from localtc.airports import default_cache_dir
+
+    return AirportCache(default_cache_dir() / "xplane") if is_xplane(session) else AirportCache()
+
+
 def make_source(cfg: Config) -> SimSource:
     if cfg.source.kind == "live":
-        from localtc.sim_bridge.simconnect_source import SimConnectSource
+        from localtc.sim_bridge.detect import make_live_source
 
-        return SimConnectSource(cfg.live)
+        # MSFS's bridge, X-Plane's, or whichever is running ([live] sim)
+        return make_live_source(cfg.live, cache_dir=data_dir())
     if not cfg.replay.path:
         raise ConfigError("replay.path is required when source.kind = 'replay'")
     return ReplaySource(
@@ -679,7 +691,7 @@ async def run_session(
         if on_event is not None:
             consumers.append(asyncio.create_task(_dispatch(bus.subscribe(), on_event)))
         if session.source_kind == "live":
-            consumers.append(asyncio.create_task(_cache_airports(bus.subscribe(AirportData), AirportCache())))
+            consumers.append(asyncio.create_task(_cache_airports(bus.subscribe(AirportData), airport_cache(session))))
         flight_log = None
         if session.source_kind == "live" and cfg.logbook.enabled:
             from localtc.logbook import FlightLog
@@ -709,7 +721,7 @@ async def run_session(
                                   deck=deck)
                 log.info("Copilot: %s", "reads back and changes frequencies" if cfg.copilot.mode == "assist"
                          else "works the radio for the whole flight", extra=CONSOLE)
-            atc_service = AtcService(engine, bus, source, AirportCache(), copilot=copilot)
+            atc_service = AtcService(engine, bus, source, airport_cache(session), copilot=copilot)
             atc_service.deck = deck
             if session.source_kind == "live" and os.environ.get("LOCALTC_METAR", "1"):
                 from localtc.metar_data import AtisStore, MetarStore, PirepStore
@@ -782,7 +794,9 @@ async def run_session(
                     log.info("Copilot's language model: %s, %s", "the cloud" if getattr(crew_backend, "rich", False)
                              else crew_backend.model, crew_model.mode.replace("_", " "))
                 service = atc_service
-                pm = PilotMonitoring(engine, profiles=load_all(data_dir() / "profiles"), model=crew_model,
+                pm = PilotMonitoring(engine, profiles=load_all(data_dir() / "profiles",
+                                                               sim="xplane" if is_xplane(session) else "msfs"),
+                                     model=crew_model,
                                      checklists=checklist_library(), checklist_setting=cfg.crew.checklists,
                                      checklist_mode=cfg.crew.checklist_mode,
                                      verbosity=cfg.crew.verbosity, hands=cfg.crew.hands, perf=cfg.flight.perf,
@@ -795,7 +809,8 @@ async def run_session(
                     ground.as_read = pm.as_read  # (the FSLabs's brake lever: the sim's variable doesn't follow it)
                 crew = CrewService(pm, bus, source, cabin=cabin, ground=ground)
                 consumers.append(asyncio.create_task(crew.run()))
-        if cfg.traffic.enabled and session.source_kind == "live":  # (the live flights are now: not a replay's)
+        if cfg.traffic.enabled and session.source_kind == "live" and not is_xplane(session):
+            # (the live flights are now: not a replay's. X-Plane's traffic is its own, or a plugin's: LocalTC's needs one)
             traffic = start_traffic(cfg, engine if cfg.atc.enabled else None, source, bus)
             consumers.append(asyncio.create_task(traffic.run()))
         if cfg.atc.enabled and session.source_kind == "live":
@@ -803,7 +818,7 @@ async def run_session(
 
             guide = TaxiGuidance(engine, source, bus, enabled=cfg.atc.taxi_guide)
             consumers.append(asyncio.create_task(guide.run()))
-            if cfg.atc.taxi_guide:
+            if cfg.atc.taxi_guide and not is_xplane(session):  # (the arrows are an MSFS package)
                 from localtc import simpkg
 
                 await asyncio.to_thread(simpkg.install)
@@ -1439,11 +1454,11 @@ async def sim_check(cfg: Config, check: str, *, source=None, **kw):
     from localtc import simcheck
 
     if source is None:
-        from localtc.sim_bridge.simconnect_source import SimConnectSource
+        from localtc.sim_bridge.detect import make_live_source
 
         cfg.live.traffic_identity = check == "traffic"
         cfg.live.nearest_airport_interval_s = 10.0 if check == "traffic" else 0.0  # (an arrival's plan is filed from one)
-        source = SimConnectSource(cfg.live)
+        source = make_live_source(cfg.live, cache_dir=data_dir())  # (MSFS's or X-Plane's, whichever is running)
     run = {"aircraft": simcheck.check_aircraft, "hands": simcheck.check_hands, "traffic": simcheck.check_traffic}[check]
     async with simcheck.Probe(source) as probe:
         return await run(probe, **kw)

@@ -657,7 +657,6 @@ function showTab(name) {
   if (name === "settings") Settings.load();
   if (name === "map") MapView.show();
   if (name === "efb") Efb.show();
-  if (name === "lookup") Lookup.show();
   if (name === "logbook") Logbook.load().then(() => (Logbook.player ? Logbook.player.fit() : Logbook.map?.fit()));
   else Logbook.player?.pause();
 }
@@ -669,7 +668,7 @@ function openSettings(section) {
   Settings.sharingAsked = false;  // Live Flights' choices asked again: they may have changed on the dashboard
   showTab("settings");  // (loaded fresh: the account, the update state)
 }
-$("#btn-settings").onclick = () => openSettings("app");
+
 $("#btn-alerts").onclick = () => $("#dlg-alerts").showModal();
 // Getting Started: a section at a time, the last one read opened again next time.
 function guideShow(name) {
@@ -1524,7 +1523,7 @@ const Setup = {
     return `<div class="whero"><img src="/static/logo.svg" alt="" width="56" height="56"><h2>You're set</h2><p>${esc(said)}</p></div>
       <ul class="benefits small">
         <li><b>Talk like on a real radio.</b> Hold the key a moment before you speak and until you've finished, say your callsign, and read back what ATC gives you.</li>
-        <li><b>ATC and the copilot aren't perfect.</b> When something goes wrong, send it in (Settings &rarr; Support): each report makes them better.</li>
+        <li><b>ATC and the copilot aren't perfect.</b> When something goes wrong, send it in (Settings &rarr; Account &rarr; Support &amp; feedback): each report makes them better.</li>
         <li><b>The mixer</b> (the sliders at the top) sets the volume of ATC, the other flights, the copilot and your microphone.</li>
         <li><b>Settings</b> has all of this and more: the voices, the language models, the copilot's hands, checklists, LocalTC's traffic, the taxi guidance.</li>
       </ul>
@@ -2181,17 +2180,15 @@ const Settings = {
     };
     const missing = m.status.filter((s) => !s.installed).length;
     const sections = [
-      ["voice", "Voice & radio", "Your microphone and what you hear."],
-      ["atc", "ATC", "How the controllers work."],
-      ["crew", "Crew", "Your copilot, the cabin crew and the ground crew."],
-      ["traffic", "Traffic", "The other aircraft around you."],
+      ["app", "App", "Language, appearance, the simulator, updates and developer mode."],
+      ["account", "Account", "Your LocalTC account, the accounts and keys LocalTC reads from, and support."],
       ["models", "AI & models", "What listens, speaks and thinks, and how much your computer does."],
-      ["account", "Account", "Your LocalTC account, and the accounts and keys LocalTC reads from."],
-      ["app", "App", "Language, appearance, the simulator and updates."],
-      ["support", "Support", "Help, feedback and the Discord."],
-      ["developer", "Developer", "Recordings, logs and session exports, for reporting a problem."],
+      ["atc", "ATC", "How the controllers work."],
+      ["traffic", "Traffic", "The other aircraft around you."],
+      ["crew", "Crew", "Your copilot, the cabin crew and the ground crew."],
+      ["voice", "Voice & radio", "Your microphone and what you hear."],
     ];
-    this.section = this.section || (missing ? "models" : "voice");
+    this.section = this.section || (missing ? "models" : "app");
     $("#settings-body").innerHTML = `
       <div class="setnav">
         <div class="setnav-row">
@@ -2510,7 +2507,7 @@ const Settings = {
 
       <div class="card" id="s-update-card" data-section="app"></div>
 
-      <div class="card" id="s-support-card" data-section="support">
+      <div class="card" id="s-support-card" data-section="account">
         <h3>Support &amp; feedback</h3>
         <div class="row"><a class="btn small discord-btn" href="https://discord.gg/fDKfMxfC9a" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M19.3 5.4A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.4C2.1 9.3 1.4 13.1 1.7 16.8a16.7 16.7 0 0 0 5 2.6l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 11 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.6c.4-4.3-.7-8-3-11.4ZM8.5 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg> Join the Discord</a>
           <span class="muted small">Ask other pilots, share flights, hear about new versions first.</span></div>
@@ -2522,10 +2519,10 @@ const Settings = {
         <textarea id="sup-msg" rows="4" maxlength="8000" placeholder="What happened (the airport, what ATC said), or what would make LocalTC better?"></textarea>
         <label class="sup-files">Attach anything: a session export, logs, screenshots (up to 5 files, 25 MB) <input type="file" id="sup-files" multiple></label>
         <div class="row" style="margin-top:8px"><button class="btn small primary" id="sup-send">Send</button><span class="small" id="sup-note"></span></div>
-        <p class="muted small">For a problem in a flight, turn on Developer mode below and fly it again: Export session makes a zip that shows exactly what happened. Attach it here.</p>
+        <p class="muted small">For a problem in a flight, turn on Developer mode (Settings &rarr; App) and fly it again: Export session makes a zip that shows exactly what happened. Attach it here.</p>
       </div>
 
-      <div class="card" data-section="developer">
+      <div class="card" data-section="app">
         <h3>Developer mode</h3>
         <label class="check-row"><input type="checkbox" id="s-dev" ${st.ui.dev_mode ? "checked" : ""}> Record every flight with its audio, and show Mark and Export session</label>
         <p class="muted small">A session export is a zip of a flight's recording, the log files, your settings and the flight plan: everything needed to replay the flight exactly and see why ATC did what it did.</p>

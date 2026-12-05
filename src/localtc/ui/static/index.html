@@ -32,9 +32,6 @@
     <button class="iconbtn" id="btn-mixer" title="Mixer: the volume of everything you hear, and your microphone">
       <svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3h2v6.2a2.5 2.5 0 0 1 0 4.6V21H5v-7.2a2.5 2.5 0 0 1 0-4.6zm6 0h2v12.2a2.5 2.5 0 0 1 0 4.6V21h-2v-1.2a2.5 2.5 0 0 1 0-4.6zm6 0h2v2.2a2.5 2.5 0 0 1 0 4.6V21h-2V9.8a2.5 2.5 0 0 1 0-4.6z"/></svg>
     </button>
-    <button class="iconbtn" id="btn-settings" title="Settings: account, appearance, updates, support">
-      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
-    </button>
     <button class="iconbtn" id="btn-alerts" title="Alerts">
       <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 1 21h22L12 2zm1 16h-2v-2h2v2zm0-4h-2v-5h2v5z"/></svg>
       <span class="badge" id="alert-count" hidden>0</span>
@@ -50,7 +47,6 @@
     <button class="tab" data-tab="settings">Settings</button>
     <button class="tab" data-tab="map">Live Map</button>
     <button class="tab" data-tab="efb">EFB</button>
-    <button class="tab" data-tab="lookup">Airport Lookup</button>
     <button class="tab" data-tab="logbook">Logbook</button>
     <button class="tab-pop" id="btn-popout" title="Pop this view out into a window of its own (ATC and the Live Map side by side)" aria-label="Pop out this view">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
@@ -161,12 +157,8 @@
       <div class="efb">
         <div class="efbnav" id="efb-nav" role="group" aria-label="EFB"></div>
         <div id="efb-body"></div>
-      </div>
-    </section>
-
-    <!-- Airport Lookup -->
-    <section class="page" id="page-lookup">
-      <div class="lookup">
+        <!-- Airport Lookup: the EFB's section of that name (efb.js shows it in place of the body) -->
+        <div class="lookup" id="efb-lookup" hidden>
         <div class="searchrow">
           <input id="lookup-q" type="text" placeholder="ICAO or name, e.g. KSEA or Paine" autocomplete="off" spellcheck="false">
           <button class="btn" id="lookup-go">Look up</button>
@@ -175,6 +167,7 @@
         <div class="muted small" id="lookup-hint"></div>
         <div id="lookup-results" class="results"></div>
         <div id="lookup-detail"></div>
+        </div>
       </div>
     </section>
 
@@ -422,11 +415,10 @@
             <li><b>ATC:</b> the radio log of everything said, the airport's frequencies and ATIS, and your flight's details: assigned squawk, altitude, runway, phase and what's next.</li>
             <li><b>Settings:</b> everything about the flight: ATC, the copilot, the cabin and ground crews, push-to-talk, voices and models, traffic, the real-world data.</li>
             <li><b>Live Map:</b> your aircraft, the route, the traffic and who controls which airspace, so you can see the next handoff coming. VFR mode shows terrain and airspace classes.</li>
-            <li><b>EFB:</b> the briefing (METAR, TAF, NOTAMs), the plan and fuel, the airport and its gates, charts, checklists and a scratchpad.</li>
-            <li><b>Airport Lookup:</b> any airport's runways, frequencies and weather.</li>
+            <li><b>EFB:</b> the briefing (METAR, TAF, NOTAMs), the plan and fuel, the airport and its gates, charts, checklists, a scratchpad, and Airport Lookup: any airport's runways, frequencies and weather.</li>
             <li><b>Logbook:</b> every flight with its landing rate. Replay one with the whole radio transcript, share a flight card, or see your year in Wrapped.</li>
           </ul>
-          <p>At the top: the mixer (the volume of ATC, the copilot, the cabin, the music and your microphone), the gear (Settings, which also holds the account, the app, support and developer mode) and the alerts.</p>
+          <p>At the top: the mixer (the volume of ATC, the copilot, the cabin, the music and your microphone) and the alerts. Settings (the tab) holds everything else: the app, your account and support, the models, ATC, traffic, the crews and your voice.</p>
         </section>
 
         <section class="guide-sec" data-guide="models">
@@ -474,10 +466,10 @@
           <h3>Reporting a problem</h3>
           <p>Each report makes ATC and the crews better. The best ones have the flight's recording, so the moment can be replayed exactly.</p>
           <ol class="guide-steps">
-            <li><b>Turn on Developer mode.</b> It&apos;s in Settings &rarr; Developer. Every flight is then recorded, with its audio.</li>
+            <li><b>Turn on Developer mode.</b> It&apos;s in Settings &rarr; App. Every flight is then recorded, with its audio.</li>
             <li><b>Press Mark.</b> Do it at the moment something goes wrong, and type a few words about it.</li>
             <li><b>Press Export session.</b> After the flight, or during it.</li>
-            <li><b>Send the zip.</b> Through Settings &rarr; Support &amp; feedback, or on the Discord.</li>
+            <li><b>Send the zip.</b> Through Settings &rarr; Account &rarr; Support &amp; feedback, or on the Discord.</li>
           </ol>
         </section>
 
@@ -496,7 +488,7 @@
       <ul class="benefits">
         <li><b>ATC and the copilot aren't perfect.</b> They're made from your sim's data and a lot of rules, and they
           still get things wrong now and then: a runway, a taxi route, a misheard call. When something goes wrong, send
-          it in (Settings &rarr; Support): each report makes them better.</li>
+          it in (Settings &rarr; Account &rarr; Support &amp; feedback): each report makes them better.</li>
         <li><b>Talk like on a real radio.</b> Hold push-to-talk a moment before you speak and until you've finished,
           say your callsign, and read back what ATC gives you. Typing a call works too.</li>
         <li><b>Recommended language model: Mistral</b>, free with your own key (Settings &rarr; Cloud language model).

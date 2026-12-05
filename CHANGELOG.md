@@ -146,9 +146,11 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
-- **One Settings tab:** Quick Settings is called Settings, and the gear's dialog is gone into it: the account, the app
-  (language, appearance, the simulator, updates), support and developer mode are sections beside voice, ATC, crew,
-  traffic and the models. The gear opens it.
+- **One Settings tab:** Quick Settings is called Settings, and the gear is gone: its settings are sections of the tab,
+  in this order: App (language, appearance, the simulator, updates, developer mode), Account (with support), AI &
+  models, ATC, Traffic, Crew, Voice & radio.
+- **Airport Lookup is a section of the EFB**, not a tab of its own.
+- **Each flight's replay is uploaded to your account by default** (its track and radio transcript, never audio).
 - **Fewer settings, LocalTC's to decide:**
   - the radio range, the controllers' personalities and their natural speech are always on;
   - the cabin crew always repeat their announcements, in the language ATC speaks to you in (German with ATC in

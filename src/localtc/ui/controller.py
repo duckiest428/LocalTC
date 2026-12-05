@@ -87,7 +87,7 @@ NETWORK_TRAFFIC_NM = 250.0  # the online network's pilots drawn on the Live Map 
 RADIO_HISTORY = 400
 PANEL_LINES = 60  # the radio log's lines the sim's panel shows
 # The views that pop out into a window of their own, and the window's name for each.
-POPOUT_VIEWS = {"atc": "ATC", "map": "Live Map", "efb": "EFB", "lookup": "Airport Lookup", "logbook": "Logbook",
+POPOUT_VIEWS = {"atc": "ATC", "map": "Live Map", "efb": "EFB", "logbook": "Logbook",
                 "settings": "Settings"}
 COMPONENTS = ("ollama", "gpu", "webview2")  # installed from the app (localtc.components), as the models are
 OWN_EVERY_S = 0.25

@@ -4,8 +4,8 @@
 const Efb = {
   section: "briefing", state: {}, briefIcao: "", airportIcao: "", chartIcao: "", gateMap: null, chartfoxPoll: null,
   SECTIONS: [["briefing", "Briefing"], ["plan", "Plan & fuel"], ["airport", "Airport & gates"], ["charts", "Charts"],
-    ["checklists", "Checklists"], ["scratchpad", "Scratchpad"], ["ops", "Airport Ops"], ["docs", "Documents"],
-    ["achievements", "Achievements"]],
+    ["checklists", "Checklists"], ["scratchpad", "Scratchpad"], ["ops", "Airport Ops"], ["lookup", "Airport Lookup"],
+    ["docs", "Documents"], ["achievements", "Achievements"]],
 
   init() {
     $("#efb-nav").innerHTML = this.SECTIONS.map(([id, label]) =>
@@ -17,6 +17,10 @@ const Efb = {
     this.section = section;
     $$("#efb-nav [data-efb]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.efb === section)));
     const body = $("#efb-body");
+    // Airport Lookup (app.js's Lookup): its own page, kept as it is between visits, in place of the body
+    $("#efb-lookup").hidden = section !== "lookup";
+    body.hidden = section === "lookup";
+    if (section === "lookup") { Lookup.show(); return; }
     body.innerHTML = `<div class="muted pad">Loading ...</div>`;
     const render = this[`render_${section}`];
     Promise.resolve(render.call(this, body)).catch((e) => { body.innerHTML = `<div class="pad error">${esc(e.message || e)}</div>`; });

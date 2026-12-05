@@ -777,3 +777,4 @@ html[data-theme="daylight"] .linkbtn:hover { color: var(--red); }
   .guide-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .guide-nav button { white-space: nowrap; }
 }
+.check-row.disabled { opacity: .5; cursor: not-allowed; }

@@ -47,15 +47,25 @@ class LlmReply:
 
 
 PACE_FACTOR = 2.5  # ATC waits up to this many times the model's usual answer time on this PC
+MIN_WAIT_S = 3.0  # ... never less than this, however quick it is
+PATIENCE_FACTOR, PATIENCE_MAX_S = 4.0, 45.0  # after "stand by": this many times its pace, at most this
+
+
+def patience(backend: object, patience_s: float) -> float:
+    """The one long try after "stand by": the setting's, or longer for a model slower on this PC (its ``pace_s``)."""
+    pace = getattr(backend, "pace_s", None)
+    return max(patience_s, min(PATIENCE_FACTOR * pace, PATIENCE_MAX_S)) if pace else patience_s
 
 
 def waits(backend: object, timeout_s: float, budget_s: float, patience_s: float) -> tuple[float, float]:
-    """How long to wait for one call, and for all of a transmission's tries: the pilot's settings, or longer when
-    the model usually takes longer than they allow on this PC while flying (its ``pace_s``), never past
-    ``patience_s``. A fixed wait shorter than the model's usual time only ever times out."""
+    """How long to wait for one call, and for all of a transmission's tries: from how long the model takes on this PC
+    while flying (its ``pace_s``, measured at the warm-up and kept up to date), shorter for a quick one and longer for
+    a slow one, never past its ``patience``; the defaults until that's known. A fixed wait shorter than the model's
+    usual time only ever times out, and a long one on a quick PC keeps the pilot waiting for a model that's stuck."""
     pace = getattr(backend, "pace_s", None)
     if pace:
-        timeout_s = max(timeout_s, min(PACE_FACTOR * pace, patience_s))
+        timeout_s = max(MIN_WAIT_S, min(PACE_FACTOR * pace, patience(backend, patience_s)))
+        budget_s = timeout_s * 1.5
     return timeout_s, max(budget_s, timeout_s)
 
 

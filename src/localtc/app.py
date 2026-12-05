@@ -553,11 +553,10 @@ def warm_up(backend, status=None, timeout_s: float = 180.0, *, wait_s: float | N
         # Split between the card and the CPU: slower than either, and the part on the card takes video memory the
         # sim needs (with MSFS there's often little left).
         log.warning("The language model only partly fit on the graphics card (%s). It's quicker, and leaves the "
-                    "card to the sim, on the CPU alone: Quick Settings → ATC → \"Run the language model on the CPU only\".", where.describe())
+                    "card to the sim, on the CPU alone: Settings → AI & models → \"Run it on the CPU only\".", where.describe())
     if pace and wait_s and min(PACE_FACTOR * pace, patience_s) > wait_s:  # (it only ever waits longer, never shorter)
         log.warning("The language model takes about %.1f s a call on this PC right now, too close to ATC's wait of "
-                    "%.0f s: ATC waits up to %.0f s for it instead. For quicker answers, fewer calls to it: Quick Settings → "
-                    "ATC → Script or model → Semi or Fully scripted.",
+                    "%.0f s: ATC waits up to %.0f s for it instead (its waits follow the model's pace on this PC).",
                     pace, wait_s, min(PACE_FACTOR * pace, patience_s))
     if where is not None and status is not None:
         on_disk = status.sizes.get(backend.model) or status.sizes.get(f"{backend.model}:latest") or 0
@@ -922,7 +921,7 @@ async def _stop_at_gate(events: Subscription, arrived: asyncio.Event, delay_s: f
     ``delay_s`` for ATC's last words. Once: the session is over after it."""
     async for event in events:
         if isinstance(event, FlightArrived):
-            log.info("Arrived: %s at %s. The flight stops in %.0f s (Quick Settings → ATC → Stop the flight at the gate).",
+            log.info("Arrived: %s at %s. The flight stops in %.0f s (Settings → ATC → Stop the flight at the gate).",
                      event.gate, event.airport, delay_s, extra=CONSOLE)
             await asyncio.sleep(delay_s)
             arrived.set()
@@ -1101,12 +1100,14 @@ class VoiceOutput:
 
 def cabin_settings(cfg: Config):
     """[cabin] as the cabin crew take it."""
+    from localtc.languages import radio_language
     from localtc.crew.cabin import CabinSettings
 
     c = cfg.cabin
     return CabinSettings(crew=c.crew, incidents=c.incidents, announcements=c.announcements, safety_demo=c.safety_demo, service=c.service,
                          chime=c.chime, boarding_music=c.boarding_music,
-                         english_too=c.english_too, interphone=c.interphone, captain=c.captain)
+                         english_too=c.english_too, interphone=c.interphone, captain=c.captain,
+                         repeat_in=radio_language(cfg))
 
 
 def cabin_facts(engine, cfg: Config):
@@ -1386,7 +1387,7 @@ async def start_voice(cfg: Config, bus: EventBus, source: SimSource, recorder, e
         # card, and it settles on the CPU" was all a pilot could tell).
         from localtc.stt.whisper import card_failed, cuda_libraries
 
-        why = "its graphics card part isn't installed (Quick Settings, AI & models, Models: \"Whisper on your " \
+        why = "its graphics card part isn't installed (Settings, AI & models, Models: \"Whisper on your " \
             "graphics card\", Download)" \
             if not cuda_libraries() else f"the graphics card failed it ({card_failed() or 'no NVIDIA card found'})"
         log.warning("Whisper is on the CPU, not the graphics card: %s", why, extra=CONSOLE)

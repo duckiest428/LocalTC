@@ -390,14 +390,14 @@ class EfbRoutes:
         return {"book": book.to_json() if book is not None else None, "current": self.checklist,
                 "mode": getattr(crew.monitor, "checklist_mode", "") if crew is not None else "",
                 "copilot": crew is not None,
-                "why": "" if crew is not None else "The copilot isn't on (Quick Settings → Copilot)"}
+                "why": "" if crew is not None else "The copilot isn't on (Settings → Copilot)"}
 
     async def api_checklist(self, args: dict) -> dict:
         """Run a checklist, or pause, resume, skip or stop the one being read; "check" answers the item asked. Said
         to the copilot on the intercom as the pilot would."""
         crew = getattr(self.live, "crew", None)
         if self.live is None or crew is None:
-            raise HttpError(409, "The copilot isn't on (Quick Settings → Copilot)")
+            raise HttpError(409, "The copilot isn't on (Settings → Copilot)")
         action = str(args.get("action", "run"))
         if action == "run":
             book = getattr(crew, "_book", None)

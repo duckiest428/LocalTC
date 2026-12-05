@@ -6496,7 +6496,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         else:
             self._schedule(t, "common.unable", {}, facility)
             said = 'ATC said "unable"'
-        hint = " (Quick Settings → ATC → \"Let the model answer beyond the sim's data\" lets such answers through)" \
+        hint = " (Settings → AI & models → \"Let the model answer beyond the sim's data\" lets such answers through)" \
             if last is not None and facts_problem(last.detail) and not self.phraser.beyond_facts else ""
         self._not_used.append(f"the model's {WHAT_WORDED.get(decision, decision)} was turned away ({why}); {said}{hint}")
         return list(exchanges)

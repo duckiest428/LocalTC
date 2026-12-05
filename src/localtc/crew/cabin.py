@@ -93,6 +93,7 @@ class CabinSettings:
     chime: bool = True
     boarding_music: bool = True
     english_too: bool = True  # a crew whose language isn't English says each announcement in English too
+    repeat_in: str = ""  # ... in this language, not English: the radio's, when ATC is in another ("" English)
     interphone: bool = True  # the crew call the flight deck (boarding done, cabin secure, the service)
     captain: str = ""  # the pilot's name, for the welcome ("Captain Reyes"); "" the captain
 
@@ -466,16 +467,18 @@ class CabinCrew:
 
     def languages(self) -> tuple[str, ...]:
         """The languages the announcements are made in, the first first: the airline's own, then the captain's
-        ([crew] language) when it isn't one of them, then English (unless the airline's own aren't English and English
-        isn't wanted too). Lufthansa with a Polish captain: German, Polish, English."""
+        ([crew] language) when it isn't one of them, then the language LocalTC's radio is in (``repeat_in``: German
+        with ATC in German; English otherwise). Lufthansa with a Polish captain: German, Polish, English; an English
+        airline with ATC in German: English, then German."""
         _, airline = self.airline()
         own = tuple(airline.languages) if airline is not None else ("en",)
         native = tuple(lang for lang in own if lang != "en")
         captains = (self.talks_in,) if self.talks_in and self.talks_in != "en" and self.talks_in in FOREIGN else ()
-        english = ("en",) if "en" in own and (self.settings.english_too or own[0] == "en") else ()
+        repeat = self.settings.repeat_in if self.settings.repeat_in in FOREIGN else "en"
+        again = (repeat,) if self.settings.english_too or own[0] == repeat else ()
         if own[0] == "en":  # (an English-speaking airline: English first, as it always is)
-            return tuple(dict.fromkeys(("en", *native, *captains)))
-        return tuple(dict.fromkeys((*native, *captains, *english))) or ("en",)
+            return tuple(dict.fromkeys(("en", *native, *captains, *again)))
+        return tuple(dict.fromkeys((*native, *captains, *again))) or ("en",)
 
     def passengers(self) -> int:
         """How many are on board: what GSX is boarding, else the flight plan's, else about what the aircraft would carry."""

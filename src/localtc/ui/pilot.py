@@ -1,4 +1,4 @@
-"""The app's logbook tab and the optional account (Quick Settings > Account).
+"""The app's logbook tab and the optional account (Settings > Account).
 
 The logbook works for everyone. The account calls only happen after the pilot signs in; until then this
 never contacts the server.
@@ -165,7 +165,7 @@ class PilotRoutes:
 
     def _signed_in(self) -> None:
         if not self.account.signed_in:
-            raise HttpError(401, "Sign in to the account first (Quick Settings > Account).")
+            raise HttpError(401, "Sign in to the account first (Settings > Account).")
 
     async def api_share(self, args: dict) -> dict:
         """A public card for a flight: the page has already shown the pilot the card and the line it quotes."""

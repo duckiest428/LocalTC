@@ -261,7 +261,7 @@ class LlmConfig(_Section):
     # off, a reply saying anything the facts don't is turned away. Instructions are never allowed either way. On by
     # default.
     beyond_facts: bool = True
-    timeout_s: float = 4.0  # per model call (Quick Settings → ATC → Language model timing)
+    timeout_s: float = 4.0  # per model call, until its pace on this PC is known (then ``waits``)
     budget_s: float = 6.0  # per transmission, including one retry (at least timeout_s)
     # A question or anything off the script that the model couldn't answer in time: the app shows the controller
     # thinking and the model gets this long, once. The sim shares the machine, and a model that answers in 2 s idle
@@ -662,6 +662,10 @@ def load_config(path: str | Path | None = None, env: Mapping[str, str] = os.envi
     except msgspec.ValidationError as exc:
         raise ConfigError(f"{config_path}: {exc}") from exc
 
+    # The phone's direct line on this network and the map through the server go with showing the flight in the
+    # companion app: on with it, off with it (no longer settings of their own)
+    cfg.account.companion_lan = cfg.account.companion_remote_map = cfg.account.companion
+
     if kind := env.get("LOCALTC_SOURCE"):
         if kind not in ("live", "replay"):
             raise ConfigError(f"LOCALTC_SOURCE must be 'live' or 'replay', got {kind!r}")
@@ -673,14 +677,30 @@ def load_config(path: str | Path | None = None, env: Mapping[str, str] = os.envi
 # LLM), not a setting the pilot has to understand. A choice the app saved before is dropped; the copilot's "off" (the
 # app's "None: the listed commands only") is a choice of whether, not how much, and stays.
 MANAGED = (("llm", "mode"), ("crew", "mode"), ("cabin", "llm"), ("ground", "llm"))
+# Always so, the app's saved settings never otherwise (no longer settings in the app): the radio range, the controllers'
+# personalities and natural speech; announcements repeated in the radio's language; the copilot on the main language
+# model, answering beyond the sim's data; the language model's waits, from its pace on this PC (``waits``). Only this
+# file, for working on LocalTC, can set another.
+FIXED = (("atc", "radio_range"), ("atc", "personalities"), ("atc", "humanize"), ("cabin", "english_too"),
+         ("cloud", "copilot"), ("crew", "beyond_facts"), ("crew", "timeout_s"), ("crew", "patience_s"),
+         ("llm", "timeout_s"), ("llm", "budget_s"), ("llm", "patience_s"),
+         ("account", "companion_lan"), ("account", "companion_remote_map"))
 
 
 def _managed(data: dict) -> dict:
-    """The app's saved settings without what LocalTC decides itself (``MANAGED``)."""
+    """The app's saved settings without what LocalTC decides itself (``MANAGED``, ``FIXED``)."""
     for section, key in MANAGED:
         table = data.get(section)
         if isinstance(table, dict) and key in table and table[key] != "off":
             data = {**data, section: {k: v for k, v in table.items() if k != key}}
+    for section, key in FIXED:
+        table = data.get(section)
+        if isinstance(table, dict) and key in table:
+            data = {**data, section: {k: v for k, v in table.items() if k != key}}
+    crew = data.get("crew")
+    if isinstance(crew, dict) and crew.get("llm") == "off":
+        # (The copilot's "None: the listed commands only" is gone: it's on the language model whenever there is one)
+        data = {**data, "crew": {k: v for k, v in crew.items() if k != "llm"}}
     return data
 
 

@@ -230,7 +230,7 @@ class VoiceService:
                 log.info("%s: hearing it now, another way round (it sent nothing at first)", name)
                 return
         log.warning("%s isn't sending any audio to Windows at all: unplug it and plug it back in (or pick another in "
-                    "Quick Settings > Push-to-talk)", name)
+                    "Settings > Push-to-talk)", name)
 
     async def _stalled_microphone(self) -> None:
         """The microphone stopped sending audio without an error: reopened, so this press is heard."""
@@ -249,7 +249,7 @@ class VoiceService:
         await asyncio.sleep(DEAD_CHECK_S)
         if self.capture.idle_s >= DEAD_CHECK_S * 0.8:
             log.warning("%s isn't sending any audio to Windows at all: unplug it and plug it back in (or pick another "
-                        "in Quick Settings > Push-to-talk), then press again", getattr(self.capture, "name", "The microphone"))
+                        "in Settings > Push-to-talk), then press again", getattr(self.capture, "name", "The microphone"))
 
     async def _silent_microphone(self, audio_s: float) -> None:
         """The microphone sent silence. Reopen it: if the system default input was changed (Windows

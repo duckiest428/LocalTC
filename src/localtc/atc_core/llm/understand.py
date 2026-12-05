@@ -28,7 +28,7 @@ from dataclasses import dataclass, field, replace
 from importlib import resources
 from typing import Any, Literal
 
-from localtc.atc_core.llm.backend import LlmBackend, LlmRequest, waits
+from localtc.atc_core.llm.backend import LlmBackend, LlmRequest, patience, waits
 from localtc.atc_core.llm.grounding import (
     PHRASE_STEMS,
     REQUEST_WORDS,
@@ -663,7 +663,7 @@ class LlmInterpreter:
         request = build_request(text, pending, context, self.examples)
         exchanges: list[LlmExchange] = []
         intent_errors = 0
-        timeout_s, budget_s = (self.patience_s, self.patience_s) if context.patient else \
+        timeout_s, budget_s = (patience(self.backend, self.patience_s),) * 2 if context.patient else \
             waits(self.backend, self.timeout_s, self.budget_s, self.patience_s)
         deadline = self._clock() + budget_s
         for attempt in range(1, self.max_attempts + 1):

@@ -87,7 +87,7 @@ RADIO_HISTORY = 400
 PANEL_LINES = 60  # the radio log's lines the sim's panel shows
 # The views that pop out into a window of their own, and the window's name for each.
 POPOUT_VIEWS = {"atc": "ATC", "map": "Live Map", "efb": "EFB", "lookup": "Airport Lookup", "logbook": "Logbook",
-                "settings": "Quick Settings"}
+                "settings": "Settings"}
 COMPONENTS = ("ollama", "gpu", "webview2")  # installed from the app (localtc.components), as the models are
 OWN_EVERY_S = 0.25
 FLIGHT_EVERY_S = 1.0
@@ -496,7 +496,7 @@ class AppController:
             self._push_state()
 
     async def api_voice_update(self, args: dict) -> dict:
-        """The answer to ``voice_update``: "install" (downloaded now, Quick Settings shows them coming) or "later"
+        """The answer to ``voice_update``: "install" (downloaded now, Settings shows them coming) or "later"
         (asked again at the next start)."""
         choice = str(args.get("choice") or "")
         if choice not in ("install", "later"):
@@ -516,7 +516,7 @@ class AppController:
                 self.publish("jobs", self.jobs)
                 await self._install("llm")
             if self.jobs.get("llm", {}).get("state") != "done":
-                self.system(f"{move['new_label']} didn't download: Quick Settings > Models has it to try again"
+                self.system(f"{move['new_label']} didn't download: Settings > Models has it to try again"
                             + (f", and {move['old_label']} is still there" if remove else ""), "warn")
                 return
         if remove:
@@ -602,7 +602,7 @@ class AppController:
         self._set_status("starting", "Loading the models ...")
         if cfg.source.kind == "replay":
             self.system(f"Developer mode: replaying the recording {cfg.replay.path}, not the sim "
-                        "(Quick Settings > Sim to change)", "warn")
+                        "(Settings > App > Sim to change)", "warn")
         else:
             self.system({"msfs": "Connecting to MSFS (2020 or 2024, whichever is running) ...",
                          "xplane": "Connecting to X-Plane 12 ..."}.get(
@@ -888,7 +888,7 @@ class AppController:
         if isinstance(ev, OnlineAtc | RadioTuned | PhaseChanged | AtcOperations) or (
                 isinstance(ev, AtcAlert) and ev.kind in ("online", "online_back", "online_gap")):
             self._online(getattr(ev, "error", None))
-        if isinstance(ev, TrafficControlStatus):  # LocalTC's traffic, for Quick Settings
+        if isinstance(ev, TrafficControlStatus):  # LocalTC's traffic, for Settings
             self.traffic_control = {"mode": ev.mode, "source": ev.source, "live": ev.live, "parked": ev.parked,
                                     "native": ev.native, "fsltl": ev.fsltl, "note": ev.note, "recent": list(ev.recent)}
             self.publish("traffic_control", self.traffic_control)
@@ -1003,7 +1003,7 @@ class AppController:
 
         wav = await clip_when_ready(str(args.get("id", "")))
         if wav is None:
-            raise HttpError(404, "That transmission isn't kept (Quick Settings → Voice → Play buttons).")
+            raise HttpError(404, "That transmission isn't kept (Settings → Voice → Play buttons).")
         return Raw("audio/wav", wav)
 
     async def api_clip_play(self, args: dict) -> dict:
@@ -1013,7 +1013,7 @@ class AppController:
 
         wav = await clip_when_ready(str(args.get("id", "")))
         if wav is None:
-            raise HttpError(404, "That transmission isn't kept (Quick Settings → Voice → Play buttons).")
+            raise HttpError(404, "That transmission isn't kept (Settings → Voice → Play buttons).")
         audio, rate = _wav_audio(wav)
         await asyncio.to_thread(_play_clip, self.cfg, audio, rate, CLIP_CHANNEL.get(str(args.get("kind", "")), "atc"))
         return {"seconds": round(len(audio) / rate, 2)}
@@ -1108,7 +1108,7 @@ class AppController:
             raise RuntimeError(str(exc)) from None
         if to == "crew":
             if getattr(live, "crew", None) is None:
-                raise RuntimeError("The copilot isn't on (Quick Settings → Copilot → Intercom)")
+                raise RuntimeError("The copilot isn't on (Settings → Copilot → Intercom)")
             live.say_crew(text)
         else:
             live.say(text, radio=2 if to == "com2" else 1)
@@ -1235,7 +1235,7 @@ class AppController:
         return {}
 
     async def api_support(self, args: dict) -> dict:
-        """Feedback or a support request from Quick Settings, emailed to the maintainer through the server."""
+        """Feedback or a support request from Settings, emailed to the maintainer through the server."""
         from localtc.account import AccountError
 
         message = {k: str(args.get(k, "")).strip() for k in ("kind", "message")}
@@ -1282,7 +1282,7 @@ class AppController:
     async def api_ptt(self, args: dict) -> dict:
         radio = -1 if args.get("cabin") else 0 if args.get("intercom") else 1  # (stt.service: CABIN, INTERCOM)
         if not self._need_live().ptt(bool(args.get("down")), radio):
-            raise HttpError(409, "voice input is off (Quick Settings > Push-to-talk)")
+            raise HttpError(409, "voice input is off (Settings > Push-to-talk)")
         return {}
 
     async def api_tune(self, args: dict) -> dict:
@@ -1297,7 +1297,7 @@ class AppController:
         return {}
 
     async def api_copilot(self, args: dict) -> dict:
-        """The copilot switch: on works the radio the way Quick Settings says (``ui.copilot``), off gives it back."""
+        """The copilot switch: on works the radio the way Settings says (``ui.copilot``), off gives it back."""
         if "mode" in args:
             if args["mode"] not in ("assist", "full"):
                 raise HttpError(400, "mode: assist or full")

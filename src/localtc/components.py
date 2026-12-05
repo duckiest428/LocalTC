@@ -2,7 +2,7 @@
 engine), the CUDA libraries that put Whisper on an NVIDIA card, and Edge WebView2 (the app's window).
 
 LocalTC-Setup.exe installs only LocalTC itself (Python and its packages, which it carries). These come after, from the
-setup guide or Quick Settings, each when the pilot asks for it, with its progress shown. Windows only: elsewhere they
+setup guide or Settings, each when the pilot asks for it, with its progress shown. Windows only: elsewhere they
 are installed by hand (``status`` says so), and a git checkout's ``Install LocalTC.cmd`` still installs everything.
 
 Every download is over HTTPS from its maker (ollama.com, Microsoft, PyPI), and an installer only runs once Windows

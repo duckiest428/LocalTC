@@ -1,6 +1,6 @@
 """Taxi guidance in the sim: arrows on the ground along the route ground gave (``AtcEngine.taxi_guide``), a stop bar
 short of a runway the aircraft isn't cleared onto or across, sent to the sim as ``GroundMarks`` while the pilot has
-it on ([atc] taxi_guide, Quick Settings). The arrows and the bar are the sim objects of LocalTC's own package
+it on ([atc] taxi_guide, Settings). The arrows and the bar are the sim objects of LocalTC's own package
 (``localtc.simpkg``), put in the sim's Community folder when the guidance is turned on.
 """
 

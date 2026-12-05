@@ -70,7 +70,7 @@ def add_nvidia_dll_dirs() -> list[str]:
 
 
 def cuda_libraries() -> bool:
-    """Windows: the CUDA libraries ctranslate2 loads (cuBLAS, cuDNN) are installed (Quick Settings > Models > Whisper on
+    """Windows: the CUDA libraries ctranslate2 loads (cuBLAS, cuDNN) are installed (Settings > Models > Whisper on
     your graphics card). An NVIDIA driver alone isn't enough: Whisper on the card without them fails at its first
     words ("cublas64_12.dll is not found"). Elsewhere they come with the system's CUDA, so they're taken as there."""
     if sys.platform != "win32":
@@ -264,7 +264,7 @@ class WhisperTranscriber:
             # graphics card picked in the settings cuBLAS was never found ("cublas64_12.dll is not found") and Whisper
             # went back to the CPU at every start.
             if not add_nvidia_dll_dirs() and not cuda_libraries():
-                log.warning("Whisper on the graphics card needs GPU support installed (Quick Settings > Models)")
+                log.warning("Whisper on the graphics card needs GPU support installed (Settings > Models)")
         try:
             self._model = _loaded(path, self.choice.device, self.choice.compute_type)
         except Exception as exc:

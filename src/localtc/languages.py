@@ -10,7 +10,7 @@ Each language has its own voices, a woman's and a man's, best first (``women``, 
 first of its sex, and the controllers, the cabin crew and the ramp are cast from the rest (``tts.providers``), so no two
 of them share a voice while another is free. A voice is ``"kokoro:<voice>"`` (the voice library reading the
 language) or a Piper voice native to it (rhasspy/piper-voices: ``"<voice>"``, ``"<voice>#<speaker>"`` for one of a
-voice's speakers), downloaded together once as the language's voice pack (Quick Settings, or when one is first
+voice's speakers), downloaded together once as the language's voice pack (Settings, or when one is first
 needed). Every voice here was chosen by Whisper small reading it back through the radio (the words it got, and how
 sure it was of the language) and by its pitch (a woman's voice is a woman's). Mandarin has only huayan of Piper's:
 its other Mandarin voices need a Chinese pronunciation model (g2pW, with PyTorch's tokenizers) far bigger than the

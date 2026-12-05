@@ -70,7 +70,7 @@ def install_panel(roots: list[Path] | None = None) -> list[Path]:
 
 
 def uninstall_panel(roots: list[Path] | None = None) -> list[Path]:
-    """The toolbar panel taken out of every Community folder (turned off in Quick Settings); the folders it left."""
+    """The toolbar panel taken out of every Community folder (turned off in Settings); the folders it left."""
     gone = []
     for community in community_folders(roots):
         target = community / PANEL.name

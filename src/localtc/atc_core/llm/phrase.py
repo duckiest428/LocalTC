@@ -18,7 +18,7 @@ import time
 from collections.abc import Callable
 from dataclasses import replace
 
-from localtc.atc_core.llm.backend import LlmBackend, LlmRequest, waits
+from localtc.atc_core.llm.backend import LlmBackend, LlmRequest, patience, waits
 from localtc.atc_core.phraseology import speech, tongues
 from localtc.atc_core.readback.translate import sounds_english, to_english
 from localtc.atc_core.values import Phrase
@@ -626,7 +626,7 @@ class LlmPhraser:
     def _run(self, request: LlmRequest, check: Callable[[str], str], t: float,
              trigger: str, *, attempts: int | None = None) -> tuple[str | None, list[LlmExchange]]:
         exchanges: list[LlmExchange] = []
-        timeout_s, budget_s = (self.patience_s, self.patience_s) if self.patient else \
+        timeout_s, budget_s = (patience(self.backend, self.patience_s),) * 2 if self.patient else \
             waits(self.backend, self.timeout_s, self.budget_s, self.patience_s)
         deadline = self._clock() + budget_s
         for attempt in range(1, min(self.max_attempts, attempts or self.max_attempts) + 1):

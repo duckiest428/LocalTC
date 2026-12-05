@@ -1,6 +1,6 @@
 """The optional LocalTC account: sign in, sync the logbook, and feed the companion app.
 
-Nothing here runs unless the pilot signs in (Quick Settings > Account). Without an account LocalTC is
+Nothing here runs unless the pilot signs in (Settings > Account). Without an account LocalTC is
 exactly the same, and the logbook is still kept on this computer.
 
 What an account sends to the LocalTC server (``[account] api_url``, a Cloudflare Worker, ``server/``):
@@ -257,7 +257,7 @@ class Account:
         """A flight's replay (its track and radio transcript, gzipped), for localtc.tech and the phone. Only when
         the pilot asks: one flight's Upload, or the "upload replays" setting."""
         if not self.signed_in:
-            raise AccountError("Sign in to your LocalTC account first (Account, in Quick Settings).", 401)
+            raise AccountError("Sign in to your LocalTC account first (Account, in Settings).", 401)
         self._call("PUT", f"/v1/flights/{flight_id}/replay", replay)
 
     def share(self, body: dict) -> dict:

@@ -146,6 +146,22 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **One Settings tab:** Quick Settings is called Settings, and the gear's dialog is gone into it: the account, the app
+  (language, appearance, the simulator, updates), support and developer mode are sections beside voice, ATC, crew,
+  traffic and the models. The gear opens it.
+- **Fewer settings, LocalTC's to decide:**
+  - the radio range, the controllers' personalities and their natural speech are always on;
+  - the cabin crew always repeat their announcements, in the language ATC speaks to you in (German with ATC in
+    German), English otherwise;
+  - the copilot uses the same language model as ATC (the cloud one when it's on, with the one on this PC behind it),
+    and may always answer beyond the sim's data;
+  - how long ATC and the copilot wait for the language model follows how quick it is on this PC, shorter on a quick
+    one and longer on a slow one, in place of the three wait settings;
+  - the phone's direct line on the same Wi-Fi and the map through the server go with "Show the flight in the
+    companion app".
+- **An account in the setup guide:** after the language, a page to make a LocalTC account (an email and the code sent
+  to it), or skip it. Without an account, Live Flights is there but greyed out, saying it needs one.
+- **The Live Map opens on the whole world**, not Seattle, until your aircraft is there.
 - **The traffic steers as an aircraft does:** LocalTC's airliners and ground vehicles roll the way their nose
   points, turned by a nose wheel that turns only so fast and so far for the speed and for the length of the
   aircraft (a 777 swings wider than an A320), looking a little way along the taxiway as a pilot on the tiller

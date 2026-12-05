@@ -425,6 +425,12 @@ class RoutingMixin:
                 # "Advise when able to proceed direct HRRBR" came with HRRBR 60 miles behind.
                 a.state = "done"
                 self._ops_changed = True
+            elif a.kind == "deviation" and (sent := self.state.issued.get("common.direct")) is not None \
+                    and sent.t > a.issued_t:
+                # Sent direct somewhere since (after a turn for traffic): that's where it's going now, not asked about
+                # the deviation's fix ("i thought direct LEEVP??")
+                a.state = "done"
+                self._ops_changed = True
             elif a.kind == "deviation" and not a.reminded and t - a.issued_t > DEVIATION_REMIND_S and a.fix \
                     and facility is not None and facility.controller in ("center", "approach"):
                 a.reminded = True

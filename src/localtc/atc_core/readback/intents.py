@@ -25,11 +25,19 @@ class IntentMatch:
     values: dict[str, Any] = field(default_factory=dict)
 
 
+ATIS_FILLERS = {"in", "and", "an", "is", "the", "uh", "um"}  # "we have information in Delta": speech-to-text's "in"
+
+
 def _atis(tokens: list[Token]) -> str | None:
+    def letter(t: Token) -> bool:
+        return t.kind == "letter" or (t.kind == "word" and len(t.text) == 1)
+
     for phrase in (("information",), ("atis",), ("info",)):
         for i in _find_phrase(tokens, phrase):
-            if i < len(tokens) and (tokens[i].kind == "letter" or (tokens[i].kind == "word" and len(tokens[i].text) == 1)):
+            if i < len(tokens) and letter(tokens[i]):
                 return tokens[i].text.upper()
+            if i + 1 < len(tokens) and tokens[i].text in ATIS_FILLERS and letter(tokens[i + 1]):
+                return tokens[i + 1].text.upper()
     return None
 
 

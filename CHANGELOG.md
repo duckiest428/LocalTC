@@ -198,6 +198,40 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **On the ground with LocalTC's traffic:**
+  - an aircraft standing waiting for you on its way (a Korean 777 taxiing in, nose to nose with you just pushed back,
+    each waiting for the other for three minutes) takes another way round after 20 seconds where the airport has one;
+  - one taxiing ahead of you no longer stops for you coming up behind it (an American taxiing out stood two and a half
+    minutes in front of you, "waiting" for you stopped behind it);
+  - nothing is made on the ground within 400 m of you once the traffic's in (an A321 appeared on the stand beside the
+    one you'd just pushed back from);
+  - ground vehicles drive the airport's service roads, the taxiways only where the roads don't go, plan their trips
+    clear of you, and stop for any aircraft moving in front of them (at Las Vegas they had driven the taxiways in use).
+- **Flight levels up high:** above FL180 an aircraft's level is what its altimeter reads on standard, whatever setting
+  the sim reports (an A320 on STD kept its QNH, 30.09, in the sim's setting). Live traffic was placed 170 ft off, and a
+  737 at the user's own FL390 was called as "FL410" and turned for four times. Traffic calls now say the level the
+  other aircraft is flying, not its true altitude.
+- **Directs that agree:** after a turn for traffic, ATC sends you direct to your next fix (or the one after, if it's
+  close), and during a weather deviation, to the deviation's own fix. Once sent direct anywhere, you're no longer
+  asked about the deviation's fix ("direct ELITE", then "direct LEEVP", then "advise when able direct ELITE").
+- **Other flights check in with a centre as they come into its airspace**, not at any moment.
+- **The readback heard the way pilots say it:** "information in Delta" (speech-to-text's "in") is information Delta;
+  "off to departure, Frontier 1728" takes the handoff (tower had said it again, then asked "how do you read?");
+  "cross runway, Frontier 1728" takes the crossing without its number (the crossing was given twice more).
+- **The copilot names the taxiway you should be on**, off the taxi route ("We're on C2, should be on Bravo Five"),
+  not the whole route again.
+- **Gate names from an earlier LocalTC's cache** are used until they're fetched again, not thrown away (OpenStreetMap
+  answering "502" left Las Vegas with none), and the log no longer calls them "unreadable".
+- **Live Map:** the airports fetched along the way (their runways and codes) show only with Airports on; with it off they
+  had stayed, a string of white dashes and codes along the route.
+- **Each airline's liveries:** an airline's aircraft wear its everyday colours, with its special schemes now and then
+  (every Southwest 737-800 at Las Vegas was in "Tennessee One").
+- **The ground crew:** the jetway at the arrival gate is brought when asked ("already sorted, the jetway is working" had
+  been about the one left at the departure gate, pulled off at the push).
+- **The cabin crew talk back with the local model:** without a cloud model, what their script has no answer to ("how
+  are you doing?") is answered by the local language model, not "Sorry, say again?"; the announcements stay theirs.
+  "Let's get deporting started" (speech-to-text's "deboarding") starts the deboarding.
+- **Discord** shows "Ramp 119.990" on the ground crew's frequency, not "Not on a frequency".
 - **The clearance from the tower, where there's no delivery or ground:** at Bandar Abbas, with only a tower, "IFR to
   Sanandaj, requesting clearance" got "unable, clearance not available" however it was asked, and on whichever
   frequency, so the flight left without a squawk. The tower (or the centre, at a field without one) gives it now. A

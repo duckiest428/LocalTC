@@ -46,6 +46,7 @@ SPACING_EVERY_S = 300.0
 TRAFFIC_LOOK_NM = 30.0
 TRAFFIC_LEVEL_FT = 900.0
 TRAFFIC_MISS_NM = 5.0
+TRAFFIC_NEXT_FIX_NM = 15.0  # after a turn for traffic, direct the next fix unless it's this close (then the one after)
 TRAFFIC_TURN_DEG = 20
 TRAFFIC_EVERY_S = 120.0  # (900 had a second and third head-on conflict at the level go by with no turn)
 TRAFFIC_AFTER_CALL_S = 30.0
@@ -302,7 +303,11 @@ class FlowMixin:
             return False
         points = self._route_points()
         i = self._next_fix(own, points)
-        fix = points[min(i + 1, len(points) - 1)][0] if i is not None else ""
+        # Back to the next fix on the route after it, the one after only when that one's close (passed by the time the
+        # turn's done): "direct MUURY" skipped a fix 60 miles on, and the pilot wondered why
+        if i is not None and haversine_nm(own.lat, own.lon, points[i][1], points[i][2]) < TRAFFIC_NEXT_FIX_NM:
+            i = min(i + 1, len(points) - 1)
+        fix = points[i][0] if i is not None else ""
         described = self._described(target, "opposite")
         self.amendments.append(Amendment("traffic", t, fix=fix, side=side, degrees=TRAFFIC_TURN_DEG, reason=described.display, hazard=str(target.object_id)))
         self._ops_changed = True
@@ -355,8 +360,19 @@ class FlowMixin:
             if over:
                 a.state = "done"
                 self._ops_changed = True
-                if a.fix and self.validate(own, fix=a.fix).ok:
-                    self._schedule(t, "common.direct", {"fix": a.fix}, facility, delay=False, on_issue=lambda: self._assign(heading=None))
+                fix = a.fix
+                if a.kind == "traffic":
+                    # Round the weather already: that one's direct, not another fix (Jacksonville gave "direct ELITE"
+                    # for the weather, then "direct LEEVP" after a traffic turn, then asked about ELITE again). Vectored
+                    # round it: the vectors bring the flight back, nothing said here.
+                    weather = next((w for w in self.amendments if w.state == "active" and w.kind in ("deviation", "reroute")
+                                    and w.fix), None)
+                    if weather is not None and weather.kind == "reroute":
+                        continue
+                    if weather is not None:
+                        fix, weather.state = weather.fix, "done"
+                if fix and self.validate(own, fix=fix).ok:
+                    self._schedule(t, "common.direct", {"fix": fix}, facility, delay=False, on_issue=lambda: self._assign(heading=None))
                     return True
         return False
 

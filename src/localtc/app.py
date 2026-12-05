@@ -755,6 +755,10 @@ async def run_session(
                 cabin = CabinCrew(cabin_settings(cfg), lambda: cabin_facts(engine, cfg), seed=flight_seed)
                 cabin.llm_mode = cfg.cabin.llm
                 cabin.backend = cabin_model(cfg, backend)  # in their own words: a cloud model only
+                if cabin.backend is None and backend is not None and cfg.cabin.llm != "scripted":
+                    # The local model only: it answers what the script has no answer to ("how are you doing?" got "Sorry,
+                    # say again?"), the announcements and the rest staying the script's (too slow on the CPU for those)
+                    cabin.backend, cabin.llm_mode = backend, "semi"
                 if (spoken := crew_language(cfg.crew.language)) is not None:  # talking with the captain in the captain's language
                     cabin.talks_in, cabin.language_name = spoken.code, spoken.english
                 cabin.model_wait_s = max(cfg.crew.timeout_s, cfg.cloud.timeout_s)

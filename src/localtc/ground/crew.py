@@ -992,6 +992,10 @@ class RampCrew:
 
     def observe(self, own: OwnshipState) -> None:
         self.own = own
+        if not own.on_ground or own.gs_kt > 5.0:
+            # Moving (pushed back and taxiing, or flying): no jetway or stairs are on it, whatever GSX said last. At
+            # Orlando "the jetway here" got "already sorted, the jetway is working": Las Vegas's, pulled off at the push.
+            self._bridge.clear()
         self._brake_read = self._brake_read or own.parking_brake
         if own.gs_kt > 1.0:
             self._brake_said = False  # rolling: whatever was said about it is over

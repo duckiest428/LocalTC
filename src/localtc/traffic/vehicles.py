@@ -47,6 +47,8 @@ WAIT_AT_STAND_S = (45.0, 240.0)  # parked a while at the end of each trip
 CALL_WAIT_S = 20.0  # waited this long for the radio (the tower's frequency busy) before going on by the rules alone
 BUSY_NM = 4.0  # an aircraft of LocalTC's landing or taking off on the runway within this: the runway's busy
 USER_GAP_M = 40.0  # stopped short of the user's aircraft
+AIRCRAFT_GAP_M = 90.0  # ... and of any aircraft moving on the ground ahead of it (theirs is the right of way)
+AIRCRAFT_AVOID_M = 120.0  # a trip planned clear of the user's aircraft and LocalTC's taxiing, where there's a way
 
 
 @dataclass
@@ -117,7 +119,7 @@ class VehicleFleet:
             self.icao = here
         if not here:
             return out
-        geo, graph = self.m._geo(here), self.m._graph(here)
+        geo, graph = self.m._geo(here), self._roads(here)
         if geo is None or graph is None:
             return out
         wanted = self._how_many(geo)
@@ -176,6 +178,17 @@ class VehicleFleet:
 
     # --- driving ------------------------------------------------------------------------------------------------
 
+    def _roads(self, icao: str):
+        """The vehicles' own graph of the airport: its service roads first, the taxiways only where they don't go (Las
+        Vegas: vehicles drove the taxiways the aircraft were using, 869 road stretches unused)."""
+        cache = self.__dict__.setdefault("_road_graphs", {})
+        if icao not in cache:
+            from localtc.atc_core.airport.taxi_route import TaxiGraph
+
+            geo = self.m._geo(icao)
+            cache[icao] = TaxiGraph(geo, vehicles=True) if geo is not None else None
+        return cache[icao]
+
     def _trip(self, v: Vehicle, geo, graph, now: float) -> None:
         """Off to another stand, on the taxiways: its runway crossings found along the way."""
         rng = random.Random(zlib.crc32(f"{v.key}:{now:.0f}".encode()))
@@ -184,7 +197,13 @@ class VehicleFleet:
             return
         to = rng.choice(stands)
         start = graph.nearest_node(v.lat, v.lon)
-        route = graph.route(start, {("parking", to)}) if start is not None else None
+        own = self.m.own
+        route = None
+        if start is not None and own is not None and own.on_ground:
+            with graph.avoiding(geo.xy(own.lat, own.lon), AIRCRAFT_AVOID_M):  # (not across the user's way)
+                route = graph.route(start, {("parking", to)})
+        elif start is not None:
+            route = graph.route(start, {("parking", to)})
         if route is None or len(route.nodes) < 2:
             v.wait_until = now + 60.0
             return
@@ -243,11 +262,31 @@ class VehicleFleet:
             ahead = math.degrees(math.atan2(own.lon - v.lon, own.lat - v.lat)) % 360
             if abs((ahead - v.hdg + 180) % 360 - 180) < 60:
                 limit = 0.0  # the user's aircraft in front: waits
+        if limit is None and self._aircraft_ahead(v, own):
+            limit = 0.0  # an aircraft moving on the ground in front of it, or coming its way: it gives way
         lat, lon, hdg, gs = v.follow.step(v.lat, v.lon, 1.0, limit_kt=limit, hdg=v.hdg)
         v.lat, v.lon, v.hdg = lat, lon, hdg
         out.append(AiTrack(object_id=v.object_id, lat=lat, lon=lon, hdg=hdg, gs_kt=gs, on_ground=True,
                            turn_dps=v.follow.turn_dps, steer_deg=v.follow.steer_deg))
         return out
+
+    def _aircraft_ahead(self, v: Vehicle, own) -> bool:
+        """An aircraft moving on the ground (the user's, or one of LocalTC's taxiing) within ``AIRCRAFT_GAP_M`` ahead of
+        the vehicle: aircraft have the right of way on the taxiways."""
+        movers = []
+        if own is not None and own.on_ground and own.gs_kt >= 2:
+            movers.append((own.lat, own.lon))
+        for plane in self.m.planes.values():
+            loc = plane.local
+            if loc is not None and loc.on_ground and loc.gs_kt >= 2:
+                movers.append((loc.lat, loc.lon))
+        for lat, lon in movers:
+            if haversine_nm(v.lat, v.lon, lat, lon) * 1852 >= AIRCRAFT_GAP_M:
+                continue
+            bearing = math.degrees(math.atan2((lon - v.lon) * math.cos(math.radians(v.lat)), lat - v.lat)) % 360
+            if abs((bearing - v.hdg + 180) % 360 - 180) < 70:
+                return True
+        return False
 
     def _ask(self, v: Vehicle, c: Crossing, now: float) -> list[Any]:
         """At the hold line: asked, then cleared when the runway is free (and said so on the tower's frequency, or

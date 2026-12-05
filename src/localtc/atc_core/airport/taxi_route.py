@@ -1,5 +1,6 @@
 """Taxi routing over the airport's taxi path graph."""
 
+import contextlib
 import heapq
 import itertools
 import math
@@ -10,6 +11,8 @@ from localtc.atc_core.airport.aircraft_size import taxiway_width_m
 from localtc.atc_core.airport.geometry import AirportGeometry, RunwayEndGeometry
 
 ROUTABLE = {"taxi", "path", "runway", "parking"}
+VEHICLE_ROADS = {"vehicle", "road"}  # the service roads, for the ground vehicles' graph (``TaxiGraph(vehicles=True)``)
+VEHICLE_ON_TAXIWAY = 6.0  # what a stretch of the aircraft's taxiways costs a vehicle: its own roads first
 RUNWAY_EDGE_PENALTY = 4.0  # prefer taxiways over rolling along runways
 FULL_LENGTH_SLACK_M = 150.0  # hold points this much further from the threshold still give a full-length departure
 
@@ -41,11 +44,12 @@ class _Edge:
 
 TURN_AROUND_M = 1500.0  # what starting behind the aircraft costs: a long way round is better than a U-turn
 CLOSED_PENALTY = 100.0  # a closed taxiway (the ATIS's notice) is used only where there's no other way
+AVOID_PENALTY_M = 3000.0  # a stretch passing the place to keep clear of (``avoiding``): a long way round is better
 
 
 class TaxiGraph:
     def __init__(self, geometry: AirportGeometry, *, closed: frozenset[str] = frozenset(), wingspan_m: float = 0.0,
-                 closed_paths: frozenset[int] = frozenset()) -> None:
+                 closed_paths: frozenset[int] = frozenset(), vehicles: bool = False) -> None:
         """``closed``: taxiways closed along their length; ``closed_paths``: the pieces of one closed between two
         points (``closures.closed_paths``)."""
         self.geometry = geometry
@@ -57,7 +61,7 @@ class TaxiGraph:
         self.edges: dict[Node, list[_Edge]] = {node: [] for node in self.positions}
         need_m = taxiway_width_m(wingspan_m)  # the width its wings need (Haneda's lanes had an A350 hitting things)
         for index, path in enumerate(airport.taxi_paths):
-            if path.kind not in ROUTABLE:
+            if path.kind not in ROUTABLE and not (vehicles and path.kind in VEHICLE_ROADS):
                 continue
             a: Node = ("point", path.start)
             b: Node = ("parking", path.end) if path.kind == "parking" else ("point", path.end)
@@ -69,10 +73,29 @@ class TaxiGraph:
             unnamed = UNNAMED_PENALTY if path.kind == "path" and not path.name else 1.0
             cost = length * unnamed * (RUNWAY_EDGE_PENALTY if path.kind == "runway" else 1.0) * (
                 CLOSED_PENALTY if path.name and path.name in closed or index in closed_paths else 1.0) * _narrow(path, need_m)
+            if vehicles and path.kind in ("taxi", "path", "runway"):
+                cost *= VEHICLE_ON_TAXIWAY  # (a vehicle on the aircraft's taxiways only where its roads don't go)
             runway = path.runway if path.kind == "runway" else ""
             self.edges[a].append(_Edge(b, cost, length, path.name, runway))
             self.edges[b].append(_Edge(a, cost, length, path.name, runway))
         self._hold_short_runway = {("point", h.point.index): h.runway for h in geometry.hold_shorts}
+        self._avoid: tuple[tuple[float, float], float] | None = None
+
+    @contextlib.contextmanager
+    def avoiding(self, xy: tuple[float, float], radius_m: float):
+        """Routes planned meanwhile keep clear of ``xy`` (an aircraft standing in the way) where there's another way."""
+        before, self._avoid = self._avoid, (xy, radius_m)
+        try:
+            yield self
+        finally:
+            self._avoid = before
+
+    def _passes_avoided(self, a: Node, b: Node) -> bool:
+        (px, py), r = self._avoid
+        (ax, ay), (bx, by) = self.positions[a], self.positions[b]
+        dx, dy = bx - ax, by - ay
+        f = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) if dx or dy else 0.0
+        return math.dist((ax + dx * f, ay + dy * f), (px, py)) < r
 
     def nearest_node(self, lat: float, lon: float, *, kinds: tuple[str, ...] = ("point",)) -> Node | None:
         xy = self.geometry.xy(lat, lon)
@@ -106,6 +129,8 @@ class TaxiGraph:
                 continue
             for edge in self.edges.get(node, ()):
                 nd = d + edge.cost
+                if self._avoid is not None and self._passes_avoided(node, edge.to):
+                    nd += AVOID_PENALTY_M
                 if heading is not None and node == start:
                     (ax, ay), (bx, by) = self.positions[node], self.positions[edge.to]
                     bearing = math.degrees(math.atan2(bx - ax, by - ay)) % 360

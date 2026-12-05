@@ -2998,6 +2998,9 @@ const MapView = {
     this.notamLayer = L.layerGroup().addTo(this.map);  // the flight's airports' NOTAMs (with the weather toggle)
     this.map.createPane("apts").style.zIndex = 450;  // over the zones and routes, under the aircraft
     this.aptLayer = L.layerGroup().addTo(this.map);
+    // The airports ATC fetched on the way (not the flight's own): their runways and codes, shown with the Airports
+    // button as the airports around are (off, they had stayed as white dashes and codes all along the route)
+    this.minorLayer = L.layerGroup();
     try { this.aptOn = localStorage.getItem("map-airports") !== "off"; } catch { /* default on */ }
     $("#map-airports").onclick = () => this.setAirports(!this.aptOn);
     this.setAirports(this.aptOn);
@@ -3176,7 +3179,7 @@ const MapView = {
     this.drawnAirports.add(a.icao);
     const plan = S.state.plan || {};
     const mine = [plan.origin, plan.destination, plan.alternate, S.flight?.origin, S.flight?.destination].includes(a.icao);
-    AtcMap.runways(this.map, a, { minor: !mine });
+    AtcMap.runways(mine ? this.map : this.minorLayer, a, { minor: !mine });
     this.declutter();
     this.layout(a.icao);
   },
@@ -3218,6 +3221,7 @@ const MapView = {
     $("#map-airports").setAttribute("aria-pressed", String(on));
     try { localStorage.setItem("map-airports", on ? "on" : "off"); } catch { /* not remembered */ }
     this.aptView = null;
+    if (this.minorLayer) { if (on) this.minorLayer.addTo(this.map); else this.minorLayer.remove(); }
     if (on) this.airportsSoon(0); else this.aptLayer?.clearLayers();
   },
   airportsSoon(delay = 500) {

@@ -135,7 +135,8 @@ START_BOARDING = re.compile(r"\b(?:start|begin|commence)\s+(?:the\s+|our\s+)?(de
                             r"|\b(?:go|do)\s+(?:the\s+|with\s+(?:the\s+)?)?(de-?\s?)?boarding\b"
                             r"|\blet'?s\s+(?:get\s+|go\s+)?(de-?\s?)?board(?:ing)?\b(?!\s+(?:pass|music))")
 # Whisper's spellings of it ("Can we get the deborings started please?").
-DEBOARDING_HEARD = re.compile(r"\bde-?\s?bor(?:d)?ings?\b|\b(?:deep|dee|d)[\s-]boarding\b")  # ("deep boarding")
+DEBOARDING_HEARD = re.compile(r"\bde-?\s?bor(?:d)?ings?\b|\b(?:deep|dee|d)[\s-]boarding\b"  # ("deep boarding")
+                              r"|\bdeport(?:ing|ation)\b")  # ("let's get deporting started")
 ANNOUNCED = {  # what the radio log shows of an announcement (the voice says all of it)
     "boarding": "Boarding announcement", "welcome": "Welcome aboard", "safety": "Safety briefing", "safety_more": "Safety briefing",
     "exit_row": "Exit row briefing", "doors": "Doors to automatic", "night": "Cabin lights dimmed", "service": "Cabin service",

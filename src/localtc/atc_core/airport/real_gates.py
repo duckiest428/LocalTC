@@ -52,6 +52,10 @@ class RealTaxiway:
     line: tuple[tuple[float, float], ...]  # (lat, lon) along it
 
 
+class StaleGates(ValueError):
+    """A gate cache written by an earlier LocalTC: fetched again (and used meanwhile)."""
+
+
 @dataclass(frozen=True)
 class GateData:
     icao: str
@@ -65,9 +69,11 @@ class GateData:
                 "taxiways": [[w.ref, [[round(la, 6), round(lo, 6)] for la, lo in w.line]] for w in self.taxiways]}
 
     @classmethod
-    def from_json(cls, data: dict[str, Any]) -> "GateData":
-        if data.get("version", 1) < 3:
-            raise ValueError("cached before taxiways were kept, or by a query that missed a big airport's (version 2)")
+    def from_json(cls, data: dict[str, Any], *, older: bool = False) -> "GateData":
+        """``older``: one cached by an earlier LocalTC taken as it is (no taxiways, maybe a big airport's gates missed),
+        to use until it's fetched again; otherwise such a one is a ``StaleGates`` error."""
+        if data.get("version", 1) < 3 and not older:
+            raise StaleGates("cached before taxiways were kept, or by a query that missed a big airport's (version 2)")
         return cls(str(data["icao"]), tuple(RealGate(str(r), float(la), float(lo), bool(i)) for r, la, lo, i in data["gates"]),
                    str(data.get("source", "OpenStreetMap")),
                    tuple(RealTaxiway(str(r), tuple((float(a), float(b)) for a, b in line)) for r, line in data.get("taxiways", ())))

@@ -605,7 +605,15 @@ class WatchMixin:
             self.taxi_off_since = self.taxi_off_since if self.taxi_off_since is not None else t
             if t - self.taxi_off_since >= TAXI_OFF_S:
                 on = _taxiway_at(geo, xy)
-                where = f"We're on {on}{via}." if on and on not in cleared else f"We're off the taxi route{via}."
+                # The one we should be on, where it can be told, not the whole route again ("We're on C2, cleared via
+                # Charlie Six, Charlie, Bravo Five, Bravo, Delta": only one of them was wrong)
+                should = _route_taxiway(geo, points, seg, xy, cleared)
+                if should:
+                    said = speech.taxiway(should).title()
+                    where = f"We're on {on}, should be on {said}." if on and on not in cleared \
+                        else f"We're off the taxi route, should be on {said}."
+                else:
+                    where = f"We're on {on}{via}." if on and on not in cleared else f"We're off the taxi route{via}."
                 self._nag(f"wrong_taxiway:{id(points)}", ROUTINE, t, where, every_s=90)
             return
         self.taxi_off_since = None
@@ -763,6 +771,17 @@ def _to_polyline(xy: tuple[float, float], points: list[tuple[float, float]]) -> 
         if d < best:
             best, seg = d, i
     return best, seg
+
+
+def _route_taxiway(geo: Any, points: list[tuple[float, float]], seg: int, xy: tuple[float, float],
+                   cleared: list[str]) -> str:
+    """The cleared taxiway at the route's nearest point to ``xy`` (the one the aircraft should be on), or ""."""
+    (ax, ay), (bx, by) = points[seg], points[seg + 1]
+    dx, dy = bx - ax, by - ay
+    length2 = dx * dx + dy * dy
+    u = 0.0 if length2 == 0 else max(0.0, min(1.0, ((xy[0] - ax) * dx + (xy[1] - ay) * dy) / length2))
+    name = _taxiway_at(geo, (ax + u * dx, ay + u * dy))
+    return name if name in cleared else ""
 
 
 def _segment_heading(points: list[tuple[float, float]], seg: int) -> float | None:

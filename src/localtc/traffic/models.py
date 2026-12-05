@@ -7,6 +7,7 @@ injector fills in, never used here.
 """
 
 import re
+import zlib
 from dataclasses import dataclass, field
 
 from localtc.atc_core.airlines import named
@@ -56,6 +57,15 @@ def size_of(code: str) -> str:
     return "small"
 
 
+# Words that make a livery a special scheme, not the airline's everyday colours: Southwest's state "...One"s, retros,
+# anniversaries, teams, causes. Every Southwest 737-800 at Las Vegas came out in "Tennessee One".
+SPECIAL_WORDS = frozenset({"ONE", "SPECIAL", "RETRO", "HERITAGE", "PRIDE", "CELEBRATION", "ANNIVERSARY", "DISNEY",
+                           "STARWARS", "OLYMPIC", "OLYMPICS", "CHRISTMAS", "XMAS", "PINK", "FIFA", "WORLDCUP", "EXPO",
+                           "JUBILEE", "LEGACY", "TEAM", "CENTENARY", "CENTENNIAL", "HISTORIC", "HISTORICAL", "MUSEUM",
+                           "LOGOJET", "LIVERY", "MARVEL", "POKEMON", "UNICEF", "BREAST", "CANCER", "AWARENESS"})
+SPECIAL_SHARE = 0.12  # how often one of an airline's aircraft is in a special scheme, when it has everyday ones too
+
+
 @dataclass(frozen=True)
 class Model:
     title: str
@@ -63,6 +73,7 @@ class Model:
     type: str  # FSLTL's type code ("B738"); "" for the sim's own
     airlines: tuple[str, ...]  # the ICAO codes in its name ("SKW", "DAL")
     generic: bool = False  # FSLTL's unpainted one ("ZZZZ")
+    special: bool = False  # a special scheme ("..._Southwest_TENNESSEE_ONE", a retro, a team's): now and then, not always
 
 
 def parse(title: str, livery: str = "") -> Model | None:
@@ -88,7 +99,8 @@ def parse(title: str, livery: str = "") -> Model | None:
             or (named(first) if first.lower() not in GENERIC_WORDS else None)
         if found:
             codes = (found,)
-    return Model(title, livery, kind, codes, generic)
+    special = bool({w.upper() for t in after[1:] for w in re.split(r"[-\s]+", t)} & SPECIAL_WORDS)
+    return Model(title, livery, kind, codes, generic, special)
 
 
 @dataclass
@@ -101,19 +113,29 @@ class ModelPicker:
     def __post_init__(self) -> None:
         self._fsltl = [m for t, liv in self.models if (m := parse(t, liv)) is not None]
         self._titles = {t for t, _ in self.models}
-        self._cache: dict[tuple[str, str], tuple[str, str] | None] = {}
+        self._cache: dict[tuple[str, str], list[Model]] = {}
 
     @property
     def fsltl(self) -> bool:
         return bool(self._fsltl)
 
-    def pick(self, type_code: str, airline: str = "", category: str = "") -> tuple[str, str] | None:
-        """(title, livery) to create it with, or None when nothing installed fits."""
+    def pick(self, type_code: str, airline: str = "", category: str = "", seed: str = "") -> tuple[str, str] | None:
+        """(title, livery) to create it with, or None when nothing installed fits. ``seed`` (its callsign): which of an
+        airline's liveries of the type this one wears, the same each time; mostly its everyday colours, a special
+        scheme now and then."""
         code = (type_code or BY_CATEGORY.get(category, "")).upper()
         key = (code, (airline or "").upper())
         if key not in self._cache:
             self._cache[key] = self._pick(*key)
-        return self._cache[key]
+        found = self._cache[key]
+        if not found:
+            return None
+        everyday = [m for m in found if not m.special] or found
+        special = [m for m in found if m.special and m not in everyday]
+        roll = zlib.crc32(f"{seed}|{code}".encode()) / 0xFFFFFFFF
+        pool = special if special and seed and roll < SPECIAL_SHARE else everyday
+        m = pool[zlib.crc32(f"{seed}|{key}".encode()) % len(pool)] if seed else pool[0]
+        return m.title, m.livery
 
     def fleet_type(self, airline: str) -> str:
         """The type an airline has most of among the installed models (its own colours), "" when it has none: what a
@@ -133,12 +155,13 @@ class ModelPicker:
         m = rng.choice(sorted(kin, key=lambda m: (m.title, m.livery)))
         return m.title, m.livery
 
-    def _pick(self, code: str, airline: str) -> tuple[str, str] | None:
+    def _pick(self, code: str, airline: str) -> list[Model]:
+        """The models that fit best, all of them (an airline's several liveries of the type), [] for none."""
         if not code:
-            return None
+            return []
         if airline in PARENT and not any(airline in m.airlines and family(m.type) == family(code) for m in self._fsltl):
             airline = PARENT[airline]  # its parent's colours, not none
-        best: tuple[float, Model] | None = None
+        best: tuple[float, list[Model]] | None = None
         for m in self._fsltl:
             same, kin = m.type == code, family(m.type) == family(code)
             if not kin:
@@ -152,12 +175,14 @@ class ModelPicker:
             else:
                 continue  # another airline's colours would be another flight
             if best is None or score > best[0]:
-                best = (score, m)
+                best = (score, [m])
+            elif score == best[0]:
+                best[1].append(m)
         if best is not None:
-            return best[1].title, best[1].livery
+            return sorted(best[1], key=lambda m: (m.title, m.livery))
         for kind, titles in STOCK:
             if family(kind) == family(code) or size_of(kind) == size_of(code) and kind != "C172" and size_of(code) != "small":
                 for title in titles:
                     if title in self._titles:
-                        return title, ""
-        return None
+                        return [Model(title, "", "", ())]
+        return []

@@ -266,10 +266,15 @@ class AppController:
     async def _discord_loop(self) -> None:
         """The flight on the pilot's Discord profile, when they've asked for it; at Discord's pace."""
         from localtc.discord_rpc import Presence, activity
+        from localtc.sim_api.ramp import on_ramp
 
         presence, started = Presence(), 0
         while True:
             flight = self.flight if self.cfg.ui.discord else {}
+            com1 = (self.own or {}).get("com1") if flight else None
+            if flight and not flight.get("tuned") and on_ramp(com1):
+                # On the ground crew's frequency: "Ramp 119.990", not "Not on a frequency"
+                flight = {**flight, "tuned": {"station": "Ramp", "mhz": com1}}
             started = (started or int(time.time())) if flight else 0
             presence.show(activity(flight, started))
             await asyncio.sleep(15.0)

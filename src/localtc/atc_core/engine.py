@@ -79,7 +79,7 @@ from localtc.atc_core.readback import (
 )
 from localtc.atc_core.readback.interpreter import reading
 from localtc.atc_core.readback.callsign_check import judge as judge_callsign
-from localtc.atc_core.readback.extract import frequencies, same_approach, without_callsign
+from localtc.atc_core.readback.extract import frequencies, runways, same_approach, without_callsign
 from localtc.atc_core.readback.intents import start_only, tail_side
 from localtc.atc_core.readback.intents import match_intents
 from localtc.atc_core.readback.normalize import normalize
@@ -171,6 +171,7 @@ CANCEL_EMERGENCY = re.compile(r"\b(?:cancel(?:l?ing|led)?|no longer|negative|(?:
 ROUTES_FROM_KEPT = 400  # other aircraft's routes from where they were, kept this many at most
 STAR_INTERCEPT_AGL_FT = 3000  # an ILS final joined about this high above the field, where nothing better is known
 KNOWN_FIX_RATIO = 0.6  # a misheard fix name this like a known one is that one ("knob" and NOBKE: 0.67)
+CENTER_CHECKIN_S = 240.0  # another flight is heard checking in with a centre this soon after coming into its airspace
 STAR_FLOOR_MAX_FT = 18000  # a plan's last arrival altitude above this is its predicted profile, not where a STAR ends
 # COM1 on an online network's controller: what LocalTC's ATC would have said, it doesn't (``AtcEngine.online_muted``).
 ONLINE_QUIET = (AtcTransmission, RadioChatter, AtcThinking, ReadbackEvaluated)
@@ -413,6 +414,16 @@ BREAK_S = 20.0  # an urgent call this soon after ATC's last words to the pilot: 
 # Of the other flights' calls that start with them (a clearance, a push, a taxi, ready for departure, a final), the
 # share where they call first: it was always the controller first ("why isn't the traffic asking for something?").
 TRANSITION_FT_MIN = 10000.0  # above this, other flights' levels are flight levels (pressure altitudes)
+STANDARD_ABOVE_FT = 18000.0  # up here every altimeter is on standard, whatever the sim says is set (``pressure_altitude``)
+
+
+def pressure_altitude(own: OwnshipState) -> float:
+    """The aircraft's pressure altitude: what it reads on standard. Above ``STANDARD_ABOVE_FT``, what it reads: an
+    Airbus on STD kept its QNH (30.09) in the sim's setting at FL390, and every other flight's level came out 170 ft
+    off (a 737 at FL390 called "FL410", and placed 170 ft above the user)."""
+    if own.alt_indicated_ft >= STANDARD_ABOVE_FT or not own.altimeter_setting_inhg:
+        return own.alt_indicated_ft
+    return own.alt_indicated_ft - (own.altimeter_setting_inhg - 29.92) * 1000.0
 PILOT_FIRST = 0.7
 CHATTER_REUSE_S = 150.0  # another flight heard again on the same frequency after this long (approach works each a few times)
 CHATTER_REUSE_MAX = 3
@@ -754,6 +765,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._seen_moving: set[int] = set()  # traffic seen under way at least once: not parked scenery
         self._dead_ahead: dict[int, float] = {}  # parked aircraft off the nose, and since when
         self._seen_airborne: set[int] = set()  # ... and seen flying: on the ground again, it's taxiing in
+        # Traffic up in a centre's airspace: (the centre's area it's in, when it came into it, when that was last looked
+        # at). A centre hears a flight check in as it comes in, not at any moment (``_doing``).
+        self._traffic_area: dict[int, tuple[str, float, float]] = {}
         self._traffic_t = 0.0
         self._flow_moves: list[tuple[float, str, float]] = []  # (when, airport, true heading) of AI takeoffs and landings
         self._flow_seen: set[tuple[str, int]] = set()  # (airport, aircraft) counted once each
@@ -1079,6 +1093,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             if self.cfg.traffic_runways:
                 self._watch_runway_flow(event.t)
             self._seen_airborne.update(target.object_id for target in event.targets if not target.on_ground)
+            self._note_areas(event)
             self._note_wake(event.t)
         elif isinstance(event, OnlineAtc):
             if (event.network or "") != self.cfg.online_network:
@@ -3152,8 +3167,26 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         day, was told "climb to FL390"."""
         if not own.altimeter_setting_inhg or own.alt_indicated_ft < TRANSITION_FT_MIN:
             return true_ft
-        pressure_own = own.alt_indicated_ft - (own.altimeter_setting_inhg - 29.92) * 1000.0
-        return true_ft - (own.alt_msl_ft - pressure_own)
+        return true_ft - (own.alt_msl_ft - pressure_altitude(own))
+
+    def _note_areas(self, snapshot: TrafficSnapshot) -> None:
+        """When each flight up high came into the centre's airspace it's in: first heard, or across a boundary."""
+        t, seen = snapshot.t, set()
+        for target in snapshot.targets:
+            if target.on_ground or target.alt_ft < 10000:
+                continue
+            seen.add(target.object_id)
+            known = self._traffic_area.get(target.object_id)
+            if known is not None and t - known[2] < AREA_RECHECK_S:
+                continue
+            area = self.airspace.center_at(target.lat, target.lon)
+            name = area.name if area is not None else ""
+            if known is None:
+                self._traffic_area[target.object_id] = (name, t, t)
+            else:
+                self._traffic_area[target.object_id] = (name, t if name != known[0] else known[1], t)
+        for gone in [k for k in self._traffic_area if k not in seen]:
+            del self._traffic_area[gone]
 
     def _doing(self, target: TrafficTarget, geo: AirportGeometry | None, facility: Facility,
                own: OwnshipState | None = None) -> str | None:
@@ -3211,7 +3244,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             flying = target.gs_kt >= AIRBORNE_KT and (geo is None or target.alt_ft - geo.airport.elev_ft >= 500)
             return trend if near and flying and target.alt_ft < 18000 else None
         if controller == "center":
-            return trend if target.alt_ft >= 10000 else None
+            # Checking in as it comes into the centre's airspace (first heard, or across its boundary), not at any
+            # moment: "planes contacting the center shouldn't be random but when they actually enter the center"
+            area = self._traffic_area.get(target.object_id)
+            entered = area is not None and (own is None or own.t - area[1] <= CENTER_CHECKIN_S)
+            return trend if target.alt_ft >= 10000 and entered else None
         return None
 
     # --- ATC starts something: the unscripted moments ------------------------------------------------------
@@ -3347,7 +3384,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         direction = ("same direction" if relative < 30 or relative > 330 else "opposite direction" if 150 <= relative <= 210
                      else "crossing left to right" if relative < 180 else "crossing right to left")
         miles = max(1, round(nm))
-        altitude = int(round(target.alt_ft / 100) * 100)
+        # Its level as its altimeter reads it, as a controller says it (its true altitude, 40,979 ft on a warm day, was
+        # said "FL410" for a 737 at FL390, the user's own level)
+        altitude = int(round(self._as_flown(target.alt_ft, own) / 100) * 100)
         kind = self._aircraft(target)
         display = f"{clock} o'clock, {miles} mile{'s' if miles != 1 else ''}, {direction}, {speech.altitude_display(altitude)}"
         spoken = (f"{speech.number_words(clock)} o'clock, {speech.number_words(min(miles, 99))} "
@@ -4351,7 +4390,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # "say again", three times, and the copilot answered "loud and clear" each time.
             st.exchanges.append(Exchange(t, "pilot", facility.controller, ev.text, None))
             return []
-        if pending is not None and (acked := self._handoff_acknowledged(ev.text, pending, t)) is not None:
+        if pending is not None and (acked := self._handoff_acknowledged(ev.text, pending, t)
+                                    or self._crossing_acknowledged(ev.text, pending)) is not None:
             st.exchanges.append(Exchange(t, "pilot", facility.controller, ev.text, acked))
             return self._on_readback(acked, facility, t)
         interp = self.interpreter.interpret(ev.text, pending, self._interpret_context(facility, t, ev.confidence))
@@ -4606,6 +4646,23 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         return radio_range.reach(facility.controller, geo.distance_nm(own.lat, own.lon),
                                  own.alt_msl_ft - geo.airport.elev_ft, size)
 
+    def _crossing_acknowledged(self, text: str, pending: PendingReadback) -> Interpretation | None:
+        """ "Cross runway, Frontier 1728" to "cross runway 17R": taken, the one runway it was told, unless another's
+        number is said. It was read as a request to cross, and the crossing given again, twice."""
+        if "cross" not in pending.instruction_id or "runway" not in pending.expected:
+            return None
+        tokens = normalize(text)
+        words = {tok.text for tok in tokens if tok.kind == "word"}
+        if not words & {"cross", "crossing", "across"} or words & {"request", "requesting", "unable", "negative", "hold"} \
+                or question_topic(text) is not None:
+            return None
+        said = [r for r in runways(tokens) if r]
+        if said and all(r != pending.expected["runway"] for r in said):
+            return None  # another runway's number: the grammar's to check (and correct)
+        if said:
+            return None  # its own number: the grammar reads it as it is
+        return Interpretation(kind="readback", intent=pending.instruction_id, status="correct", confidence=0.8, text=text)
+
     def _handoff_acknowledged(self, text: str, pending: PendingReadback, t: float) -> Interpretation | None:
         """A handoff taken, in whatever words: "Montreal Centre, have a good night", "switching, Air Canada 779".
 
@@ -4619,7 +4676,10 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if frequencies(normalize(text), pending.expected["frequency"]):
             return None  # a frequency was read back: the grammar checks it
         tokens = normalize(text)
-        if match_intents(tokens) or question_topic(text) is not None:
+        # (The new station named with no altitude is no check-in yet: "off to departure, Frontier 1728" had tower say the
+        # handoff again, then "how do you read?" after the pilot had gone)
+        asked = [m for m in match_intents(tokens) if not (m.intent == "checkin" and "altitude" not in m.values)]
+        if asked or question_topic(text) is not None:
             # Asking for something ("holding short, ready for departure", "request frequency for tower": the
             # handoff missed, its frequency asked for), not taking the handoff.
             return None

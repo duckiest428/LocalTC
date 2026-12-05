@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from localtc.atc_core.airport.real_gates import GateData, parse_overpass
+from localtc.atc_core.airport.real_gates import GateData, StaleGates, parse_overpass
 
 log = logging.getLogger(__name__)
 
@@ -59,24 +59,32 @@ class GateStore:
             if icao in self._memory:
                 return self._memory[icao]
         path = self._path(icao)
+        older: GateData | None = None  # an earlier LocalTC's cache: used until the new one comes (Overpass busy: 502)
         try:
             if path.exists() and time.time() - path.stat().st_mtime < MAX_AGE_S:
                 data = GateData.from_json(json.loads(path.read_text(encoding="utf-8")))
                 with self._lock:
                     self._memory[icao] = data
                 return data
+        except StaleGates:
+            try:
+                older = GateData.from_json(json.loads(path.read_text(encoding="utf-8")), older=True)
+            except (OSError, ValueError, KeyError, TypeError):
+                older = None
+            log.info("gate cache for %s from an earlier LocalTC: fetching it again (its %d gates meanwhile)", icao,
+                     len(older.gates) if older else 0)
         except (OSError, ValueError, KeyError, TypeError):
             log.warning("gate cache for %s unreadable; fetching it again", icao)
         with self._lock:
             if icao in self._fetching or time.monotonic() - self._failed.get(icao, -RETRY_S) < RETRY_S:
-                return None
+                return older  # (being fetched, or it failed a moment ago: the earlier one meanwhile, if there is one)
             self._fetching.add(icao)
         if self.background:
             threading.Thread(target=self._load, args=(icao,), name=f"gates-{icao}", daemon=True).start()
-            return None
+            return older
         self._load(icao)
         with self._lock:
-            return self._memory.get(icao)
+            return self._memory.get(icao) or older
 
     def _load(self, icao: str) -> None:
         try:

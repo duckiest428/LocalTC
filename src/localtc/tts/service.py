@@ -39,7 +39,7 @@ from localtc.sim_api import (
     RadioTuned,
     Transcript,
 )
-from localtc.tts.aviation import speakable
+from localtc.tts.aviation import said_thousands, speakable
 from localtc.tts.persona import Persona, persona_for
 from localtc.tts.player import Clip
 from localtc.tts.providers import PiperVoices, VoiceChain
@@ -318,7 +318,7 @@ class VoiceOut:
             role = "copilot" if kind in ("pilot", "intercom") else "atis" if kind == "atis" else "atc"
             who = self.persona(who, role, manner=manner or (kind if role == "atc" else ""))
         # (In another language its own voice reads the numbers: "viertausend", never "four zero zero zero".)
-        words = text if who.foreign else speakable(text)
+        words = text if who.foreign else speakable(said_thousands(text) if kind == "intercom" else text)
         if not words.strip():
             return None
         speech = self.voices.speak(words, who, local=local)

@@ -20,7 +20,7 @@ BACK = ("back", "next page", "previous page")
 # The words of a service in its row, whatever state the row is in.
 ROW_WORDS = {"GPU": ("ground power", "gpu"), "OperateJetways": ("jetway", "jetways"), "OperateStairs": ("stairs",),
              "Deboarding": ("deboarding",), "Boarding": ("boarding",), "Cleaning": ("cleaning",), "Catering": ("catering",),
-             "Refueling": ("refueling", "refuelling"), "Water": ("water",), "Lavatory": ("lavatory",), "DeIce": ("deice", "de ice"),
+             "Refueling": ("refueling", "refuelling"), "Water": ("water",), "Lavatory": ("lavatory",), "DeIce": ("deice", "de ice", "de icing"),
              "Departure": ("push back", "pushback", "departure")}
 
 

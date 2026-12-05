@@ -105,6 +105,9 @@ class RampLink:
 
 
 DEICE_PAD_TAKE_S = 120.0  # GSX asked to de-ice at the pad and not started by then: the crew's own trucks instead
+DEICED_FRESH_S = 20 * 60.0  # de-iced this recently: the pad's de-icing is done already
+# Called through GSX's menu rather than its Remote API's trigger when off its stands (``_send_next``).
+BY_MENU_OFF_STAND = ("DeIce",)
 DEICE_PAD_OWN_S = 240.0  # the crew's own trucks (GSX can't de-ice there, or there's no GSX): this long
 
 
@@ -171,6 +174,7 @@ class RampCrew:
         self._cleaning_waits = False  # the cleaners asked for with passengers still on board: called once they're off
         self._gate_sent: dict[str, float] = {}  # stands GSX has been told of, and when
         self._pad: PadDeice | None = None  # de-icing at the spot the pilot pinned
+        self._deiced_t: float | None = None  # GSX's de-icing last done (one done at the pad isn't called again there)
         self._cancelled: set[str] = set()
         self._calls: list[tuple[float, int, str, dict]] = []
         self._call_t = -1e9
@@ -275,7 +279,7 @@ class RampCrew:
     def do(self, ask: g.Ask, t: float) -> list[Any]:  # noqa: C901 - one reading per kind of call
         a = ask.action
         if a == g.YES or a == g.NO:
-            return self._answer(a == g.YES, t)
+            return self._answer(a == g.YES, t, ask.services)
         if a == g.OPTION:
             return self._option(ask.option, t)
         if a == g.BRAKES_SET or a == g.BRAKES_RELEASED or a == g.GOOD_START:
@@ -340,7 +344,10 @@ class RampCrew:
                 elif service == "Cleaning" and self._deboarding() and not svc.active:
                     self._cleaning_waits = True
                     out.append(self._speech("cleaning_after", t))
-                elif svc.active or service in self._queue or self._bridge.get(service) is True:
+                elif self._bridge.get(service) is True and service not in self._queue:
+                    # On the aircraft: said so ("the jetway is under way already" to a connected one, Montreal).
+                    out.append(self._speech("already_on", t, name=self._name(service)))
+                elif svc.active or service in self._queue:
                     out.append(self._speech("already", t, name=self._name(service)))
                 elif svc.state == "unavailable" or (not svc.can_trigger and svc.state != "completed"):
                     out.append(self._speech("not_here", t, name=self._name(service)))
@@ -551,7 +558,7 @@ class RampCrew:
             out.append(self._speech("gate_told", t))
         return out
 
-    def _answer(self, yes: bool, t: float) -> list[Any]:
+    def _answer(self, yes: bool, t: float, services: tuple[str, ...] = ()) -> list[Any]:
         offer, self._offer = self._offer, None
         if offer is not None:
             if not yes:
@@ -572,6 +579,12 @@ class RampCrew:
                 return self._picked(menu, found.index, t)
         if self._asking is not None and menu is None:
             return self._answer_later(word, t)
+        if not yes and services:
+            # "No de-icing" with nothing asked: called off, where it was called (else just "okay").
+            called = [s for s in services if s in self._queue or s in self._after_brake
+                      or ((svc := self._service(s)) is not None and svc.active)]
+            if called:
+                return [line for s in called for line in self._cancel(s, t)]
         return [self._speech("ok", t)] if not yes else [self._speech("say_again", t)]
 
     def _option(self, number: int, t: float) -> list[Any]:
@@ -787,6 +800,10 @@ class RampCrew:
             return self._picked(menu, found.index, t)
         if menu == self._seen_question or not self._is_ours(t):
             return []
+        run = self._run
+        if run is not None and not run.finished and run._at < len(run.wants) \
+                and find(menu, run.wants[run._at].words).index is not None:
+            return []  # the row the crew is going for is on it (GSX's "Select Position" page, de-icing off a stand)
         self._seen_question = menu
         if has_words(menu.title, "interrupt"):
             # "Interrupt pushback?": GSX's page while it's already doing what was asked. It went up and down four times in
@@ -1048,6 +1065,8 @@ class RampCrew:
         return []
 
     def _done(self, service: str, t: float) -> list[Any]:
+        if service == "DeIce":
+            self._deiced_t = t
         if service in self._cancelled:
             self._cancelled.discard(service)
             return []
@@ -1125,6 +1144,11 @@ class RampCrew:
             if not self.parked:
                 return []  # (still rolling in)
             self._pad = PadDeice(t=t)
+            if self._deiced_t is not None and t - self._deiced_t <= DEICED_FRESH_S:
+                # De-iced here already (the pilot called GSX's de-icing on the pad before ATC saw them there): not
+                # called again. It was, and GSX's parking page came up twice ("cmon brother what are we doing").
+                log.info("Ground crew: de-iced %.0f s ago: the pad's de-icing is done", t - self._deiced_t)
+                return self._deice_pad_done(t)
             if not self.braked:
                 return [self._speech("deice_pad_brake", t)]
         pad = self._pad
@@ -1231,6 +1255,13 @@ class RampCrew:
         self._called_again = False
         self._menu_tried = False
         self._ours[service] = t
+        if service in BY_MENU_OFF_STAND and not self.state.parking:
+            # Off GSX's stands (the de-icing pad): GSX's own call picks its menu's eighth row whatever page is up, and
+            # on its "Select Position" page that was "Gate W", its ramp's gates read out twice at Montreal. The row
+            # itself instead: "Request De-icing service here".
+            log.info("Ground crew: %s through GSX's menu (not on one of its stands)", service)
+            self._menu_tried = True
+            return self._start_run((row_of(service),), "call", service, t)
         return [Send(service)]
 
     def _parked_elsewhere(self, t: float) -> list[Any]:

@@ -3142,7 +3142,7 @@ const MapView = {
   },
   plan(p) {
     if (!this.map) return;
-    const key = p ? `${p.origin}-${p.destination}-${p.simbrief_id}-${p.fixes?.length}-${this.arrivalKey || ""}` : "";
+    const key = p ? `${p.origin}-${p.destination}-${p.simbrief_id}-${p.fixes?.length}-${this.arrivalKey || ""}-${this.starKey || ""}` : "";
     if (key === this.planKey) return;
     this.planKey = key;
     if (this.routeLayer) { this.map.removeLayer(this.routeLayer); this.routeLayer = null; }
@@ -3150,10 +3150,13 @@ const MapView = {
     if (!p) return;
     this.routeLayer = L.layerGroup().addTo(this.map);
     // ATC's runway, not the plan's: the route as planned up to the airport, then in to the final of the runway given
-    const arr = this.arrival, fixes = p.fixes || [];
+    // The STAR ATC gave in place of the plan's (another runway's): the route as ATC has it now, from the departure
+    const given = this.star?.fixes?.length > 1 ? this.star.fixes : null;
+    const fixes = given ? [...((p.fixes || [])[0]?.kind === "apt" ? [p.fixes[0]] : []), ...given] : (p.fixes || []);
+    const arr = this.arrival;
     const shown = arr && fixes.length > 1 ? { ...p, fixes: [...fixes.filter((x, i) => !(i === fixes.length - 1 && x.kind === "apt")),
       { ident: `${arr.runway} final`, lat: arr.final[0], lon: arr.final[1], kind: "wpt" },
-      { ident: p.destination, lat: arr.threshold[0], lon: arr.threshold[1], kind: "apt" }] } : p;
+      { ident: p.destination, lat: arr.threshold[0], lon: arr.threshold[1], kind: "apt" }] } : { ...p, fixes };
     this.route = AtcMap.route(this.routeLayer, shown);
     this.declutter();
     this.zonesSoon();
@@ -3289,9 +3292,13 @@ const MapView = {
   flightChanged(f) {
     this.syncRules();
     const arr = f?.final && f.final.runway !== f.final.planned ? f.final : null;
-    if ((arr?.runway || "") !== (this.arrivalKey || "")) {  // a runway other than the plan's: the route redrawn to it
+    const star = f?.star || null;
+    if ((arr?.runway || "") !== (this.arrivalKey || "") || (star?.name || "") !== (this.starKey || "")) {
+      // A runway or a STAR other than the plan's: the route redrawn to it
       this.arrival = arr;
       this.arrivalKey = arr?.runway || "";
+      this.star = star;
+      this.starKey = star?.name || "";
       this.plan(S.state?.plan);
     }
     // A handoff changes who is highlighted, a taxi clearance the route drawn; otherwise the zones only need an

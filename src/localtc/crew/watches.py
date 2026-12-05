@@ -71,6 +71,7 @@ FT_PER_NM_3DEG = 318.0
 SIGHT_NM = 10.0
 TAXI_OFF_M = 45.0
 TAXI_JOINED_M = 20.0
+TAXI_END_M = 150.0  # this close to the route's end, nothing said about being off it
 TAXI_OFF_S = 6.0
 DIVERT_NM = 150.0
 DIVERT_WAIT_S = 15.0
@@ -593,6 +594,11 @@ class WatchMixin:
         if self.taxi_joined is not None and self.taxi_joined is not points:
             self.taxi_joined = None  # a new route
         xy = geo.xy(own.lat, own.lon)
+        if math.dist(xy, points[-1]) <= TAXI_END_M:
+            # At the route's end (onto the de-icing pad, into the stand): off its line is where it's going. "We're off
+            # the taxi route, should be on Hotel" pulling onto Montreal's pad.
+            self.taxi_off_since = None
+            return
         d, seg = _to_polyline(xy, points)
         if d <= TAXI_JOINED_M:
             self.taxi_joined = points

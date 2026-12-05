@@ -45,7 +45,11 @@ _STATUS = re.compile(r"\bstatus\b|\boutstanding\b|\bwhat(?:'?s|\s+is)\s+(?:still
 _CANCEL = re.compile(r"\b(?:cancel|abort|scrub|forget(?:\s+about)?|never\s*mind|skip|call\s+off|don'?t\s+(?:need|want|bother(?:\s+with)?)|no\s+need\s+for)\b", re.I)
 _FINISH = re.compile(r"\b(?:complete|finish|wrap\s+up|end)\b[^.]*\bnow\b|\b(?:that'?s\s+enough|wrap\s+it\s+up|finish\s+(?:it\s+)?up)\b", re.I)
 _HURRY = re.compile(r"\bspeed\s+(?:it\s+|that\s+|things\s+)?up\b|\bhurry\b|\bexpedite\b|\bfaster\b|\bquicker\b|\brush\b", re.I)
-_OFF = re.compile(r"\b(?:disconnect(?:ion|ing|ed)?|disengag(?:e|ed|ing)|unhook|remov(?:e|al|ing)|dismiss|retract(?:ion)?|detach|pull(?:\s+\w+){0,2}\s+back|pull\s+back|take\s+(?:\w+\s+){0,2}away|send\s+(?:\w+\s+){0,2}away|get\s+rid\s+of|undock)\b|\b(?:off|away)\W*(?:please\W*)?$", re.I)
+_OFF = re.compile(r"\b(?:dis+c+on+e?ct(?:ion|ing|ed)?|disengag(?:e|ed|ing)|unhook|remov(?:e|al|ing)|dismiss|retract(?:ion)?|detach|pull(?:\s+\w+){0,2}\s+back|pull\s+back|take\s+(?:\w+\s+){0,2}away|send\s+(?:\w+\s+){0,2}away|get\s+rid\s+of|undock)\b|\b(?:off|away)\W*(?:please\W*)?$", re.I)
+# "No no deice", "no thanks, no de-icing": a no to what's asked (GSX's "do you request the de-icing treatment?"), the
+# service named with it. Not "no, we need de-icing": wanted after all.
+_LEAD_NO = re.compile(r"^\W*(?:no|nope|negative)\b(?:\W+(?:no|nope)\b)*", re.I)
+_STILL_WANTED = re.compile(r"\b(?:but|actually|instead|need|want|like|get|send|bring|please\s+do|go\s+ahead|yes)\b", re.I)
 _FULL = re.compile(r"\b(?:full\s+(?:service|turn\s?around)|the\s+(?:whole\s+)?turn\s?around|do\s+the\s+turn\s?around|the\s+works|all\s+(?:the\s+)?services|everything\s+please)\b", re.I)
 _GATE = re.compile(r"\b(?:gate|stand|parking(?:\s+(?:spot|position))?)\s+([a-z]?\s?-?\s?\d{1,3}\s?[a-z]?|[a-z]{1,2}\s?\d{1,3})\b", re.I)
 _WHERE = re.compile(r"\b(?:what|which)\s+(?:gate|stand|bay|parking(?:\s+(?:spot|position))?)\b|\bwhere\s+are\s+we\s+parked\b|\bwhat(?:'?s|\s+is)\s+(?:our|my|this)\s+(?:gate|stand)\b", re.I)
@@ -133,6 +137,8 @@ def _clause(text: str) -> list[Ask]:
         return [Ask(YES)]
     if _NO.match(text):
         return [Ask(NO)]
+    if named and (lead := _LEAD_NO.match(text)) and not _STILL_WANTED.search(text[lead.end():]):
+        return [Ask(NO, named)]  # ("no no deice": it was taken for a request, and de-icing was called)
     if _WHERE.search(text) and not _GATE_CHANGE.search(text):
         return [Ask(WHERE)]
     if (gate := _gate(text)) and (_GATE_CHANGE.search(text) or not named):

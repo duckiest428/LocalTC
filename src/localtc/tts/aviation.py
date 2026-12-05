@@ -33,6 +33,27 @@ LETTER = re.compile(r"(?<![\w-])([B-HJ-Z]|A(?=\s*(?:[,.;]|$|\s+(?:and|then)\b|\s
 ACRONYM = re.compile(r"\b(Q N H|I L S|G P S|V O R|N D B|D M E|A T I S|A T C|I F R|V F R|T C A S|R N P)\b")
 
 
+_ONES = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
+_TENS = ("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+WHOLE_THOUSANDS = re.compile(r"\b(\d{1,2}),(\d)00\b")  # "10,000", "2,500", "13,000"
+
+
+def _words(n: int) -> str:
+    return _ONES[n] if n < 20 else _TENS[n // 10] + (f"-{_ONES[n % 10]}" if n % 10 else "")
+
+
+def said_thousands(text: str) -> str:
+    """A crew member's numbers in thousands as said in the cockpit: "10,000 feet set" is "ten thousand feet set",
+    "2,500" "two thousand five hundred" (the copilot read "10,000" digit by digit, "one zero zero zero zero"). Not ATC's:
+    its own words are already spoken, the controller's way."""
+    def one(m: re.Match) -> str:
+        hundreds = int(m.group(2))
+        return f"{_words(int(m.group(1)))} thousand" + (f" {_ONES[hundreds]} hundred" if hundreds else "")
+
+    return WHOLE_THOUSANDS.sub(one, text)
+
+
 def spell(code: str) -> str:
     """Each character on its own: digits (niner), letters in the phonetic alphabet, "." as "point"."""
     out = []

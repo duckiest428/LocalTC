@@ -165,6 +165,10 @@ id = "approach.sequence"
 text = ["{callsign}, вы {message}.", "{callsign}, {message}, векторение для очерёдности."]
 
 [[template]]
+id = "approach.sequence_again"
+text = ["{callsign}, теперь вы {message}."]
+
+[[template]]
 id = "approach.extend_downwind"
 text = ["{callsign}, продлите третий, {message}, четвёртый по моей команде."]
 

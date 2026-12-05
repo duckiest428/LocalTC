@@ -69,7 +69,7 @@ from localtc.sim_api import (
 
 log = logging.getLogger(__name__)
 
-CHECK_S = 3.0  # the sim shows a command within this, or it didn't take
+CHECK_S = 6.0  # the sim shows a command within this, or it didn't take (an A350's squawk showed after 5 s: "I couldn't set it")
 CONFIRM_S = 10.0  # a question waits this long for its "yes"
 OFFER_S = 15.0  # "send it?" for a radio call said on the intercom
 OWN_HANDS_FAILED = 2  # the copilot's own switches not taking this many times, none ever taking: it can't reach them

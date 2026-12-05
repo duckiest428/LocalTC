@@ -20,6 +20,7 @@ from localtc.sim_api import (
     SIM_EVENT_TYPES,
     AirportData,
     AtcAlert,
+    CrewSpeech,
     OnlineAtc,
     PttPressed,
     PttReleased,
@@ -114,6 +115,8 @@ class AtcService:
             elif action.kind == "tune":
                 if self.source is not None:
                     await self.source.send(SetComFrequency(hz=action.hz))
+            elif action.kind == "aside":
+                self.bus.publish(CrewSpeech(t=action.t, text=action.text, kind="callout"))
             elif action.kind == "note":
                 log.warning("Copilot: %s", action.text)
                 self.bus.publish(AtcAlert(t=action.t, kind="copilot", detail=action.text))

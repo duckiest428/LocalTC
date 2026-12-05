@@ -31,7 +31,7 @@ a new minor version adds features, a patch fixes them.
   after your takeoff, or arriving there) they show once they're flying, as live departures do. They come from OpenSky's public list
   of the airport's departures (no account: today's, by UTC day), the live feed, and adsbdb for each one's aircraft and
   route; one nobody could say the type of flies its airline's usual model. LocalTC decides by itself: nobody taxiing
-  out at the airport in the feed's first five minutes there (an arrival heard rolling out doesn't count). Settings,
+  out at the airport in the feed's first two and a half minutes there (an arrival heard rolling out doesn't count), and at once at an airport decided that way before. Settings,
   Traffic: Auto, On (every airport) or Off. Tried in the sim: at Montreal it turned itself on, and Jazz, WestJet, Air
   Transat, Porter and Air Canada flights stood at the gates, pushed back at their real times, taxied out to 24R and took
   off; at Phoenix (turned on) Southwest, United, Alaska, American and FedEx did the same. At Montreal ground gave them
@@ -218,6 +218,48 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **De-icing:**
+  - "No no deice" (and "no thanks, no de-icing") is a no: it was taken for a request, GSX's ice warning went
+    unanswered and de-icing was called anyway. A no with the service named calls it off where it was called;
+  - off GSX's stands (the de-icing pad) the ramp picks GSX's own "Request De-icing service here" row. GSX's remote call
+    picks its menu's eighth row whatever page is up, and on its "Select Position" page that was a gate list, read out
+    over the radio twice;
+  - stopped at the spot you pinned is at the pad, though the taxiway point it's on is further away (93 m at Montreal:
+    ATC never saw you there);
+  - de-iced by GSX on the pad before ATC saw you there, it isn't called again;
+  - "Ground, de-icing is finished" and "done de-icing, request taxi to the runway" get the taxi to the runway ("copy
+    that" twice before);
+  - the copilot says nothing about being off the taxi route at its very end (pulling onto the pad, or into the stand).
+- **Ramp:** "disconnect the jetway" typed as "dissconnect" is understood, and a jetway asked for while it's on the
+  aircraft is said to be connected, not "under way already".
+- **Live traffic up high:** while the live feed said it was busy, every cruising aircraft around was taken for frozen
+  and removed, again and again (over Turkey and Iraq: "is there really not a single soul in my area?"). They're carried
+  on along their tracks meanwhile, and only reports that really stand still count.
+- **Dubai's arrival:**
+  - approach steps you down the STAR to its next restrictions as you near the level you have: it left you at 10,000
+    for nine minutes on a STAR that went on down, then said "check altitude";
+  - the new STAR ATC gives (another runway's) is drawn on the Live Map in place of the plan's;
+  - "the vectors are for the sequence" is said once; a better place after that is "you're now number 2";
+  - a busy frequency sounds busy: the other flights are heard more often the more traffic there is (Dubai's approach,
+    with twenty arrivals in, was heard six times in forty minutes);
+  - the ATC tab's frequencies list the one ATC uses first (it showed Minhad's 122.5 for Dubai's approach and Air North's
+    118.75 for the tower while ATC worked 120.25 and 119.05).
+- **Radio words:**
+  - "going round" is a go-around (a language model's "landing at Dubai International, alt 4000, FL350, wind 250@4"
+    was said instead); a model's reply written like data is turned away;
+  - "for the ILS approach runway 30L, we have information G" to the tower is a call on the approach, not "copy that";
+  - a taxi readback with the gate in it ("... to gate B6") isn't turned down for a taxiway B6, and the radio log writes
+    the taxiways you said as letters ("K8, K, W, U", not "Kilo, Whiskey, Uniform").
+- **The copilot:**
+  - says its altitudes as thousands ("ten thousand feet set", not "one zero zero zero zero");
+  - says it'll go over to the tower once established, when told "contact tower when established";
+  - gives the aircraft 6 seconds to show a switch it set (an A350's squawk showed after 5 s, and the copilot asked you to
+    set it).
+- **Cabin crew:** "alright, boarding time" starts the boarding, and a yes to their word about boarding ("yes please
+  start it") on the cabin's key is theirs (the copilot answered "Copy.", and nobody boarded).
+- **The language model's waits:** longer on a slow PC: up to four times its usual answer time (at least 6 s) for a
+  call, and twice that for all its tries ("more leniency on the time because of a slow model").
+- **Ground vehicles** crossing a runway name it when they've vacated ("runway zero vacated" before).
 - **On the ground with LocalTC's traffic:**
   - an aircraft standing waiting for you on its way (a Korean 777 taxiing in, nose to nose with you just pushed back,
     each waiting for the other for three minutes) takes another way round after 20 seconds where the airport has one;

@@ -165,6 +165,10 @@ id = "approach.sequence"
 text = ["{callsign}, 你是{message}。", "{callsign}, {message}, 雷达引导是为了排序。"]
 
 [[template]]
+id = "approach.sequence_again"
+text = ["{callsign}, 你现在是{message}。"]
+
+[[template]]
 id = "approach.extend_downwind"
 text = ["{callsign}, 延长三边, {message}, 我会通知你转四边。"]
 

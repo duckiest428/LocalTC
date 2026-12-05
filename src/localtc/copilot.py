@@ -94,7 +94,16 @@ class Note:
     kind = "note"
 
 
-Action = Say | Tune | Note
+@dataclass(frozen=True)
+class Aside:
+    """A word to the captain on the intercom about the radio: what the copilot will do, and when."""
+
+    t: float
+    text: str
+    kind = "aside"
+
+
+Action = Say | Tune | Note | Aside
 
 
 @dataclass(order=True)
@@ -305,6 +314,7 @@ class Copilot(CallWords):
         self._joined_called: Facility | None = None  # LocalTC started in the air: the controller already called
         self._alts: list[tuple[float, float]] = []  # the last TREND_S of altitude: climbing or descending, overall
         self._when_established: tuple[Facility, float] | None = None  # "contact tower when established": who, since when
+        self._asides: list[Aside] = []  # words to the captain on the intercom, due now
         self._vfr_away = False  # a VFR flight has been out of its airport's zone (coming back in is the inbound call)
         self._started_t = self._t  # this flight's start, as the copilot saw it
 
@@ -350,7 +360,8 @@ class Copilot(CallWords):
     def due(self, t: float) -> list[Action]:
         """Actions whose time has come; call after every event."""
         self._t = max(self._t, t)
-        out: list[Action] = []
+        out: list[Action] = [*self._asides]
+        self._asides.clear()
         if getattr(self.engine, "online_muted", False):
             self._queue.clear()  # COM1 on an online network's controller: the pilot talks to them, not the copilot
             return out
@@ -449,8 +460,12 @@ class Copilot(CallWords):
         if handoff is not None and "frequency" in issued.slots and handoff.matches(float(issued.slots["frequency"])):
             if self._on_establishing(pending.instruction_id):
                 # "... contact Zurich Tower when established": tower is called on the localiser, not straight after the
-                # readback at 11,000 feet, 30 miles out.
+                # readback at 11,000 feet, 30 miles out. Said, so the wait isn't taken for forgetting ("why isn't
+                # copilot switching", on Dubai's downwind).
                 self._when_established = (handoff, tx.t)
+                if self.mode == "full" and not getattr(self.engine, "radio_language", ""):
+                    self._asides.append(Aside(readback.due + len(readback.text) * SPEECH_S_PER_CHAR + 1.0,
+                                              f"I'll go over to {handoff.station} once we're established."))
                 return
             said = readback.due + len(readback.text) * SPEECH_S_PER_CHAR
             tune = self._push("tune", tx.t, facility=handoff, after=said, pause=self._rng.uniform(*TUNE_AFTER_S))

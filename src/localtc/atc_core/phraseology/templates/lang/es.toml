@@ -165,6 +165,10 @@ id = "approach.sequence"
 text = ["{callsign}, es usted {message}.", "{callsign}, {message}, los vectores son para la secuencia."]
 
 [[template]]
+id = "approach.sequence_again"
+text = ["{callsign}, ahora es usted {message}."]
+
+[[template]]
 id = "approach.extend_downwind"
 text = ["{callsign}, extienda el tramo de viento en cola, {message}, le aviso para el tramo base."]
 

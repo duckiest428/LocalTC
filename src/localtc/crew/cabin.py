@@ -134,7 +134,13 @@ START_BOARDING = re.compile(r"\b(?:start|begin|commence)\s+(?:the\s+|our\s+)?(de
                             # "Can we go boarding?", "let's do the boarding", "let's board": it went to the model, which
                             # answered "boarding hasn't been reported yet"
                             r"|\b(?:go|do)\s+(?:the\s+|with\s+(?:the\s+)?)?(de-?\s?)?boarding\b"
-                            r"|\blet'?s\s+(?:get\s+|go\s+)?(de-?\s?)?board(?:ing)?\b(?!\s+(?:pass|music))")
+                            r"|\blet'?s\s+(?:get\s+|go\s+)?(de-?\s?)?board(?:ing)?\b(?!\s+(?:pass|music))"
+                            # "alright, boarding time", "time to board"
+                            r"|\b(de-?\s?)?boarding\s+time\b|\btime\s+to\s+(de-?\s?)?board\b")
+# Agreeing to what they just said ("yes please start it" to "We're ready for boarding").
+AGREED = re.compile(r"^\W*(?:yes|yeah|yep|sure|ok(?:ay)?|alright|go\s+ahead|please\s+do|do\s+it|let'?s\s+do\s+it|"
+                    r"(?:please\s+)?(?:start|begin)\s+(?:it|them|now))\b", re.I)
+OFFER_S = 90.0  # their word about boarding answered this soon after: the answer's to it
 # Whisper's spellings of it ("Can we get the deborings started please?").
 DEBOARDING_HEARD = re.compile(r"\bde-?\s?bor(?:d)?ings?\b|\b(?:deep|dee|d)[\s-]boarding\b"  # ("deep boarding")
                               r"|\bdeport(?:ing|ation)\b")  # ("let's get deporting started")
@@ -1260,6 +1266,8 @@ class CabinCrew:
         if not self.active or not text.strip():
             return False
         if to == "cabin":
+            if t <= self._listening_until or t - self._called_t <= LISTENING_S:
+                return True  # on their key, answering them ("yes please start it" went to the copilot: "Copy.")
             # On the cabin's key all the same, a command that's plainly the copilot's goes to the copilot ("Tune
             # Novosibirsk Control 133.2" got "Sorry, Captain, I didn't quite catch that")
             return not (copilot_command(text) and self._address(text) is None)
@@ -1492,6 +1500,11 @@ class CabinCrew:
         low = body.lower()
         reply = self.reply
         low = DEBOARDING_HEARD.sub("deboarding", low)
+        last = self._last_said
+        if last is not None and t - last[0] <= OFFER_S and AGREED.match(low) and re.search(r"\bboard", last[1], re.I) \
+                and not START_BOARDING.search(low):
+            # "Yes please start it" to their "We're ready for boarding": went to the copilot ("Copy."), nobody boarded.
+            low = "start deboarding" if re.search(r"\bde-?\s?board", last[1], re.I) else "start boarding"
         if (said := self._incident_answer(body, t)) is not None:
             return said
         if self.turnaround is not None and self.turnaround.role == "departure" and re.search(

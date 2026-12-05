@@ -73,6 +73,28 @@ def with_frequency(text: str, mhz: float) -> str:
     return text[:start] + written(mhz) + text[end:]
 
 
+_PHONETIC = {"alpha": "A", "alfa": "A", "bravo": "B", "charlie": "C", "delta": "D", "echo": "E", "foxtrot": "F",
+             "golf": "G", "hotel": "H", "india": "I", "juliet": "J", "juliett": "J", "kilo": "K", "lima": "L",
+             "mike": "M", "november": "N", "oscar": "O", "papa": "P", "quebec": "Q", "romeo": "R", "sierra": "S",
+             "tango": "T", "uniform": "U", "victor": "V", "whiskey": "W", "whisky": "W", "x-ray": "X", "xray": "X",
+             "yankee": "Y", "zulu": "Z"}
+_SPOKEN_TAXIWAY = re.compile(r"\b(" + "|".join(sorted(_PHONETIC, key=len, reverse=True)) + r")(?:[\s-]?(\d{1,2}|"
+                             + "|".join(_NUMBER_WORDS) + r"))?\b", re.IGNORECASE)
+
+
+def with_taxiways(text: str, route) -> str:
+    """``text`` with the taxiways of ``route`` said in the phonetic alphabet written as ATC writes them: "K8, Kilo,
+    Whiskey, Uniform" is "K8, K, W, U" ("why aren't they switched into the letters"). Only names in the route change."""
+    names = {str(n).upper().replace(" ", "") for n in route or () if n}
+
+    def one(m: re.Match) -> str:
+        number = m.group(2) or ""
+        name = _PHONETIC[m.group(1).lower()] + _NUMBER_WORDS.get(number.lower(), number)
+        return name if name in names else m.group(0)
+
+    return _SPOKEN_TAXIWAY.sub(one, text) if names else text
+
+
 _EXPECT = re.compile(r"\bexpect(?:ing)?\b(?P<said>.{1,60}?)\b(?:after\s+)?departure\b", re.IGNORECASE)
 
 

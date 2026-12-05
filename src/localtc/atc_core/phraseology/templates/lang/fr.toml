@@ -165,6 +165,10 @@ id = "approach.sequence"
 text = ["{callsign}, vous êtes {message}.", "{callsign}, {message}, le guidage est pour la séquence."]
 
 [[template]]
+id = "approach.sequence_again"
+text = ["{callsign}, vous êtes maintenant {message}."]
+
+[[template]]
 id = "approach.extend_downwind"
 text = ["{callsign}, prolongez la vent arrière, {message}, je vous rappelle pour la base."]
 

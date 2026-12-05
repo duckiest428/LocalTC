@@ -59,6 +59,7 @@ LINES = {
     "fuel_noted": ("{percent} percent, got it. I'll tell the truck.",),
     "already": ("{Name}'s already on it.", "{Name} is under way already.", "Already sorted, {name} is working."),
     "already_done": ("{Name} is done already.", "That's finished: {name}."),
+    "already_on": ("{Name}'s connected already.", "{Name} is on already."),
     "not_here": ("I can't get you {name} here.", "{Name} isn't available right now."),
     "no_gsx": ("We've got no ground handling set up here: without GSX running I can't get you {name}.",
                "No GSX running, so no {name}, I'm afraid."),

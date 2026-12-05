@@ -46,9 +46,12 @@ class LlmReply:
     error: str = ""  # "timeout", "error: ...", "recorded_miss"
 
 
-PACE_FACTOR = 2.5  # ATC waits up to this many times the model's usual answer time on this PC
-MIN_WAIT_S = 3.0  # ... never less than this, however quick it is
-PATIENCE_FACTOR, PATIENCE_MAX_S = 4.0, 45.0  # after "stand by": this many times its pace, at most this
+# Generous: a slow model's calls vary (3 to 9 s on a CPU beside the sim), and one cut off is a worse answer than one
+# a few seconds later ("more leniency on the time because of a slow model! have more leniency than less").
+PACE_FACTOR = 4.0  # ATC waits up to this many times the model's usual answer time on this PC
+MIN_WAIT_S = 6.0  # ... never less than this, however quick it is
+BUDGET_FACTOR = 2.0  # ... and all of a transmission's tries this many times one's wait
+PATIENCE_FACTOR, PATIENCE_MAX_S = 6.0, 60.0  # after "stand by": this many times its pace, at most this
 
 
 def patience(backend: object, patience_s: float) -> float:
@@ -65,7 +68,7 @@ def waits(backend: object, timeout_s: float, budget_s: float, patience_s: float)
     pace = getattr(backend, "pace_s", None)
     if pace:
         timeout_s = max(MIN_WAIT_S, min(PACE_FACTOR * pace, patience(backend, patience_s)))
-        budget_s = timeout_s * 1.5
+        budget_s = timeout_s * BUDGET_FACTOR
     return timeout_s, max(budget_s, timeout_s)
 
 

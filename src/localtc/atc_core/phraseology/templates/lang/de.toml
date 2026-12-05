@@ -165,6 +165,10 @@ id = "approach.sequence"
 text = ["{callsign}, Sie sind {message}.", "{callsign}, {message}, die Radarführung ist für die Staffelung."]
 
 [[template]]
+id = "approach.sequence_again"
+text = ["{callsign}, Sie sind jetzt {message}."]
+
+[[template]]
 id = "approach.extend_downwind"
 text = ["{callsign}, verlängern Sie den Gegenanflug, {message}, ich rufe Sie für den Queranflug."]
 

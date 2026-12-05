@@ -448,6 +448,7 @@ class TrafficManager:
         self.flights: dict[str, Flight] = {}  # by hex: the newest position of each
         self.history: dict[str, list[Flight]] = {}  # by hex: its positions over the last few minutes, oldest first
         self._moved_t: dict[str, float] = {}  # by hex: when its reported position last really moved
+        self._reported_t: dict[str, float] = {}  # by hex: its latest report (a stale one re-sent too): what "frozen" is judged by
         self._calls_t: dict[str, float] = {}  # by airport: the last call to one of the real flights there
         # The calls made to each real flight, kept when it's taken away and made again (out of the nearest few, back
         # in): N711UW was cleared to taxi twice, the same long route four minutes apart.
@@ -503,17 +504,20 @@ class TrafficManager:
     def on_feed(self, flights: list[Flight] | None, source: str, now: float) -> None:
         """A new set of live positions (None: no source answered)."""
         self.feed_ok = flights is not None
-        if flights is None:
-            return
-        self.source = source
-        self.feed_t = now
+        if flights is not None:
+            self.source = source
+            self.feed_t = now
+        # (No source answering, all busy: the cruising ones are still carried on below, and the lost let go. Left as
+        # they were, every one of them was "stood still in the air" 45 s later, and taken away: over Turkey and Iraq,
+        # adsb.lol busy every other minute, "is there really not a single soul in my area?")
         mine = "".join(self.atc.user_callsign().split()).upper()
         # (The real DAL1827 was flying beside the user's DAL1827, and taxied in to a gate at La Guardia.)
-        fresh = {f.hex: f for f in flights if f.hex and not (mine and "".join(f.callsign.split()).upper() == mine)}
-        if self.replays.active and (a := self.airports.get(self.replays.active)) is not None:
+        fresh = {f.hex: f for f in flights or () if f.hex and not (mine and "".join(f.callsign.split()).upper() == mine)}
+        if flights is not None and self.replays.active and (a := self.airports.get(self.replays.active)) is not None:
             kept = self.replays.observe(list(fresh.values()), (a.icao, a.lat, a.lon, a.elev_ft), self.routes, now)
             fresh = {f.hex: f for f in kept}
         for hex_, f in fresh.items():
+            self._reported_t[hex_] = max(self._reported_t.get(hex_, f.t), f.t)
             old = self.flights.get(hex_)
             if old is not None and (stuck(old, f) or _still(old, f)) and self._reckons(hex_, old, f.t):
                 f = reckoned(old, f.t)  # out of the receivers' sight in the cruise: on along its track (see ``reckoned``)
@@ -537,6 +541,7 @@ class TrafficManager:
         for hex_ in [h for h, f in self.flights.items() if now - f.t > LOST_S * 2]:
             del self.flights[hex_]
             self._moved_t.pop(hex_, None)
+            self._reported_t.pop(hex_, None)
             self.history.pop(hex_, None)
             self._said.pop(f"live:{hex_}", None)
 
@@ -754,7 +759,7 @@ class TrafficManager:
                 self._did(f"{plane.callsign or 'An aircraft'} stood on the runway with no reports: taken away")
                 out += self._remove(plane)
                 continue
-            if f is not None and plane.mode == "live" and self._frozen(plane, f, now):
+            if f is not None and plane.mode == "live" and self._frozen(plane, f, self._reported_t.get(key[5:], f.t)):
                 # Hanging in the air, its reports flying but never moving: a departure stood at 4,100 ft south of
                 # Seattle for eight minutes. (Judged by what was sent, the arrivals the bridge was carrying on between
                 # two sends were taken away by the dozen.)
@@ -1223,13 +1228,15 @@ class TrafficManager:
         return max(BLEND_MIN_S, min(BLEND_MAX_S, 1.5 * err / (CATCH_UP * speed)))
 
     @staticmethod
-    def _frozen(plane: Plane, f: Flight, now: float) -> bool:
-        """Its reports have it flying (in the air, at speed) and in the same place for ``FROZEN_AIR_S``."""
+    def _frozen(plane: Plane, f: Flight, reported: float) -> bool:
+        """Its reports have it flying (in the air, at speed) and in the same place for ``FROZEN_AIR_S``, by the time of
+        its latest report (``reported``: a stale record re-sent counts), not the clock's: no report at all (the feed
+        busy) is never a frozen one."""
         if f.on_ground or f.gs_kt < 50 or plane.reported_at is None \
                 or haversine_nm(plane.reported_at[0], plane.reported_at[1], f.lat, f.lon) * M_PER_NM > 5:
-            plane.reported_at, plane.reported_moved_t = (f.lat, f.lon), now
+            plane.reported_at, plane.reported_moved_t = (f.lat, f.lon), reported
             return False
-        return now - plane.reported_moved_t > FROZEN_AIR_S
+        return reported - plane.reported_moved_t > FROZEN_AIR_S
 
     def _send(self, plane: Plane, track: AiTrack, now: float) -> AiTrack:
         plane.sent = (track.lat, track.lon, track.alt_ft, track.hdg, track.gs_kt, track.vs_fpm, track.turn_dps, now)

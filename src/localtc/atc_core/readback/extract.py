@@ -393,7 +393,7 @@ def taxi_routes(tokens: list[Token], expected: Any = None) -> list[tuple[str, ..
         # "Taxi runway 27, B, B6, C6, C, C1": read back without "via". With a route to compare against, every
         # taxiway name said is the route, in order, skipping the letter of a runway ("25 L") and a callsign
         # ("Delta 2543"); words in between are speech-to-text slips ("Foxtrop") that the comparison forgives.
-        skip = _runway_letters(tokens) | _holding_points(tokens)
+        skip = _runway_letters(tokens) | _holding_points(tokens) | _gate_names(tokens)
         route: list[str] = []
         i = 0
         while i < len(tokens):
@@ -442,6 +442,19 @@ def _runway_letters(tokens: list[Token]) -> set[int]:
                 and tokens[i + 1].text in ("l", "r", "c") and ((i > 0 and tokens[i - 1].text == "runway") or len(token.text) == 2):
             skip.add(i + 1)
     return skip
+
+
+def _gate_names(tokens: list[Token]) -> set[int]:
+    """Indices of a gate's name ("to gate B6", "stand 214"): where the taxi ends, not a taxiway ("K8, Kilo Whiskey
+    Uniform to gate B6" was "negative" for a taxiway B6 in the route)."""
+    out = set()
+    for i in range(1, len(tokens)):
+        if tokens[i - 1].text in ("gate", "stand", "bay", "parking") and tokens[i].kind in ("letter", "number", "word") \
+                and (tokens[i].kind != "word" or len(tokens[i].text) <= 3):
+            out.add(i)
+            if i + 1 < len(tokens) and tokens[i].kind != "number" and tokens[i + 1].kind == "number":
+                out.add(i + 1)
+    return out
 
 
 def _holding_points(tokens: list[Token]) -> set[int]:

@@ -435,6 +435,15 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
         # "At the eastern ramp, we'd like to pick up a departure to the west with information Foxtrot": a VFR flight
         # asking ground for its taxi, the way out said instead of "ready to taxi" (it got "unable" at St-Hubert).
         add("ready_to_taxi", atis=_atis(tokens), **vfr)
+    # "Ground, de-icing is finished", "done de-icing, request taxi to runway": the taxi out from the pad (Montreal's
+    # ground answered "copy that" to the first: no word in it it knew).
+    if _has_any(tokens, ("deiced",), ("de", "iced")) or (
+            _has_any(tokens, ("deicing",), ("de", "icing"), ("deice",), ("de", "ice"))
+            and _has_any(tokens, ("complete",), ("completed",), ("finished",), ("done",), ("over",))):
+        if (taxi := next((m for m in matches if m.intent == "ready_to_taxi"), None)) is not None:
+            taxi.values["deiced"] = True
+        else:
+            add("ready_to_taxi", atis=_atis(tokens), deiced=True)
     taxi_asked = _has_any(tokens, ("a", "taxi"), ("request", "taxi"), ("get", "taxi"), ("taxi", "for")) \
         and not _has_any(tokens, ("ready", "for", "departure"), ("ready", "for", "takeoff"))
     # Asking about the departure ("what runway can we expect to depart from?", "we're just asking for the departure
@@ -473,7 +482,11 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
         add("request_deviation", **_deviation(tokens))  # "request 20 degrees right for weather", "can we go 20 left for weather"
     if _has_any(tokens, *BACK_ON_COURSE):
         add("report_back_on_course")
-    if not holding and (_has_any(tokens, ("mile", "final"), ("miles", "final"), ("on", "final"), ("short", "final"),
+    # "For the ILS approach runway 30L, we have information G" to tower: on the approach (it got "copy that").
+    for_approach = _has_any(tokens, ("for", "ils"), ("for", "the", "ils"), ("for", "rnav"), ("for", "the", "rnav"),
+                            ("for", "rnp"), ("for", "the", "approach"), ("on", "the", "ils"), ("on", "ils")) \
+        and not _has_any(tokens, *REQUEST_WORDS, ("expect",), ("expecting",), ("vectors",), ("vector",), *checkin_words)
+    if not holding and (for_approach or _has_any(tokens, ("mile", "final"), ("miles", "final"), ("on", "final"), ("short", "final"),
                                  ("inbound",), ("on", "the", "approach"), ("on", "approach"), ("established",),
                                  ("for", "the", "visual"), ("field", "in", "sight"), ("runway", "in", "sight"))
                         or landing):
@@ -501,7 +514,8 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
             add("request_crossing", runway=crossed[0] if crossed else "")  # "request to cross runway 08R"
     if (turn := _turn(tokens)) is not None:
         add("request_turn", turn=turn)
-    if _has_any(tokens, ("going", "around"), ("go", "around"), ("missed", "approach"), ("executing", "missed")) \
+    if _has_any(tokens, ("going", "around"), ("go", "around"), ("going", "round"), ("go", "round"), ("missed", "approach"),
+                ("executing", "missed")) \
             and not _has_any(tokens, ("another", "go", "around"), ("going", "to", "do"), ("probably",), ("might",),
                              ("if", "we"), ("in", "case"), ("may", "have"),
                              *(("around", word) for word in ("this", "that", "some", *(w[0] for w in WEATHER_WORDS)))):

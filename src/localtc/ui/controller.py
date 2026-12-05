@@ -802,7 +802,22 @@ class AppController:
             "final": None if departing else self._final(dest_geo, a.get("arrival_runway")),
             "taxi": f"{taxi['to']} via {' '.join(taxi['taxiways'])}" if (taxi := engine.taxi_path()) else None,
             "status": self._en_route(engine, snap),
+            "star": self._star_given(engine),
         }
+
+    def _star_given(self, engine) -> dict | None:
+        """The arrival ATC gave when it isn't the plan's (another runway's: VUTE4C for 30L in place of VUTE3E): its name
+        and the route as ATC has it now, for the Live Map's line ("update the star waypoints in the live map")."""
+        star = (getattr(engine.cfg, "star", "") or "").upper()
+        filed = ((self.plan.star if self.plan is not None else "") or "").upper()
+        route = getattr(engine, "route", None)
+        if not star or star == filed or route is None:
+            return None
+        dest = (engine.state.flight.destination or "").upper()
+        fixes = [{"ident": f.ident, "lat": round(f.lat, 5), "lon": round(f.lon, 5),
+                  "kind": "apt" if f.ident.upper() == dest else "wpt"}
+                 for f in route.fixes if f.lat is not None and f.lon is not None]
+        return {"name": star, "fixes": fixes} if len(fixes) > 1 else None
 
     def _final(self, geo, runway: str | None) -> dict | None:
         """The arrival runway ATC gave and its final (``FINAL_NM`` out on the centreline), with the flight plan's:
@@ -1883,6 +1898,17 @@ def airport_summary(airport, engine=None) -> dict:
         if f.mhz not in freqs[f.kind]:
             freqs[f.kind].append(f.mhz)
     freqs["ramp"] = [RAMP_MHZ]
+    if engine is not None:
+        # The one ATC works on first (Dubai's approach is 120.25, the sim's list starts with Minhad's 122.5, and its
+        # tower 119.05 after Air North's 118.75: "all the freqs are different on the listed ones").
+        for kind, mhzs in freqs.items():
+            try:
+                used = engine.facility(kind)
+            except Exception:  # noqa: BLE001 - a kind ATC doesn't work (unicom): the list's order
+                used = None
+            if used is not None and used.airport == airport.icao and (m := next((x for x in mhzs if abs(x - used.mhz) < 0.003), None)):
+                mhzs.remove(m)
+                mhzs.insert(0, m)
     rows = [{"label": freq_label(kind), "kind": kind, "mhz": mhzs[0], "others": mhzs[1:]}
             for kind, mhzs in sorted(freqs.items(), key=lambda kv: FREQ_ORDER.index(kv[0]) if kv[0] in FREQ_ORDER else 99)]
     if engine is not None:

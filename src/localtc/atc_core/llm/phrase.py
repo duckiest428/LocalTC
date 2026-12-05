@@ -128,6 +128,8 @@ STATUS = {"closed", "closure", "closures", "maintenance", "restricted", "restric
 NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 THOUSANDS_RE = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")  # "10,000": one number
 MAX_WORDS = 25
+# Written like data, not said: "landing at Dubai International, alt 4000, FL350, wind 250@4" (to "going round").
+DATA_NOTATION = re.compile(r"@|\balt\.?\s*\d|\bhdg\.?\s*\d|\bspd\.?\s*\d|\b\d{3}/\d{1,2}(?:kts?)?\b", re.IGNORECASE)
 
 
 class PhraseError(ValueError):
@@ -251,6 +253,8 @@ def check_reply(raw: str, facts: dict[str, str], callsigns: tuple[str, ...], req
         raise PhraseError("reply has no words")
     if len(text.split()) > MAX_WORDS:
         raise PhraseError(f"reply is longer than {MAX_WORDS} words")
+    if DATA_NOTATION.search(text):
+        raise PhraseError("reply is written like data (\"@\", \"alt 4000\"); say it as a controller would, in words")
     if banned := sorted(set(words) & BANNED) or [m.group(0) for m in BANNED_PHRASES.finditer(text.lower())]:
         raise PhraseError(f"reply gives an instruction ({', '.join(banned)}); only answer or say unable")
     if internal := sorted(set(words) & INTERNAL):

@@ -309,6 +309,7 @@ def start_traffic(cfg: Config, engine, source: SimSource, bus):
                                ground_vehicles=t.ground_vehicles, replay_departures=t.replay_departures,
                                live_delay_s=t.live_delay_s)
     manager = TrafficManager(settings, traffic_atc(engine) if engine is not None else AtcLink(), seed=cfg.atc.seed)
+    manager.replays.remember(data_dir() / "traffic" / "replayed_airports.json")
     log.info("Traffic: LocalTC's own (live flights within %.0f nm, parked aircraft %s, ATC %s)",
              t.radius_nm, "on" if t.parked else "off",
              "on" if settings.atc_control else "off")

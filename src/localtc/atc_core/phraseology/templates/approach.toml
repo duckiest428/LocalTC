@@ -267,6 +267,12 @@ id = "approach.sequence"
 controller = "approach"
 text = ["{callsign}, you're {message}.", "{callsign}, {message}, the vectors are for the sequence."]
 
+# A better place in the order, told again: the number alone, what the vectors are for said the first time.
+[[template]]
+id = "approach.sequence_again"
+controller = "approach"
+text = ["{callsign}, you're now {message}.", "{callsign}, now {message}."]
+
 # The downwind stretched to the gap behind the one ahead: the base turn comes when there's room.
 [[template]]
 id = "approach.extend_downwind"

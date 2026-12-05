@@ -67,7 +67,7 @@ from localtc.atc_core.phase import FlightPhase, PhaseThresholds, PhaseTracker
 from localtc.atc_core.phraseology import TemplateLibrary, speech, tongues
 from localtc.atc_core.phraseology.tongues import messages
 from localtc.atc_core.readback.translate import read_in, to_english
-from localtc.atc_core.readback.written import with_expected, with_frequency
+from localtc.atc_core.readback.written import with_expected, with_frequency, with_taxiways
 from localtc.atc_core.readback import (
     ChainInterpreter,
     GrammarInterpreter,
@@ -241,6 +241,9 @@ DESCEND_GAP_S = 120.0
 INTERCEPT_GAP_S = 15.0  # the intercept waits no longer than this after the last instruction
 STAR_CLEAR_NM = 25.0  # on a STAR that runs onto the final: cleared for the approach this far (along it) from the join
 STAR_END_NM = 1.0  # on a STAR that ends off the final: vectors start this close to its last fix
+STAR_STEP_LEAD_FT = 2000  # on a STAR: the next step down given this close above the level cleared to (no level-off)
+STAR_STEP_GAP_S = 60.0  # ... and no sooner than this after the last
+STAR_STEP_AHEAD_NM = 30.0  # ... to the lowest of its restrictions on this far ahead
 TOWER_AT_NM = 6.0  # cleared on the intercept, the arrival goes to tower about this far out (plus a margin)  # an altitude step on its own no more often than this
 CROSSING_CLEARANCE_M = 90.0  # how close to a hold-short point the clearance to cross comes (200 m came while still
 # taxiing out of the gate area: "I wasn't even near it")
@@ -350,6 +353,10 @@ CONVERSATIONAL_TRIGGERS = {"question", "out_of_grammar", "parser_failure", "low_
                            "self_correction", "hesitation", "callsign", "non_numeric", "out_of_phase", "digits_unsure"}
 LONG_STATEMENT_WORDS = 8  # a call this long that nothing understood is the pilot talking, not a garbled readback
 CHATTER_QUIET_S = 12.0  # the frequency quiet this long before somebody else talks
+CHATTER_QUIET_TRAFFIC = 4  # this much traffic about (or less): the controllers' usual pace (chatter.GAP_S) ...
+CHATTER_RETRY_S = 15.0  # nobody there to talk to: looked again this soon
+CHATTER_BUSIEST = 0.35  # ... more of it, the gaps that much shorter, down to this share of it
+CHATTER_BUSY_NM = 40.0  # an airport's traffic: this close to it
 CHATTER_TURN_S = 1.5  # between the controller's call and the other aircraft's readback
 RANGE_TOLD_S = 60.0  # "out of range" said no more often than this per station
 # What the language model is shown of the recent past: ATC's last line to this flight on this frequency, and the
@@ -1225,7 +1232,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         node = self._deice_pin[3]
         if node not in graph.positions:
             return
-        away = math.dist(graph.positions[node], geo.xy(own.lat, own.lon))
+        here = geo.xy(own.lat, own.lon)
+        # The taxiway point it's on, or the spot pinned itself: Montreal's pin was 93 m from its point, and the A350
+        # stopped 16 m from the pin, so never "there", and its de-icing was called again after GSX had done it.
+        away = min(math.dist(graph.positions[node], here),
+                   math.dist(geo.xy(self._deice_pin[1], self._deice_pin[2]), here))
         if self._deice_stage == "taxi" and own.on_ground and away <= DEICE_THERE_M and own.gs_kt < 2.0:
             self._deice_stage = "there"
             logging.getLogger(__name__).info("At the de-icing pin (%.0f m from it)", away)
@@ -2781,7 +2792,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 self.state.pending = None
                 self._nudged.add(pending.instruction_id)
                 self._repeated.add(pending.instruction_id)
-        if (first := self._traffic_request(kind, facility, callsign, shown, slots, rng)) is not None:
+        if (first := self._traffic_request(kind, facility, callsign, shown, {"runway": runway, **slots}, rng)) is not None:
             text, spoken = first  # they call first: "O'Hare Ground, United 1921, request pushback"
             out.append(RadioChatter(t=round(at, 1), station=facility.station, frequency_mhz=facility.mhz, speaker="pilot",
                                     callsign=shown, text=text, spoken=spoken, controller=facility.controller,
@@ -2963,10 +2974,12 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return []
         if (heard := self._reach(facility, own)) is not None and not heard.in_range:
             return []
-        self._chatter_due = t + self._chatter.gap(facility.controller)
+        self._chatter_due = t + self._chatter.gap(facility.controller) * self._chatter_pace(facility, own)
         try:
             scene = self._scene(facility, own)
             lines = self._chatter.exchange(scene)
+            if not lines:
+                self._chatter_due = t + CHATTER_RETRY_S  # nobody to talk to just now: soon again, not a whole gap on
             first = self._chatter.last
             if first is not None:
                 key = (first.callsign.ident, facility.station)
@@ -2987,6 +3000,18 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             at += self._speech_s(line.spoken) + CHATTER_TURN_S
         self._radio_busy_until = max(self._radio_busy_until, at)  # ATC doesn't talk over its own other traffic
         return self._paced(out)
+
+    def _chatter_pace(self, facility: Facility, own: OwnshipState) -> float:
+        """How much sooner the next of the others is heard: by the traffic about (the controller's own airport's, or
+        around a centre), at most ``CHATTER_BUSIEST`` the usual gap. Dubai's approach, twenty arrivals in, was heard six
+        times in forty minutes ("sounds wayyyyy too quiet for the amount of folks here")."""
+        geo = self.geometry(facility.airport) if facility.airport else None
+        if geo is not None:
+            near = sum(1 for x in self._traffic.values()
+                       if geo.distance_nm(x.lat, x.lon) <= CHATTER_BUSY_NM and (not x.on_ground or x.gs_kt > 3))
+        else:
+            near = sum(1 for x in self._traffic.values() if _distance_nm(own.lat, own.lon, x.lat, x.lon) <= 60 and not x.on_ground)
+        return max(CHATTER_BUSIEST, min(1.0, CHATTER_QUIET_TRAFFIC / max(near, 1)))
 
     def _break_break(self, scene: "chatter.Scene", lines: list, first) -> list:
         """A busy controller's two calls back to back: one flight's instruction, "break, break", the next one's at once,
@@ -4812,6 +4837,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # ... and the level to expect as ATC gave it ("Expect 5L, 3300, 23M, departure": FL330, 23 minutes)
             minutes = slots.get("minutes") if isinstance(slots.get("minutes"), int) else None
             heard = with_expected(heard or interp.text, speech.altitude_display(int(cruise)), minutes)
+        if not self._said_in and (route := pending.expected.get("taxi_route")) and interp.text \
+                and "taxi_route" not in (*interp.mismatched, *interp.unclear, *interp.missing):
+            heard = with_taxiways(heard or interp.text, route)  # ... and its taxiways as letters ("Kilo eight": K8)
         out: list[BusEvent] = [
             ReadbackEvaluated(
                 t=t, instruction_id=pending.instruction_id, status=interp.status, missing=interp.missing,
@@ -5063,6 +5091,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         elif intent == "request_pushback":
             self._pushback(t, facility, own, tail=interp.values.get("tail") or tail_side(normalize(interp.text or "")))
         elif intent == "ready_to_taxi":
+            if interp.values.get("deiced") and self._deice_stage in ("set", "taxi", "there"):
+                # "Ground, de-icing is finished": the runway next ("copy that" twice at Montreal, then the pad again).
+                self._deice_stage = "done"
             if interp.values.get("atis"):
                 self._assign(atis=interp.values["atis"])
             self._taxi_out(t, facility, own, atis=interp.values.get("atis"))
@@ -5513,7 +5544,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                                                  setattr(self, "_going_around", False)))
                 return True
             if joins or left_nm > STAR_END_NM:
-                return False  # flying the STAR: its own published speeds, not ATC's (they're for vectors)
+                # Flying the STAR: its own published speeds, not ATC's (they're for vectors); down it to its
+                # restrictions as it goes.
+                return self._star_step_down(own, plan, runway, tuned, t)
         # All the way in: the downwind, base and intercept happen inside 20 miles. The intercept heading carries
         # the approach clearance; until then there is always a heading being flown.
         distance = ctx.destination_distance_nm
@@ -5635,6 +5668,61 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             self._schedule(t, "common.descend", {"altitude": descend}, tuned, delay=False,
                            on_issue=lambda: self._assign(altitude_ft=descend))
         return True
+
+    def _star_step_down(self, own: OwnshipState, plan: dict[str, Any], runway: str, tuned: Facility, t: float) -> bool:
+        """Flying the arrival, cleared to a level it goes on below ("descend 10,000 feet, cleared VUTE4C arrival", the
+        STAR on down to 4,000): approach steps it down to the next of its restrictions ahead as it nears the level it
+        has. Dubai's approach left an A350 at 10,000 on the STAR nine minutes ("the star says to descend more", "8000
+        should have been a while ago"), then said "check altitude" as it followed the STAR down."""
+        st = self.state
+        assigned = st.assignments.altitude_ft
+        if assigned is None or self._via_floor is not None or st.pending is not None:
+            return False  # (descending via the STAR: its restrictions are the pilot's to fly)
+        if own.alt_indicated_ft > assigned + STAR_STEP_LEAD_FT or t - self._descend_t < STAR_STEP_GAP_S:
+            return False
+        wanted = self._star_next_floor(own, runway)
+        if wanted is None:
+            return False
+        wanted = max(wanted, int(math.ceil(plan["approach_alt"] / 1000.0) * 1000))
+        if wanted > assigned - 1000:
+            return False
+        self._descend_t = t
+        self._schedule(t, "common.descend", {"altitude": wanted}, tuned, delay=False,
+                       on_issue=lambda: self._assign(altitude_ft=wanted))
+        return True
+
+    def _star_next_floor(self, own: OwnshipState, runway: str) -> int | None:
+        """Where the arrival goes down to next: the lowest restriction on its next ``STAR_STEP_AHEAD_NM`` (an "at or
+        above" there kept to), in whole thousands; None: its restrictions aren't known."""
+        side = (runway or "").upper().lstrip("0")
+        legs = [leg for leg in self._star_legs.get((self.cfg.star or "").upper(), ())
+                if leg.lat is not None and leg.lon is not None
+                and not ((tr := (leg.transition or "").upper()).startswith("RW") and side and tr[2:].lstrip("0") != side)
+                and not (leg.transition and not leg.transition.upper().startswith("RW"))]  # (the way in from elsewhere)
+        if not legs:
+            return None
+        near = min(range(len(legs)), key=lambda i: haversine_nm(own.lat, own.lon, legs[i].lat, legs[i].lon))
+        to = bearing_deg(own.lat, own.lon, legs[near].lat, legs[near].lon)
+        start = near + 1 if abs(((to - own.hdg_true + 540) % 360) - 180) > 90 else near  # passed it: the next
+        lows: list[int] = []
+        highs: list[int] = []
+        run, at = 0.0, (own.lat, own.lon)
+        for leg in legs[start:]:
+            run += haversine_nm(at[0], at[1], leg.lat, leg.lon)
+            at = (leg.lat, leg.lon)
+            if run > STAR_STEP_AHEAD_NM and lows:
+                break
+            top, bottom = leg.alt1_ft or 0, leg.alt2_ft or 0
+            if leg.altitude in ("at", "below") and top > 0:
+                lows.append(top)
+            if leg.altitude in ("at", "above") and top > 0:
+                highs.append(top)
+            if leg.altitude == "between" and (top or bottom):
+                lows.append(top or bottom)
+                highs.append(bottom or top)
+        if not lows:
+            return None
+        return int(math.ceil(max(min(lows), max(highs, default=0)) / 1000.0) * 1000)
 
     def _on_star(self, own: OwnshipState, runway: str) -> tuple[bool, float] | None:
         """On the filed STAR, not yet at the end of it: (whether it runs onto ``runway``'s final, the miles left

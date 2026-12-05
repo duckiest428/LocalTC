@@ -148,8 +148,9 @@ class SequenceMixin:
         if number < 2 or (said is not None and (number >= said or own.t - self._seq.get("number_t", -1e9) < SEQUENCE_SAY_S)):
             return False
         self._seq["number"], self._seq["number_t"] = number, own.t
-        self._schedule(own.t, "approach.sequence", {"message": number_phrase(number, runway)}, facility, delay=False,
-                       expects_readback=False)
+        # "The vectors are for the sequence" once: after that, the new number alone ("now number 2").
+        self._schedule(own.t, "approach.sequence" if said is None else "approach.sequence_again",
+                       {"message": number_phrase(number, runway)}, facility, delay=False, expects_readback=False)
         return True
 
     # --- the downwind stretched to the gap ------------------------------------------------------------------------

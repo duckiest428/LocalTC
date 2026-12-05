@@ -19,11 +19,13 @@ and destination, in the real order and spacing, an hour and a quarter late. Each
 Whether an airport gets them (``mode`` "auto"): the feed's first ``DETECT_S`` there with nobody moving on its ground.
 """
 
+import json
 import logging
 import re
 import time
 import urllib.error
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 from localtc.sim_api.geo import bearing_deg, haversine_nm
 from localtc.traffic.feed import Flight, _get
@@ -34,7 +36,8 @@ REPLAY_S = 75 * 60.0  # a departure takes off this long after the real one did
 TAXI_S = 15 * 60.0  # ... pushing back this long before that
 LOAD_BEFORE_S = 45 * 60.0  # ... and at its gate this long before its push
 LATE_S = 5 * 60.0  # one whose push went by this long ago isn't loaded any more (the app started late)
-DETECT_S = 300.0  # the feed's first this long at an airport, nobody taxiing out: no ground coverage there
+DETECT_S = 150.0  # the feed's first this long at an airport, nobody taxiing out: no ground coverage there
+MEMO_DAYS = 30  # ... and decided that way again at once for this long after (``Replays.remember``)
 GROUND_NM = 3.0  # on its ground: this close to it
 MOVING_KT, TAXI_MAX_KT = 3.0, 35.0  # taxiing: this fast, no faster (a landing's rollout or a takeoff roll isn't)
 CLIMB_OUT_NM = 12.0  # a departure first heard climbing out this close to the airport ...
@@ -118,6 +121,31 @@ class Replays:
         self.departures: dict[str, Departure] = {}  # by the real hex
         self.seen: set[str] = set()  # hexes heard before: one first heard on the ground or high isn't a climb-out
         self.tracks_busy_until = 0.0  # OpenSky said it's busy: no tracks asked for until then
+        self.memo_path: Path | None = None
+        self._memo: dict[str, dict] = {}  # airports decided before: {icao: {"on": bool, "t": unix seconds}}
+
+    def remember(self, path: Path) -> None:
+        """Where the airports decided before are kept: one with no live ground there last time gets its replays at once
+        (five minutes of nobody at Montreal before they started: "the live flight replay isn't engaging")."""
+        self.memo_path = path
+        try:
+            self._memo = {k: v for k, v in json.loads(path.read_text(encoding="utf-8")).items() if isinstance(v, dict)}
+        except (OSError, ValueError, AttributeError):
+            self._memo = {}
+
+    def _remembered(self, icao: str) -> bool:
+        memo = self._memo.get(icao)
+        return bool(memo and memo.get("on") and time.time() - float(memo.get("t", 0)) <= MEMO_DAYS * 86400)
+
+    def _note(self, icao: str, on: bool) -> None:
+        if self.memo_path is None:
+            return
+        self._memo[icao] = {"on": on, "t": round(time.time())}
+        try:
+            self.memo_path.parent.mkdir(parents=True, exist_ok=True)
+            self.memo_path.write_text(json.dumps(self._memo, indent=0) + "\n", encoding="utf-8")
+        except OSError as exc:
+            log.info("Traffic: couldn't keep the replayed airports (%s)", exc)
 
     # --- which airport, and whether --------------------------------------------------------------------------
 
@@ -141,6 +169,11 @@ class Replays:
             w.on = True
             log.info("Traffic: real departures replayed at %s (turned on)", icao)
             return True
+        if self._remembered(icao):
+            w.on = True
+            log.info("Traffic: %s's real departures replayed %d min late, as last time (no ground in the live feed there)",
+                     icao, REPLAY_S / 60)
+            return True
         if not fresh:
             return False
         w.since = w.since or now
@@ -150,10 +183,12 @@ class Replays:
         w.moving += len(out)
         if w.moving:
             w.on = False
+            self._note(icao, False)
             log.info("Traffic: the live feed has %s's departures taxiing out (%s): its own", icao,
                      ", ".join(f.callsign or f.hex for f in out[:4]))
         elif now - w.since >= DETECT_S:
             w.on = True
+            self._note(icao, True)
             log.info("Traffic: nobody moving on %s's ground in the live feed: its real departures replayed %d min late",
                      icao, REPLAY_S / 60)
         return bool(w.on)

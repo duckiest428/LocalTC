@@ -35,6 +35,7 @@ from localtc.config import (
     load_config,
     save_settings,
     settings_path,
+    tidy_settings,
 )
 from localtc.console import PHASES, log_dir
 from localtc.flightplan import (
@@ -126,6 +127,12 @@ class AppController:
                  plan_path: Path | None = None, cache: AirportCache | None = None) -> None:
         self.config_path = config_path
         first_run = (path := settings_path()) is not None and not path.exists()
+        if cfg is None and not first_run:
+            try:  # an existing pilot's file: what LocalTC decides itself now taken out of it (config.FIXED)
+                if tidy_settings(config_path):
+                    log.info("Settings: those LocalTC now decides itself taken out of %s", path)
+            except Exception:  # noqa: BLE001 - a tidy-up: never in the way of the app starting
+                log.debug("Settings not tidied", exc_info=True)
         self.cfg = cfg or load_config(config_path)
         self._told_ramp_off = False  # tuned the ramp with the ground crew off: said once
         if cfg is None and first_run:

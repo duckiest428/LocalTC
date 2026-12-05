@@ -159,6 +159,8 @@ a new minor version adds features, a patch fixes them.
     one and longer on a slow one, in place of the three wait settings;
   - the phone's direct line on the same Wi-Fi and the map through the server go with "Show the flight in the
     companion app".
+  - for everyone, not only new installs: what an earlier version saved for any of these is ignored, and taken out of
+    the settings file when the app starts (everything else in it stays as it was).
 - **An account in the setup guide:** after the language, a page to make a LocalTC account (an email and the code sent
   to it), or skip it. Without an account, Live Flights is there but greyed out, saying it needs one.
 - **The Live Map opens on the whole world**, not Seattle, until your aircraft is there.

@@ -37,3 +37,19 @@ def test_announcements_repeat_in_the_radios_language():
     assert crew("BAW", "de").languages()[:2] == ("en", "de")  # an English airline, ATC in German: then German
     assert crew("DLH", "").languages()[-1] == "en"  # Lufthansa, ATC in English: German, then English
     assert crew("DLH", "de").languages() == ("de",)  # ... and in German: once is enough
+
+
+def test_an_existing_pilots_file_loses_what_isnt_theirs_any_more_and_keeps_the_rest(tmp_path):
+    import msgspec
+
+    from localtc.config import tidy_settings
+
+    saved = tmp_path / "settings.toml"
+    saved.write_text("[llm]\ntimeout_s = 20.0\nbudget_s = 25.0\npatience_s = 35.0\n[cloud]\ncopilot = false\n"
+                     "[crew]\npersonality = \"marcus\"\n[atc]\nhumanize = false\nchatter = false\n", encoding="utf-8")
+    before = load_config(settings=saved)
+    assert tidy_settings(path=saved) and not tidy_settings(path=saved)  # (once: then there's nothing to take out)
+    text = saved.read_text(encoding="utf-8")
+    assert "timeout_s" not in text and "copilot" not in text and "humanize" not in text
+    assert 'personality = "marcus"' in text and "chatter = false" in text
+    assert msgspec.to_builtins(load_config(settings=saved)) == msgspec.to_builtins(before)

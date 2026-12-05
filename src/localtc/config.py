@@ -778,11 +778,44 @@ def diff(base: Any, changed: Any) -> Any:
     return None if base == changed else changed
 
 
+def _without_fixed(changes: dict) -> dict:
+    """The changes to save, without what's no longer the pilot's (``MANAGED``, ``FIXED``): never written again."""
+    out = {}
+    for section, table in changes.items():
+        if isinstance(table, dict):
+            table = {k: v for k, v in table.items()
+                     if (section, k) not in FIXED and (section, k) not in MANAGED}
+            if table:
+                out[section] = table
+        else:
+            out[section] = table
+    return out
+
+
+def tidy_settings(config_path: str | None = None, path: Path | None = None) -> bool:
+    """An existing pilot's saved settings with what LocalTC now decides itself taken out (``MANAGED``, ``FIXED``, the
+    copilot's old "None"): already ignored when they're loaded, and gone from the file too, so it says what's so. The
+    rest is kept as it was. True when the file was rewritten."""
+    path = path or settings_path()
+    if path is None or not path.is_file():
+        return False
+    try:
+        saved = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    stale = any(isinstance(saved.get(section), dict) and key in saved[section] for section, key in (*FIXED, *MANAGED)) \
+        or (isinstance(saved.get("crew"), dict) and saved["crew"].get("llm") == "off")
+    if not stale:
+        return False
+    save_settings(load_config(config_path, settings=path), path=path)
+    return True
+
+
 def save_settings(cfg: Config, *, base: Config | None = None, path: Path | None = None) -> Path:
     """Save what ``cfg`` changes relative to the config file (``base``, default: loaded without settings)."""
     path = path or settings_path() or data_dir() / "settings.toml"
     base = base if base is not None else load_config(settings=None)
-    changes = diff(msgspec.to_builtins(base), msgspec.to_builtins(cfg)) or {}
+    changes = _without_fixed(diff(msgspec.to_builtins(base), msgspec.to_builtins(cfg)) or {})
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text("# Saved by the LocalTC app: only the settings changed from config/localtc.toml.\n"

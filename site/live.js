@@ -198,19 +198,16 @@
     // the path flown, its longitudes kept continuous across the date line, on to where the aircraft is now
     const flown = [];
     for (const [la, lo] of data.trail) flown.push([la, unwrap(lo, flown)]);
-    if (flown.length) {
-      flown.push([here[0], unwrap(here[1], flown)]);
-      L.polyline(flown, ROUTE).addTo(layer);
-    }
+    if (flown.length) flown.push([here[0], unwrap(here[1], flown)]);
     const start = flown.length ? flown[flown.length - 1] : here;
 
-    // the way ahead
-    const ahead = [];
+    // the way ahead, on from there
+    let ahead = [];
+    const marks = [];
     const fixes = Array.isArray(data.fixes) && data.fixes.length >= 2 ? data.fixes.slice(nextFix(data.fixes, f)) : null;
     if (fixes && fixes.length) {
       let from = { lat: start[0], lon: start[1] };
       ahead.push(start);
-      const marks = [];
       for (const x of fixes) {
         const leg = greatCircle([from.lat, from.lon], [x.lat, x.lon], Math.max(2, Math.min(64, Math.round(dist(from, x) / 40))));
         const shift = 360 * Math.round((ahead[ahead.length - 1][1] - leg[0][1]) / 360);
@@ -218,20 +215,48 @@
         if (x.kind !== "apt") marks.push({ x, p: ahead[ahead.length - 1] });
         from = x;
       }
-      L.polyline(ahead, { ...ROUTE, dashArray: "8 8" }).addTo(layer);
-      marks.forEach(({ x, p }, i) => {
-        L.circleMarker(p, { radius: 3, color: "#e9d38a", weight: 1, fillOpacity: 0.85, interactive: false }).addTo(layer);
-        if (marks.length <= 60 || i % 2 === 0) {
-          L.marker(p, { icon: L.divIcon({ className: "lf-fix", html: "", iconSize: [0, 0] }), interactive: false, keyboard: false })
-            .addTo(layer).getElement().textContent = x.ident; // a fix's name, as text
-        }
-      });
     } else if (f.to_ll && dist({ lat: f.lat, lon: f.lon }, { lat: f.to_ll[0], lon: f.to_ll[1] }) > 3) {
       const gc = greatCircle([start[0], ((start[1] + 540) % 360) - 180], f.to_ll);
       const shift = 360 * Math.round((start[1] - gc[0][1]) / 360);
-      L.polyline(gc.map(([la, lo]) => [la, lo + shift]), { ...ROUTE, dashArray: "8 8" }).addTo(layer);
+      ahead = gc.map(([la, lo]) => [la, lo + shift]);
+    }
+
+    // Drawn where the aircraft is: a line kept continuous past the date line runs on to longitudes past 180 (a flight
+    // from Beijing to Anchorage reached 200), which the map draws a world away from the aircraft. The whole route is
+    // moved by whole turns so it meets the aircraft, and drawn once more a world to each side, so it's whole wherever
+    // the map is panned.
+    const base = 360 * Math.round((f.lon - start[1]) / 360);
+    const labels = [];
+    for (const k of [-360, 0, 360]) {
+      const at = (pts) => pts.map(([la, lo]) => [la, lo + base + k]);
+      if (flown.length) L.polyline(at(flown), ROUTE).addTo(layer);
+      if (ahead.length) L.polyline(at(ahead), { ...ROUTE, dashArray: "8 8" }).addTo(layer);
+      for (const { x, p } of marks) {
+        const q = [p[0], p[1] + base + k];
+        L.circleMarker(q, { radius: 3, color: "#e9d38a", weight: 1, fillOpacity: 0.85, interactive: false }).addTo(layer);
+        const m = L.marker(q, { icon: L.divIcon({ className: "lf-fix", html: "", iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(layer);
+        m.getElement().textContent = x.ident; // a fix's name, as text
+        labels.push(m);
+      }
+    }
+    state.fixLabels = labels;
+    declutter();
+  }
+
+  /** Fix names that would sit on top of one another are hidden (the first along the route stays); zoom in and they
+   * come back. Run again after every zoom. */
+  function declutter() {
+    const taken = [];
+    for (const m of state.fixLabels || []) {
+      const el = m.getElement();
+      if (!el) continue;
+      const pt = map.latLngToLayerPoint(m.getLatLng());
+      const clash = taken.some((q) => Math.abs(q.x - pt.x) < 46 && Math.abs(q.y - pt.y) < 14);
+      el.style.visibility = clash ? "hidden" : "";
+      if (!clash) taken.push(pt);
     }
   }
+  map.on("zoomend", declutter);
 
   /** A longitude moved by whole turns to sit next to the line's last point. */
   function unwrap(lon, pts) {

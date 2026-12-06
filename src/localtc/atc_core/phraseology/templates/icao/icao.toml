@@ -121,6 +121,18 @@ id = "ground.taxi_in_no_route"
 text = ["{callsign}, taxi to the apron."]
 
 [[template]]
+id = "tower.takeoff_backtrack"
+text = ["{callsign}, backtrack runway {runway}, cleared for takeoff.",
+        "{callsign}, backtrack and line up runway {runway}, cleared for takeoff."]
+pilot_readback = "Backtrack runway {runway}, cleared for takeoff, {callsign_short}."
+
+[[template]]
+id = "tower.luaw_backtrack"
+text = ["{callsign}, backtrack and line up runway {runway}, wait.",
+        "{callsign}, backtrack runway {runway}, line up and wait."]
+pilot_readback = "Backtrack runway {runway}, line up and wait, {callsign_short}."
+
+[[template]]
 id = "tower.takeoff"
 text = [
     "{callsign}, runway {runway}, cleared for takeoff.",

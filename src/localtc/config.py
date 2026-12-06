@@ -399,7 +399,8 @@ class TtsConfig(_Section):
     provider: Literal["library", "piper"] = "library"
     kokoro_model: Literal["fp32", "int8"] = "fp32"  # fp32 310 MB (the quicker on the CPUs tried); int8 88 MB
     kokoro_threads: int = 4  # CPU threads for Kokoro (the sim needs the rest)
-    timeout_s: float = 8.0  # the longest a provider may take for a line before the next is asked
+    timeout_s: float = 20.0  # the longest a provider may take for a line before the next is asked (a voice changing
+    # mid-flight is worse than a few seconds more: Kokoro once ran out of 8 s beside a busy sim)
     regional: bool = True  # stations speak their region's English (British in the UK, Australian in Australia) where a provider can
     voice: str = "en_US-libritts_r-medium"  # a Piper voice; multi-speaker voices give each controller its own
     voices_dir: str = ""  # blank = %LOCALAPPDATA%\LocalTC\voices

@@ -4,6 +4,12 @@
 [aircraft]
 name = "Boeing 737 MAX"
 match = ["737 Max", "B38M"]
+# Flaps by Boeing's detents (the sim's handle index named them 0-8: flaps 5 was "3"); a handle the sim counts
+# otherwise isn't read at all.
+detents = ["up", "1", "2", "5", "10", "15", "25", "30", "40"]
+aliases = { "zero" = "up", "0" = "up", "flaps up" = "up" }
+vfe = [0, 250, 250, 250, 210, 200, 190, 175, 162]
+landing_detent = "30"
 spoilers = true
 reversers = true
 speed_check_kt = 80

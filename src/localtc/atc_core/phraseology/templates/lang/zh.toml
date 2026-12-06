@@ -635,6 +635,15 @@ id = "common.unable_direct_sequence"
 text = ["{callsign}, 因为排序不能直飞, 预计大约{minutes}分钟后。"]
 
 [[template]]
+id = "common.direct_deviations"
+text = ["{callsign}, 可以直飞{fix}, 因天气同意航路左右偏置。"]
+pilot_readback = "直飞{fix}, 按需绕飞, {callsign_short}。"
+
+[[template]]
+id = "common.unable_direct_airspace"
+text = ["{callsign}, 不能直飞{fix}, 该航线上有限制空域, 继续按原航路飞行。"]
+
+[[template]]
 id = "common.direct_now"
 text = ["{callsign}, 现在排序允许了, 直飞{fix}。"]
 pilot_readback = "直飞{fix}, {callsign_short}。"
@@ -845,6 +854,16 @@ pilot_readback = "RNAV到{fix}, 跑道{runway}, 可以起飞, {callsign_short}�
 id = "tower.takeoff_sid"
 text = ["{callsign}, 跑道{runway}, 可以起飞。"]
 pilot_readback = "跑道{runway}, 可以起飞, {callsign_short}。"
+
+[[template]]
+id = "tower.takeoff_backtrack"
+text = ["{callsign}, 沿跑道{runway}反向滑行, 可以起飞。"]
+pilot_readback = "沿跑道{runway}反向滑行, 可以起飞, {callsign_short}。"
+
+[[template]]
+id = "tower.luaw_backtrack"
+text = ["{callsign}, 沿跑道{runway}反向滑行, 进跑道等待。"]
+pilot_readback = "沿跑道{runway}反向滑行, 进跑道等待, {callsign_short}。"
 
 [[template]]
 id = "tower.luaw"

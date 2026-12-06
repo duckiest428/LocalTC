@@ -638,6 +638,15 @@ id = "common.unable_direct_sequence"
 text = ["{callsign}, direct niet mogelijk vanwege de volgorde, verwacht het over ongeveer {minutes} minuten."]
 
 [[template]]
+id = "common.direct_deviations"
+text = ["{callsign}, vrij direct {fix}, afwijkingen links en rechts van de koers goedgekeurd vanwege het weer."]
+pilot_readback = "Direct {fix}, wijken uit waar nodig, {callsign_short}."
+
+[[template]]
+id = "common.unable_direct_airspace"
+text = ["{callsign}, direct {fix} niet mogelijk, beperkt luchtruim op die lijn, blijf op uw route."]
+
+[[template]]
 id = "common.direct_now"
 text = ["{callsign}, de volgorde laat het nu toe, vlieg direct {fix}."]
 pilot_readback = "Direct {fix}, {callsign_short}."
@@ -849,6 +858,16 @@ pilot_readback = "RNAV naar {fix}, baan {runway}, vrij om op te stijgen, {callsi
 id = "tower.takeoff_sid"
 text = ["{callsign}, baan {runway}, vrij om op te stijgen."]
 pilot_readback = "Baan {runway}, vrij om op te stijgen, {callsign_short}."
+
+[[template]]
+id = "tower.takeoff_backtrack"
+text = ["{callsign}, backtrack baan {runway}, vrij om op te stijgen."]
+pilot_readback = "Backtrack baan {runway}, vrij om op te stijgen, {callsign_short}."
+
+[[template]]
+id = "tower.luaw_backtrack"
+text = ["{callsign}, backtrack baan {runway}, lijn op en wacht."]
+pilot_readback = "Backtrack baan {runway}, lijnen op en wachten, {callsign_short}."
 
 [[template]]
 id = "tower.luaw"

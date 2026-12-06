@@ -5,7 +5,7 @@ import heapq
 import itertools
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from localtc.atc_core.airport.aircraft_size import taxiway_width_m
 from localtc.atc_core.airport.geometry import AirportGeometry, RunwayEndGeometry
@@ -14,6 +14,8 @@ ROUTABLE = {"taxi", "path", "runway", "parking"}
 VEHICLE_ROADS = {"vehicle", "road"}  # the service roads, for the ground vehicles' graph (``TaxiGraph(vehicles=True)``)
 VEHICLE_ON_TAXIWAY = 6.0  # what a stretch of the aircraft's taxiways costs a vehicle: its own roads first
 RUNWAY_EDGE_PENALTY = 4.0  # prefer taxiways over rolling along runways
+ENTRY_NEARER_M = 300.0  # a way onto the runway with no hold line, this much nearer its threshold than the nearest hold line
+ENTRY_OFF_M = 60.0  # ... a point this close to the runway's edge, with a way onto it
 FULL_LENGTH_SLACK_M = 150.0  # hold points this much further from the threshold still give a full-length departure
 
 Node = tuple[str, int]  # ("point", index) or ("parking", index)
@@ -224,9 +226,31 @@ class TaxiGraph:
             return any(end.runway.distance_to(self.positions[n]) <= end.runway.half_width
                        for n in route.nodes[:-1] if n in self.positions)
 
-        best, _ = min(routes, key=lambda rd: (end.runway.name in rd[0].crossings or across(rd[0]), len(rd[0].crossings),
-                                              rd[1], rd[0].length_m))
+        best, best_d = min(routes, key=lambda rd: (end.runway.name in rd[0].crossings or across(rd[0]), len(rd[0].crossings),
+                                                   rd[1], rd[0].length_m))
+        # The way onto the runway at its end, where the scenery has no hold line on it: Princess Juliana's A runs to
+        # 10's threshold with no hold line, and the only one on that side was D's, 880 m in ("taxi to the middle of the
+        # runway?"). Taken when it's that much nearer the threshold, as from this side.
+        entries = [(r, d) for node, d in (self._entries(end) if not on else ()) if d + ENTRY_NEARER_M < best_d
+                   and (r := self.route(start, {node}, hold_short=end.ident)) is not None and r.taxiways
+                   and end.runway.name not in r.crossings and not across(r)]
+        if entries:
+            entry, _ = min(entries, key=lambda rd: (len(rd[0].crossings), rd[1], rd[0].length_m))
+            return replace(entry, hold_point="")  # (its own hold line has no name: "via A", not "at A, via A")
         return best
+
+    def _entries(self, end: RunwayEndGeometry) -> list[tuple[Node, float]]:
+        """The points just off ``end``'s runway with a way onto it (its hold lines or not), each with its distance from
+        the threshold."""
+        out = []
+        for node, edges in self.edges.items():
+            if node[0] != "point" or node not in self.positions or self._on_runway(node) \
+                    or end.runway.distance_to(self.positions[node]) > ENTRY_OFF_M:
+                continue
+            if any(self._on_runway(e.to) and e.to in self.positions and end.runway.contains(self.positions[e.to], 5.0)
+                   for e in edges):
+                out.append((node, math.dist(self.positions[node], end.threshold)))
+        return out
 
     def runway_exit(self, lat: float, lon: float, heading_true: float, *, ahead_m: float = 2500.0,
                     toward: tuple[float, float] | None = None, extra_m: float = 1200.0,

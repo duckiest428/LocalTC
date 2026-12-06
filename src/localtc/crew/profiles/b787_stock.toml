@@ -1,0 +1,18 @@
+# The Boeing 787 (MSFS's stock 787-10, and others flying Boeing's handle). Flaps by Boeing's detents, not the sim's
+# handle index ("flaps 5" isn't the second notch); a handle the sim counts otherwise isn't read at all.
+[aircraft]
+name = "Boeing 787"
+match = ["787-10", "787-9", "787-8", "B78X", "B789", "B788"]
+flaps = "set"
+detents = ["up", "1", "5", "15", "17", "18", "20", "25", "30"]
+aliases = { "zero" = "up", "0" = "up", "flaps up" = "up" }
+vfe = [0, 250, 230, 210, 200, 190, 180, 170, 165]
+landing_detent = "25"
+spoilers = true
+reversers = true
+speed_check_kt = 80
+rollout_call_kt = 60
+gear_extend_kt = 270
+gear_retract_kt = 270
+gear_extended_kt = 320
+ceiling_ft = 43100

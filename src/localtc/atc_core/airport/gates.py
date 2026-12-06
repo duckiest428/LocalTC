@@ -12,7 +12,7 @@ import math
 import random
 import zlib
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from localtc.atc_core.airport.aircraft_size import fits_stand, wingspan_m
 from localtc.atc_core.airport.geometry import AirportGeometry
@@ -206,9 +206,16 @@ def parked_at(geometry: AirportGeometry, lat: float, lon: float, real: GateData 
     return min(near, key=lambda dg: dg[0])[1] if near else None
 
 
+# Letters Whisper writes as other words before a gate's number: "request taxi to Gulf 8" was G8 (and got G6).
+HEARD_LETTERS = {"gulf": "g"}
+
+
 def requested(tokens: list[Token]) -> str | None:
     """The gate a pilot asks for ("gate Echo 9", "taxi to B 25", "stand 46", "gate 46B", "can we get Echo 9 as our
     gate"): "E9", "B25", "46", "46B"; None."""
+    tokens = [replace(t, kind="letter", text=HEARD_LETTERS[t.text])
+              if t.text in HEARD_LETTERS and k + 1 < len(tokens) and tokens[k + 1].text.isdigit() else t
+              for k, t in enumerate(tokens)]
     for i, token in enumerate(tokens):
         if token.text not in ("gate", "stand", "to"):
             continue

@@ -638,6 +638,15 @@ id = "common.unable_direct_sequence"
 text = ["{callsign}, direkt wegen der Staffelung nicht möglich, erwarten Sie es in etwa {minutes} Minuten."]
 
 [[template]]
+id = "common.direct_deviations"
+text = ["{callsign}, freigegeben direkt {fix}, Abweichungen links und rechts vom Kurs wegen Wetter genehmigt."]
+pilot_readback = "Direkt {fix}, weichen wie nötig aus, {callsign_short}."
+
+[[template]]
+id = "common.unable_direct_airspace"
+text = ["{callsign}, direkt {fix} nicht möglich, Luftraumbeschränkung auf dieser Linie, bleiben Sie auf Ihrer Route."]
+
+[[template]]
 id = "common.direct_now"
 text = ["{callsign}, die Staffelung erlaubt es jetzt, fliegen Sie direkt {fix}."]
 pilot_readback = "Direkt {fix}, {callsign_short}."
@@ -849,6 +858,16 @@ pilot_readback = "RNAV nach {fix}, Piste {runway}, frei zum Start, {callsign_sho
 id = "tower.takeoff_sid"
 text = ["{callsign}, Piste {runway}, frei zum Start."]
 pilot_readback = "Piste {runway}, frei zum Start, {callsign_short}."
+
+[[template]]
+id = "tower.takeoff_backtrack"
+text = ["{callsign}, Piste {runway} zurückrollen, frei zum Start."]
+pilot_readback = "Piste {runway} zurückrollen, frei zum Start, {callsign_short}."
+
+[[template]]
+id = "tower.luaw_backtrack"
+text = ["{callsign}, Piste {runway} zurückrollen, aufrollen und warten."]
+pilot_readback = "Piste {runway} zurückrollen, aufrollen und warten, {callsign_short}."
 
 [[template]]
 id = "tower.luaw"

@@ -24,6 +24,7 @@ from localtc.atc_core.phase import FlightPhase as P
 from localtc.atc_core.phraseology import speech
 from localtc.atc_core.values import Phrase
 from localtc.sim_api import OpsSnapshot, OwnshipState
+from localtc.sim_api.geo import dlon
 
 if TYPE_CHECKING:
     from localtc.atc_core.facilities import Facility
@@ -420,7 +421,10 @@ class RoutingMixin:
                         self._schedule(t, "common.direct", {"fix": a.fix}, facility, delay=False,
                                        on_issue=lambda: self._assign(heading=None), note=clear)
                         return True
-            elif a.kind == "deviation" and a.fix and self._fix_passed(own, a.fix):
+            elif a.kind == "deviation" and a.fix and self._fix_passed(own, a.fix) \
+                    and (self._off_route_nm(own) or 0.0) < OFF_COURSE_NM:
+                # (Past it and back near the route: "ahead" swings about while it's 85 miles off round the storms, and
+                # the deviation was taken for over there: "you appear to be off course".)
                 # Flown past the fix it was to go direct to (it went through, or round and back on course): over.
                 # "Advise when able to proceed direct HRRBR" came with HRRBR 60 miles behind.
                 a.state = "done"
@@ -505,8 +509,8 @@ def _segments_cross(p1, p2, q1, q2) -> bool:
 def _leg_nm(lat: float, lon: float, lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Distance from a point to the leg between two others (flat, around the point: plenty for tens of miles)."""
     k = math.cos(math.radians(lat))
-    ax, ay = (lon1 - lon) * 60 * k, (lat1 - lat) * 60
-    bx, by = (lon2 - lon) * 60 * k, (lat2 - lat) * 60
+    ax, ay = dlon(lon, lon1) * 60 * k, (lat1 - lat) * 60
+    bx, by = dlon(lon, lon2) * 60 * k, (lat2 - lat) * 60
     dx, dy = bx - ax, by - ay
     length = dx * dx + dy * dy
     u = 0.0 if length == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / length))
@@ -515,19 +519,20 @@ def _leg_nm(lat: float, lon: float, lat1: float, lon1: float, lat2: float, lon2:
 
 def _nm(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dy = (lat2 - lat1) * 60.0
-    dx = (lon2 - lon1) * 60.0 * math.cos(math.radians((lat1 + lat2) / 2))
+    dx = dlon(lon1, lon2) * 60.0 * math.cos(math.radians((lat1 + lat2) / 2))
     return math.hypot(dx, dy)
 
 
 def _bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dy = lat2 - lat1
-    dx = (lon2 - lon1) * math.cos(math.radians((lat1 + lat2) / 2))
+    dx = dlon(lon1, lon2) * math.cos(math.radians((lat1 + lat2) / 2))
     return math.degrees(math.atan2(dx, dy)) % 360
 
 def _entry(h: Hazard, a: tuple[float, float], b: tuple[float, float], steps: int = 60) -> tuple[float, float]:
     """Where the leg a-b first goes into the hazard (its centre if no sample of the leg falls inside it)."""
     for k in range(steps + 1):
-        lat, lon = a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps
+        lat, lon = a[0] + (b[0] - a[0]) * k / steps, a[1] + dlon(a[1], b[1]) * k / steps
+        lon = (lon + 540.0) % 360.0 - 180.0
         if h.contains(lat, lon):
             return lat, lon
     return h.centre()

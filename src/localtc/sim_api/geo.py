@@ -7,6 +7,13 @@ METERS_PER_NM = 1852.0
 METERS_PER_DEG_LAT = 111_320.0
 
 
+def dlon(lon1: float, lon2: float) -> float:
+    """The longitude from ``lon1`` to ``lon2`` the short way round, -180 to 180: across the 180th meridian (179E to
+    179W) it's 2, not -358. The flat-earth sums want it: Anchorage Center had a flight on course over the Bering Sea
+    "97 miles off your route", its next leg reaching from 178E to 175W."""
+    return (lon2 - lon1 + 540.0) % 360.0 - 180.0
+
+
 def haversine_nm(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dp, dl = p2 - p1, math.radians(lon2 - lon1)

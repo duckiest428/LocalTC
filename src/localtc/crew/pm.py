@@ -40,6 +40,7 @@ from localtc.atc_core import region as regions
 from localtc.atc_core.phraseology import speech
 from localtc.config import PlanPerf
 from localtc.crew import monitor as monitors
+from localtc.crew import checklists as checklist_names
 from localtc.crew import foreign, personalities, speech_acts
 from localtc.crew.actions import PILOT_SIDE, Cockpit, Plan, as_read, plan, safety
 from localtc.crew.answers import Picture, answer, facts
@@ -69,6 +70,7 @@ from localtc.sim_api import (
 
 log = logging.getLogger(__name__)
 
+WHICH_CHECKLIST_S = 30.0  # the words after "Which checklist?" this soon naming one: that one
 CHECK_S = 6.0  # the sim shows a command within this, or it didn't take (an A350's squawk showed after 5 s: "I couldn't set it")
 CONFIRM_S = 10.0  # a question waits this long for its "yes"
 OFFER_S = 15.0  # "send it?" for a radio call said on the intercom
@@ -528,6 +530,13 @@ class PilotMonitoring:
             return [self._say(t, said)]
         if act == "unclear":
             return []  # noise, or speech-to-text going round in circles: nothing to answer
+        if t - self.monitor.which_asked_t <= WHICH_CHECKLIST_S and not reading.commands \
+                and (name := checklist_names.named(text)) is not None and name not in ("pause", "resume", "skip"):
+            # The answer to "Which checklist?": "Before takeoff." (it was "Say again?").
+            self.monitor.which_asked_t = -1e9
+            self._heard_by_model(text)
+            self.monitor.checklist(name, t)
+            return self._now(t)
         if PF_CALLOUT.match(text.lower().strip()) and not reading.commands:
             self._heard_by_model(text)
             return []  # the pilot flying's own call: heard
@@ -1021,7 +1030,7 @@ class PilotMonitoring:
             if offer.kind == "weather":  # the destination's weather, offered on a long cruise
                 return [self._say(t, answer("what's the weather at the destination?", self.picture)
                                   or "No ATIS for the destination yet.")]
-            if offer.kind in ("step", "divert", "sight"):
+            if offer.kind in ("step", "divert"):
                 return self._ask_atc(t, offer.kind, offer.value)
         intent, self.intent = self.intent, None
         if intent is None:
@@ -1083,8 +1092,6 @@ class PilotMonitoring:
             return [self._say(t, "Asking.")] + self._radio_due(t)
         st = self.engine.state if self.engine is not None else None
         station = st.comms.tuned.station if st is not None and st.comms.tuned is not None else "ATC"
-        if kind == "sight":
-            return [self._say(t, f"Tell {station}, and they'll clear us for the visual.")]
         return [self._say(t, f"Your radios: ask {station}" + (f", \"{words.split(', ', 2)[-1]}\"." if words else "."))]
 
     def _ask_model(self, t: float, text: str, grammar: list[Command] | None = None, uid: str = "") -> list[Any]:

@@ -68,7 +68,6 @@ RESTRICTION_NM = 2.5  # this close to a fix is passing it
 RESTRICTION_FT = 300.0
 ARRIVAL_ASK_NM = 300.0
 FT_PER_NM_3DEG = 318.0
-SIGHT_NM = 10.0
 TAXI_OFF_M = 45.0
 TAXI_JOINED_M = 20.0
 TAXI_END_M = 150.0  # this close to the route's end, nothing said about being off it
@@ -301,7 +300,6 @@ class WatchMixin:
             self._call("ice", ROUTINE, t, "Picking up ice." + ("" if s.anti_ice else " Anti-ice on?"), again_s=900)
         self._watch_steps(own, t)
         self._watch_restrictions(own, t)
-        self._watch_sight(own, t, agl)
         self._watch_brakes(own, prev, t, agl)
         self._watch_taxi(own, t)
         self._watch_apu(own, t)
@@ -435,32 +433,12 @@ class WatchMixin:
                 if (alt - top) / FT_PER_NM_3DEG > d - 1 and projected > top + 500:
                     self._call(f"restriction_high:{r.fix}", ROUTINE, t, f"We're high for {r.fix}: {r.words()}.")
 
-    # --- field in sight, approach lights ---------------------------------------------------------------------------
+    # --- approach lights ---------------------------------------------------------------------------
 
     def _destination_weather(self: Any) -> Any:
         st = self.engine.state if self.engine is not None else None
         info = self._atis(st.flight.destination) if st is not None else None
         return info.weather if info is not None else None
-
-    def _watch_sight(self: Any, own: OwnshipState, t: float, agl: float) -> None:
-        st = self.engine.state if self.engine is not None else None
-        if st is None or own.on_ground or self.phase not in ("ARRIVAL", "APPROACH") or self._cleared("approach"):
-            return
-        approach = (st.assignments.approach or "").upper()
-        info = self._atis(st.flight.destination)
-        visual = "VISUAL" in approach or (not approach and info is not None and (info.approach or "").upper() == "VISUAL")
-        geo = self.engine.geometry(st.flight.destination)
-        if not visual or geo is None:
-            return
-        if haversine_nm(own.lat, own.lon, geo.airport.lat, geo.airport.lon) > SIGHT_NM or own.in_cloud:
-            return
-        if own.visibility_m is not None and own.visibility_m < 4800:
-            return
-        w = info.weather if info is not None else None
-        if w is not None and w.ceiling_ft is not None and agl >= w.ceiling_ft:
-            return
-        if self._call("field_sight", ROUTINE, t, ["Field in sight?", "Do you have the field?"]):
-            self.offer = self._offer("sight", st.flight.destination or "", t + 30.0)
 
     def _lights_plausible(self: Any, dh: int) -> bool:
         """At minimums: could the approach lights be in view? Out of cloud, with the visibility and the ceiling for it."""
@@ -606,7 +584,9 @@ class WatchMixin:
             self.taxi_off_since = None
             return
         cleared = [w for w in (st.assignments.taxi_route or ()) if w]
-        via = f", cleared via {', '.join(speech.taxiway(w).title() for w in cleared)}" if cleared else ""
+        # The whole route only when it's short: "Not this turn, cleared via Juliett Niner, Juliett, Hotel Five, Tango
+        # Eight, Tango, Tango Eight" at Fort Lauderdale was the entire taxi read out again for one turn.
+        via = f", cleared via {', '.join(speech.taxiway(w).title() for w in cleared)}" if 0 < len(cleared) <= 2 else ""
         if d > TAXI_OFF_M:
             self.taxi_off_since = self.taxi_off_since if self.taxi_off_since is not None else t
             if t - self.taxi_off_since >= TAXI_OFF_S:
@@ -634,8 +614,10 @@ class WatchMixin:
                 d_ahead, _ = _to_polyline(ahead, points)
                 course = _segment_heading(points, seg)
                 if d_ahead > 50 and course is not None and abs(((own.hdg_true - course) + 180) % 360 - 180) > 30:
-                    self._nag(f"wrong_taxiway:{id(points)}", ROUTINE, t, f"Not this turn{via or ', it is off our route'}.",
-                              every_s=90)
+                    # The taxiway the route goes on along, not the whole route again.
+                    stay = _taxiway_at(geo, _along(points, seg, xy, ahead_m))
+                    words = f"Not this turn, we want {speech.taxiway(stay).title()}." if stay and stay in cleared                         else f"Not this turn{via or ', it is off our route'}."
+                    self._nag(f"wrong_taxiway:{id(points)}", ROUTINE, t, words, every_s=90)
 
     # --- a diversion ---------------------------------------------------------------------------------------------
 
@@ -689,8 +671,6 @@ class WatchMixin:
         if kind == "divert":
             named = next((o.name for o in self.divert_offered if o.icao == value), value)
             return self._radio_words(f"request diversion to {named}")
-        if kind == "sight":
-            return self._radio_words("field in sight")
         return ""
 
     def _radio_words(self: Any, request: str) -> str:
@@ -788,6 +768,23 @@ def _route_taxiway(geo: Any, points: list[tuple[float, float]], seg: int, xy: tu
     u = 0.0 if length2 == 0 else max(0.0, min(1.0, ((xy[0] - ax) * dx + (xy[1] - ay) * dy) / length2))
     name = _taxiway_at(geo, (ax + u * dx, ay + u * dy))
     return name if name in cleared else ""
+
+
+def _along(points: list[tuple[float, float]], seg: int, xy: tuple[float, float], metres: float) -> tuple[float, float]:
+    """The route's point ``metres`` on along it from where ``xy`` is nearest it on segment ``seg``."""
+    (ax, ay), (bx, by) = points[seg], points[seg + 1]
+    dx, dy = bx - ax, by - ay
+    length2 = dx * dx + dy * dy
+    u = 0.0 if length2 == 0 else max(0.0, min(1.0, ((xy[0] - ax) * dx + (xy[1] - ay) * dy) / length2))
+    here, left, i = (ax + u * dx, ay + u * dy), metres, seg + 1
+    while i < len(points):
+        step = math.dist(here, points[i])
+        if step >= left:
+            f = left / step if step else 0.0
+            return here[0] + (points[i][0] - here[0]) * f, here[1] + (points[i][1] - here[1]) * f
+        left -= step
+        here, i = points[i], i + 1
+    return here
 
 
 def _segment_heading(points: list[tuple[float, float]], seg: int) -> float | None:

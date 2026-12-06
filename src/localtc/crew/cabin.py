@@ -144,6 +144,13 @@ OFFER_S = 90.0  # their word about boarding answered this soon after: the answer
 # Whisper's spellings of it ("Can we get the deborings started please?").
 DEBOARDING_HEARD = re.compile(r"\bde-?\s?bor(?:d)?ings?\b|\b(?:deep|dee|d)[\s-]boarding\b"  # ("deep boarding")
                               r"|\bdeport(?:ing|ation)\b")  # ("let's get deporting started")
+PLEASE_TYPED = re.compile(r"\b(?:pls|plz|plse|pleez|plez)\b")
+# A reply saying the passengers are all off (or all on) before they are: the model's, not the cabin's ("We're proceeding
+# with deboarding. All passengers are safely off the aircraft." the moment the engines were off).
+EVERYONE_OFF = re.compile(r"\b(?:all\s+(?:the\s+)?passengers|everyone|everybody)\b[^.]*?\b(?:off|out|deplaned|disembarked)\b"
+                          r"|\bdeboarding\s+(?:is\s+)?(?:complete|completed|done|finished)\b", re.I)
+EVERYONE_ON = re.compile(r"\b(?:all\s+(?:the\s+)?passengers|everyone|everybody)\b[^.]*?\b(?:on\s*board|seated|boarded)\b"
+                         r"|\bboarding\s+(?:is\s+)?(?:complete|completed|done|finished)\b", re.I)
 ANNOUNCED = {  # what the radio log shows of an announcement (the voice says all of it)
     "boarding": "Boarding announcement", "welcome": "Welcome aboard", "safety": "Safety briefing", "safety_more": "Safety briefing",
     "exit_row": "Exit row briefing", "doors": "Doors to automatic", "night": "Cabin lights dimmed", "service": "Cabin service",
@@ -995,6 +1002,10 @@ class CabinCrew:
                 return f"another airline's name ({airline.name})"
         if to_captain and TO_PASSENGERS.match(reply):
             return "talking to the passengers, not the captain"
+        if EVERYONE_OFF.search(reply) and "deboarded" not in self.done and not EVERYONE_OFF.search(original):
+            return "everyone off before they are"
+        if EVERYONE_ON.search(reply) and "boarded" not in self.done and not EVERYONE_ON.search(original):
+            return "everyone on board before they are"
         return ""
 
     def _mark(self, key: str, t: float) -> None:
@@ -1500,6 +1511,7 @@ class CabinCrew:
         low = body.lower()
         reply = self.reply
         low = DEBOARDING_HEARD.sub("deboarding", low)
+        low = PLEASE_TYPED.sub("please", low)  # (typed "deboarding pls" went to the model: "All passengers are off")
         last = self._last_said
         if last is not None and t - last[0] <= OFFER_S and AGREED.match(low) and re.search(r"\bboard", last[1], re.I) \
                 and not START_BOARDING.search(low):

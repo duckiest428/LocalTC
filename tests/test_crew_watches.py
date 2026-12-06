@@ -220,9 +220,10 @@ def test_a_heads_up_when_too_high_for_the_next_one():
     assert "We're high for CEPIN: 10,000." in words
 
 
-# --- field in sight, minimums --------------------------------------------------------------------------------------------
+# --- no "field in sight?" ----------------------------------------------------------------------------------------------
 
-def test_field_in_sight_on_the_way_in_to_a_visual():
+def test_no_field_in_sight_question_on_the_way_in_to_a_visual():
+    """ "Do you have the field?" ten miles out, number two for the visual: the pilot wanted that line gone."""
     engine = FakeEngine()
     engine.state.assignments.approach = "VISUAL RWY 28"
     engine.state.comms.tuned = SimpleNamespace(station="Portland Approach", mhz=124.35)
@@ -232,18 +233,6 @@ def test_field_in_sight_on_the_way_in_to_a_visual():
     cruise(pm, phase="APPROACH")
     words = said(fly(pm, [air(1.0, alt_agl_ft=3000, alt_indicated_ft=3000, ias_kt=200, gs_kt=200, visibility_m=20000),
                           air(2.0, alt_agl_ft=2950, alt_indicated_ft=2950, ias_kt=200, gs_kt=200, visibility_m=20000)]))
-    assert any(w in ("Field in sight?", "Do you have the field?") for w in words)
-    reply = pm.observe(IntercomHeard(t=3.0, text="yes"))
-    assert [o.text for o in reply if isinstance(o, Transcript)][0].endswith("field in sight")
-
-
-def test_no_field_in_sight_in_cloud():
-    engine = FakeEngine()
-    engine.state.assignments.approach = "VISUAL RWY 28"
-    engine.geometry = lambda icao: SimpleNamespace(airport=SimpleNamespace(lat=47.05, lon=-122.0, elev_ft=30))
-    pm = crew(engine)
-    cruise(pm, phase="APPROACH")
-    words = said(fly(pm, [air(1.0, alt_agl_ft=3000, in_cloud=True), air(2.0, alt_agl_ft=2950, in_cloud=True)]))
     assert not any("field" in w.lower() for w in words)
 
 

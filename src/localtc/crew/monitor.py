@@ -132,7 +132,10 @@ DECLINE_QUIET_S = 900.0  # "later", "not now": the copilot's own suggestions wai
 # What the pilot asked for (a checklist, its items): said however quiet the copilot's been told to be.
 ASKED = ("run:", "checklist:", "nochecklist")
 # The copilot's suggestions (not callouts, not warnings): what "later" quiets.
-PROMPTS = ("clearance_prompt", "brief", "prompt:", "flaps_for_takeoff", "tod_soon", "step:", "divert:", "sight",
+THROUGH_FINAL_NM = 0.5  # across the final this far, still moving away from it: gone through it
+THROUGH_FINAL_TURNED_DEG = 15.0  # ... unless turned to within this of the runway's heading by then
+CLEAR_OF_RUNWAY_M = 45.0  # this far past the runway's edge is clear of it (the hold line, and the tail with it)
+PROMPTS = ("clearance_prompt", "brief", "prompt:", "flaps_for_takeoff", "tod_soon", "step:", "divert:",
            "app_mode", "lights:", "push_brake", "seatbelt", "turb:belts")
 
 
@@ -228,6 +231,7 @@ class Monitor(WatchMixin):
         self.f = _Flight()
         self.queue: list[Call] = []
         self.offer: Offer | None = None
+        self.which_asked_t = -1e9  # when it last asked "Which checklist?": the next words naming one are the answer
         self.run: _Run | None = None
         self.phase: str | None = None
         self.prev: OwnshipState | None = None
@@ -258,6 +262,7 @@ class Monitor(WatchMixin):
         self._online_told_to: tuple[float, str] | None = None  # (when, the LocalTC station) said off an online network
         self.cleared_alt: int | None = None
         self._final_side: float | None = None  # which side of the final the aircraft was, cleared for the approach
+        self._crossed_final: bool | None = None  # across the final, off its heading: which side it went to (watched)
         self.cleared_heading: tuple[int, float] | None = None
         self.captured: int | None = None  # the cleared altitude once the aircraft got there
         self.off_since: float | None = None
@@ -945,7 +950,8 @@ class Monitor(WatchMixin):
                 and not light:
             self._call(f"rollout:{self.f.approaches}", ROUTINE, t, f"{speech.miles(p.rollout_call_kt).capitalize()} knots.",
                        moment=True)
-        if self.phase == "TAXI_IN" and "rolled_out" in self.f.said and not own.on_runway and not self._said("after_landing"):
+        if self.phase == "TAXI_IN" and "rolled_out" in self.f.said and not own.on_runway and not self._said("after_landing") \
+                and self._clear_of_landing_runway(own):
             self._after_landing(t)
         # Taxiing.
         if self.phase in ("TAXI_OUT", "TAXI_IN") and p.taxi_max_kt + TAXI_SPEED_MARGIN_KT < own.gs_kt < TAXI_SPEED_REAL_KT \
@@ -960,7 +966,10 @@ class Monitor(WatchMixin):
             end = rwy.end_for_heading(own.hdg_true, 15.0) if rwy is not None else None
             cleared = st.assignments.departure_runway
             turning = abs(((own.hdg_true - prev.hdg_true + 540) % 360) - 180) / max(own.t - prev.t, 0.1) > 2.5
-            if end is not None and cleared and end.ident != cleared and not turning \
+            backtracking = end is not None and cleared and (st.issued.get("tower.takeoff_backtrack") is not None
+                                                            or st.issued.get("tower.luaw_backtrack") is not None) \
+                and geo is not None and (mine := geo.end(cleared)) is not None and end.runway is mine.runway
+            if end is not None and cleared and end.ident != cleared and not turning and not backtracking \
                     and (self._cleared("takeoff") or self._cleared("line_up")):  # (not swinging through it onto the right one)
                 self._call(f"wrong_runway:{end.ident}", SAFETY, t, f"Wrong runway! We're on {end.ident}, cleared for {cleared}.")
             elif end is not None and end.ident == cleared and own.gs_kt < 15:
@@ -1303,7 +1312,16 @@ class Monitor(WatchMixin):
         was, self._final_side = self._final_side, side
         off_course = abs(((own.hdg_true - end.heading_true) + 180) % 360 - 180)
         if was is not None and 3.0 < out < 40.0 and (was > 0) != (side > 0) and abs(was) < 2.0 and off_course > 25:
-            # On a visual (or any approach without one) there's no localizer to go through: the final.
+            self._crossed_final = side > 0  # across it, still well off its heading: watched, not said yet
+        if self._crossed_final is None:
+            return
+        if (side > 0) != self._crossed_final or off_course < THROUGH_FINAL_TURNED_DEG:
+            self._crossed_final = None  # back on it, or turned onto it: a turn in that ran a little wide, nothing more
+            return
+        if abs(side) >= THROUGH_FINAL_NM and abs(side) > abs(was or 0.0):
+            # Still going away from it, well past it: gone through. (Fort Lauderdale's turn onto 10R at 170 knots
+            # swung a few hundred metres across and back, and heard "We've gone through final!" mid-turn.)
+            self._crossed_final = None
             kind = str(getattr(st.assignments.approach, "kind", "") or "").upper()
             what = "the localizer" if kind in ("ILS", "LOC", "LOC/DME", "LDA", "SDF", "LOC BC") else "final"
             self._call(f"through_final:{n}", SAFETY, t, f"We've gone through {what}!", again_s=120)
@@ -1411,6 +1429,21 @@ class Monitor(WatchMixin):
         if (vref := self._vref()) and not (vref - 5 <= own.ias_kt <= vref + 25):
             out.append(f"speed {own.ias_kt:.0f}")
         return out
+
+    def _clear_of_landing_runway(self, own: OwnshipState) -> bool:
+        """Off the runway landed on by more than its edge: the sim stops saying "on a runway" as the aircraft's middle
+        crosses the edge, with the tail still on it (a 747 heard "Clear of the runway" turning off Anchorage's 07R, 10 m
+        past its edge). The runway landed on only: between two parallels it's clear of the one it left."""
+        st = self.engine.state if self.engine is not None else None
+        geo = self.engine.geometry(st.flight.destination) if st is not None and hasattr(self.engine, "geometry") else None
+        if geo is None or not hasattr(geo, "xy") or not hasattr(geo, "end"):
+            return True
+        runway = st.assignments.arrival_runway
+        end = geo.end(runway) if runway else None
+        xy = geo.xy(own.lat, own.lon)
+        if end is not None and getattr(end, "runway", None) is not None:
+            return not end.runway.contains(xy, CLEAR_OF_RUNWAY_M)
+        return geo.runway_at(own.lat, own.lon, CLEAR_OF_RUNWAY_M) is None
 
     def _after_landing(self, t: float) -> None:
         own, s = self.c.own, self.c.systems
@@ -1559,6 +1592,8 @@ class Monitor(WatchMixin):
         if cl is None:
             self._call(f"nochecklist:{name}:{t:.0f}", ROUTINE, t, f"There's no {name.replace('_', ' ')} checklist for this aircraft."
                        if name else "Which checklist?")
+            if not name:
+                self.which_asked_t = t
             return
         self.f.checklists.discard(cl.id)
         self.hushed_t = -1e9  # a checklist asked for: talking wanted again

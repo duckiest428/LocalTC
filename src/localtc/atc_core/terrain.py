@@ -14,6 +14,7 @@ import math
 from dataclasses import dataclass
 
 from localtc.sim_api import TerrainGrid
+from localtc.sim_api.geo import dlon
 
 CLEARANCE_FT = 1000
 MOUNTAIN_CLEARANCE_FT = 2000
@@ -138,7 +139,8 @@ class TerrainModel:
             steps = max(1, int(math.ceil(miles / CORRIDOR_STEP_NM)))
             for i in range(steps + 1):
                 f = i / steps
-                here = self.minimum_ft(a_lat + (b_lat - a_lat) * f, a_lon + (b_lon - a_lon) * f, CORRIDOR_WIDTH_NM)
+                lon = (a_lon + dlon(a_lon, b_lon) * f + 540.0) % 360.0 - 180.0  # (across the 180th meridian the short way)
+                here = self.minimum_ft(a_lat + (b_lat - a_lat) * f, lon, CORRIDOR_WIDTH_NM)
                 if here is None:
                     return None
                 worst = here if worst is None else max(worst, here)
@@ -176,5 +178,5 @@ def minimum_over(highest_ft: float) -> int:
 
 def _nm(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dy = (lat2 - lat1) * 60.0
-    dx = (lon2 - lon1) * 60.0 * math.cos(math.radians((lat1 + lat2) / 2))
+    dx = dlon(lon1, lon2) * 60.0 * math.cos(math.radians((lat1 + lat2) / 2))
     return math.hypot(dx, dy)

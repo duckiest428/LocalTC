@@ -42,6 +42,7 @@ from localtc.sim_api import (
 
 CopilotMode = Literal["assist", "full"]
 QUIET_S = 4.0  # radio silence before the copilot starts a call of its own
+VACATED_WAIT_S = 120.0  # landed and handed to ground: its call waits this long at most for the runway to be left
 AFTER_PUSH_S = 45.0  # pushed back and stopped: this long (engines going) before "ready to taxi"
 STARTED_AT_GATE_S = 20.0  # started up at the gate without a push: this long after, "ready to taxi" all the same
 MAX_REPEATS = 2  # the same words twice in a row; a third time won't go better
@@ -860,6 +861,15 @@ class Copilot(CallWords):
                 # said "no answer" and went back to departure). Back to a controller left earlier (Boston, then New
                 # York again) is a new check-in: it was skipped, and the flight sat unannounced for six hours.
                 return self._skip(item, t, f"{item.facility.station} heard us already")
+            own = st.aircraft
+            if item.facility.controller == "ground" and getattr(self.engine, "_landed", False) and own is not None \
+                    and own.on_ground and (own.on_runway or getattr(getattr(getattr(self.engine, "tracker", None), "context", None), "on_runway", False)) \
+                    and t - item.created < VACATED_WAIT_S:
+                # Landed: "clear of runway 07R" once it is, not rolling down it at 39 knots.
+                item.due = t + 2.0
+                self._queue.append(item)
+                self._queue.sort()
+                return []
             text = self._checkin_text(item.facility, st.aircraft) or ""
             if item.item is not None:
                 item.item.text = text

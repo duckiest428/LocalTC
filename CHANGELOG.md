@@ -218,6 +218,48 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **Directs asked for:** a direct through weather (a SIGMET's storms) is given, with the deviations round it approved
+  ("cleared direct ELDAK, deviations left and right of course approved for weather"); every one asked for past the Sea
+  of Japan's storms was "unable", said or typed, and the centre gave one of them itself ten minutes later. Through
+  restricted airspace, "unable" says why. A fix said in two words ("Mao Mu") is the one ahead it sounds like (MAKMU),
+  never one already flown past (it was MAKNO, 700 miles back). In all ten languages.
+- **Off your route:**
+  - across the 180th meridian a leg is the short way round: Anchorage Center told a flight on course over the Bering
+    Sea it was 97 miles off its route;
+  - flying round weather with the deviations approved, "you appear to be off course" isn't said until you're past the
+    fix and back near the route;
+  - "I show myself on course", "returning to course after the weather" answer "say intentions" with a "roger" (it was
+    "say again").
+- **Backtracking:** where a runway's taxiway reaches its end without a hold line in the scenery, the taxi is to the
+  end, for the full length ("taxi to holding point runway 10 via A" at St Maarten, not "holding point D", 880 m down
+  the runway). Onto a runway part way down it with less than 2,500 m ahead, tower clears you to backtrack (back-taxi,
+  in the US) to its end first ("backtrack runway 10, cleared for takeoff"), and the copilot doesn't call the wrong
+  runway as you roll back along it. Not for a light aircraft, which goes from where it is. In all ten languages.
+- **The copilot:**
+  - the 747-8's flaps are Boeing's (up, 1, 5, 10, 20, 25, 30): flaps 20 was read as "4", and "flaps 30" was turned down
+    as no such setting. The 737 MAX's and the 787's are Boeing's too; a handle the sim counts another way isn't read at
+    all, rather than named wrongly;
+  - "Clear of the runway" once you're well past its edge (a 747 heard it 10 m past the edge of Anchorage's 07R, its
+    tail still on it), and in full radio mode the call to ground ("clear of runway 07R") waits until you are;
+  - "Before takeoff" in answer to "Which checklist?" runs that one ("Say again?" before);
+  - "Do you have the field?" on the way in to a visual is gone;
+  - a wrong turn on the taxi names the taxiway to stay on ("Not this turn, we want Hotel Five"), not the whole route;
+  - "We've gone through final!" only once you're half a mile past the centreline and still going away from it, not
+    on a turn in that runs a little wide.
+- **The cabin crew:** "deboarding pls", typed, starts the deboarding (it went to the model, which said all the
+  passengers were already off). A model's reply saying everyone's off, or on board, before they are isn't said.
+- **Voices:** the voice library waits up to 20 seconds for a line (8 before), and one slow line no longer hands the
+  voice to another for half a minute: Fort Lauderdale Tower changed voice mid-approach.
+- **Traffic:**
+  - a live flight cruising over an airport that goes quiet in the feed (adsb.lol busy) is no longer taken for one
+    landing there: an Avianca 787 at FL390 over St Maarten, bound for Europe, was flown down in circles and landed on
+    its short runway;
+  - an aircraft parked at its gate isn't "stopped on the taxiway ahead of you";
+  - the ground vehicles aren't made in your view (one appeared on the stand you'd just pushed back from), nor on your
+    own stand;
+  - approach and tower talk to the others more often, more so the busier it is.
+- **Smaller fixes:** "request taxi to Gulf 8" is gate G8 (it got G6); tower no longer says "reduce to final approach
+  speed" over the threshold, nor inside four miles.
 - **De-icing:**
   - "No no deice" (and "no thanks, no de-icing") is a no: it was taken for a request, GSX's ice warning went
     unanswered and de-icing was called anyway. A no with the service named calls it off where it was called;

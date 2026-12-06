@@ -184,6 +184,7 @@ LOCAL_TTL_S = 300.0  # a go-around or a released departure flown by LocalTC this
 FEED_FRESH_S = 15.0  # the feed answered, with something new, this recently: it's working
 HEARD_AGAIN_M = 1500.0  # one LocalTC is landing, heard again this close to where LocalTC has it: the real one again
 QUIET_S = 20.0  # an arrival on final not heard from this long (low, out of the receivers' sight): LocalTC lands it
+QUIET_LANDING_AGL = 3000.0  # ... only one this low over the field (and the glide path's height further out)
 FINAL_NM = 15.0
 GLIDE = math.tan(math.radians(3.0))
 EXTRAPOLATE_S = 60.0  # carried on past its last position this long at most (as the bridge does) ...
@@ -1934,6 +1935,8 @@ class TrafficManager:
         lat, lon, alt, hdg = shown[:4] if shown is not None else self._where(plane, now)
         icao = self._near_airport(lat, lon, FINAL_NM + 3)
         geo = self._geo(icao) if icao else None
+        if geo is not None and not self._could_be_landing(plane, geo, lat, lon, alt):
+            return []
         if geo is not None and (ident := self._atc_landing(plane, geo, lat, lon, now)) is not None:
             return self._approach(plane, geo, ident, now)  # the runway ATC gives it, not the one it was lined up on
         final = geo.final_approach(lat, lon, hdg, max_distance_nm=FINAL_NM) if geo is not None else None
@@ -1945,6 +1948,20 @@ class TrafficManager:
         self._did(f"{plane.callsign or 'An arrival'} out of the receivers' sight on final {final.end.ident}: "
                   "LocalTC lands it")
         return []
+
+    def _could_be_landing(self, plane: Plane, geo: AirportGeometry, lat: float, lon: float, alt: float) -> bool:
+        """Gone quiet near ``geo`` the way a flight landing there does: low enough to be coming down to it, not
+        climbing away, and not bound somewhere else by its route. An Avianca 787 at FL390 over St Maarten, on its way
+        to Europe, went quiet while adsb.lol was busy: it was flown down in circles and landed there."""
+        a = geo.airport
+        miles = haversine_nm(lat, lon, a.lat, a.lon)
+        if alt - a.elev_ft > max(QUIET_LANDING_AGL, miles * GLIDE_FT_NM * 1.5 + QUIET_LANDING_AGL):
+            return False
+        f = plane.flight
+        if f is not None and f.vs_fpm > 300:
+            return False
+        route = self.routes(plane.callsign) if plane.callsign else None
+        return route is None or not route.destination or route.destination == geo.icao
 
     # --- arrivals, LocalTC's -----------------------------------------------------------------------------------
 

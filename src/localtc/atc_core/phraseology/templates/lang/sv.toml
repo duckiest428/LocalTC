@@ -638,6 +638,15 @@ id = "common.unable_direct_sequence"
 text = ["{callsign}, direkt inte möjligt på grund av sekvensen, räkna med det om cirka {minutes} minuter."]
 
 [[template]]
+id = "common.direct_deviations"
+text = ["{callsign}, klar direkt {fix}, avvikelser till vänster och höger om kursen godkända för vädret."]
+pilot_readback = "Direkt {fix}, avviker vid behov, {callsign_short}."
+
+[[template]]
+id = "common.unable_direct_airspace"
+text = ["{callsign}, direkt {fix} inte möjligt, restriktionsområde på den linjen, fortsätt på er rutt."]
+
+[[template]]
 id = "common.direct_now"
 text = ["{callsign}, sekvensen tillåter det nu, flyg direkt {fix}."]
 pilot_readback = "Direkt {fix}, {callsign_short}."
@@ -849,6 +858,16 @@ pilot_readback = "RNAV till {fix}, bana {runway}, klar för start, {callsign_sho
 id = "tower.takeoff_sid"
 text = ["{callsign}, bana {runway}, klar för start."]
 pilot_readback = "Bana {runway}, klar för start, {callsign_short}."
+
+[[template]]
+id = "tower.takeoff_backtrack"
+text = ["{callsign}, backtrack, bana {runway}, klar för start."]
+pilot_readback = "Backtrack, bana {runway}, klar för start, {callsign_short}."
+
+[[template]]
+id = "tower.luaw_backtrack"
+text = ["{callsign}, backtrack, kör upp på bana {runway} och vänta."]
+pilot_readback = "Backtrack, kör upp på bana {runway} och väntar, {callsign_short}."
 
 [[template]]
 id = "tower.luaw"

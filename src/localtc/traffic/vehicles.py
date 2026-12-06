@@ -154,7 +154,12 @@ class VehicleFleet:
         return max(MIN_VEHICLES, min(MAX_VEHICLES, round(stands / GATES_PER_VEHICLE)))
 
     def _make(self, geo, now: float) -> list[Any]:
-        stands = [p for p in geo.airport.parking if p.kind.startswith(("gate", "ramp"))]
+        # Never made in the user's view once the first lot is in (one appearing on the stand just pushed back from was
+        # taken for an aircraft popping up there), nor on the user's own stand.
+        stands = [p for p in geo.airport.parking if p.kind.startswith(("gate", "ramp"))
+                  and not self.m._pops_in(p.lat, p.lon, now) and not self.m._reserved_at(p.lat, p.lon)]
+        if not stands:
+            return []
         n = len(self.vehicles)
         rng = random.Random(zlib.crc32(f"{self.icao}:{n}:{self.m.seed}".encode()))
         kind, telephony, titles, _ = rng.choices(KINDS, weights=[k[3] for k in KINDS])[0]

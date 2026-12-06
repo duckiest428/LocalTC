@@ -638,6 +638,15 @@ id = "common.unable_direct_sequence"
 text = ["{callsign}, bezpośrednio niemożliwe z powodu sekwencji, spodziewaj się za około {minutes} minut."]
 
 [[template]]
+id = "common.direct_deviations"
+text = ["{callsign}, zezwalam bezpośrednio do {fix}, odchylenia w lewo i w prawo od kursu z powodu pogody zatwierdzone."]
+pilot_readback = "Bezpośrednio do {fix}, omijamy według potrzeby, {callsign_short}."
+
+[[template]]
+id = "common.unable_direct_airspace"
+text = ["{callsign}, bezpośrednio do {fix} niemożliwe, strefa ograniczona na tej linii, kontynuuj trasę."]
+
+[[template]]
 id = "common.direct_now"
 text = ["{callsign}, sekwencja już na to pozwala, leć bezpośrednio do {fix}."]
 pilot_readback = "Bezpośrednio do {fix}, {callsign_short}."
@@ -849,6 +858,16 @@ pilot_readback = "RNAV do {fix}, pas {runway}, zezwolenie na start, {callsign_sh
 id = "tower.takeoff_sid"
 text = ["{callsign}, pas {runway}, zezwalam na start."]
 pilot_readback = "Pas {runway}, zezwolenie na start, {callsign_short}."
+
+[[template]]
+id = "tower.takeoff_backtrack"
+text = ["{callsign}, kołowanie wstecz, pas {runway}, zezwalam na start."]
+pilot_readback = "Kołowanie wstecz, pas {runway}, zezwolenie na start, {callsign_short}."
+
+[[template]]
+id = "tower.luaw_backtrack"
+text = ["{callsign}, kołowanie wstecz, zajmij pas {runway} i czekaj."]
+pilot_readback = "Kołowanie wstecz, zajmujemy pas {runway} i czekamy, {callsign_short}."
 
 [[template]]
 id = "tower.luaw"

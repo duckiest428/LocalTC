@@ -33,6 +33,24 @@ text = [
 readback = { required = ["runway", "cleared_for_takeoff"] }
 pilot_readback = "Runway {runway}, cleared for takeoff, {callsign_short}."
 
+# Onto the runway part way down it, with less ahead than the departure needs: back to its end first, turned round
+# there for the full length (Princess Juliana's 10: "we need scenarios where you do a U-turn at the end").
+[[template]]
+id = "tower.takeoff_backtrack"
+controller = "tower"
+text = ["{callsign}, runway {runway}, back-taxi approved, cleared for takeoff.",
+        "{callsign}, back-taxi on runway {runway}, cleared for takeoff."]
+readback = { required = ["runway", "cleared_for_takeoff"] }
+pilot_readback = "Back-taxi runway {runway}, cleared for takeoff, {callsign_short}."
+
+[[template]]
+id = "tower.luaw_backtrack"
+controller = "tower"
+text = ["{callsign}, runway {runway}, back-taxi, line up and wait.",
+        "{callsign}, back-taxi on runway {runway}, line up and wait."]
+readback = { required = ["line_up_and_wait"], optional = ["runway"] }
+pilot_readback = "Back-taxi runway {runway}, line up and wait, {callsign_short}."
+
 [[template]]
 id = "tower.luaw"
 controller = "tower"

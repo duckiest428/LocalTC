@@ -25,8 +25,9 @@ from localtc.atc_core.values import Callsign, Phrase, Wind
 # (Never clearance delivery's, nor the ramp's: a delivery frequency is one aircraft at a time copying a clearance, and
 # a ramp's isn't ATC's.)
 GAP_S: dict[str, tuple[float, float]] = {
-    "ground": (45.0, 110.0), "tower": (35.0, 90.0), "departure": (45.0, 100.0),
-    "approach": (40.0, 95.0), "center": (70.0, 170.0),
+    # (Approach and tower the busiest: "approach is yet again so quiet", twenty arrivals into Fort Lauderdale)
+    "ground": (45.0, 110.0), "tower": (30.0, 75.0), "departure": (40.0, 90.0),
+    "approach": (28.0, 70.0), "center": (70.0, 170.0),
 }
 
 

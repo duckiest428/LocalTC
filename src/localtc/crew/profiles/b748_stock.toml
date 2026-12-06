@@ -1,0 +1,19 @@
+# The MSFS 2024 stock Boeing 747-8 (Intercontinental and 8F). The sim's events, as the stock aircraft honour them.
+# Flaps by Boeing's detents: the sim's handle index counts them 0-6, so flaps 20 read as "4" and "flaps 30" was turned
+# down as no such setting (a 2026-12-05 flight, Beijing to Anchorage in the 8F).
+[aircraft]
+name = "Boeing 747-8"
+match = ["747-8", "B748"]
+flaps = "set"
+detents = ["up", "1", "5", "10", "20", "25", "30"]
+aliases = { "zero" = "up", "0" = "up", "flaps up" = "up" }
+vfe = [0, 285, 260, 240, 230, 205, 180]
+landing_detent = "25"
+spoilers = true
+reversers = true
+speed_check_kt = 80
+rollout_call_kt = 60
+gear_extend_kt = 270
+gear_retract_kt = 270
+gear_extended_kt = 320
+ceiling_ft = 43100

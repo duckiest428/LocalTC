@@ -638,6 +638,15 @@ id = "common.unable_direct_sequence"
 text = ["{callsign}, direto impossível pela sequência, preveja-o dentro de cerca de {minutes} minutos."]
 
 [[template]]
+id = "common.direct_deviations"
+text = ["{callsign}, autorizado direto {fix}, desvios à esquerda e à direita da rota aprovados por meteorologia."]
+pilot_readback = "Direto {fix}, desviando conforme necessário, {callsign_short}."
+
+[[template]]
+id = "common.unable_direct_airspace"
+text = ["{callsign}, impossível direto {fix}, espaço aéreo restrito nessa linha, continue na sua rota."]
+
+[[template]]
 id = "common.direct_now"
 text = ["{callsign}, a sequência já o permite, prossiga direto {fix}."]
 pilot_readback = "Direto {fix}, {callsign_short}."
@@ -849,6 +858,16 @@ pilot_readback = "RNAV para {fix}, pista {runway}, autorizados a descolar, {call
 id = "tower.takeoff_sid"
 text = ["{callsign}, pista {runway}, autorizado a descolar."]
 pilot_readback = "Pista {runway}, autorizados a descolar, {callsign_short}."
+
+[[template]]
+id = "tower.takeoff_backtrack"
+text = ["{callsign}, faça o backtrack da pista {runway}, autorizado a descolar."]
+pilot_readback = "Backtrack pista {runway}, autorizados a descolar, {callsign_short}."
+
+[[template]]
+id = "tower.luaw_backtrack"
+text = ["{callsign}, faça o backtrack da pista {runway}, alinhe e aguarde."]
+pilot_readback = "Backtrack pista {runway}, alinhamos e aguardamos, {callsign_short}."
 
 [[template]]
 id = "tower.luaw"

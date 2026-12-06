@@ -606,6 +606,9 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
                                 ("give", "way"), ("giving", "way"), ("have", "the", "traffic"), ("behind", "the"),
                                 ("continue", "approach"), ("continuing", "approach"), ("continuing",)):
         add("acknowledge")  # "hold position, B737 crossing" / "give way to the A320": the pilot waits, nothing to answer
+    if not matches and _has_any(tokens, ("on", "course"), ("back", "on", "course"), ("to", "course"), ("on", "our", "route"),
+                                ("on", "the", "route"), ("rejoining",), ("rejoin",), ("on", "track")):
+        add("acknowledge")  # "I show myself on course", "returning to course": an answer to "say intentions" (a roger)
     if not matches and _has_any(tokens, ("roger",), ("wilco",), ("copy",), ("will", "comply"), ("disregard",), ("thanks",),
                                 ("thank", "you"), ("affirm",), ("affirmative",), ("copy", "that"), ("good", "day"),
                                 ("stand", "by"), ("standby",), ("standing", "by"), ("will", "stand", "by"),

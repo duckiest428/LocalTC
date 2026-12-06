@@ -638,6 +638,15 @@ id = "common.unable_direct_sequence"
 text = ["{callsign}, напрямую не могу из-за очерёдности, рассчитывайте примерно через {minutes} минут."]
 
 [[template]]
+id = "common.direct_deviations"
+text = ["{callsign}, разрешаю напрямую на {fix}, отклонения влево и вправо от маршрута для обхода погоды разрешены."]
+pilot_readback = "Напрямую на {fix}, обходим по необходимости, {callsign_short}."
+
+[[template]]
+id = "common.unable_direct_airspace"
+text = ["{callsign}, напрямую на {fix} не могу, на этой линии зона ограничения, следуйте по маршруту."]
+
+[[template]]
 id = "common.direct_now"
 text = ["{callsign}, очерёдность теперь позволяет, следуйте напрямую на {fix}."]
 pilot_readback = "Напрямую на {fix}, {callsign_short}."
@@ -849,6 +858,16 @@ pilot_readback = "RNAV на {fix}, полоса {runway}, взлёт разре�
 id = "tower.takeoff_sid"
 text = ["{callsign}, полоса {runway}, взлёт разрешаю."]
 pilot_readback = "Полоса {runway}, взлёт разрешили, {callsign_short}."
+
+[[template]]
+id = "tower.takeoff_backtrack"
+text = ["{callsign}, руление по полосе {runway} в обратном направлении, взлёт разрешаю."]
+pilot_readback = "Рулим по полосе {runway} в обратном направлении, взлёт разрешён, {callsign_short}."
+
+[[template]]
+id = "tower.luaw_backtrack"
+text = ["{callsign}, руление по полосе {runway} в обратном направлении, занимайте исполнительный."]
+pilot_readback = "Рулим по полосе {runway} в обратном направлении, занимаем исполнительный, {callsign_short}."
 
 [[template]]
 id = "tower.luaw"

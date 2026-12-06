@@ -495,6 +495,26 @@ controller = "any"
 text = ["{callsign}, unable direct for sequencing, expect it in about {minutes}.",
         "{callsign}, I can't give you that yet for the sequence, expect direct in about {minutes}."]
 
+# A direct asked for that goes through weather (a convective SIGMET): given, with the deviations around it.
+[[template]]
+id = "common.direct_deviations"
+controller = "any"
+text = [
+    "{callsign}, cleared direct {fix}, deviations left and right of course approved for weather.",
+    "{callsign}, proceed direct {fix}, deviate as necessary for the weather.",
+]
+readback = { required = ["fix"] }
+pilot_readback = "Direct {fix}, deviating as needed, {callsign_short}."
+
+# A direct asked for through airspace it can't go through (a TFR, restricted or prohibited): said why.
+[[template]]
+id = "common.unable_direct_airspace"
+controller = "any"
+text = [
+    "{callsign}, unable direct {fix}, restricted airspace on that line, continue on your route.",
+    "{callsign}, unable direct {fix} due to airspace, maintain your present routing.",
+]
+
 [[template]]
 id = "common.direct_now"
 controller = "any"

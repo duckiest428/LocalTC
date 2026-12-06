@@ -46,6 +46,7 @@ KINDS = ("timeout", "quota", "rate_limit", "network", "auth", "invalid_audio", "
 SECONDS_PER_CHAR = 0.06
 CABIN_PATIENCE = 3.0  # a cabin announcement waits this many times longer for its voice before another stands in
 REST_S = 30.0
+TIMEOUTS_BEFORE_REST = 2  # a voice that ran out of time this many lines running rests; once, it doesn't
 REST_MAX_S = 600.0
 RATE_LIMIT_S = 60.0
 QUOTA_S = 3600.0
@@ -277,7 +278,14 @@ class VoiceChain:
             st.until = now + (exc.retry_after or QUOTA_S)
         elif exc.kind == "rate_limit":
             st.until = now + (exc.retry_after or RATE_LIMIT_S)
-        else:  # timeout, network, unavailable, error
+        elif exc.kind == "timeout":
+            # One slow line (the sim busy a moment) isn't a voice to rest: the next line is its again, not another
+            # voice's for half a minute ("don't have voices switch, it's creepy, let it have extra time"). Twice running:
+            # rested as before.
+            st.strikes += 1
+            if st.strikes >= TIMEOUTS_BEFORE_REST:
+                st.until = now + min(REST_S * 2 ** (st.strikes - TIMEOUTS_BEFORE_REST), REST_MAX_S)
+        else:  # network, unavailable, error
             st.strikes += 1
             st.until = now + min(REST_S * 2 ** (st.strikes - 1), REST_MAX_S)
         log.info("Voices: %s failed (%s)%s", provider.name, exc,

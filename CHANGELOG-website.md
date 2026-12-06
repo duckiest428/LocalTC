@@ -10,6 +10,10 @@ Every version of localtc.tech, newest first. It carries the same version as Loca
   quicker, the sim first on the graphics card), what's asked when you update, and what else is in 0.6.1.
 
 ### Fixed
+- **Live Flights across the date line:** a flight from Beijing to Anchorage had its path and route drawn over Asia,
+  a world away from the aircraft over Alaska, with the route's fix names piled up at the map's edge. The route now
+  meets the aircraft on whichever side it is, and is whole wherever the map is panned.
+- **Fix names don't pile up:** a name that would sit on another is hidden until you zoom in.
 - **The features fit the page again:** the copilot's chapter and every one after it had been squeezed into the last
   tile of ATC's (taxi guidance, whose words had gone), their text a word a line beside the photos. The section's
   heading is "Features".

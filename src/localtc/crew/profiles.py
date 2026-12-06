@@ -67,6 +67,10 @@ class Write:
     fine_var: str = ""
     fine_value: float = 0.0
     fine_codes: tuple[int, ...] = ()
+    # ... or an input event set to ``fine_value`` for a value between thousands, to ``coarse_value`` for a whole
+    # thousand (the stock A320neo V2's AIRLINER_FCU_ALT_UNITS: 3,500 couldn't be set with the knob in thousands)
+    fine_input: str = ""
+    coarse_value: float = 1.0
 
     @property
     def clicks(self) -> bool:

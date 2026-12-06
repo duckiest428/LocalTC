@@ -332,8 +332,10 @@ class TrafficConfig(_Section):
     # traffic shows it today, up to ``max_parked``), or "fixed" (``max_parked`` of them, the hour aside)
     parked_fill: Literal["auto", "fixed"] = "auto"
     # Parked airliners at the gates too, the airport's airlines: "none" (only the real ones are at the gates), "auto"
-    # (as busy as the airport is at that hour, the real ones counted, never every gate) or "fixed" (``max_gates``)
-    gates: Literal["none", "auto", "fixed"] = "none"
+    # (as busy as the airport is at that hour, the real ones counted, never every gate) or "fixed" (``max_gates``).
+    # "auto" by default: with the real ones only, Heathrow at half past six "felt too empty" (few transponders on at
+    # the gates, the first departures not out yet)
+    gates: Literal["none", "auto", "fixed"] = "auto"
     max_gates: int = 12
     # The sim's own ground vehicles driving between the stands at the airport you're on the ground at, as many as it's
     # big; one crossing a runway asks the tower first, and never crosses with anyone landing or taking off on it

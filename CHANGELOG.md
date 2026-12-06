@@ -146,6 +146,11 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **The gates are filled by default** (Settings, Traffic: Parked airliners at the gates, Auto): the airlines that fly
+  there, as busy as the hour, the real aircraft counted and a quarter of the gates left free. With only the real ones,
+  Heathrow at half past six felt empty: few transponders on at the gates, and the first departures not out yet.
+- **LocalTC's traffic taxis at 25 knots** on a straight taxiway (it was 15), slowing for the corners, the line and the
+  stand as before; light aircraft and vehicles keep to 15.
 - **One Settings tab:** Quick Settings is called Settings, and the gear is gone: its settings are sections of the tab,
   in this order: App (language, appearance, the simulator, updates, developer mode), Account (with support), AI &
   models, ATC, Traffic, Crew, Voice & radio.
@@ -177,7 +182,8 @@ a new minor version adds features, a patch fixes them.
 - **The radio log's play buttons are in Account.**
 - **New voices download by themselves** after LocalTC is updated, at its first start: no question to answer first.
 - **The Mark box over the Live Map** can be turned off in Developer mode (the one in the radio log stays).
-- **Parked aircraft on the Live Map are coral**, not grey: grey ones blended into the map.
+- **Parked aircraft on the Live Map are purple**, not grey: grey ones blended into the map, and red looked like an
+  emergency.
 - **The language model's notices at the start stay in the log file:** that it's on the CPU, or that ATC waits longer
   for it, are LocalTC's to manage, not the radio log's.
 - **An account in the setup guide:** after the language, a page to make a LocalTC account (an email and the code sent
@@ -235,6 +241,38 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **Live traffic on the ground:** an aircraft moving on the airport's ground whose route the free sources don't know
+  wasn't made at all (17 of 25 at Heathrow). It's a departure now when it was heard standing before it moved, or never
+  heard in the air; one heard landing is still an arrival taxiing in, and a follow-me car with a transponder isn't an
+  aircraft.
+- **LocalTC's arrivals are spaced by their way in:** each is given its place behind the ones LocalTC is already flying
+  to that runway (a longer downwind, a wider base), instead of each flying its shortest way and turning round in front
+  of the final for the one already on it (a dozen an hour at Heathrow, which looked like go-arounds).
+- **The airport's parked aircraft go once it's 10 miles behind** in the air (they were kept until 30 miles, at 6,000
+  ft); the real ones at their gates stay to 30.
+- **Tower gives landed traffic its chance to turn off:** at Zurich "go around, traffic on the runway" came at 1.3
+  miles with LocalTC's A321 slowing to turn off, and it was off the runway seconds later. One that's landed and still
+  rolling is now given until 0.8 miles; a stopped aircraft or one lining up still sends you around at 1.5.
+- **Zurich's approach altitudes:** "descend to 5,000 feet" over ground with a 6,500 ft minimum, then "climb to
+  6,000", then "maintain 3,500 until established" over the hills south of the field. Approach's descent at the
+  check-in and the intercept altitude are never under the minimum there now, and the mountainous-terrain caution isn't
+  said when you're going down to an altitude ATC gave that's clear of it.
+- **The hold:** Zurich's "hold at GIPOL, maintain FL070" came at FL190, three minutes from GIPOL. A hold is given at a
+  fix at least three minutes and 8 miles ahead, at a level you can get down to by then. Flown straight past the fix,
+  ATC notices: "you didn't enter the hold, hold cancelled, proceed direct MILNI" (in all ten languages), not "now number
+  3" thirty miles beyond it.
+- **The other flights' climbs and descents make sense:** a flight's level fits its trip (its route from the live
+  data): a short hop levels off low, a Ryanair to Gatwick comes down, a centre brings a flight down only within 220
+  miles of where it's going, no type is climbed past its usual ceiling (a 737 at FL410), departure only climbs its
+  departures and approach only brings its arrivals down ("American 108, descend 2,000 feet" was Heathrow Departure's).
+- **GSX's push ends:** with the aircraft back and stopped and GSX still on the push, its "Interrupt pushback?" page is
+  answered "Stop here and complete pushback". The good start was waited on a minute, and left to you in GSX.
+- **The copilot's destination weather** waits until above 10,000 ft on the climb ("Zurich's weather: ceiling 500
+  feet" came at 350 ft off Heathrow's runway), and says "Heads up, Zurich is reporting ...".
+- **The A320neo V2's altitudes between thousands:** the copilot puts the FCU's 100/1,000 switch to 100 for 3,500
+  ("I couldn't set 3,500"), and back for a whole thousand (not yet seen in the sim). A value the knob's steps can't
+  make doesn't count against the copilot's inputs, and nothing about them is said on the runway ("my altitude inputs
+  aren't reaching this aircraft" came on the landing roll).
 - **The SID at an airport whose layout LocalTC had kept:** Paris gave "flight planned route, radar vectors to TOC"
   (the plan's top of climb) with no SID: its departures from the sim came half an hour later. They're asked for with
   the kept layout now, a SID whose name the sim cuts shorter is the one given (OPA7HL for the OPAL6E filed, from

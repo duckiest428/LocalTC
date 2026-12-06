@@ -106,7 +106,9 @@ parked = true                 # aircraft parked on the cargo and GA ramps of the
 max_parked = 12               # more costs frames (each model loads its textures)
 parked_fill = "auto"          # "auto": as full as the airport is at that hour (its size, the local time, how
                               # busy the live traffic shows it), up to max_parked; "fixed": max_parked of them
-fill_gates = false            # true: the gates filled with made-up aircraft too (false: only the real ones)
+gates = "auto"                # the gates filled with the airlines that fly here, as busy as the hour, the real
+                              # ones counted and a quarter left free; "none": only the real ones; "fixed": max_gates
+max_gates = 12
 live_delay_s = 30.0           # each real flight shown this far behind, so it always moves between known positions
 atc_control = true            # real flights sent around, held short or stopped to give way when they'd be in your way
 

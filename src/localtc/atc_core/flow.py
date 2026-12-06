@@ -154,8 +154,12 @@ class FlowMixin:
                 or "approach" in self.state.clearances:
             return False  # (cleared for the approach: its own altitudes keep it clear, Dubai's ILS heard "mountainous")
         minimum = self._minimum_here(own)
-        if minimum is None or minimum < MOUNTAIN_MIN_FT or own.alt_indicated_ft > minimum + 2000 \
-                or not self._flow_due("mountain", own.t, MOUNTAIN_EVERY_S):
+        if minimum is None or minimum < MOUNTAIN_MIN_FT or own.alt_indicated_ft > minimum + 2000:
+            return False
+        assigned = self.state.assignments.altitude_ft
+        if assigned is not None and assigned >= minimum and own.alt_indicated_ft >= minimum - 300:
+            return False  # going down to an altitude ATC gave that's clear of it: nothing to warn of
+        if not self._flow_due("mountain", own.t, MOUNTAIN_EVERY_S):
             return False
         self._pending_alerts.append(self._alert(own.t, "terrain", f"mountainous terrain, minimum {minimum} ft"))
         self._schedule(own.t, "common.terrain_caution", {"altitude": minimum}, facility, delay=False, expects_readback=False)

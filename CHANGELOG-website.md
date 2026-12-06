@@ -25,7 +25,7 @@ Every version of localtc.tech, newest first. It carries the same version as Loca
   go with the site's address (localtc.tech, never the page's); everything else still sends none.
 
 ### Changed
-- **Parked aircraft on the maps are coral**, not grey: grey ones blended into the map (the Flight Tracker, Live
+- **Parked aircraft on the maps are purple**, not grey: grey ones blended into the map (the Flight Tracker, Live
   Flights and the dashboard, as on the app's Live Map).
 - **No more update banner:** the bar along the bottom of every page telling 0.4 to 0.5.2 where to find the new
   version is gone.

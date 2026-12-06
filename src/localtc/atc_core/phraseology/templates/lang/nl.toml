@@ -630,6 +630,11 @@ text = ["{callsign}, verlaat het wachtpatroon, vlieg direct {fix}."]
 pilot_readback = "Verlaten het wachtpatroon, direct {fix}, {callsign_short}."
 
 [[template]]
+id = "common.hold_missed"
+text = ["{callsign}, u bent het wachtpatroon niet ingevlogen, wachtpatroon geannuleerd, vlieg direct {fix}."]
+pilot_readback = "Wachtpatroon geannuleerd, direct {fix}, {callsign_short}."
+
+[[template]]
 id = "common.low_altitude"
 text = ["{callsign}, waarschuwing lage hoogte, controleer onmiddellijk uw hoogte, de minimale hoogte in uw gebied is {altitude}."]
 

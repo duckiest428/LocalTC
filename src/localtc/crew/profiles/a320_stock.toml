@@ -44,6 +44,13 @@ knob = "INSTRUMENT_FCU_SPD_KNOB"
 [actions.altitude]
 knob = "INSTRUMENT_FCU_ALT_KNOB"
 step = 1000
+# The 100/1,000 switch put to 100 for an altitude between thousands ("maintain 3,500 until established" couldn't be set
+# in thousands), back to 1,000 for a whole one; each turn learns what a click moves. Which value is which position is a
+# guess (0 at 100), not yet seen in the sim: put the wrong way round, a whole thousand is set a hundred a click.
+learn = true
+fine_input = "AIRLINER_FCU_ALT_UNITS"
+fine_value = 0
+coarse_value = 1
 
 # Flying, the knob pushed once the new altitude shows: the climb or descent managed (FL260 set, and the aircraft sat in
 # ALT). Pulled on vectors: open climb or descent. The heading knob pulled once a vector's heading shows: flown.

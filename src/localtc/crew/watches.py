@@ -74,6 +74,7 @@ TAXI_END_M = 150.0  # this close to the route's end, nothing said about being of
 TAXI_OFF_S = 6.0
 DIVERT_NM = 150.0
 DIVERT_WAIT_S = 15.0
+WEATHER_ABOVE_FT = 10000.0  # climbing out, the weather ahead said once above this (the sterile cockpit)
 SHORT_RUNWAY_FT = 7000
 
 
@@ -304,7 +305,7 @@ class WatchMixin:
         self._watch_taxi(own, t)
         self._watch_apu(own, t)
         self._watch_diversion(own, t)
-        self._watch_weather(t)
+        self._watch_weather(own, t)
 
     def _maneuvering(self: Any, own: OwnshipState, t: float) -> bool:
         """Flown off the way it was climbing or descending lately, or that was a moment ago."""
@@ -684,10 +685,14 @@ class WatchMixin:
 
     # --- the weather ahead -------------------------------------------------------------------------------------------
 
-    def _watch_weather(self: Any, t: float) -> None:
-        """The destination's and the alternate's ATIS: what's worth knowing in it, when a new one comes out."""
+    def _watch_weather(self: Any, own: OwnshipState, t: float) -> None:
+        """The destination's and the alternate's ATIS: what's worth knowing in it, when a new one comes out. Climbing
+        out, only once above 10,000 ft: "Zurich's weather: ceiling 500 feet" at 350 ft, just off Heathrow's runway, was
+        out of nowhere."""
         st = self.engine.state if self.engine is not None else None
         if st is None or self.phase not in ("CRUISE", "ARRIVAL", "DEPARTURE"):
+            return
+        if self.phase == "DEPARTURE" and own.alt_indicated_ft < WEATHER_ABOVE_FT:
             return
         for icao, role in ((st.flight.destination, "destination"), (self.alternate, "alternate")):
             info = self._atis(icao) if icao else None
@@ -703,8 +708,8 @@ class WatchMixin:
                 continue
             with regions.speaking(regions.region_for(icao)):
                 name = self._name(icao)
-            lead = f"{name}'s weather" if role == "destination" else f"Our alternate {name}"
-            self._call(f"wx:{icao}:{info.letter}", ROUTINE, t, f"{lead}: {', '.join(hazards)}.")
+            lead = f"Heads up, {name} is reporting" if role == "destination" else f"Our alternate, {name}, is reporting"
+            self._call(f"wx:{icao}:{info.letter}", ROUTINE, t, f"{lead} {', '.join(hazards)}.")
 
     def _offer(self: Any, kind: str, value: str, until: float) -> Any:
         from localtc.crew.monitor import Offer

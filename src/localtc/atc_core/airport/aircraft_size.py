@@ -142,3 +142,26 @@ def departure_gap_s(leader: str, follower: str, base_s: float) -> float:
     if (follower or "")[:1].upper() == (leader or "")[:1].upper() and leader[:1].upper() == "H":
         gap = 90.0  # heavy behind heavy: the runway's pace with a little more
     return max(base_s, gap)
+
+
+# How high a type goes, for the levels other flights are given on the radio (a Ryanair 737 was climbed to FL410): the
+# turboprops in the mid twenties, the regional jets and narrowbodies in the high thirties, the widebodies above.
+TURBOPROPS = ("AT4", "AT7", "DH8", "SF3", "F50", "JS4", "B19", "PC1", "C20", "DHC", "SW4", "D22", "D32", "E12")
+REGIONAL_JETS = ("CRJ", "E13", "E14", "E17", "E19", "E29", "E75", "RJ8", "RJ1", "B46", "SU9", "AJ2")
+
+
+def ceiling_ft(aircraft_type: str) -> int:
+    """The highest level a type is usually flown at, in feet (41,000 when not known)."""
+    code = designator(aircraft_type) or (aircraft_type or "").strip().upper()
+    if not code:
+        return 41000
+    if code.startswith(TURBOPROPS):
+        return 25000
+    wake = wake_category(code)
+    if wake == "L":
+        return 17000
+    if wake in ("H", "J"):
+        return 41000
+    if code.startswith(REGIONAL_JETS):
+        return 37000
+    return 39000

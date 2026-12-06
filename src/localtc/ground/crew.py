@@ -70,6 +70,8 @@ GOOD_START_ROW = ("good engine start", "good start", "confirm")
 TUG_ON = ("raising nose gear", "nose gear raised", "pushing back", "release parking brake", "release brake")
 TUG_OFF = ("lowering nose gear", "tug backing away", "removing bypass pin", "disconnect")
 ENGINE_WAIT = ("engine-start confirmation", "engine start confirmation")
+PUSH_END_WAIT = ("set parking brake",)  # GSX's push at its end: "waiting for you to set parking brakes"
+COMPLETE_PUSH_ROW = ("stop here and complete", "complete pushback", "complete the pushback")
 RELEASE_AGAIN_S = 25.0  # released before the tug was on, and still nothing: the pilot is told to set it and let it go
 ENGINE_OPEN_AGAIN_S = 20.0  # GSX waiting on the good start with its menu shut: opened again after this long
 OURS_OPEN_S = 5.0  # a menu page this soon after the crew opened GSX's menu is the crew's
@@ -813,6 +815,13 @@ class RampCrew:
                 and find(menu, run.wants[run._at].words).index is not None:
             return []  # the row the crew is going for is on it (GSX's "Select Position" page, de-icing off a stand)
         self._seen_question = menu
+        if has_words(menu.title, "interrupt") and self._push_over()                 and (found := find(menu, COMPLETE_PUSH_ROW)).index is not None:
+            # The aircraft back and stopped, GSX still on the push (waiting for the brakes or the good start) and asking
+            # "Interrupt pushback?": "Stop here and complete pushback" ("that's a perfectly fine option"). Left, the
+            # good start was waited on a minute, and the pilot went into GSX for it.
+            log.info("Ground crew: %r: %s, the push is over", menu.title, menu.entries[found.index])
+            self._seen_question = None
+            return [Pick(found.index, menu.entries[found.index])]
         if has_words(menu.title, "interrupt"):
             # "Interrupt pushback?": GSX's page while it's already doing what was asked. It went up and down four times in
             # ten seconds, read out each time, and "yes" would have stopped the push. Never read out. Put away only when the
@@ -931,6 +940,14 @@ class RampCrew:
             return self._pick_fuel(menu, rows, percent, t)
         self._fuel_wanted = percent
         return [self._speech("fuel_noted", t, percent=str(percent))]
+
+    def _push_over(self) -> bool:
+        """Pushed back and stopped, GSX only waiting for the brakes or the good start (its push still "performing")."""
+        svc = self._service("Departure")
+        if svc is None or self.own is None or self.own.gs_kt > 0.5:
+            return False
+        status = norm(svc.status)
+        return any(w in status for w in ENGINE_WAIT + PUSH_END_WAIT)
 
     def _engines_answer(self, t: float) -> list[Any]:
         """GSX waiting on the good-start question with its menu shut (it asks only once the menu's open): opened, so the

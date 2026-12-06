@@ -419,6 +419,8 @@ def _plan(cmd: Command, c: Cockpit) -> Plan | str:  # noqa: C901 - one branch pe
         if (w := p.actions.get("altitude")) is not None and w.fine_var and ft % 1000 \
                 and c.vars.get(w.fine_var, w.fine_value) != w.fine_value:
             first = (ClickSequence(name="altitude 100s", codes=tuple(w.fine_codes), event=w.click_event),)
+        elif w is not None and w.fine_input:
+            first = (SetInputEvent(name=w.fine_input, value=float(w.fine_value if ft % 1000 else w.coarse_value)),)
         # Flying, an Airbus's knob is pushed once the new altitude shows: the climb or descent managed (the
         # A350's sat in ALT with FL230 set).
         knob = "altitude_pull" if c.vectored and "altitude_pull" in p.actions else "altitude_push"

@@ -2393,7 +2393,7 @@ const Settings = {
               <label>Up to<select id="s-traffic-max-parked">${pick(t.max_parked ?? 12, [5, 12, 20, 30, 40, 60, 80])}</select></label></div>
             <div class="row"><label>Parked airliners at the gates<select id="s-traffic-gates">${[["auto", "Auto: as busy as the airport is at that hour, never every gate"],
               ["fixed", "Fixed: always the most below"], ["none", "None: the real aircraft only"]].map(([v, label]) =>
-              `<option value="${v}" ${v === (t.gates || "none") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+              `<option value="${v}" ${v === (t.gates || "auto") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
               <label>Up to<select id="s-traffic-max-gates">${pick(t.max_gates ?? 12, [5, 12, 20, 30, 40, 60, 80])}</select></label></div>
             <span class="hint">Auto goes by the airport's size, the local time there (busy mornings and evenings, a quiet night) and how busy the live traffic shows it today.</span>
             <span class="hint">At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.</span>

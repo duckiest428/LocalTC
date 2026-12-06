@@ -627,6 +627,11 @@ text = ["{callsign}, 退出等待, 直飞{fix}。"]
 pilot_readback = "退出等待, 直飞{fix}, {callsign_short}。"
 
 [[template]]
+id = "common.hold_missed"
+text = ["{callsign}, 你没有进入等待, 取消等待, 直飞{fix}。"]
+pilot_readback = "取消等待, 直飞{fix}, {callsign_short}。"
+
+[[template]]
 id = "common.low_altitude"
 text = ["{callsign}, 低高度警告, 立即检查高度, 你所在区域的最低高度是{altitude}。"]
 

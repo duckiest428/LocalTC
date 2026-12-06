@@ -62,6 +62,7 @@ class Hold:
     ahead: frozenset[str] = frozenset()
     tas_kt: float = 230.0
     history: list[tuple[float, str]] = field(default_factory=list)
+    nearest_nm: float = 1e9  # the closest it's been to the fix since
 
     def racetrack(self, points: int = 24) -> list[tuple[float, float]]:
         """The racetrack's outline (lat, lon), for the maps."""

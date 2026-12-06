@@ -52,7 +52,7 @@ def flight(hex_="a1", callsign="UAL123", type_="B738", lat=0.05, lon=0.0, alt=30
 
 
 def manager(atc: AtcLink | None = None, **settings) -> TrafficManager:
-    m = TrafficManager(TrafficSettings(**{"parked": False, "live_delay_s": 0.0, **settings}), atc,
+    m = TrafficManager(TrafficSettings(**{"parked": False, "gates": "none", "live_delay_s": 0.0, **settings}), atc,
                        picker=ModelPicker(MODELS))
     m.on_airport(APT)
     m.on_own(own())

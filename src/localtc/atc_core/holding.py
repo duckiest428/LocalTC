@@ -3,6 +3,7 @@ given and watched as it's flown, the sequence and EFC said again when they chang
 turn comes or the reason is gone. A hold asked for is given "as requested" and kept until the pilot asks to go on.
 """
 
+import math
 from typing import TYPE_CHECKING, Any
 
 from localtc.atc_core.holds import (
@@ -46,6 +47,11 @@ CAT3_VIS_SM, NON_PRECISION_VIS_SM, NON_PRECISION_CEILING_FT = 0.1, 1.0, 400
 MAX_HOLDS = 2  # a flight is held no more than this many times
 HOLD_FT_PER_NM = 500.0  # a hold further below than this per mile to its fix can't be got down to
 HOLD_AGAIN_S = 900.0  # out of a hold, not held again for this long (held, let out and held again inside a minute)
+HOLD_FIX_AHEAD_NM = 8.0  # the hold's fix at least this far ahead when it's given ...
+HOLD_FIX_AHEAD_MIN = 3.0  # ... and this many minutes (Zurich's came three minutes from GIPOL, descending at 440 knots)
+HOLD_REACH_FT_PER_NM = 350.0  # the hold's level one it can get down to by the fix, at this much a mile
+MISSED_NEAR_NM = 5.0  # this close to the fix, then ...
+MISSED_BEYOND_NM = 4.0  # ... this far beyond the hold's racetrack, going away: it never went in
 HOLD_SLACK_MIN = 5.0  # held only when the ones ahead need this much more runway time than its own minutes to the field
 HOLD_ETA_MIN_KT = 250.0  # ... those minutes at its speed, or this if slower (the arrival speeds up again after)
 
@@ -125,7 +131,8 @@ class HoldsMixin:
         for fix in candidates:
             d = nm(fix.lat, fix.lon, apt.lat, apt.lon)
             ahead = abs(((bearing(own.lat, own.lon, fix.lat, fix.lon) - own.hdg_true + 540) % 360) - 180) < 100
-            if HOLD_FROM_NM <= d <= HOLD_TO_NM and ahead and nm(own.lat, own.lon, fix.lat, fix.lon) > 3.0:
+            to_fix = nm(own.lat, own.lon, fix.lat, fix.lon)
+            if HOLD_FROM_NM <= d <= HOLD_TO_NM and ahead and to_fix >= HOLD_FIX_AHEAD_NM                     and to_fix / max(own.gs_kt, 150.0) * 60.0 >= HOLD_FIX_AHEAD_MIN:
                 return fix.ident, fix.lat, fix.lon
         return None
 
@@ -136,6 +143,10 @@ class HoldsMixin:
         magvar = ((own.hdg_true - own.hdg_mag + 180) % 360) - 180
         inbound_mag = int(round((inbound_true - magvar) % 360)) % 360 or 360
         level = self.state.assignments.altitude_ft or int(round(own.alt_indicated_ft, -2))
+        # One it can get down to by the fix: Zurich's "hold at GIPOL, maintain FL070" came at FL190, 21 miles from it
+        reach = own.alt_indicated_ft - nm(own.lat, own.lon, lat, lon) * HOLD_REACH_FT_PER_NM
+        if level < reach:
+            level = int(math.ceil(reach / 1000.0)) * 1000
         delay = {"weather": WEATHER_EFC_MIN, "requested": REQUESTED_EFC_MIN, "runway closed": WEATHER_EFC_MIN}.get(
             reason, delay_minutes(position))
         delay = max(delay, MIN_DELAY_MIN)
@@ -216,6 +227,9 @@ class HoldsMixin:
     def _watch_hold(self, own: OwnshipState, facility: "Facility | None") -> bool:
         hold, t = self.hold, own.t
         d = nm(own.lat, own.lon, hold.lat, hold.lon)
+        hold.nearest_nm = min(hold.nearest_nm, d)
+        if self._hold_missed(own, hold, d) and facility is not None and facility.controller in ("center", "approach")                 and self.state.pending is None and hold.state != "leaving":
+            return self._missed_hold(own, facility)
         if hold.state == "cleared" and d <= FIX_CAPTURE_NM:
             hold.state, hold.entered_t = "entering", t
             hold.history.append((t, "entering"))
@@ -261,6 +275,36 @@ class HoldsMixin:
             return self._hold_update(own, facility, revise=True)
         return False
 
+    @staticmethod
+    def _hold_missed(own: OwnshipState, hold: Hold, d: float) -> bool:
+        """Over the fix (or close by) and then on, out of the hold's way and still going away from it: the flight never
+        went into it ("oops too late, I'm way past that"), and was told "now number 3" thirty miles beyond GIPOL."""
+        if hold.state not in ("cleared", "entering", "holding") or hold.nearest_nm > MISSED_NEAR_NM:
+            return False
+        if d <= hold.leg_nm() + 2 * hold.radius_nm() + MISSED_BEYOND_NM:
+            return False
+        away = bearing(hold.lat, hold.lon, own.lat, own.lon)
+        return abs(((own.hdg_true - away + 540) % 360) - 180) < 90  # flying away from it
+
+    def _missed_hold(self, own: OwnshipState, facility: "Facility") -> bool:
+        """The hold called off and the flight sent on to the next fix, as it would have been out of the hold."""
+        hold, t = self.hold, own.t
+        nxt = self._after_hold(hold)
+        hold.state = "cancelled"
+        hold.history.append((t, "flown past, cancelled"))
+        self._ops_changed = True
+        self._schedule(t, "common.hold_missed", {"fix": nxt or hold.fix}, facility, delay=False)
+        return True
+
+    def _after_hold(self, hold: Hold) -> str:
+        """The fix after the hold's on the route (the approach's fix, for the end of the filed route)."""
+        names = [p[0] for p in self._route_points()]
+        dest = self.state.flight.destination or ""
+        nxt = names[names.index(hold.fix) + 1] if hold.fix in names and names.index(hold.fix) + 1 < len(names) else dest
+        if nxt == dest and dest:  # the end of the filed route: on to the approach's fix, before the airport itself
+            nxt = self._approach_fix(dest) or self._airport_name(dest)
+        return nxt
+
     def _hold_update(self, own: OwnshipState, facility: "Facility", *, revise: bool) -> bool:
         hold, t = self.hold, own.t
         if revise:
@@ -283,11 +327,7 @@ class HoldsMixin:
     def _leave_hold(self, own: OwnshipState, facility: "Facility", *, answering: bool = False) -> bool:
         """Out of the hold: on to the route's next fix after the hold's (or the destination)."""
         hold, t = self.hold, own.t
-        names = [p[0] for p in self._route_points()]
-        dest = self.state.flight.destination or ""
-        nxt = names[names.index(hold.fix) + 1] if hold.fix in names and names.index(hold.fix) + 1 < len(names) else dest
-        if nxt == dest and dest:  # the end of the filed route: on to the approach's fix, before the airport itself
-            nxt = self._approach_fix(dest) or self._airport_name(dest)
+        nxt = self._after_hold(hold)
         hold.state = "leaving"
         hold.history.append((t, "leaving"))
         self._ops_changed = True

@@ -66,6 +66,7 @@ from localtc.sim_api import (
     SimLifecycle,
     Transcript,
     WatchVars,
+    TurnKnob,
 )
 
 log = logging.getLogger(__name__)
@@ -1213,15 +1214,24 @@ class PilotMonitoring:
         p = w.plan
         out: list[Any] = [CrewAction(t=t, action=p.action, value=p.value, outcome="failed",
                                      detail=f"the sim didn't show it within {p.check_s or CHECK_S:.0f} s")]
-        self._failures[p.action] = self._failures.get(p.action, 0) + 1
         what = p.done.rstrip(".").replace(" set", "")
+        if self.monitor.phase in ("TAKEOFF", "LANDING"):
+            # On the runway: nothing said about it now ("My altitude inputs aren't reaching this aircraft" came on the
+            # landing roll, for the go-around's 3,400 set at the minimums), nor held against the control.
+            return out
+        # A knob that moves in whole steps can't make a value between them (3,500 on a knob in thousands): that's the
+        # knob, not the copilot's inputs failing to reach the aircraft.
+        off_step = any(isinstance(cmd, TurnKnob) and not cmd.learn and cmd.step > 1
+                       and abs(cmd.target / cmd.step - round(cmd.target / cmd.step)) > 1e-6 for cmd in p.writes)
+        if not off_step:
+            self._failures[p.action] = self._failures.get(p.action, 0) + 1
         if w.quiet:
             self._own_failed += 1
         if w.quiet and self._own_failed >= OWN_HANDS_FAILED and not self._own_took and not self.monitor.hands_dead:
             # Its switches never reach this aircraft: calls only from now on, said once.
             self.monitor.hands_dead = True
             out.append(self._say(t, "My switches aren't reaching this aircraft. I'll leave them to you and call.", "alert"))
-        elif self._failures[p.action] >= CONTROL_FAILED and p.action not in self.cockpit.dead and not self.monitor.hands_dead:
+        elif self._failures.get(p.action, 0) >= CONTROL_FAILED and p.action not in self.cockpit.dead and not self.monitor.hands_dead:
             # This one control never moves for the copilot (an A350's autopilot knobs, an A220's): left to the pilot,
             # said once. (Its reading seen to move when the pilot set it, the copilot asked "can you set it?" for every
             # altitude and heading of the flight.)

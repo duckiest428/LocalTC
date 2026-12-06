@@ -18,7 +18,11 @@ from localtc.atc_core.airport.taxi_route import TaxiGraph
 EXIT_MIN_M = 350.0  # the first exit taken is at least this far ahead of where it's slowed enough
 EXIT_MAX_M = 3500.0
 EXIT_BACK_DEG = 100.0  # an exit turning back further than this from the way it's rolling: only if there's no other
-TAXI_KT = 15.0
+# An airliner on a straight taxiway ("make taxi speeds for these aircraft 25 kts": the line at Heathrow at 15 held the
+# pilot back); the corners, the stand and the queue slow it as before. A light aircraft or a vehicle (a short
+# wheelbase) keeps to the old 15.
+TAXI_KT = 25.0
+TAXI_SMALL_KT, SMALL_WHEELBASE_M = 15.0, 8.0
 TURN_KT = 8.0
 STAND_KT = 4.0
 TURN_DEG = 35.0  # turning this much over the next ``TURN_LOOK_M``: taken slowly
@@ -74,6 +78,11 @@ class Follower:
     steer_deg: float = 0.0  # its nose wheel, right positive
     hold_at: int | None = None  # stopped at this point of its path, not a metre past it (a hold line), until cleared
 
+    @property
+    def top_kt(self) -> float:
+        """Its taxi speed on the straight."""
+        return TAXI_KT if self.wheelbase_m > SMALL_WHEELBASE_M else TAXI_SMALL_KT  # (a light one is given 8 m)
+
     def __post_init__(self) -> None:
         if self.smooth and len(self.points) > 2:
             keep = max(self.exit_index, 0) + 1  # up to where it leaves the runway, as it was given
@@ -92,7 +101,7 @@ class Follower:
         target = self.points[self.index]
         ahead = _metres(lat, lon, *target)
         rest = ahead + sum(_metres(*a, *b) for a, b in zip(self.points[self.index:], self.points[self.index + 1:]))
-        want = TAXI_KT
+        want = self.top_kt
         if self.index <= self.exit_index:
             # Still on the runway: braking to make the exit at its speed (v^2 = v_exit^2 + 2ad), then the turn off
             to_exit = ahead + sum(_metres(*a, *b) for a, b in zip(self.points[self.index:self.exit_index],
@@ -109,7 +118,7 @@ class Follower:
         look = max(LOOK_MIN_M, min(LOOK_MAX_M, LOOK_S * self.gs_kt * 0.5144))
         off_deg = abs((_bearing((lat, lon), self._goal(lat, lon, look)) - heading + 180) % 360 - 180)
         if off_deg > 10.0:  # pointing away from its way (starting off, after the push): round slowly first
-            want = min(want, MIN_TURN_KT + (TAXI_KT - MIN_TURN_KT) * max(0.0, 1.0 - off_deg / 60.0))
+            want = min(want, MIN_TURN_KT + (self.top_kt - MIN_TURN_KT) * max(0.0, 1.0 - off_deg / 60.0))
         if abs(self.steer_deg) > 1.0:
             spin = math.radians(MAX_YAW_DPS) * self.wheelbase_m / math.tan(math.radians(abs(self.steer_deg)))
             want = min(want, max(3.0, spin / 0.5144))
@@ -215,7 +224,7 @@ class Follower:
             gone += leg
             if gone > LOOK_AHEAD_M:
                 break
-        best = TAXI_KT * 0.5144
+        best = self.top_kt * 0.5144
         gone = 0.0
         for i in range(1, len(pts) - 1):
             leg_in, leg_out = _metres(*pts[i - 1], *pts[i]), _metres(*pts[i], *pts[i + 1])

@@ -38,6 +38,11 @@ def _by_icao() -> dict[str, WorldAirport]:
     return {a.icao: a for a in world()}
 
 
+def world_airport(icao: str) -> WorldAirport | None:
+    """The airport in the world list by its ICAO code, or None."""
+    return _by_icao().get((icao or "").upper())
+
+
 def world_named(icao: str) -> str:
     """The airport's name in the world list ("Toronto Pearson International Airport"), or "" if it isn't there."""
     found = _by_icao().get((icao or "").upper())

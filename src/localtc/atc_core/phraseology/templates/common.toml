@@ -482,6 +482,16 @@ text = ["{callsign}, leave the hold, proceed direct {fix}.", "{callsign}, cleare
 readback = { required = ["fix"] }
 pilot_readback = "Leaving the hold, direct {fix}, {callsign_short}."
 
+# Cleared to hold and flown straight past the fix, on along the arrival ("oops too late, I'm way past that"): the hold
+# called off and the flight sent on, not told it's "now number 3" thirty miles beyond it.
+[[template]]
+id = "common.hold_missed"
+controller = "any"
+text = ["{callsign}, you didn't enter the hold, hold cancelled, proceed direct {fix}.",
+        "{callsign}, I see you're past the holding fix, cancel the hold, proceed direct {fix}."]
+readback = { required = ["fix"] }
+pilot_readback = "Hold cancelled, direct {fix}, {callsign_short}."
+
 # Below the minimum altitude where it is, off the final approach (the minimum safe altitude warning).
 [[template]]
 id = "common.low_altitude"

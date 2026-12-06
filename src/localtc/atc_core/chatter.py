@@ -31,6 +31,39 @@ GAP_S: dict[str, tuple[float, float]] = {
 }
 
 
+TERMINAL_NM = 80.0  # departure's flights come from within this, approach's are going to within it
+DESCENT_FROM_NM = 220.0  # a centre brings a flight down only this close to where it's going (FL390 is ~120 miles of it)
+STEP_CLIMB_TRIP_NM = 1500.0  # a step climb only on a flight this long ...
+STEP_CLIMB_LEFT_NM = 500.0  # ... with this far still to go
+DESCENT_FT_PER_NM = 300.0  # the lowest a descending flight is given: about this per mile still to fly (three to one)
+APPROACH_FT_PER_NM = 200.0
+
+
+def _far(nm: float | None, limit: float) -> bool:
+    return nm is not None and nm > limit
+
+
+def _near(nm: float | None, limit: float) -> bool:
+    return nm is not None and nm < limit
+
+
+def cruise_level(other: "Other") -> int:
+    """The highest it's climbed to: about a thousand feet for every ten miles of a short trip (a hop levels off low),
+    and never above what its type flies."""
+    top = other.ceiling_ft
+    if other.trip_nm is not None:
+        top = min(top, max(10000, int(round(other.trip_nm * 100 / 1000.0)) * 1000))
+    return top
+
+
+def descent_floor(other: "Other", ft_per_nm: float = DESCENT_FT_PER_NM) -> int:
+    """The lowest it's brought down to, by the miles it still has to fly (0: not known). Approach's arrivals lower:
+    their way in is longer than the straight line (``APPROACH_FT_PER_NM``)."""
+    if other.to_nm is None:
+        return 0
+    return int(other.to_nm * ft_per_nm // 1000 * 1000)
+
+
 @dataclass(frozen=True)
 class Line:
     speaker: str  # "atc" or "pilot"
@@ -65,6 +98,13 @@ class Other:
     # from some other gate. Empty: not known (a route of the airport's is said then).
     route: tuple[str, ...] = ()
     final_nm: float | None = None  # on the final already, this far out
+    # Where it's going, when its route is known (the live traffic's, from adsbdb): the miles flown from its origin, still
+    # to fly to its destination, and the whole trip. A climb or descent it's given fits them: a Ryanair to Gatwick comes
+    # down, a long-haul climbs on, a short hop levels off low ("it seems like it's just random climbs and descents").
+    from_nm: float | None = None
+    to_nm: float | None = None
+    trip_nm: float | None = None
+    ceiling_ft: int = 41000  # its type's usual highest level
 
 
 @dataclass
@@ -212,26 +252,35 @@ class Chatter:
         elif c == "approach" and other.leg and scene.approach is not None and doing in ("descending", "level"):
             out += self._arrival(scene, other)
         elif c in ("departure", "approach") and doing in ("climbing", "descending", "level"):
-            if doing == "climbing":
-                out.append(("atc", "common.climb", {"altitude": min(17000, other.level_ft + rng.choice((2000, 4000, 6000)))}))
-            elif doing == "descending":
-                out.append(("atc", "common.descend", {"altitude": max(2000, other.level_ft - rng.choice((2000, 3000, 4000)))}))
-            if scene.handoff is not None and (doing != "climbing" or other.level_ft >= 10000):
+            # Departure climbs its departures and approach brings its arrivals down: "American 108, descend 2,000 feet"
+            # was Heathrow Departure's, to a flight landing there.
+            if c == "departure" and doing == "climbing" and not _far(other.from_nm, TERMINAL_NM):
+                top = min(17000, cruise_level(other))
+                out.append(("atc", "common.climb", {"altitude": min(top, other.level_ft + rng.choice((2000, 4000, 6000)))}))
+            elif c == "approach" and doing == "descending" and not _far(other.to_nm, TERMINAL_NM):
+                lowest = max(2000, descent_floor(other, APPROACH_FT_PER_NM))
+                out.append(("atc", "common.descend", {"altitude": max(lowest, other.level_ft - rng.choice((2000, 3000, 4000)))}))
+            theirs = doing != ("descending" if c == "departure" else "climbing")
+            if scene.handoff is not None and theirs and (doing != "climbing" or other.level_ft >= 10000):
                 station, mhz = scene.handoff
                 out.append(("atc", "common.contact", {"station": station, "frequency": mhz}))
         elif c == "center" and other.level_ft >= 10000:
             level = max(11000, min(41000, other.level_ft))
+            top = cruise_level(other)
             if doing == "level":
                 # Answered the way the pilot's own check-in is: mostly "roger" (its level known from the last
-                # controller), now and then "maintain FL350", and now and then a step climb.
+                # controller), now and then "maintain FL350", and now and then a step climb (only a long flight's, still
+                # far from where it's going, and never past what its type flies).
                 checkin = "center.checkin_level" if rng.random() < 0.25 else "center.checkin_ack"
                 out.append(("checkin", checkin, {"level": level, "station": scene.station, "altitude": level}))
-                if level <= 39000 and rng.random() < 0.4:
+                long_way = (other.trip_nm is None or other.trip_nm >= STEP_CLIMB_TRIP_NM) and not _near(other.to_nm, STEP_CLIMB_LEFT_NM)
+                if long_way and level + 2000 <= other.ceiling_ft and rng.random() < 0.4:
                     out.append(("atc", "common.climb", {"altitude": level + 2000}))
             elif doing == "climbing":
-                out.append(("atc", "common.climb", {"altitude": min(41000, level + rng.choice((2000, 4000)))}))
-            else:
-                out.append(("atc", "common.descend", {"altitude": max(11000, level - rng.choice((2000, 4000, 6000)))}))
+                out.append(("atc", "common.climb", {"altitude": min(top, level + rng.choice((2000, 4000)))}))
+            elif not _far(other.to_nm, DESCENT_FROM_NM):
+                lowest = max(11000, descent_floor(other))
+                out.append(("atc", "common.descend", {"altitude": max(lowest, level - rng.choice((2000, 4000, 6000)))}))
             if scene.handoff is not None:
                 station, mhz = scene.handoff
                 out.append(("atc", "common.contact", {"station": station, "frequency": mhz}))

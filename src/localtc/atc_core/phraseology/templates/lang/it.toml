@@ -630,6 +630,11 @@ text = ["{callsign}, lasci l'attesa, proceda diretto {fix}."]
 pilot_readback = "Lasciamo l'attesa, diretti {fix}, {callsign_short}."
 
 [[template]]
+id = "common.hold_missed"
+text = ["{callsign}, non è entrato in attesa, attesa cancellata, proceda diretto {fix}."]
+pilot_readback = "Attesa cancellata, diretti {fix}, {callsign_short}."
+
+[[template]]
 id = "common.low_altitude"
 text = ["{callsign}, allarme bassa quota, controlli immediatamente la quota, la quota minima nella sua zona è {altitude}."]
 

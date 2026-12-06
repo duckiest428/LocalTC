@@ -313,7 +313,10 @@ def start_traffic(cfg: Config, engine, source: SimSource, bus):
     log.info("Traffic: LocalTC's own (live flights within %.0f nm, parked aircraft %s, ATC %s)",
              t.radius_nm, "on" if t.parked else "off",
              "on" if settings.atc_control else "off")
-    return TrafficService(manager, bus, source, book_path=data_dir() / "traffic" / "flights.json")
+    service = TrafficService(manager, bus, source, book_path=data_dir() / "traffic" / "flights.json")
+    if engine is not None:
+        engine.route_of = service.book.route  # the other flights' routes: the levels they're given on the radio
+    return service
 
 
 def copilot_model(cfg: Config, backend):

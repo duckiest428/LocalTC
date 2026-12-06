@@ -100,6 +100,9 @@ PROFILES = {
                         report_min=45.0, early_min=20.0),
     "cargo": Profile("cargo", "Cargo", board_ppm=0.0, deboard_ppm=0.0, clean_per_100=0.0, catering_min=0.0, report_min=60.0,
                      early_min=60.0),
+    # An airline LocalTC doesn't know (or no airline's callsign): between a full-service turn and a low-cost one.
+    "balanced": Profile("balanced", "Balanced", board_ppm=16.0, deboard_ppm=22.0, clean_per_100=4.5, catering_min=11.0,
+                        report_min=50.0, early_min=20.0),
 }
 LOW_COST = {"RYR", "EZY", "WZZ", "VLG", "SWA", "NKS", "FFT", "AXM", "IGO", "JST", "TRA", "NOZ", "PGT", "SXS", "VOZ", "TGW", "EJU"}
 CARGO = {"FDX", "UPS", "GTI", "ABX", "CLX", "BOX", "DHK", "ATN", "CKS", "PAC", "KZR"}
@@ -107,15 +110,18 @@ WIDE_SEATS = 230  # this many seats and up: two doors in use, two belts, a big f
 
 
 def profile_for(setting: str, callsign: str, seat_count: int) -> Profile:
-    """``[turnaround] profile``, or on "auto" what the airline's known to be (a regional from its seats)."""
+    """``[turnaround] profile``, or on "auto" what the airline's known to be (a regional from its seats); one LocalTC
+    doesn't know gets a balanced turn."""
     if setting in PROFILES:
         return PROFILES[setting]
-    code = airline_of(callsign)[0]
+    code, airline = airline_of(callsign)
     if code in CARGO:
         return PROFILES["cargo"]
     if code in LOW_COST:
         return PROFILES["low_cost"]
-    return PROFILES["regional" if 0 < seat_count <= 100 else "full_service"]
+    if 0 < seat_count <= 100:
+        return PROFILES["regional"]
+    return PROFILES["full_service" if airline is not None else "balanced"]
 
 
 @dataclass(frozen=True)

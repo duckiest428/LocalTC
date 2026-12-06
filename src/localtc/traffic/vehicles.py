@@ -197,7 +197,10 @@ class VehicleFleet:
     def _trip(self, v: Vehicle, geo, graph, now: float) -> None:
         """Off to another stand, on the taxiways: its runway crossings found along the way."""
         rng = random.Random(zlib.crc32(f"{v.key}:{now:.0f}".encode()))
-        stands = [p.index for p in geo.airport.parking if p.kind.startswith(("gate", "ramp")) and p.index != v.stand]
+        # Never the user's own stand, nor the gate ATC gave them: a catering truck drove onto Heathrow's 402 as the
+        # flight taxied in to it, and parked where the aircraft was to stop.
+        stands = [p.index for p in geo.airport.parking if p.kind.startswith(("gate", "ramp")) and p.index != v.stand
+                  and not self.m._reserved_at(p.lat, p.lon)]
         if not stands:
             return
         to = rng.choice(stands)
@@ -218,6 +221,13 @@ class VehicleFleet:
             steps = max(1, int(math.dist((ax, ay), (bx, by)) // STEP_M))
             dense += [(ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps) for k in range(steps)]
         dense.append(xy[-1])
+        # Beside the stand at the end, not on it where an aircraft stops (as it's made: ``_make``).
+        stand = next(p for p in geo.airport.parking if p.index == to)
+        centre = geo.xy(stand.lat, stand.lon)
+        while len(dense) > 2 and math.dist(dense[-1], centre) < stand.radius_m:
+            dense.pop()
+        side = math.radians((stand.heading_true + 90) % 360)
+        dense.append((centre[0] + math.sin(side) * (stand.radius_m + 6), centre[1] + math.cos(side) * (stand.radius_m + 6)))
         v.crossings = []
         i = 0
         while i < len(dense):
@@ -242,8 +252,8 @@ class VehicleFleet:
             if v.follow is not None and v.follow.done:  # there: a while at the stand
                 v.follow = None
                 v.wait_until = now + random.Random(v.key).uniform(*WAIT_AT_STAND_S)
-            if now < v.wait_until:
-                return out
+            if now < v.wait_until and not self.m._reserved_at(v.lat, v.lon):
+                return out  # (at the gate the user's been given since: off it now)
             self._trip(v, geo, graph, now)
             if v.follow is None:
                 return out

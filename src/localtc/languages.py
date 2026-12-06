@@ -149,13 +149,13 @@ def cyrillic(word: str) -> str:
 
 
 def radio_language(cfg) -> str:
-    """The language ATC answers in when the pilot calls in it (``[atc] language``): "auto" the copilot's language,
-    else the window's; "" when it's English only."""
+    """The language ATC answers in when the pilot calls in it (``[atc] language``): "auto" the language the pilot
+    picked for LocalTC (the window's), else the copilot's; "" when it's English only."""
     choice = (getattr(cfg.atc, "language", "") or "").lower()
     if choice in ("", "en", "off", "english"):
         return ""
     if choice == "auto":
-        for code in (cfg.crew.language, cfg.ui.language):
+        for code in (cfg.ui.language, cfg.crew.language):
             if (lang := language(code)) is not None:
                 return lang.code
         return ""

@@ -102,6 +102,7 @@ class Choice:
     compute_type: str
 
 
+LIGHT_PC_THREADS = 6  # fewer CPU threads than this: a small computer (the quickest speech recognition)
 # The graphics card failed Whisper once in this run of the app (a CUDA library that wouldn't load): every later load
 # goes straight to the CPU. Tried again by a flight restarted to apply a setting, the card's first words never came back
 # and the start hung at "Loading Whisper" until the app was closed.
@@ -136,12 +137,22 @@ def _loaded(path: Path, device: str, compute_type: str) -> Any:
     return model
 
 
+def light_pc() -> bool:
+    """A computer with few CPU threads: the quickest speech recognition there (base.en kept it waiting)."""
+    return (os.cpu_count() or 8) < LIGHT_PC_THREADS
+
+
+def auto_model(cuda: bool) -> str:
+    """The model "auto" means: small.en on an NVIDIA card, tiny.en on a small computer, else base.en."""
+    return "small.en" if cuda else "tiny.en" if light_pc() else "base.en"
+
+
 def choose(model: str = "auto", device: str = "auto", compute_type: str = "auto") -> Choice:
     cuda = (device == "cuda" or (device == "auto" and cuda_available())) and not _CARD_FAILED
     if not cuda and "float16" in compute_type:
         compute_type = "auto"  # the card's float16 on the CPU: its own int8
     return Choice(
-        model=model if model != "auto" else ("small.en" if cuda else "base.en"),
+        model=model if model != "auto" else auto_model(cuda),
         device="cuda" if cuda else "cpu",
         compute_type=compute_type if compute_type != "auto" else ("float16" if cuda else "int8"),
     )

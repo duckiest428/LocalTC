@@ -259,7 +259,7 @@ const AtcMap = (() => {
     return Math.abs(lat - last[0]) > 1 || Math.abs(((lon - last[1] + 540) % 360) - 180) > 2;
   }
 
-  /* Traffic, as the app's Live Map shows it: each aircraft pointing its way, airborne cyan and on the ground grey,
+  /* Traffic, as the app's Live Map shows it: each aircraft pointing its way, airborne cyan, taxiing amber and parked coral (a grey one blended into the map),
      labelled with its callsign, its altitude in hundreds of feet (or GND) and its type, drawn as what it is: an
      airliner, a widebody, a regional or business jet, a turboprop, a light aircraft or a helicopter (a Cessna was
      drawn as an airliner). */
@@ -290,8 +290,8 @@ const AtcMap = (() => {
     return { A1: "light", A2: "turboprop", A5: "heavy", A7: "heli" }[String(category || "").toUpperCase()] || "jet";
   }
   /* One colour for each thing an aircraft can be doing, the same on the map and in the legend; a gate's dot is taken in
-     a parked aircraft's grey, and yours in the purple of your gate's label. */
-  const COLOURS = { own: "#5fd068", air: "#62c7e6", taxi: "#f0b849", parked: "#8d959e", free: "#eef1f4", yours: "#b892ff" };
+     a parked aircraft's coral, and yours in the purple of your gate's label. */
+  const COLOURS = { own: "#5fd068", air: "#62c7e6", taxi: "#f0b849", parked: "#e8857a", free: "#eef1f4", yours: "#b892ff" };
   const TAXIING_KT = 2;  // on the ground and moving at least this: taxiing, not parked
   const PLANE = (color, size, kind = "jet") => {
     const outline = kind === "heli" ? 0.8 : 1;

@@ -26,6 +26,7 @@ from localtc.sim_api import (
     PttReleased,
     RequestAirportData,
     RequestApproaches,
+    RequestDepartures,
     SetComFrequency,
     SimSource,
     Transcript,
@@ -137,6 +138,10 @@ class AtcService:
                 log.info("Using cached airport data for %s", icao)
                 # Published on the bus so it's recorded and the engine picks it up like any airport data.
                 self.bus.publish(AirportData(t=t, airport=cached))
+                if self.source is not None:
+                    # The cache has the layout, not the SIDs: Paris's clearance gave "radar vectors" and no SID, its
+                    # departures from the sim coming half an hour later.
+                    await self.source.send(RequestDepartures(icao=icao))
             elif self.source is not None:
                 await self.source.send(RequestAirportData(icao=icao))
             else:

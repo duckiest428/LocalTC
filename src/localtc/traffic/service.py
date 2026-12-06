@@ -20,13 +20,14 @@ from localtc.sim_api import (
 )
 from localtc.traffic.feed import FlightBook, LiveFeed
 from localtc.traffic.manager import TrafficManager
-from localtc.traffic.replayed import TRACK_BUSY_S, opensky_departures, opensky_track
+from localtc.traffic.replayed import OPENSKY_EVERY_S, TRACK_BUSY_S, opensky_departures, opensky_track
 
 log = logging.getLogger(__name__)
 
 FEED_EVERY_S = 6.0  # the live positions asked for this often (the free sources' fair use)
 FEED_SLOWER_S = 30.0  # ... and this often while none answers
 REPLAY_EVERY_S = 20.0  # the replayed departures' sources looked at this often
+OPENSKY_RETRY_S = 180.0  # OpenSky's list of departures that didn't come: asked for again after this long
 TICK_S = 1.0
 
 
@@ -115,6 +116,9 @@ class TrafficService:
                 due = r.opensky_due(time.time())
                 if due is not None:
                     rows = await asyncio.to_thread(opensky_departures, *due)
+                    if rows is None and r.watch is not None:
+                        # Didn't come (OpenSky busy at Paris): asked again in a few minutes, not a quarter of an hour.
+                        r.watch.asked_t -= max(0.0, OPENSKY_EVERY_S - OPENSKY_RETRY_S)
                     if rows is not None:
                         new = r.add_opensky(rows, due[0])
                         log.info("Traffic: OpenSky has %d departures from %s since %s, %d new", len(rows), due[0],

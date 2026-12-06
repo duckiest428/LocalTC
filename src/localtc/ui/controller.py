@@ -405,7 +405,7 @@ class AppController:
             "source": self.source_kind, "plan": msgspec.to_builtins(self.plan) if self.plan else None,
             "flight": self.flight, "copilot": self.live.copilot_mode if self.live else self.cfg.copilot.mode,
             "copilot_mode": self.cfg.ui.copilot,
-            "muted": self.muted, "dev_mode": self.cfg.ui.dev_mode, "voice": self.cfg.voice.enabled, "theme": self.cfg.ui.theme,
+            "muted": self.muted, "dev_mode": self.cfg.ui.dev_mode, "map_mark": self.cfg.ui.map_mark, "voice": self.cfg.voice.enabled, "theme": self.cfg.ui.theme,
             "ptt": {"mode": self.cfg.voice.ptt, "key": self.cfg.voice.ptt_key, "joystick": self.cfg.voice.ptt_joystick,
                     "intercom": self.cfg.voice.intercom_key if self.cfg.crew.enabled else "",
                     "cabin": self.cfg.voice.cabin_key if self.cfg.cabin.enabled else ""},
@@ -493,14 +493,25 @@ class AppController:
         return {"model": self.cfg.llm.model}
 
     async def _ask_voice_update(self) -> None:
-        """New voices LocalTC has for what's on this PC (models.voice_update): asked at the start until they're in."""
+        """New voices LocalTC has for what's on this PC (models.voice_update), the first start of a new version: downloaded
+        by themselves, not asked about. Then anything this PC's choices still need (the speech recognition chosen for
+        it, the voices): LocalTC picks them by the computer, and fetches them."""
         try:
-            self.voice_update = await asyncio.to_thread(models.voice_update, self.cfg)
-        except Exception as exc:  # noqa: BLE001 - a question not asked spoils nothing
+            update = await asyncio.to_thread(models.voice_update, self.cfg)
+        except Exception as exc:  # noqa: BLE001 - nothing fetched spoils nothing: the voices there stand in
             log.info("Couldn't check for new voices: %s", exc)
-            return
-        if self.voice_update is not None:
-            self._push_state()
+            update = None
+        kinds = list(update["kinds"]) if update is not None else []
+        if update is not None:
+            self.system(f"Downloading LocalTC's new voices ({update['mb']} MB): the ones you have speak meanwhile.", "info")
+        try:
+            missing = [s.kind for s in await asyncio.to_thread(models.status, self.cfg)
+                       if not s.installed and s.kind in AUTO_KINDS and s.kind not in kinds]
+        except Exception as exc:  # noqa: BLE001 - as above
+            log.info("Couldn't check the downloads: %s", exc)
+            missing = []
+        if kinds or missing:
+            await self.api_install({"kinds": [*kinds, *missing]})
 
     async def api_voice_update(self, args: dict) -> dict:
         """The answer to ``voice_update``: "install" (downloaded now, Settings shows them coming) or "later"
@@ -2032,6 +2043,9 @@ def _ollama_models(cfg) -> dict:
 
 # What a flight takes up as it's changed: the rest waits for the flight to be restarted ("Restart flight to apply" showed
 # after every change, a volume or the microphone too, and the restart never got past Whisper).
+# Downloaded by themselves at the start when this PC's choices need them (the language model isn't: it's gigabytes,
+# and comes with Ollama, which the pilot installs from Settings or the setup).
+AUTO_KINDS = ("whisper", "voice", "kokoro", "voice_lang")
 LIVE_SETTINGS = {"mixer": None, "ui": None, "account": None, "tts": {"volume", "output_device"},
                  "voice": {"input_device"}, "crew": {"verbosity", "hands", "repeat_atc", "personality", "beyond_facts"},
                  "llm": {"beyond_facts"}, "traffic": {"enabled"},

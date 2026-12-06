@@ -184,4 +184,9 @@ def sid_for_runway(departures, runway: str, filed: str | None, *, joins: tuple[s
     stem = _stem(filed or "")
     if len(stem) >= 3 and (hit := next((p for p in candidates if _stem(p.name) == stem), None)) is not None:
         return hit.name
+    # The sim's navdata cuts the waypoint shorter: Paris's OPA7HL for the OPAL6E filed (OPALE, the same way out).
+    if len(stem) >= 3 and (hit := next((p for p in candidates if len(_stem(p.name)) >= 3
+                                        and (stem.startswith(_stem(p.name)) or _stem(p.name).startswith(stem))),
+                                       None)) is not None:
+        return hit.name
     return None

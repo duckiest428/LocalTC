@@ -497,11 +497,11 @@ def _on_the_cpu(llm: LlmConfig, placed, model_bytes: int) -> bool:
     found = vram.card()
     room = vram.room_for(model_bytes, found)
     if room is False and found is not None:
-        log.warning("The language model goes on the CPU: the graphics card has %.1f GB free of %.1f GB, and the model "
+        log.info("The language model goes on the CPU: the graphics card has %.1f GB free of %.1f GB, and the model "
                     "needs %.1f GB with %.1f GB left for the sim. Answers take longer. Frees up when the sim uses less "
                     "(lower texture and terrain settings), or keep it on the card anyway: [llm] vram_check = false.",
                     found.free / vram.GB, found.total / vram.GB, vram.need(model_bytes) / vram.GB,
-                    vram.reserve(found.total) / vram.GB, extra=CONSOLE)
+                    vram.reserve(found.total) / vram.GB)  # (managed by itself: in the log file, not the radio log)
         return True
     if found is not None:
         log.info("Graphics card %s: %.1f GB free of %.1f GB, room for the language model", found.name,
@@ -556,7 +556,7 @@ def warm_up(backend, status=None, timeout_s: float = 180.0, *, wait_s: float | N
         log.warning("The language model only partly fit on the graphics card (%s). It's quicker, and leaves the "
                     "card to the sim, on the CPU alone: Settings → AI & models → \"Run it on the CPU only\".", where.describe())
     if pace and wait_s and min(PACE_FACTOR * pace, patience_s) > wait_s:  # (it only ever waits longer, never shorter)
-        log.warning("The language model takes about %.1f s a call on this PC right now, too close to ATC's wait of "
+        log.info("The language model takes about %.1f s a call on this PC right now, too close to ATC's wait of "
                     "%.0f s: ATC waits up to %.0f s for it instead (its waits follow the model's pace on this PC).",
                     pace, wait_s, min(PACE_FACTOR * pace, patience_s))
     if where is not None and status is not None:
@@ -753,6 +753,7 @@ async def run_session(
                 flight_seed = zlib.crc32(f"{cfg.flight.callsign}|{day}".encode()) % 100000 if cfg.flight.callsign \
                     else int(time.time()) % 100000
                 cabin = CabinCrew(cabin_settings(cfg), lambda: cabin_facts(engine, cfg), seed=flight_seed)
+                cabin.remember(data_dir() / "crew" / "cabin_said.json")
                 cabin.llm_mode = cfg.cabin.llm
                 cabin.backend = cabin_model(cfg, backend)  # in their own words: a cloud model only
                 if cabin.backend is None and backend is not None and cfg.cabin.llm != "scripted":
@@ -1171,7 +1172,9 @@ def voice_chain(cfg: Config, piper: object | None):
     if t.provider == "library":
         from localtc.tts.kokoro import KokoroVoices
 
-        providers.append(KokoroVoices(voices_dir, model=t.kokoro_model, rate=t.rate, threads=t.kokoro_threads))
+        kokoro = KokoroVoices(voices_dir, model=t.kokoro_model, rate=t.rate, threads=t.kokoro_threads)
+        kokoro.casting.remember(data_dir() / "voices_cast.json")  # each controller the same voice flight after flight
+        providers.append(kokoro)
     if piper is not None:
         providers.append(PiperVoices(piper, voices_dir=voices_dir))
     return VoiceChain(providers, timeout_s=t.timeout_s) if providers else None
@@ -1205,6 +1208,7 @@ def _warm_kokoro(chain) -> None:
             try:
                 p.load()
                 p.synthesize("Radio check.", persona_for("warm up"))
+                p.casting.forget("warm up")
                 p.casting.given.clear()
                 p.casting.taken.clear()
             except Exception as exc:  # noqa: BLE001 - it's skipped, Piper speaks

@@ -161,8 +161,25 @@ a new minor version adds features, a patch fixes them.
     one and longer on a slow one, in place of the three wait settings;
   - the phone's direct line on the same Wi-Fi and the map through the server go with "Show the flight in the
     companion app".
+  - also LocalTC's now: ATC's unscripted moments and its callsign check, the flight ending at the gate, the
+    phraseology (FAA in the US and Canada, ICAO elsewhere) and ATC's language (the one you picked for LocalTC), LocalTC's
+    own traffic under ATC's control and the runways the sim's traffic uses, the cabin crew's words in the radio log,
+    each airline's own turnaround (a balanced one for an airline LocalTC doesn't know), the radio effect, the ATIS read
+    aloud and the copilot's calls spoken. The copilot's "chatty only" repeat of ATC's words is gone;
+  - no Performance boxes to choose between: LocalTC picks the speech recognition for the computer (the quickest on one
+    with few CPU threads, the more accurate one on an NVIDIA card) and downloads what it needs by itself, at the start;
+    Settings, Models still changes each of them;
   - for everyone, not only new installs: what an earlier version saved for any of these is ignored, and taken out of
     the settings file when the app starts (everything else in it stays as it was).
+- **The pilot's name in Account:** the name the cabin crew welcome you aboard with ("Captain Reyes"), and, signed in,
+  your account's name on the dashboard and your shared flights (changed on the dashboard, it changes here too). It was
+  a setting of the cabin crew's.
+- **The radio log's play buttons are in Account.**
+- **New voices download by themselves** after LocalTC is updated, at its first start: no question to answer first.
+- **The Mark box over the Live Map** can be turned off in Developer mode (the one in the radio log stays).
+- **Parked aircraft on the Live Map are coral**, not grey: grey ones blended into the map.
+- **The language model's notices at the start stay in the log file:** that it's on the CPU, or that ATC waits longer
+  for it, are LocalTC's to manage, not the radio log's.
 - **An account in the setup guide:** after the language, a page to make a LocalTC account (an email and the code sent
   to it), or skip it. Without an account, Live Flights is there but greyed out, saying it needs one.
 - **The Live Map opens on the whole world**, not Seattle, until your aircraft is there.
@@ -218,6 +235,35 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **The SID at an airport whose layout LocalTC had kept:** Paris gave "flight planned route, radar vectors to TOC"
+  (the plan's top of climb) with no SID: its departures from the sim came half an hour later. They're asked for with
+  the kept layout now, a SID whose name the sim cuts shorter is the one given (OPA7HL for the OPAL6E filed, from
+  08L), and the plan's top of climb is never a fix to be vectored to.
+- **The push at Paris:**
+  - the copilot asked for taxi seven seconds after "push back approved", the tug not even there: an approved push is
+    done first (or asked for on the intercom);
+  - ground always says which way ("tail left"), even while the airport's taxiway names are still coming in ("push
+    back approved" alone, with no direction);
+  - the ramp asks "nose left or nose right?" (it was "and");
+  - de-iced at the gate, the engines are cleared once the push is done, as GSX says, not as it begins.
+- **No traffic at Paris:** the sim's nearest "airport" to its stands was a point with no runways, and Paris's real
+  departures were replayed there. OpenSky's list of departures that doesn't come is asked for again in three minutes,
+  not fifteen.
+- **Into Heathrow:**
+  - "vectors for descent" a minute past the top of descent, on the arrival with "descend when ready": the descent's
+    miles went straight to the airport, not round to 09L's final, ten miles beyond it, and made the flight 4,700 ft
+    high;
+  - the ILS was cleared 15 miles before BIG, via a transition from BIG 45 miles round to the final that nobody named:
+    a transition that long is vectors from the arrival's end now;
+  - "request vectors for 09L" after "contact the tower when established", not established yet, got "contact Heathrow
+    Tower": approach is still yours until you're on the final, and vectors you.
+- **The ground vehicles keep off your gate:** a catering truck drove onto Heathrow's 402 as the flight taxied in to
+  it and stopped where the aircraft was to park. They're never sent to the gate you're given, move off it when it's
+  given, and stop beside a stand, not on it.
+- **The cabin crew's goodbyes:** "travel home safely tonight", flight after flight. A wording said on the last few
+  flights is said another way while there's another, and the night's arrival and goodbye have several more.
+- **Each person keeps their voice:** a controller has the same voice every flight, even when someone met earlier in
+  the flight would have taken it (another flight's pilot gives it up).
 - **Directs asked for:** a direct through weather (a SIGMET's storms) is given, with the deviations round it approved
   ("cleared direct ELDAK, deviations left and right of course approved for weather"); every one asked for past the Sea
   of Japan's storms was "unable", said or typed, and the centre gave one of them itself ten minutes later. Through

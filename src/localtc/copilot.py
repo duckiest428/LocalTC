@@ -551,7 +551,11 @@ class Copilot(CallWords):
             # Pushed back: taxi once the engines are going and the crew has had a minute after the tug let go (the
             # after-start flow), not while still being pushed.
             started = self._engines is None or self._engines > 0
-            ready = not self._lights_known or (pushed and started and t - (self._pushed_t or t) >= AFTER_PUSH_S)
+            # The push asked for and approved, not done yet: the taxi waits for it, however the stand looks (Paris's
+            # K32 isn't a "gate" in the sim, and "ready to taxi" went out seven seconds after "push back approved").
+            push_pending = "pushback" in st.clearances and not pushed
+            ready = (not self._lights_known and not push_pending) \
+                or (pushed and started and t - (self._pushed_t or t) >= AFTER_PUSH_S)
             if self._vfr() and not (self._needs_pushback() and "pushback" not in st.clearances and not pushed):
                 # No clearance to wait for first: the taxi call once the engine's going (the beacon on with it), or asked
                 # for, not the moment LocalTC connects to a light aircraft with its lights left on. (Nothing to tell by:
@@ -562,6 +566,12 @@ class Copilot(CallWords):
             elif self._needs_pushback() and "pushback" not in st.clearances and not pushed:
                 if ready or self._beacon or self.deck.take_want("pushback", t):
                     self._call_once("pushback", engine.facility("ground"), t, self._pushback_request)
+            elif push_pending:
+                # (The captain's own word: as asked. The engines going a while with the push never seen: the sim
+                # didn't show one, as at Montreal's W5.)
+                if self.deck.take_want("taxi", t) or (self._engines and self._engines_on_t is not None
+                                                      and t - self._engines_on_t >= STARTED_AT_GATE_S):
+                    self._call_once("taxi", engine.facility("ground"), t, self._taxi_request)
             elif (wanted := self.deck.take_want("taxi", t)) or not (self._needs_pushback() and not pushed) \
                     or (self._engines and self._engines_on_t is not None and t - self._engines_on_t >= STARTED_AT_GATE_S) \
                     or not self._lights_known:  # (nothing to tell a push by: as before)

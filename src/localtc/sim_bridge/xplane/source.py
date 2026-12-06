@@ -35,6 +35,7 @@ from localtc.sim_api import (
 from localtc.sim_api.commands import (
     RequestAirportData,
     RequestApproaches,
+    RequestDepartures,
     RequestArrival,
     SendSimEvent,
     SimCommand,
@@ -333,6 +334,10 @@ class XPlaneSource:
         if isinstance(command, RequestApproaches):
             p = await self._procs(command.icao.upper())
             self._emit(ApproachesData(t=t, airport=command.icao.upper(), approaches=tuple(p.approaches)))
+            return
+        if isinstance(command, RequestDepartures):
+            p = await self._procs(command.icao.upper())
+            self._emit(DeparturesData(t=t, airport=command.icao.upper(), departures=tuple(p.departures)))
             return
         if isinstance(command, RequestArrival):
             p = await self._procs(command.icao.upper())

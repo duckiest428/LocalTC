@@ -35,6 +35,7 @@ BACK_ON_PROFILE_FT = 1500.0
 DESCENT_VECTOR_DEG = 40
 DESCENT_VECTOR_FROM_NM, DESCENT_VECTOR_TO_NM = 25.0, 90.0
 FT_PER_NM = 320.0
+PROFILE_FINAL_NM = 10.0  # the descent profile's way in: to the landing runway's final this far out, then down it
 VECTOR_EVERY_S = 300.0
 SPACING_NM = 8.0  # closing on the one ahead inside this
 SPACING_OPEN_NM = 11.0  # ... until it's this far ahead again
@@ -207,6 +208,7 @@ class FlowMixin:
         if i is not None and len(points) > i:
             legs = [(points[k][1], points[k][2]) for k in range(i, len(points))]
             flown = haversine_nm(own.lat, own.lon, *legs[0]) + sum(haversine_nm(*a, *b) for a, b in zip(legs, legs[1:], strict=False))
+        flown += self._round_to_final_nm(own, geo, points, i)
         above = own.alt_indicated_ft - (geo.airport.elev_ft + max(miles, flown) * FT_PER_NM)
         if not DESCENT_VECTOR_FROM_NM <= miles <= DESCENT_VECTOR_TO_NM or above < TOO_HIGH_FT:
             return False
@@ -227,6 +229,26 @@ class FlowMixin:
         self._schedule(t, "common.vectors_descent", {"turn": turn, "heading": heading}, facility, delay=False,
                        on_issue=lambda: self._assign(heading=heading))
         return True
+
+    def _round_to_final_nm(self: Any, own: OwnshipState, geo, points: list, i: int | None) -> float:
+        """The miles more than the straight line from the arrival's end to the airport: round to the start of the
+        landing runway's final and down it. Heathrow's ALES1H ends at BIG, south-east of the field, and 09L's final
+        starts ten miles west of it: London turned a flight off the arrival "for descent" a minute past its top of
+        descent, 4,700 ft "high" with forty miles more to fly than the straight line."""
+        st = self.state
+        end = geo.end(st.assignments.arrival_runway) if st.assignments.arrival_runway else None
+        if end is None:
+            return 0.0
+        if i is not None and i <= len(points) - 2:
+            lx, ly = geo.xy(points[-2][1], points[-2][2])
+        else:
+            lx, ly = geo.xy(own.lat, own.lon)
+        ax, ay = geo.xy(geo.airport.lat, geo.airport.lon)
+        tx, ty = end.threshold
+        hx, hy = math.sin(math.radians(end.heading_true)), math.cos(math.radians(end.heading_true))
+        fx, fy = tx - hx * PROFILE_FINAL_NM * 1852.0, ty - hy * PROFILE_FINAL_NM * 1852.0
+        round_m = math.hypot(fx - lx, fy - ly) + math.hypot(tx - fx, ty - fy)
+        return max(0.0, (round_m - math.hypot(ax - lx, ay - ly)) / 1852.0)
 
     def _spacing(self: Any, own: OwnshipState, facility: "Facility") -> bool:
         st, t = self.state, own.t

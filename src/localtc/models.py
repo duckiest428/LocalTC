@@ -203,11 +203,10 @@ def status(cfg) -> list[ModelStatus]:
 def radio_model(cfg) -> str:
     """The model that hears the radio, English whatever the copilot is talked to in: the multilingual one of the same
     size heard "Frontier 603" as "Frontier 600 and 3", and "IFR" as "IFO"."""
-    from localtc.stt.whisper import cuda_libraries
+    from localtc.stt.whisper import auto_model, cuda_libraries
 
     return cfg.voice.model if cfg.voice.model != "auto" else \
-        "small.en" if cfg.voice.device == "cuda" or (cfg.voice.device == "auto" and _nvidia()[0] and cuda_libraries()) \
-        else "base.en"
+        auto_model(cfg.voice.device == "cuda" or (cfg.voice.device == "auto" and bool(_nvidia()[0]) and cuda_libraries()))
 
 
 def whisper_model(cfg) -> str:

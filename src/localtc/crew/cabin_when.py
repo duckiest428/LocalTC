@@ -374,11 +374,26 @@ WHEN: dict[str, dict[str, dict[str, tuple[str, ...]]]] = {
     "after_landing": {
         "night": {
             "polished": ("Ladies and gentlemen, welcome to {dest}. {local}{weather}Please remain seated until the seatbelt sign "
-                         "is off. Thank you for flying with us tonight.",),
+                         "is off. Thank you for flying with us tonight.",
+                         "Ladies and gentlemen, we have landed in {dest}. {local}{weather}Please keep your seatbelt fastened "
+                         "until we reach the gate and the sign is switched off.",
+                         "Welcome to {dest}, ladies and gentlemen. {local}{weather}Please stay in your seat until the "
+                         "seatbelt sign goes off, and mind your step in the dark on the way out."),
             "cheerful": ("Welcome to {dest}, night owls! {local}{weather}Stay seated until the sign's off, and then it's "
-                         "bed time for all of us.",),
+                         "bed time for all of us.",
+                         "And we're down in {dest}, everyone! {local}{weather}Belts on until the sign's off, then home to "
+                         "bed, the lot of us.",
+                         "Touchdown in {dest}! {local}{weather}Hang on in your seats a few minutes more, until the sign "
+                         "goes off."),
             "warm": ("Welcome to {dest}, everyone. {local}{weather}Please stay seated until the seatbelt sign is off, and "
-                     "travel home safely tonight.",),
+                     "travel home safely tonight.",
+                     "We've arrived in {dest}. {local}{weather}Thank you for your company tonight. Please stay seated "
+                     "until the seatbelt sign is off.",
+                     "Welcome to {dest}, everyone. {local}{weather}It's late, so take your time; please stay seated until "
+                     "the seatbelt sign is off.",
+                     "Here we are in {dest}. {local}{weather}Please keep your belts on until the sign is off, and we hope "
+                     "you get some rest soon."),
+            "brisk": ("Welcome to {dest}. {local}{weather}Stay seated, belts on, until the sign is off.",),
         },
         "morning": {
             "polished": ("Ladies and gentlemen, good morning and welcome to {dest}. {local}{weather}Please stay seated until "
@@ -416,11 +431,24 @@ WHEN: dict[str, dict[str, dict[str, tuple[str, ...]]]] = {
     "goodbye": {
         "night": {
             "polished": ("Ladies and gentlemen, thank you for flying {airline} tonight. {members_bye}Please take all your "
-                         "belongings, and have a safe journey home.",),
+                         "belongings, and have a safe journey home.",
+                         "On behalf of the whole crew, thank you for flying {airline} this evening. {members_bye}Please check "
+                         "around your seat for your belongings before you leave.",
+                         "Ladies and gentlemen, thank you for choosing {airline} tonight. {members_bye}We wish you a restful "
+                         "night in {dest}."),
             "cheerful": ("That's us, everyone! Thanks for flying {airline} tonight. {members_bye}Get home safe, and get some "
-                         "sleep. We will!",),
-            "warm": ("Thank you for flying with us tonight. {members_bye}Take care getting home, and good night.",),
-            "brisk": ("Thank you for flying {airline}. {members_bye}Good night.",),
+                         "sleep. We will!",
+                         "Thanks for flying with us tonight, everyone! {members_bye}Grab your bags, and sweet dreams when you "
+                         "get there.",
+                         "That's a wrap for tonight! Thanks for choosing {airline}. {members_bye}Mind how you go, and see you "
+                         "next time."),
+            "warm": ("Thank you for flying with us tonight. {members_bye}Take care getting home, and good night.",
+                     "Thank you for spending your evening with us. {members_bye}Please don't leave anything behind, and "
+                     "sleep well tonight.",
+                     "It's been lovely having you on board tonight. {members_bye}Rest well in {dest}.",
+                     "Thanks for flying with us so late. {members_bye}We hope you're tucked up in bed soon. Good night."),
+            "brisk": ("Thank you for flying {airline}. {members_bye}Good night.",
+                      "Thanks for flying {airline} tonight. {members_bye}Take all your things. Good night."),
         },
         "morning": {
             "polished": ("Ladies and gentlemen, thank you for flying {airline} this morning. {members_bye}We wish you a "

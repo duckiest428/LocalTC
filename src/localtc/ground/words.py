@@ -89,6 +89,7 @@ NAMES: dict[str, dict[str, str]] = {
     "zh": {"GPU": "地面电源", "OperateJetways": "廊桥", "OperateStairs": "客梯车", "Deboarding": "下客", "Boarding": "登机", "Cleaning": "清洁", "Catering": "配餐", "Refueling": "加油", "Water": "清水", "Lavatory": "污水", "DeIce": "除冰", "Departure": "拖车"},
 }
 AND = {"de": "und", "fr": "et", "es": "y", "it": "e", "pt": "e", "nl": "en", "pl": "i", "sv": "och", "ru": "и", "zh": "和"}
+OR = {"de": "oder", "fr": "ou", "es": "o", "it": "o", "pt": "ou", "nl": "of", "pl": "czy", "sv": "eller", "ru": "или", "zh": "还是"}
 # nose left, nose right, straight back; still to call; done; not called; done (of one).
 TERMS: dict[str, tuple[str, ...]] = {
     "de": ("Nase links, Heck rechts", "Nase rechts, Heck links", "gerade zurück", "Noch zu rufen", "Fertig", "nicht gerufen", "fertig"),

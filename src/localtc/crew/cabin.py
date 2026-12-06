@@ -368,6 +368,9 @@ class _Later:
     data: dict = field(default_factory=dict)
 
 
+SAID_KEPT = 4  # the wordings of a line kept from the last flights, said another way while there's another
+
+
 class CabinCrew:
     def __init__(self, settings: CabinSettings | None = None, facts: Callable[[], Facts] | None = None, *,
                  seed: int = 1) -> None:
@@ -390,7 +393,33 @@ class CabinCrew:
         self._to_word: set[str] = set()  # the announcements it may word
         self._rolling_since: float | None = None
         self.model_wait_s = 10.0
+        self._said_path: Any = None  # where the wordings said on the last flights are kept (``remember``)
+        self._said_before: dict[str, list[str]] = {}  # key -> the wordings said last, newest last
         self._new_flight()
+
+    def remember(self, path) -> None:
+        """Where the wordings said on the last few flights are kept: a line heard last flight is said another way this
+        one ("'get home safely tonight', been too many times, it's getting stale")."""
+        self._said_path = path
+        try:
+            got = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(got, dict):
+                self._said_before = {str(k): [str(x) for x in v][-SAID_KEPT:] for k, v in got.items() if isinstance(v, list)}
+        except (OSError, ValueError):
+            self._said_before = {}
+
+    def _said(self, key: str, template: str) -> None:
+        """``template`` was said for ``key``: kept, so the next flights say it another way."""
+        said = [w for w in self._said_before.get(key, []) if w != template]
+        said.append(template)
+        self._said_before[key] = said[-SAID_KEPT:]
+        if self._said_path is None:
+            return
+        try:
+            self._said_path.parent.mkdir(parents=True, exist_ok=True)
+            self._said_path.write_text(json.dumps(self._said_before, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
 
     # ---- the flight ----
 
@@ -653,22 +682,33 @@ class CabinCrew:
         return None, ""
 
     def _wording(self, key: str, values: dict[str, str]) -> str | None:
-        """``key``'s line in this crew member's manner, filled in; None when no wording can be filled. A line for the
-        moment (``cabin_when.WHEN``: night, a delay, the weather ...) most of the time when there's one."""
+        """``key``'s line in this crew member's manner, filled in; None when no wording can be filled."""
+        template = self._template(key, values)
+        return fill(template, values) if template is not None else None
+
+    def _template(self, key: str, values: dict[str, str]) -> str | None:
+        """``key``'s wording in this crew member's manner, one that can be filled; None when none can. A line for the
+        moment (``cabin_when.WHEN``: night, a delay, the weather ...) most of the time when there's one, and one not
+        said on the last few flights where there's another (``remember``)."""
         person = self.crew()[0]
         lines = LINES.get(key, {})
         options = [*lines.get(person.manner, ()), *lines.get("polished", ())]
         rng = random.Random(crc(f"{key}|{self.facts.callsign}|{self.seed}"))
+        said = set(self._said_before.get(key, ()))
         moment = [w for c in sorted(self._conditions(key)) for w in WHEN.get(key, {}).get(c, {}).get(person.manner, ())]
         fits = [o for o in moment if fill(o, values) is not None]
-        if fits and rng.random() < MOMENT_SHARE:
-            return fill(rng.choice(fits), values)
+        new_moment = [o for o in fits if o not in said]
+        if new_moment and rng.random() < MOMENT_SHARE:
+            return rng.choice(new_moment)
         first = options[: len(lines.get(person.manner, ()))] or options
-        for pool in (first, options):
-            ok = [o for o in pool if fill(o, values) is not None]
+        pools = [[o for o in pool if fill(o, values) is not None] for pool in (first, options)]
+        for ok in pools:  # one not said lately, in their own manner first
+            if new := [o for o in ok if o not in said]:
+                return rng.choice(new)
+        for ok in pools:  # (every one said lately: as before)
             if ok:
-                return fill(rng.choice(ok), values)
-        return None
+                return rng.choice(ok)
+        return rng.choice(fits) if fits else None
 
     def _english(self, key: str, *, landed: bool = False, extra: dict[str, str] | None = None) -> tuple[str, str] | None:
         text_values, said_values = self._values(landed=landed)
@@ -678,9 +718,12 @@ class CabinCrew:
             text_values[part] = ((self._wording(part, text_values) or "") + " ").lstrip()
             said_values[part] = ((self._wording(part, said_values) or "") + " ").lstrip()
         # The same wording for both (chosen by key and flight): the text is what was said.
+        template = self._template(key, text_values)
         text, said = self._wording(key, text_values), self._wording(key, said_values)
         if text is None or said is None:
             return None
+        if template is not None:
+            self._said(key, template)
         return text, said
 
     def _speech(self, text: str, spoken: str, channel: str, *, chime: str = "", language: str = "", summary: str = "") -> CabinSpeech:

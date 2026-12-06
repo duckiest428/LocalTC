@@ -1471,8 +1471,10 @@ class TrafficManager:
         own = self.own
         if own is None or not own.on_ground:
             return ""
-        near = min(((haversine_nm(own.lat, own.lon, a.lat, a.lon), icao) for icao, a in self.airports.items()),
-                   default=None)
+        # One with runways: the sim's nearest "airport" to a stand at Paris was VOLC3, a point with none, and Paris's
+        # departures were replayed there, so nobody pushed back at Paris.
+        near = min(((haversine_nm(own.lat, own.lon, a.lat, a.lon), icao) for icao, a in self.airports.items()
+                    if a.runways), default=None)
         return near[1] if near is not None and near[0] <= PARKED_AROUND_NM else ""
 
     def _parked_airports(self) -> list[str]:

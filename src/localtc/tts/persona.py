@@ -7,8 +7,10 @@ Roles: ATC (each station; with ``[atc] personalities``, whoever is on shift ther
 on the frequency, the copilot, and the cabin and ground crew (reserved: nothing speaks for them yet).
 """
 
+import json
 import zlib
 from dataclasses import dataclass
+from typing import Any
 
 from localtc.tts.voices import SPEAKERS, delivery_for, sex_of, speaker_for
 
@@ -86,6 +88,9 @@ def persona_for(key: str, role: str = "atc", *, manner: str = "", locale: str = 
                    pick=pick, piper_speaker=piper_speaker, expressive=expressive, language=language)
 
 
+KEPT_PEOPLE = 400  # the people whose voices are kept between flights (the last met)
+
+
 class Casting:
     """A provider's voices handed out to the people of a flight: each person keeps theirs, and no two share one while
     the provider has another free. Each person's first choice is decided by their name, the next free one after it
@@ -95,6 +100,35 @@ class Casting:
         self.given: dict[str, str] = {}  # person -> voice
         self.taken: dict[str, str] = {}  # voice -> person
         self.roles: dict[str, str] = {}  # person -> role
+        self.before: dict[str, str] = {}  # person -> the voice they had on the last flights (``remember``)
+        self._path: Any = None
+
+    def remember(self, path) -> None:
+        """Where the voices people had are kept: a controller met again on another flight has the same voice, even
+        when someone met before them this time would have taken it ("each person keeps their voice")."""
+        self._path = path
+        try:
+            got = json.loads(path.read_text(encoding="utf-8"))
+            self.before = {str(k): str(v) for k, v in got.items()} if isinstance(got, dict) else {}
+        except (OSError, ValueError):
+            self.before = {}
+
+    def forget(self, key: str) -> None:
+        """``key`` was nobody (a warm-up line): not kept."""
+        self.before.pop(key, None)
+        self.given.pop(key, None)
+
+    def _keep(self, persona: Persona, voice: str) -> None:
+        if persona.role == "chatter" or self._path is None or self.before.get(persona.key) == voice:
+            return  # (another flight's pilot: met once)
+        self.before[persona.key] = voice
+        if len(self.before) > KEPT_PEOPLE:
+            self.before = dict(list(self.before.items())[-KEPT_PEOPLE:])
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            self._path.write_text(json.dumps(self.before, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
 
     def cast(self, persona: Persona, pool: list[str]) -> str:
         if persona.key in self.given:
@@ -102,8 +136,12 @@ class Casting:
         if not pool:
             raise ValueError("no voices to cast from")
         start = persona.pick % len(pool) if persona.pick is not None else _hash(persona.key) % len(pool)
+        had = self.before.get(persona.key) if persona.role != "chatter" else None
+        again = persona.pick is None and had in pool and self.roles.get(self.taken.get(had, ""), "chatter") == "chatter"
+        if again:
+            start = pool.index(had)  # theirs last time, nobody else's now but another flight's pilot
         voice = pool[start]
-        if persona.pick is None:  # the pilot's own pick stands even if a controller has it
+        if persona.pick is None and not again:  # the pilot's own pick stands even if a controller has it
             for i in range(len(pool)):
                 candidate = pool[(start + i) % len(pool)]
                 if candidate not in self.taken:
@@ -119,6 +157,7 @@ class Casting:
         if persona.role != "chatter" and self.roles.get(self.taken.get(voice, "")) == "chatter":
             self.taken[voice] = persona.key  # it's this one's now: the next controller doesn't take it too
         self.taken.setdefault(voice, persona.key)
+        self._keep(persona, voice)
         return voice
 
     def reserve(self, persona: Persona, pool: list[str]) -> str:

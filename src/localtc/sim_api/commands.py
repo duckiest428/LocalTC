@@ -21,6 +21,13 @@ class RequestApproaches(SimCommand, tag="request_approaches"):
     icao: str
 
 
+class RequestDepartures(SimCommand, tag="request_departures"):
+    """Fetch an airport's departure procedures (SIDs); answered with ``DeparturesData``. (An airport whose layout came
+    from LocalTC's cache has none of its SIDs with it.)"""
+
+    icao: str
+
+
 class RequestArrival(SimCommand, tag="request_arrival"):
     """Fetch an airport's arrival procedure (STAR) by name, with its restrictions; answered with ``ArrivalData``."""
 

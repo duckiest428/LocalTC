@@ -375,7 +375,7 @@ class VoiceConfig(_Section):
     cabin_key: str = ""  # keyboard
     cabin_joystick: str = ""  # joystick, as MSFS names it
     input_device: str = ""  # blank = the system default microphone; or part of its name, or its number
-    model: str = "auto"  # auto: small.en with an NVIDIA GPU, base.en otherwise
+    model: str = "auto"  # auto: small.en with an NVIDIA GPU, tiny.en on a small computer, base.en otherwise
     device: Literal["auto", "cpu", "cuda"] = "auto"
     compute_type: str = "auto"
     models_dir: str = ""  # blank = %LOCALAPPDATA%\LocalTC\models
@@ -544,6 +544,7 @@ class UiConfig(_Section):
     """The LocalTC app window."""
 
     dev_mode: bool = False  # record every flight (with audio) and show the tools for sending one in
+    map_mark: bool = True  # with developer mode: the Mark box over the Live Map too
     discord: bool = False  # the flight and its frequency on the pilot's Discord profile (discord_rpc.py)
     port: int = 0  # 0 = any free port on 127.0.0.1
     panel_port: int = 47810  # the sim's toolbar panel (VR) reads LocalTC here; 0: no panel server
@@ -680,12 +681,19 @@ def load_config(path: str | Path | None = None, env: Mapping[str, str] = os.envi
 MANAGED = (("llm", "mode"), ("crew", "mode"), ("cabin", "llm"), ("ground", "llm"))
 # Always so, the app's saved settings never otherwise (no longer settings in the app): the radio range, the controllers'
 # personalities and natural speech; announcements repeated in the radio's language; the copilot on the main language
-# model, answering beyond the sim's data; the language model's waits, from its pace on this PC (``waits``). Only this
-# file, for working on LocalTC, can set another.
+# model, answering beyond the sim's data; the language model's waits, from its pace on this PC (``waits``). And what
+# LocalTC manages for everyone: ATC's unscripted moments and callsign check, the flight stopped at the gate, the
+# phraseology by region and ATC's language by the pilot's, LocalTC's own traffic under ATC with the runways the sim's
+# traffic uses, the copilot never repeating ATC's words first, the cabin crew's words in the radio log, each airline's
+# own turnaround (a balanced one for an airline not known), the radio effect, the ATIS read aloud and the copilot's
+# calls spoken. Only this file, for working on LocalTC, can set another.
 FIXED = (("atc", "radio_range"), ("atc", "personalities"), ("atc", "humanize"), ("cabin", "english_too"),
          ("cloud", "copilot"), ("crew", "beyond_facts"), ("crew", "timeout_s"), ("crew", "patience_s"),
          ("llm", "timeout_s"), ("llm", "budget_s"), ("llm", "patience_s"),
-         ("account", "companion_lan"), ("account", "companion_remote_map"))
+         ("account", "companion_lan"), ("account", "companion_remote_map"),
+         ("atc", "unscripted"), ("atc", "callsign_check"), ("session", "auto_stop_at_gate"), ("atc", "phraseology"),
+         ("atc", "language"), ("traffic", "atc_control"), ("atc", "traffic_runways"), ("crew", "repeat_atc"),
+         ("cabin", "show_log"), ("turnaround", "profile"), ("tts", "radio_effect"), ("tts", "atis"), ("tts", "copilot"))
 
 
 def _managed(data: dict) -> dict:

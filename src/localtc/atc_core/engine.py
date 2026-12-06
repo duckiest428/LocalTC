@@ -245,6 +245,8 @@ VECTOR_GAP_S = 45.0  # quiet between one vector or speed instruction and the nex
 DESCEND_GAP_S = 120.0
 INTERCEPT_GAP_S = 15.0  # the intercept waits no longer than this after the last instruction
 STAR_CLEAR_NM = 25.0  # on a STAR that runs onto the final: cleared for the approach this far (along it) from the join
+WHEN_ESTABLISHED = frozenset({"approach.cleared_star_descend_tower", "approach.cleared"})  # tower once on the final
+ONWARD_MAX_NM = 25.0  # an approach transition from the STAR's end no longer than this is flown; longer, vectors from there
 STAR_END_NM = 1.0  # on a STAR that ends off the final: vectors start this close to its last fix
 STAR_STEP_LEAD_FT = 2000  # on a STAR: the next step down given this close above the level cleared to (no level-off)
 STAR_STEP_GAP_S = 60.0  # ... and no sooner than this after the last
@@ -676,6 +678,11 @@ def t_told(told: dict[str, float], key: str, t: float) -> bool:
         return False
     told[key] = t
     return True
+
+
+def _path_nm(fixes) -> float:
+    """A path's length, fix to fix."""
+    return sum(haversine_nm(a.lat, a.lon, b.lat, b.lon) for a, b in zip(fixes, fixes[1:]))
 
 
 class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMixin, FlowMixin, SequenceMixin, RideMixin, GateRequestsMixin):
@@ -4772,6 +4779,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if done is None or done.controller != facility.controller:
             return None
         own = st.aircraft
+        if getattr(done, "instruction_id", "") in WHEN_ESTABLISHED and own is not None and not own.on_ground \
+                and self.tracker.context.final is None:
+            # "Contact the tower when established", not established yet: still approach's flight. "Request vectors for
+            # 09L" was answered "contact Heathrow Tower".
+            return None
         if own is not None and not own.on_ground and (new.controller in ("clearance", "ground")
                                                      or ((heard := self._reach(new, own)) is not None and not heard.in_range)):
             # Sent somewhere the flight can't be worked from (the field's clearance delivery 24 nm off, out of range):
@@ -5489,6 +5501,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
 
     def _vectors(self, interp: Interpretation, facility: Facility, t: float, own: OwnshipState | None) -> None:
         st = self.state
+        if "approach" in st.clearances and facility.controller == "approach" and own is not None and not own.on_ground \
+                and self.tracker.context.final is None and self._works_approach(own):
+            # Cleared for the approach and asking for vectors to it, not on the final yet (Heathrow's 45-mile transition
+            # from BIG, not in the pilot's box): vectored onto it, and cleared again on the intercept.
+            del st.clearances["approach"]
+            if self._last_handoff is not None and self._last_handoff[1] == facility:
+                st.comms.expected, self._last_handoff = None, None
         if not self._airborne_controller(facility, own) or "approach" in st.clearances:
             self._schedule(t, "common.unable", {}, facility)
             return
@@ -5816,7 +5835,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         target = join if join is not None else fixes[-1]
         # Ended off the final, at a fix the approach goes on from (Denver's LONGZ at KAILE, the ILS 17R's KAILE
         # transition on to HOOPE): the approach clearance comes as for a STAR that runs onto the final, no headings.
-        onward = join is None and self._transition_from(target.ident, runway) is not None
+        # (Not a long way round: Heathrow's ALES1H ends at BIG, and the ILS 09L's transition from BIG runs 45 miles
+        # west and back; cleared for the approach 15 miles before BIG, the pilot had no idea how to get established,
+        # and wanted the vectors from BIG that Heathrow gives.)
+        onward = join is None and (way := self._transition_from(target.ident, runway)) is not None \
+            and _path_nm(way) <= ONWARD_MAX_NM
         where = procedures.progress(geo, fixes[:fixes.index(target) + 1], own.lat, own.lon, target)
         if where is not None and where.off_nm > procedures.ON_PATH_NM and self._heading_for(own, fixes[0]):
             # Still on the way in to where it starts, pointed at it: on the arrival as filed, its miles from here.
@@ -7096,7 +7119,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
     def _after_sid(self, filed: str | None) -> str | None:
         """The filed route's first fix past the SID."""
         sid = {f.ident for f in self.route.procedure(filed, "CLB")} if filed else set()
-        return next((f.ident for f in self.route.fixes if f.ident not in sid), None)
+        # Not the plan's top of climb ("radar vectors to TOC" at Paris), nor an airport.
+        return next((f.ident for f in self.route.fixes if f.ident not in sid and f.ident.upper() not in ("TOC", "TOD")
+                     and not (len(f.ident) == 4 and f.ident.isalpha())), None)
 
     def _sid_from(self, runway: str | None, filed: str | None = None) -> str | None:
         """The SID for the clearance: the one filed if it leaves from the runway given, else the one that does and goes the same
@@ -7167,12 +7192,12 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         end = self._runway_end(self.state.flight.origin, own) if own is not None else None
         if geo is None or own is None or end is None:
             return None
+        # No route (Paris's taxiway names still coming in as the push was asked for): the runway's side says it, not
+        # "push back approved" with no direction ("they never said which direction to push").
         route = self._taxi_graph(geo).departure_route(own.lat, own.lon, end)
-        if route is None:
-            return None
         here = geo.xy(own.lat, own.lon)
         graph = self._taxi_graph(geo)
-        for node in route.nodes:  # the first point far enough along the route to give a direction
+        for node in route.nodes if route is not None else ():  # the first point far enough along the route to give a direction
             position = graph.positions.get(node)
             if position is None:
                 continue

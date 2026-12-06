@@ -161,6 +161,7 @@ class Account:
         # Live Flights: the account's sharing choices as the server last said (it's the one that decides), and the
         # shared flight's last heartbeat.
         self.sharing: dict = {"live_share": "off"}
+        self.display_name = ""  # the pilot's name on the account, as the server last said
         self._sky_sent = -math.inf
         self._sky_last: dict | None = None
         self.sky_on_map = False  # the last heartbeat put the flight on the map
@@ -197,7 +198,7 @@ class Account:
         self.store.delete("token")
         self.store.delete("email")
         self.email = None
-        self.sharing, self.sky_on_map = {"live_share": "off"}, False
+        self.sharing, self.sky_on_map, self.display_name = {"live_share": "off"}, False, ""
         self.logbook.forget_sync()  # a different account may sign in next: everything uploads again
 
     def start(self, email: str) -> str:
@@ -304,7 +305,17 @@ class Account:
     def _sharing_from(self, data: Any) -> dict:
         if isinstance(data, dict):
             self.sharing.update({k: data[k] for k in SHARING_KEYS if k in data})
+            if isinstance(data.get("display_name"), str):
+                self.display_name = data["display_name"]
         return dict(self.sharing)
+
+    def set_name(self, name: str) -> str:
+        """The pilot's name on the account (the dashboard's "display name"): on their shared flights, and the cabin
+        crew's welcome. What the server kept."""
+        data = self._call("PATCH", "/v1/me", {"display_name": name})
+        if isinstance(data, dict) and isinstance(data.get("display_name"), str):
+            self.display_name = data["display_name"]
+        return self.display_name
 
     def sharing_choices(self) -> dict:
         """The account's Live Flights choices, from the server: off, flight or always, and what's hidden."""

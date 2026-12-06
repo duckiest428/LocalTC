@@ -33,6 +33,7 @@ from localtc.sim_api import (
     SessionInfo,
     RequestAirportData,
     RequestApproaches,
+    RequestDepartures,
     RequestArrival,
     SendSimEvent,
     SetInputEvent,
@@ -588,6 +589,8 @@ class SimConnectSource:
                 self._request_arrival(dll, handle, command.icao.upper(), command.name.upper())
             elif isinstance(command, RequestApproaches):
                 self._request_approaches(dll, handle, command.icao.upper())
+            elif isinstance(command, RequestDepartures):
+                self._request_departures(dll, handle, command.icao.upper())
             elif isinstance(command, SetComFrequency):
                 event_id = EVT_COM2_SET_HZ if command.radio == 2 else EVT_COM1_SET_HZ
                 try:

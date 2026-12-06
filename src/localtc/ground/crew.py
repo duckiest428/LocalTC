@@ -227,9 +227,11 @@ class RampCrew:
     def _name(self, service: str) -> str:
         return foreign.NAMES.get(self.language, {}).get(service) or SPOKEN.get(service, service.lower())
 
-    def _names(self, names: list[str]) -> str:
+    def _names(self, names: list[str], *, either: bool = False) -> str:
+        """A list said: "catering and fuel", or for a choice ``either`` "nose left or nose right" (it asked "nose left
+        and nose right?")."""
         joined = spoken_list(names)
-        word = foreign.AND.get(self.language)
+        word = (foreign.OR if either else foreign.AND).get(self.language) or ("or" if either else "")
         return joined.replace(" and ", f" {word} ") if word else joined
 
     def _said_direction(self, direction: str) -> str:
@@ -693,7 +695,13 @@ class RampCrew:
         """De-iced (or being de-iced): GSX has the engines started once the push is done, not on it (Calgary at -8 °C:
         "cleared to start" came as the push began, and GSX said to start after it)."""
         deice = self._service("DeIce")
-        return deice is not None and (deice.active or deice.state == "completed")
+        if deice is not None and (deice.active or deice.state == "completed"):
+            return True
+        # De-iced at the gate earlier (GSX's service has gone back to "available" by the push: Paris got "cleared to
+        # start engines" as the push began), or GSX's own words through the push say to wait.
+        if self._deiced_t is not None:
+            return True
+        return bool(re.search(r"\b(?:do not|don t|dont|not to)\s+start", norm(self.state.message)))
 
     def _push_moves(self, t: float) -> list[Any]:
         """The push as it goes: what the aircraft and GSX are doing, the standard words at each point."""
@@ -959,8 +967,9 @@ class RampCrew:
         if push is not None:
             push.stage = "asked"
         if wanted:
-            return [self._speech("no_direction", t, direction=self._said_direction(wanted), choices=self._names(available))]
-        return [self._speech("ask_direction", t, choices=self._names(available))]
+            return [self._speech("no_direction", t, direction=self._said_direction(wanted),
+                                 choices=self._names(available, either=True))]
+        return [self._speech("ask_direction", t, choices=self._names(available, either=True))]
 
     def _direction_given(self, direction: str, t: float) -> list[Any]:
         """The pilot's answer to which way: the row picked now, while the question's up."""

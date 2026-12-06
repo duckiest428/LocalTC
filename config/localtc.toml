@@ -125,7 +125,7 @@ intercom_joystick = ""        # ... or a joystick button for it, as MSFS names i
 cabin_key = ""                # hold to talk to the cabin crew (keyboard; blank: none, the app's button still works)
 cabin_joystick = ""           # ... or a joystick button for it, as MSFS names it
 input_device = ""             # blank = default microphone; or part of its name (localtc voice devices)
-model = "auto"                # auto: small.en with an NVIDIA GPU, base.en otherwise; tiny.en ... large-v3
+model = "auto"                # auto: small.en with an NVIDIA GPU, tiny.en on a small computer, base.en otherwise; tiny.en ... large-v3
 device = "auto"               # auto | cpu | cuda
 compute_type = "auto"
 models_dir = ""               # blank = %LOCALAPPDATA%\LocalTC\models (filled by localtc setup)

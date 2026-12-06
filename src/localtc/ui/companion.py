@@ -62,7 +62,8 @@ CLEARANCE_IDS = {
     "ground.taxi_out", "ground.taxi_out_at", "ground.taxi_out_hold_short", "ground.taxi_in", "ground.taxi_in_ramp", "ground.taxi_to_gate",
     "ground.cross_runway", "ground.pushback", "ground.pushback_straight", "ground.hold_position",
     "tower.takeoff", "tower.takeoff_rnav", "tower.takeoff_sid", "tower.luaw", "tower.hold_short_traffic", "tower.land", "tower.go_around",
-    "tower.go_around_traffic", "tower.go_around_traffic_contact", "approach.cleared", "approach.cleared_star", "approach.intercept_visual", "approach.missed", "approach.vectors", "approach.descend",
+    "tower.go_around_traffic", "tower.go_around_traffic_contact", "tower.go_around_now", "tower.go_around_climb",
+    "tower.go_around_climb_contact", "approach.cleared", "approach.cleared_star", "approach.intercept_visual", "approach.missed", "approach.vectors", "approach.descend",
     "center.descend", "center.descend_pd", "center.descend_via", "center.radar_contact", "departure.radar_contact", "departure.radar_contact_direct", "departure.radar_contact_only_direct",
     "common.climb", "common.descend", "common.direct",
 }

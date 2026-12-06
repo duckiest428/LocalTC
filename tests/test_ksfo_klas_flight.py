@@ -190,7 +190,9 @@ def test_no_go_around_for_landed_traffic_far_enough_down_the_runway(flight):
 
 
 def test_a_departure_lined_up_on_the_threshold_still_means_going_around(flight):
-    assert any("go around, traffic on the runway" in line for line in atc(flight, 7000.0, 7030.0))
+    said = atc(flight, 7000.0, 7045.0)
+    assert any(line.endswith("go around.") for line in said)  # "go around", then why and how
+    assert any("traffic on the runway" in line for line in said)
 
 
 # --- voices ---------------------------------------------------------------------------------------------------------

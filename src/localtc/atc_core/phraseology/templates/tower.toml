@@ -164,6 +164,28 @@ text = ["{callsign}, go around, traffic on the runway, fly runway heading, climb
 readback = { required = ["altitude"] }
 pilot_readback = "Going around, runway heading, climb and maintain {altitude}, {callsign_short}."
 
+# Tower's go-around, said in two: "go around" first, then a few seconds later the way to fly it (all at once was too
+# much at the moment it comes).
+[[template]]
+id = "tower.go_around_climb_contact"
+controller = "tower"
+text = ["{callsign}, traffic on the runway, fly runway heading, climb and maintain {altitude}, contact {station} {frequency}."]
+readback = { required = ["altitude", "frequency"] }
+pilot_readback = "Runway heading, climb and maintain {altitude}, {station} {frequency}, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_now"
+controller = "tower"
+text = ["{callsign}, go around."]
+pilot_readback = "Going around, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_climb"
+controller = "tower"
+text = ["{callsign}, traffic on the runway, fly runway heading, climb and maintain {altitude}."]
+readback = { required = ["altitude"] }
+pilot_readback = "Runway heading, climb and maintain {altitude}, {callsign_short}."
+
 # Where this one fits in the landing order.
 [[template]]
 id = "tower.sequence"

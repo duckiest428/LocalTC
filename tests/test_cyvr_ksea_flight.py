@@ -169,7 +169,9 @@ def test_seattles_altimeter_is_one_number(recorded):
 def test_go_around_for_the_a350_lining_up(recorded):
     go = [line for line in atc(recorded) if "go around" in line]
     assert go and 3900 < at(go[0]) < 3935  # THY204 lined up on 34R with the flight 1.5 nm out
-    assert "contact Seattle Approach" in go[0]  # and back to approach for another try
+    assert go[0].endswith("go around.")  # "go around" alone first ...
+    then = next(line for line in atc(recorded) if at(line) > at(go[0]))
+    assert at(then) - at(go[0]) < 20 and "contact Seattle Approach" in then  # ... then the climb, back to approach
 
 
 def test_tower_clears_nobody_onto_the_runway_with_the_flight_on_final():

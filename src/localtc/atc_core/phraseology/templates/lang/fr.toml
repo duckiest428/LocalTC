@@ -942,6 +942,21 @@ text = ["{callsign}, remettez les gaz, trafic sur la piste, maintenez le cap de 
 pilot_readback = "Remise de gaz, cap de la piste, montons et maintenons {altitude}, {callsign_short}."
 
 [[template]]
+id = "tower.go_around_climb_contact"
+text = ["{callsign}, trafic sur la piste, maintenez le cap de la piste, montez et maintenez {altitude}, contactez {station} {frequency}."]
+pilot_readback = "Cap de la piste, montons et maintenons {altitude}, {station} {frequency}, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_now"
+text = ["{callsign}, remettez les gaz."]
+pilot_readback = "Remise de gaz, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_climb"
+text = ["{callsign}, trafic sur la piste, maintenez le cap de la piste, montez et maintenez {altitude}."]
+pilot_readback = "Cap de la piste, montons et maintenons {altitude}, {callsign_short}."
+
+[[template]]
 id = "tower.sequence"
 text = ["{callsign}, {message}."]
 

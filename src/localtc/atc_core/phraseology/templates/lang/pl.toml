@@ -942,6 +942,21 @@ text = ["{callsign}, odejdź na drugi krąg, ruch na pasie, utrzymuj kurs pasa, 
 pilot_readback = "Odchodzimy na drugi krąg, kurs pasa, wznosimy się do {altitude}, {callsign_short}."
 
 [[template]]
+id = "tower.go_around_climb_contact"
+text = ["{callsign}, ruch na pasie, utrzymuj kurs pasa, wznoś się do {altitude}, kontaktuj {station} {frequency}."]
+pilot_readback = "Kurs pasa, wznosimy się do {altitude}, {station} {frequency}, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_now"
+text = ["{callsign}, odejdź na drugi krąg."]
+pilot_readback = "Odchodzimy na drugi krąg, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_climb"
+text = ["{callsign}, ruch na pasie, utrzymuj kurs pasa, wznoś się do {altitude}."]
+pilot_readback = "Kurs pasa, wznosimy się do {altitude}, {callsign_short}."
+
+[[template]]
 id = "tower.sequence"
 text = ["{callsign}, {message}."]
 

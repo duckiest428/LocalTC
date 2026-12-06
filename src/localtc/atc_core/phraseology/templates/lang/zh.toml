@@ -938,6 +938,21 @@ text = ["{callsign}, 复飞, 跑道上有飞机, 保持跑道航向, 上升到{a
 pilot_readback = "复飞, 跑道航向, 上升到{altitude}保持, {callsign_short}。"
 
 [[template]]
+id = "tower.go_around_climb_contact"
+text = ["{callsign}, 跑道上有飞机, 保持跑道航向, 上升到{altitude}保持, 联系{station}{frequency}。"]
+pilot_readback = "跑道航向, 上升到{altitude}保持, {station}{frequency}, {callsign_short}。"
+
+[[template]]
+id = "tower.go_around_now"
+text = ["{callsign}, 复飞。"]
+pilot_readback = "复飞, {callsign_short}。"
+
+[[template]]
+id = "tower.go_around_climb"
+text = ["{callsign}, 跑道上有飞机, 保持跑道航向, 上升到{altitude}保持。"]
+pilot_readback = "跑道航向, 上升到{altitude}保持, {callsign_short}。"
+
+[[template]]
 id = "tower.sequence"
 text = ["{callsign}, {message}。"]
 

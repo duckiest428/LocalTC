@@ -146,6 +146,9 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **Tower's go-around is said in two:** "Swiss 345, go around." first, then a few seconds later the heading, altitude
+  and frequency to fly it. All of it at once was too much at that moment. (A go-around you call yourself is answered as
+  before.)
 - **The gates are filled by default** (Settings, Traffic: Parked airliners at the gates, Auto): the airlines that fly
   there, as busy as the hour, the real aircraft counted and a quarter of the gates left free. With only the real ones,
   Heathrow at half past six felt empty: few transponders on at the gates, and the first departures not out yet.

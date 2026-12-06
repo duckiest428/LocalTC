@@ -942,6 +942,21 @@ text = ["{callsign}, gör om, trafik på banan, flyg banans kurs, stig till {alt
 pilot_readback = "Går om, banans kurs, stiger till {altitude}, {callsign_short}."
 
 [[template]]
+id = "tower.go_around_climb_contact"
+text = ["{callsign}, trafik på banan, flyg banans kurs, stig till {altitude}, kontakta {station} {frequency}."]
+pilot_readback = "Banans kurs, stiger till {altitude}, {station} {frequency}, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_now"
+text = ["{callsign}, gör om."]
+pilot_readback = "Går om, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_climb"
+text = ["{callsign}, trafik på banan, flyg banans kurs, stig till {altitude}."]
+pilot_readback = "Banans kurs, stiger till {altitude}, {callsign_short}."
+
+[[template]]
 id = "tower.sequence"
 text = ["{callsign}, {message}."]
 

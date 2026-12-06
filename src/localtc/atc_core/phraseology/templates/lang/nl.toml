@@ -942,6 +942,21 @@ text = ["{callsign}, start door, verkeer op de baan, vlieg baankoers, klim naar 
 pilot_readback = "Starten door, baankoers, klimmen naar {altitude}, {callsign_short}."
 
 [[template]]
+id = "tower.go_around_climb_contact"
+text = ["{callsign}, verkeer op de baan, vlieg baankoers, klim naar {altitude}, neem contact op met {station} {frequency}."]
+pilot_readback = "Baankoers, klimmen naar {altitude}, {station} {frequency}, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_now"
+text = ["{callsign}, start door."]
+pilot_readback = "Starten door, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_climb"
+text = ["{callsign}, verkeer op de baan, vlieg baankoers, klim naar {altitude}."]
+pilot_readback = "Baankoers, klimmen naar {altitude}, {callsign_short}."
+
+[[template]]
 id = "tower.sequence"
 text = ["{callsign}, {message}."]
 

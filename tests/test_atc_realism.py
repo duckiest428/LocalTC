@@ -97,7 +97,7 @@ def test_no_go_around_for_traffic_rolling_out_far_down_the_runway():
     engine = tower_engine()
     engine.handle(TrafficSnapshot(t=1.0, targets=(_on_14r(engine, along_m=2000.0, gs_kt=35.0),)))
     out = engine.handle(approaching(engine, distance_nm=1.0))
-    assert not {"tower.go_around_traffic", "tower.go_around_traffic_contact"} & set(said(engine, out))
+    assert "tower.go_around_now" not in said(engine, out)
 
 
 def test_no_go_around_for_traffic_beside_the_runway():
@@ -106,7 +106,7 @@ def test_no_go_around_for_traffic_beside_the_runway():
     half = engine.geometry("KBFI").end("14R").runway.half_width
     engine.handle(TrafficSnapshot(t=1.0, targets=(_on_14r(engine, along_m=300.0, lateral_m=half + 3.0),)))
     out = engine.handle(approaching(engine, distance_nm=1.0))
-    assert not {"tower.go_around_traffic", "tower.go_around_traffic_contact"} & set(said(engine, out))
+    assert "tower.go_around_now" not in said(engine, out)
 
 
 def test_a_go_around_isnt_repeated_to_an_aircraft_that_landed():
@@ -115,7 +115,7 @@ def test_a_go_around_isnt_repeated_to_an_aircraft_that_landed():
     engine.handle(TrafficSnapshot(t=1.0, targets=(at_runway(engine, "14R"),)))
     engine.handle(approaching(engine, distance_nm=1.0))
     assert engine._going_around
-    engine.state.pending = PendingReadback("tower.go_around_traffic_contact", "tower", {"altitude": 2000}, ("altitude",))
+    engine.state.pending = PendingReadback("tower.go_around_climb_contact", "tower", {"altitude": 2000}, ("altitude",))
     engine._on_phase_change(PhaseChanged(t=600.0, previous="LANDING", phase="TAXI_IN", reason="rollout complete"),
                             approaching(engine, distance_nm=0.0))
     assert engine.state.pending is None and not engine._going_around

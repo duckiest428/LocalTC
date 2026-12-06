@@ -381,6 +381,7 @@ HANDOFF_ACK_WORDS = {"roger", "wilco", "switching", "over", "good", "day", "nigh
 TAXI_SETTLE_S = 20.0  # the first seconds of the taxi out of a pushback: heading still swinging
 STAND_CLEAR_M = 25.0  # this close to a parking spot, the aircraft is still at (or just off) its gate
 GO_AROUND_NM = 1.5  # short final: an aircraft still on the runway means going around
+GO_AROUND_THEN_S = 8.0  # tower's "go around", then this long after, the heading, altitude and frequency
 GO_AROUND_LATE_NM = 0.8  # ... one on it still moving (slowing to turn off) is given until this close in to be off it
 RUNWAY_MOVING_KT = 5.0
 # Landing traffic this close on final and a departure waits for it: 4 nm (about 90 s at approach speed)
@@ -3968,13 +3969,17 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             st.clearances.pop(kind, None)
         st.pending = None
         radar = self.facility("approach") or self._center()
+        # Said in two: "go around" alone first, then the way to fly it a few seconds later ("too much pressure at once"
+        # with the whole of it in one call, just as the aircraft has to be flown away from the runway)
+        self._schedule(t, "tower.go_around_now", {}, tuned, delay=False, expects_readback=False)
         if radar is not None:  # and back to approach for another go, as after any go-around
-            self._schedule(t, "tower.go_around_traffic_contact", {"altitude": altitude, "station": radar.station,
-                                                                  "frequency": radar.mhz}, tuned, delay=False,
-                           handoff_to=radar, on_issue=lambda: self._assign(altitude_ft=altitude))
+            self._schedule(t, "tower.go_around_climb_contact", {"altitude": altitude, "station": radar.station,
+                                                                "frequency": radar.mhz}, tuned, delay=False,
+                           handoff_to=radar, on_issue=lambda: self._assign(altitude_ft=altitude),
+                           after_s=GO_AROUND_THEN_S)
         else:
-            self._schedule(t, "tower.go_around_traffic", {"altitude": altitude}, tuned, delay=False,
-                           on_issue=lambda: self._assign(altitude_ft=altitude))
+            self._schedule(t, "tower.go_around_climb", {"altitude": altitude}, tuned, delay=False,
+                           on_issue=lambda: self._assign(altitude_ft=altitude), after_s=GO_AROUND_THEN_S)
         return True
 
     def _untowered_arrival(self) -> bool:
@@ -8036,6 +8041,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         note: Phrase | None = None,
         worded_by: str = "template",
         lead: Phrase | None = None,
+        after_s: float = 0.0,
     ) -> None:
         if handoff_to is not None and self.cfg.online_network and "frequency" in slots \
                 and (online := self._online_for(handoff_to)) is not None:
@@ -8048,7 +8054,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 self._online_after_readback[instruction_id] = (
                     online.callsign, f"{net} connection for this airspace: {online.callsign}, set "
                                      f"{online_atc.frequency_text(online.frequency_mhz)} on COM1")
-        due = t + (self._random().uniform(*self.cfg.response_delay_s) if delay else 0.0)
+        due = t + after_s + (self._random().uniform(*self.cfg.response_delay_s) if delay else 0.0)
         if self._scheduled:
             # Replies decided together go out in the order they were decided: "equipment standing by" to the
             # problem the pilot reported, then the answer to the rest of the call, never the other way round.

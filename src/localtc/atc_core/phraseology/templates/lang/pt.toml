@@ -942,6 +942,21 @@ text = ["{callsign}, faça borrego, tráfego na pista, mantenha rumo da pista, s
 pilot_readback = "Borrego, rumo da pista, subimos e mantemos {altitude}, {callsign_short}."
 
 [[template]]
+id = "tower.go_around_climb_contact"
+text = ["{callsign}, tráfego na pista, mantenha rumo da pista, suba e mantenha {altitude}, contacte {station} {frequency}."]
+pilot_readback = "Rumo da pista, subimos e mantemos {altitude}, {station} {frequency}, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_now"
+text = ["{callsign}, faça borrego."]
+pilot_readback = "Borrego, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_climb"
+text = ["{callsign}, tráfego na pista, mantenha rumo da pista, suba e mantenha {altitude}."]
+pilot_readback = "Rumo da pista, subimos e mantemos {altitude}, {callsign_short}."
+
+[[template]]
 id = "tower.sequence"
 text = ["{callsign}, {message}."]
 

@@ -156,6 +156,21 @@ text = ["{callsign}, go around, I say again, go around, traffic on the runway, c
 pilot_readback = "Going around, climb to {altitude}, {callsign_short}."
 
 [[template]]
+id = "tower.go_around_climb_contact"
+text = ["{callsign}, traffic on the runway, climb to {altitude}, contact {station} {frequency}."]
+pilot_readback = "Climb to {altitude}, {station} {frequency}, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_now"
+text = ["{callsign}, go around."]
+pilot_readback = "Going around, {callsign_short}."
+
+[[template]]
+id = "tower.go_around_climb"
+text = ["{callsign}, traffic on the runway, climb to {altitude}."]
+pilot_readback = "Climb to {altitude}, {callsign_short}."
+
+[[template]]
 id = "tower.exit_contact_ground"
 text = ["{callsign}, vacate when able, contact {station} {frequency}."]
 

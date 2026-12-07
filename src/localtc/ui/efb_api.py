@@ -285,6 +285,7 @@ class EfbRoutes:
         brief = await asyncio.to_thread(ops_data(self.c.cfg).briefing, icao, metar)
         if engine is not None and (info := engine.current_atis(icao)) is not None:
             brief["atis"] = {"letter": info.letter, "runway": info.runway, "approach": info.approach,
+                             "text": info.text,  # all of it, as it's broadcast (the runway and approach alone were too little)
                              "source": engine.atis_source_text(info, engine.state.aircraft),
                              "notices": [n.text(info.icao_style) for n in (info.operations.notices if info.operations else ())]}
         return brief

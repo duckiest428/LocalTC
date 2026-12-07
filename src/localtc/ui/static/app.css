@@ -582,6 +582,7 @@ table.lb td { white-space: nowrap; }
 .efbcard { padding: 10px 12px; margin-bottom: 10px; }
 .efbcard.wide { grid-column: 1 / -1; }
 .efbcard h3 { margin: 0 0 6px; font-size: 14px; }
+.efb-atis-text { margin-top: 6px; line-height: 1.45; white-space: pre-wrap; }
 .efbcard pre.raw { white-space: pre-wrap; font-family: var(--mono); font-size: 12px; margin: 0; }
 .efbform { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin-bottom: 8px; }
 .efbfield { display: flex; flex-direction: column; font-size: 12px; gap: 2px; }

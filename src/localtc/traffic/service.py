@@ -24,7 +24,7 @@ from localtc.traffic.replayed import OPENSKY_EVERY_S, TRACK_BUSY_S, opensky_depa
 
 log = logging.getLogger(__name__)
 
-FEED_EVERY_S = 6.0  # the live positions asked for this often (the free sources' fair use)
+FEED_EVERY_S = 8.0  # the live positions asked for this often (the free sources' fair use: adsb.lol said it was busy 69 times in a flight at 6)
 FEED_SLOWER_S = 30.0  # ... and this often while none answers
 REPLAY_EVERY_S = 20.0  # the replayed departures' sources looked at this often
 OPENSKY_RETRY_S = 180.0  # OpenSky's list of departures that didn't come: asked for again after this long

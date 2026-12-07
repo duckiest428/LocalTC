@@ -59,6 +59,15 @@ def parse(spot: ParkingSpot) -> Gate | None:
 _MATCHED: dict[tuple[int, str, int], dict] = {}  # the last matching (an airport's stands, its real gates)
 
 
+def _nose(spot) -> tuple[float, float]:
+    """Where an aircraft's nose is on a stand: its middle moved on along its heading most of its radius."""
+    radius = float(getattr(spot, "radius_m", 0.0) or 0.0) * 0.9
+    heading = math.radians(float(getattr(spot, "heading_true", 0.0) or 0.0))
+    lat = spot.lat + radius * math.cos(heading) / 111_320.0
+    lon = spot.lon + radius * math.sin(heading) / (111_320.0 * max(0.1, math.cos(math.radians(spot.lat))))
+    return lat, lon
+
+
 def gates(geometry: AirportGeometry, real: GateData | None = None) -> list[Gate]:
     """The airport's stands; with ``real``, the gate stands named after the real gates they match."""
     parsed = [g for s in geometry.airport.parking if (g := parse(s)) is not None]
@@ -66,7 +75,9 @@ def gates(geometry: AirportGeometry, real: GateData | None = None) -> list[Gate]
         return parsed
     key = (id(geometry), geometry.icao + real.icao, len(real.gates))
     if key not in _MATCHED:
-        spots = [(g.index, g.label, g.spot.lat, g.spot.lon) for g in parsed if g.word == "gate"]
+        # Each from its nose, where the aircraft meets the terminal: OpenStreetMap's gate is the door, not the middle of
+        # the stand (Haneda's are 70 m from the stands' middles, nearer the next stand's along).
+        spots = [(g.index, g.label, *_nose(g.spot)) for g in parsed if g.word == "gate"]
         _MATCHED.clear()
         _MATCHED[key] = match(spots, real, geometry.xy)
     named_by = _MATCHED[key]

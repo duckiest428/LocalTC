@@ -132,9 +132,13 @@ DECLINE_QUIET_S = 900.0  # "later", "not now": the copilot's own suggestions wai
 # What the pilot asked for (a checklist, its items): said however quiet the copilot's been told to be.
 ASKED = ("run:", "checklist:", "nochecklist")
 # The copilot's suggestions (not callouts, not warnings): what "later" quiets.
-THROUGH_FINAL_NM = 0.5  # across the final this far, still moving away from it: gone through it
-THROUGH_FINAL_TURNED_DEG = 15.0  # ... unless turned to within this of the runway's heading by then
 CLEAR_OF_RUNWAY_M = 45.0  # this far past the runway's edge is clear of it (the hold line, and the tail with it)
+# The standard callouts ([crew] callouts): the takeoff's, the climb's and descent's, the approach's and the rollout's.
+CALLOUTS = ("speed_check", "v1", "rotate", "positive_rate", "gear_up", "10k_climb", "10k_descent", "transition_climb",
+            "transition_descent", "spoilers:", "rollout:", "1000:", "100_above:", "minimums:", "loc_alive:", "gs_alive:",
+            "lined_up:", "flaps_retract:", "flaps_ext:", "gear_prompt:", "set_alt:", "set_hdg:", "atc_altimeter:")
+# What the copilot says first that isn't a callout, a checklist or a warning ([crew] talks_first): the greeting,
+# reminders, what it's heard and relays, offers and small talk. Off: it answers, and does what's asked.
 PROMPTS = ("clearance_prompt", "brief", "prompt:", "flaps_for_takeoff", "tod_soon", "step:", "divert:",
            "app_mode", "lights:", "push_brake", "seatbelt", "turb:belts")
 
@@ -257,12 +261,13 @@ class Monitor(WatchMixin):
         self._prev_above: float | None = None
         self.checklist_mode = "challenge"  # challenge, read, auto ([crew] checklist_mode)
         self.checklist_setting = "offer"  # offer, run, off ([crew] checklists)
+        self.callouts = True  # [crew] callouts: the standard callouts
+        self.talks_first = True  # [crew] talks_first: the copilot's own words (not callouts, checklists or warnings)
+        self.answering = False  # (set while it answers the pilot: an answer is never held back)
         self.checklist_events: list = []  # ChecklistState, for the app and the replay
         self.handoff: tuple[float, Any] | None = None  # (when, the facility ATC sent the flight to)
         self._online_told_to: tuple[float, str] | None = None  # (when, the LocalTC station) said off an online network
         self.cleared_alt: int | None = None
-        self._final_side: float | None = None  # which side of the final the aircraft was, cleared for the approach
-        self._crossed_final: bool | None = None  # across the final, off its heading: which side it went to (watched)
         self.cleared_heading: tuple[int, float] | None = None
         self.captured: int | None = None  # the cleared altitude once the aircraft got there
         self.off_since: float | None = None
@@ -473,6 +478,14 @@ class Monitor(WatchMixin):
         when = self.f.said.get(key)
         return when is not None and (again_s is None or t - when < again_s)
 
+    def _switched_on(self, key: str) -> bool:
+        """Whether a call of this kind is wanted, by the Settings' switches (a warning always is)."""
+        if key.startswith(CALLOUTS):
+            return self.callouts
+        if key.startswith(("prompt:", "run:", "checklist:", "brief:", "status:")):
+            return True  # (the checklists have their own setting; a brief or the status is asked for)
+        return self.talks_first or self.answering
+
     def _call(self, key: str, priority: int, t: float, text: str | list[str], *, commands: tuple[Command, ...] = (),
               again_s: float | None = None, urgent: bool = False, radio: str = "", before_readback: bool = False,
               valid: Callable[[], bool] | None = None, moment: bool = False, after_s: float = 0.0) -> bool:
@@ -489,6 +502,9 @@ class Monitor(WatchMixin):
             # still are: "fair enough" once took the takeoff's with it)
         if priority < VERBOSITY[self.verbosity] and not commands:
             self.f.said[key] = t  # not said at this verbosity, and not later either
+            return False
+        if priority < SAFETY and not key.startswith(ASKED) and not self._switched_on(key) and not commands:
+            self.f.said[key] = t  # switched off in Settings ([crew] callouts, talks_first)
             return False
         words = self.rng.choice(text) if isinstance(text, list) else text
         self.f.said[key] = t
@@ -1295,37 +1311,6 @@ class Monitor(WatchMixin):
         self._rolling_since = own.t if self._rolling_since is None else self._rolling_since
         return own.t - self._rolling_since >= ROLLING_S
 
-    def _through_final(self, own: OwnshipState, st: Any, t: float, n: int) -> None:
-        """Cleared for the approach and gone straight through the final, not turning onto it: said, from where the
-        runway's centreline is (the A380 shows the sim no localizer: it flew through 12R's at Dubai on its 30-degree
-        intercept heading, and nobody said a word)."""
-        if st is None or "approach" not in st.clearances or not st.assignments.arrival_runway:
-            self._final_side = None
-            return
-        geo = self.engine.geometry(st.flight.destination)
-        end = geo.end(st.assignments.arrival_runway) if geo is not None else None
-        if end is None:
-            return
-        from localtc.atc_core.vectors import frame
-
-        out, side = frame(geo, end, own.lat, own.lon)
-        was, self._final_side = self._final_side, side
-        off_course = abs(((own.hdg_true - end.heading_true) + 180) % 360 - 180)
-        if was is not None and 3.0 < out < 40.0 and (was > 0) != (side > 0) and abs(was) < 2.0 and off_course > 25:
-            self._crossed_final = side > 0  # across it, still well off its heading: watched, not said yet
-        if self._crossed_final is None:
-            return
-        if (side > 0) != self._crossed_final or off_course < THROUGH_FINAL_TURNED_DEG:
-            self._crossed_final = None  # back on it, or turned onto it: a turn in that ran a little wide, nothing more
-            return
-        if abs(side) >= THROUGH_FINAL_NM and abs(side) > abs(was or 0.0):
-            # Still going away from it, well past it: gone through. (Fort Lauderdale's turn onto 10R at 170 knots
-            # swung a few hundred metres across and back, and heard "We've gone through final!" mid-turn.)
-            self._crossed_final = None
-            kind = str(getattr(st.assignments.approach, "kind", "") or "").upper()
-            what = "the localizer" if kind in ("ILS", "LOC", "LOC/DME", "LDA", "SDF", "LOC BC") else "final"
-            self._call(f"through_final:{n}", SAFETY, t, f"We've gone through {what}!", again_s=120)
-
     def _cruise_burn_pph(self, own: OwnshipState, t: float) -> float | None:
         """The fuel burn in pounds an hour, from the fuel used over the last minutes of level cruise; None until
         there's that much of it (in the climb, the descent, or just after a level-off)."""
@@ -1345,7 +1330,6 @@ class Monitor(WatchMixin):
         prev_agl = self._agl(prev)
         approach = st.assignments.approach if st is not None else None
         ils = bool(approach and approach.upper().startswith("ILS"))
-        self._through_final(own, st, t, n)
         if s is not None:
             if s.loc_received and abs(s.loc_deviation) < 120 and (self.prev_sys is None or abs(self.prev_sys.loc_deviation) >= 120 or not self.prev_sys.loc_received):
                 self._call(f"loc_alive:{n}", ROUTINE, t, "Localizer alive.")

@@ -7,6 +7,27 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **More of VFR, as the FAA's controller handbook (JO 7110.65) and the UK's radiotelephony manual (CAP 413) have it:**
+  - **Cancelling IFR:** "cancel IFR" or "cancelling my IFR flight, proceeding VFR" in the air is answered "IFR
+    cancellation received" ("IFR flight cancelled at 1432" in ICAO words), and the flight goes on VFR. A radar
+    controller keeps giving traffic advisories; near an airport with no tower the radar service ends with it.
+  - **Cancelling flight following** ("cancel flight following", "terminate radar services", "cancel VFR"): "radar
+    service terminated, squawk VFR, frequency change approved".
+  - **Closing the flight plan:** "close my flight plan" is answered "flight plan closed".
+  - **Special VFR** into or out of a zone: "cleared to enter the surface area, maintain special VFR conditions at or
+    below 2,000" ("Special VFR not above 2,000" in ICAO words).
+  - **A pop-up IFR clearance:** a VFR flight asking for IFR in the air ("request IFR to Boeing Field") is cleared
+    direct at an IFR altitude above the minimum there, with a code, and is IFR from then on.
+  - **The low approach and the stop and go,** each cleared as asked, not as "the option".
+  - **Spacing in the pattern:** reporting with traffic on the final ahead, a VFR flight is told "extend downwind,
+    number two, I'll call your base" (then "turn base now" once it's landed), a three-sixty on the base, or "number
+    two, follow the Cessna on final".
+  - All of it in all ten languages. What's covered and what isn't (an overhead join, VFR-on-top) is listed in
+    docs/vfr-phraseology.md.
+- **Three switches for the copilot** (Settings, Crew, beside "What it says by itself"), each on with the copilot:
+  **Talks to you first** (the greeting, reminders, what it heard, offers; off, it only answers you), **Checklists**
+  (offered as each is due; off, only when you ask for one) and **Callouts** ("eighty knots", "rotate", "positive rate",
+  "minimums" and the rest). Warnings (gear, flaps, speed, "not cleared to land") are always said. In all ten languages.
 - **X-Plane 12:** LocalTC's ATC, copilot, EFB, logbook, Live Map and companion app with X-Plane 12 (12.1.4 or later), as
   with MSFS 2020 and 2024, nothing to install. LocalTC finds whichever simulator is running (Settings, Sim: Simulator,
   to pick one), talks to X-Plane's own web API on this PC, and reads the airports (runways, frequencies, the taxi network
@@ -146,6 +167,13 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **Approach works the other arrivals the way it works you:** while you're held for the arrival traffic, the ones
+  still well out are held at the same fix, stacked a thousand feet apart above you with later EFCs, and told their
+  new number as the line moves (always behind yours); the ones coming in fast are slowed (210 knots on the downwind,
+  180 on the base), alongside the check-ins, vectors, approach clearances and the handoffs to tower they had.
+- **The EFB's briefing shows the whole ATIS**, as it's broadcast, not only its runway and approach.
+- **"We've gone through final!" is gone** from the copilot.
+- **The live positions are asked for every 8 seconds** (6 before): adsb.lol said it was busy dozens of times in a flight.
 - **Tower's go-around is said in two:** "Swiss 345, go around." first, then a few seconds later the heading, altitude
   and frequency to fly it. All of it at once was too much at that moment. (A go-around you call yourself is answered as
   before.)
@@ -244,6 +272,31 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **The push with GSX:** a pushback asked for without a way ("can we get a pushback here?") was taken as straight
+  back, which GSX couldn't do at that stand; it's the way ground cleared ("tail right") again, or GSX's question. An
+  aircraft whose parking brake reads set through the push (the 777) had none of the push's words ("set parking brake",
+  "cleared to start engines") until minutes later, all of them as it taxied to the runway; the push is followed from
+  the aircraft moving and GSX's own words now, and once GSX's push is over nothing more is said about it.
+- **Real departures where the live feed has only a little of the ground:** one aircraft heard taxiing at Dubai, with a
+  dozen heard climbing out, turned the replayed departures off, and the gates and taxiways stayed nearly empty. They
+  stay on where the feed hears far fewer taxiing out than climbing out, and one seen taxiing out live isn't replayed as
+  well.
+- **Approach is heard talking to others before your approach clearance:** at Haneda nobody else was on the frequency
+  for thirteen minutes, holding included, and then everybody at once. Tower too, while you're still out on the approach.
+- **Not cleared for the approach in the hold:** Haneda's ARLON hold is on 34L's final, and approach cleared the ILS while
+  you were going round it. You're let out of the hold first.
+- **Other flights' departures off the runways in use:** at Haneda (departing 05 and 34R) departures were given 16L,
+  the wind behind them, because 05 is short for a heavy and any long runway would do. It's the runways in use for the
+  other way first, then only ones facing the same way round. Your own runway too.
+- **LocalTC's arrivals go around later while you're turning off:** an A321 four miles out was sent around with you
+  almost off the runway. Turning off, it's the last mile; slowing on the rollout, two.
+- **A gate the scenery numbers one off from the real one:** Haneda's scenery calls the stand OpenStreetMap and its
+  markings call 149 "148", and you were sent to 148. A stand keeps the scenery's name only where that real gate is the
+  one at it, measured from where the aircraft's nose is (OpenStreetMap's gate is the door).
+- **The copilot's numbers are shown as numbers:** "Squawk 5705, initial 8,000", not "five-seven-zero-five, eight
+  thousand", when the language model put its line in its own words.
+- **The destination's weather isn't called out six times over China:** the copilot says it within 300 miles of it.
+- **A taxiing aircraft stopped in your way goes round you sooner** (8 seconds after you've both stopped, not 20).
 - **Live traffic on the ground:** an aircraft moving on the airport's ground whose route the free sources don't know
   wasn't made at all (17 of 25 at Heathrow). It's a departure now when it was heard standing before it moved, or never
   heard in the air; one heard landing is still an arrival taxiing in, and a follow-me car with a transponder isn't an

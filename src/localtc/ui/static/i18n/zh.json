@@ -1671,5 +1671,9 @@
 "Pilot's name": "飞行员姓名",
 "The Mark box on the Live Map too": "实时地图上也显示标记框",
 "The cabin crew welcome you aboard with it (\"Captain Reyes\"). Signed in, it's your account's name too, as on the dashboard: your shared flights say who flew them.": "客舱机组会用它欢迎您登机（“Reyes 机长”）。登录后，它也是您账户的名称，与控制面板一致：您分享的航班会显示由谁执飞。",
-"✓ Everything is downloaded.": "✓ 已全部下载。"
+"✓ Everything is downloaded.": "✓ 已全部下载。",
+"Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "标准喊话：“eighty knots”、“rotate”、“positive rate”、“minimums”等",
+"Checklists: offered when each is due. Off: only when you ask for one": "检查单：到时主动提出。关闭：只在你要求时",
+"Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "主动跟你说话：问候、提醒、听到的内容、提议。关闭：只回答你",
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "警告（起落架、襟翼、速度、“not cleared to land”）始终会说。"
 }

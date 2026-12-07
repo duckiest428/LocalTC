@@ -484,6 +484,10 @@ class CrewConfig(_Section):
     # The checklists (the aircraft's own, else its family's normal checklist; none for an aircraft without): "offer"
     # each when it's due ("Before start checklist?"), "run" it straight away, or "off" only when asked for.
     checklists: Literal["offer", "run", "off"] = "offer"
+    callouts: bool = True  # the standard callouts ("eighty knots", "rotate", "positive rate", "minimums" ...)
+    # The copilot speaking first, beyond the callouts, checklists and warnings: the greeting, reminders ("we still need
+    # our clearance"), what it heard, offers and small talk. Off: it answers, and does what it's asked.
+    talks_first: bool = True
     # How it reads them: "challenge" (challenge and response: it asks, you answer; its own side it answers itself),
     # "read" (it reads each line and says what's wrong), "auto" (as read, and it sets what it can).
     checklist_mode: Literal["challenge", "read", "auto"] = "challenge"

@@ -146,6 +146,7 @@ STATUS_EVERY_S = 5.0
 SHORT_FINAL_NM = 4.0
 # Sent around for the user taking off: rolling, only this close in; cleared and about to roll, this close
 ROLLING_USER_KT, ROLLING_FINAL_NM, CLEARED_FINAL_NM = 10.0, 1.5, 2.5
+TURNING_OFF_KT, TURNING_OFF_FINAL_NM, ROLLOUT_FINAL_NM = 3.0, 1.0, 2.0  # the user landed and taxiing off: closer still
 SHORT_FINAL_AGL = 2000.0
 RUNWAY_NEAR_M = 120.0
 HELD_RELEASE_S = 20.0  # the user off the runway this long: the held departure goes
@@ -159,7 +160,7 @@ HANDOFF_AGL = 600.0  # a departure this high: tower hands it to departure
 VACATE_KT = 70.0  # an arrival slowed to this on its rollout: tower sends it to ground
 USER_BODY_M = 30.0  # its route this close to the user: through the aircraft itself, never driven on
 USER_SPAN_M = 45.0  # one taxiing out whose route comes this close to the user standing still waits for them
-REROUTE_AFTER_S = 20.0  # one stood this long waiting for a user standing on its way takes another way round, if any
+REROUTE_AFTER_S = 8.0  # one stood this long waiting for a user standing on its way takes another way round, if any (20 s: "another standoff")
 GIVE_WAY_MAX_S = 180.0  # ... or after this long at most
 # Taxiing, it stops this far (nose to nose) behind another of LocalTC's ahead going the same way: a line to the hold
 # short, not all of them piled onto it ("the aircraft ahead of me are all bundled up together").
@@ -1732,6 +1733,12 @@ class TrafficManager:
                 # goes round (JetBlue sent around 4 miles out as the user rolled, cleared with it 5.4 out).
                 rolling = self.own is not None and self.own.on_ground and self.own.gs_kt >= ROLLING_USER_KT
                 close = ROLLING_FINAL_NM if rolling else CLEARED_FINAL_NM if kind == "takeoff" else SHORT_FINAL_NM
+                if kind == "on" and self.own is not None and self.own.on_ground and self.own.gs_kt >= TURNING_OFF_KT:
+                    # Landed and taxiing off it: turning off (well off the runway's heading) it's clear in moments, and
+                    # straight ahead slowing not long after. Haneda's A321 went round from four miles with the user
+                    # almost off ("more leniency, I was almost vacated").
+                    off = abs(((self.own.hdg_true - end.heading_true) + 540) % 360 - 180)
+                    close = min(close, TURNING_OFF_FINAL_NM if 25.0 <= off <= 155.0 else ROLLOUT_FINAL_NM)
                 final = geo.final_approach(lat, lon, hdg, max_distance_nm=close)
                 if final is not None and final.end.runway is runway and alt - geo.airport.elev_ft < SHORT_FINAL_AGL \
                         and kind in ("takeoff", "on"):

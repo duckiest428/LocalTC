@@ -1148,3 +1148,68 @@ pilot_readback = "Kołujemy na stanowisko odladzania, {callsign_short}."
 id = "common.released"
 text = ["{callsign}, zezwalam na odlot, pas {runway}, zgłoś się po starcie."]
 pilot_readback = "Zezwolenie na odlot, pas {runway}, zgłoszę się po starcie, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_enter"
+text = ["{callsign}, zezwalam na wlot do strefy kontrolowanej {destination}, specjalny VFR nie wyżej niż {altitude}."]
+pilot_readback = "Zezwolenie na wlot do strefy kontrolowanej, specjalny VFR nie wyżej niż {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_leave"
+text = ["{callsign}, zezwalam do granicy strefy, specjalny VFR nie wyżej niż {altitude}."]
+pilot_readback = "Zezwolenie do granicy strefy, specjalny VFR nie wyżej niż {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.low_approach"
+text = ["{callsign}, pas {runway}, zezwalam na niskie podejście."]
+pilot_readback = "Zezwolenie na niskie podejście pas {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.stop_and_go"
+text = ["{callsign}, pas {runway}, wiatr {wind}, zezwalam na lądowanie z zatrzymaniem i start."]
+pilot_readback = "Zezwolenie na lądowanie z zatrzymaniem i start pas {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.follow"
+text = ["{callsign}, numer dwa, za {message} na prostej."]
+pilot_readback = "Numer dwa, {callsign_short}."
+
+[[template]]
+id = "vfr.extend_downwind"
+text = ["{callsign}, przedłuż z wiatrem, numer dwa, numer jeden to {message} na prostej."]
+pilot_readback = "Przedłużam z wiatrem, numer dwa, {callsign_short}."
+
+[[template]]
+id = "vfr.orbit"
+text = ["{callsign}, dla separacji wykonaj krąg w {turn}, ruch to {message} na prostej."]
+pilot_readback = "Krąg w {turn}, {callsign_short}."
+
+[[template]]
+id = "vfr.turn_base"
+text = ["{callsign}, skręcaj teraz w czwarty zakręt, pas {runway}."]
+pilot_readback = "Skręcam w czwarty, {callsign_short}."
+
+[[template]]
+id = "vfr.popup_ifr"
+text = ["{callsign}, zezwalam do {destination} bezpośrednio, utrzymuj {altitude}, squawk {squawk}."]
+pilot_readback = "Zezwolenie do {destination} bezpośrednio, utrzymuję {altitude}, squawk {squawk}, {callsign_short}."
+
+[[template]]
+id = "vfr.service_ended"
+text = ["{callsign}, służba radarowa zakończona, squawk 7000, zmiana częstotliwości zatwierdzona."]
+pilot_readback = "Squawk 7000, zmiana częstotliwości zatwierdzona, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled"
+text = ["{callsign}, przyjąłem, lot IFR anulowany o {time}."]
+pilot_readback = "Lot IFR anulowany o {time}, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled_terminated"
+text = ["{callsign}, przyjąłem, lot IFR anulowany o {time}, squawk 7000, zmiana częstotliwości zatwierdzona."]
+pilot_readback = "Squawk 7000, zmiana częstotliwości zatwierdzona, {callsign_short}."
+
+[[template]]
+id = "common.flight_plan_closed"
+text = ["{callsign}, przyjąłem, plan lotu zamknięty."]
+pilot_readback = "Dziękuję, {callsign_short}."

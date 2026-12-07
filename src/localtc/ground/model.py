@@ -6,7 +6,7 @@ can't call a service that doesn't exist or get a push past the brake or ATC. The
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from localtc.ground import grammar as g
@@ -113,6 +113,10 @@ class RampModel:
         if not text:
             return ModelRead((), record.detail or "no answer"), [record]
         read = checked(text)
+        if not self.language and any(a.direction for a in read.asks) and not g.direction_of(heard):
+            # A way the pilot never said ("can we get a pushback here?" read as "straight"): left to ground's clearance,
+            # or GSX's question, as it would be without the model.
+            read = ModelRead(tuple(replace(a, direction="") for a in read.asks), read.rejected)
         if read.rejected:
             record = LlmExchange(t=t, purpose=record.purpose, model=record.model, key=record.key, prompt=record.prompt,
                                  response=record.response, outcome="rejected", detail=read.rejected, latency_ms=record.latency_ms)

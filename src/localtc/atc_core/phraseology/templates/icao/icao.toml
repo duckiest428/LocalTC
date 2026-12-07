@@ -390,3 +390,19 @@ pilot_readback = "Behind the departing traffic, cleared to land runway {runway},
 id = "approach.advisory"
 text = ["{callsign}, no reported traffic, wind {wind}, frequency change approved."]
 pilot_readback = "Frequency change approved, {callsign_short}."
+
+# CAP 413 3.37: "cancelling my IFR flight" - "IFR flight cancelled at (time)".
+[[template]]
+id = "common.ifr_cancelled"
+text = ["{callsign}, roger, IFR flight cancelled at {time}."]
+pilot_readback = "IFR flight cancelled at {time}, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled_terminated"
+text = ["{callsign}, roger, IFR flight cancelled at {time}, squawk 7000, frequency change approved."]
+pilot_readback = "Squawk 7000, frequency change approved, {callsign_short}."
+
+[[template]]
+id = "common.flight_plan_closed"
+text = ["{callsign}, roger, flight plan closed."]
+pilot_readback = "Thank you, {callsign_short}."

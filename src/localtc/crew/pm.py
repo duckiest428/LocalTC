@@ -175,7 +175,7 @@ class PilotMonitoring:
                  radio_mode=lambda: "off", alternate: str = "", repeat_atc: bool = False,
                  deck: FlightDeck | None = None, voice_sex: str = "", checklists: Any = None,
                  checklist_setting: str = "offer", checklist_mode: str = "challenge", personality: str = "neutral",
-                 language: str = "") -> None:
+                 language: str = "", callouts: bool = True, talks_first: bool = True) -> None:
         self.engine = engine  # the ATC engine, read only: what's been cleared, the stations, the callsign
         self.profiles = profiles if profiles is not None else load_all()
         self.model = model  # crew.model.CrewModel, or None: the grammar and the data answers only
@@ -183,7 +183,7 @@ class PilotMonitoring:
         self.radio_mode = radio_mode
         self._settings = dict(verbosity=verbosity, hands=hands, perf=perf, plan_source=plan_source,
                               alternate=alternate, repeat_atc=repeat_atc, checklist_setting=checklist_setting,
-                              checklist_mode=checklist_mode)
+                              checklist_mode=checklist_mode, callouts=callouts, talks_first=talks_first)
         # Where the checklists come from (crew.checklist_db.Library: the aircraft's own on this PC, else its family's);
         # None: the family's only.
         self.checklists = checklists
@@ -220,6 +220,7 @@ class PilotMonitoring:
                                plan_source=s["plan_source"], radio_mode=self.radio_mode, seed=_seed(self.engine),
                                alternate=s["alternate"], repeat_atc=s["repeat_atc"])
         self.monitor.checklist_setting = s["checklist_setting"]
+        self.monitor.callouts, self.monitor.talks_first = s["callouts"], s["talks_first"]
         self.monitor.personality = self.personality
         self.monitor.checklist_mode = s["checklist_mode"]
         self.monitor.cabin_on_schedule = lambda: getattr(self, "cabin_on_schedule", lambda: False)()

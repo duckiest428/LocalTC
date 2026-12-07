@@ -69,7 +69,8 @@ const Efb = {
         <div class="panel efbcard"><h3>TAF ${this.age(b.taf)}</h3><pre class="raw">${esc(b.taf?.raw || "None")}</pre></div>
         ${b.atis ? `<div class="panel efbcard"><h3>ATIS ${esc(b.atis.letter)} <span class="muted">${esc(b.atis.source)}</span></h3>
           <div>Runway ${esc(b.atis.runway)} · ${esc(b.atis.approach)} approach</div>
-          ${(b.atis.notices || []).map((n) => `<div class="small">• ${esc(n)}</div>`).join("")}</div>` : ""}
+          ${b.atis.text ? `<div class="small efb-atis-text">${esc(b.atis.text)}</div>`
+            : (b.atis.notices || []).map((n) => `<div class="small">• ${esc(n)}</div>`).join("")}</div>` : ""}
       </div>`;
     this.bindPicker(body, (a) => { this.briefIcao = a; this.show(); });
   },

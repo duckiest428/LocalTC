@@ -2283,6 +2283,10 @@ const Settings = {
           <option value="quiet" ${st.crew.verbosity === "quiet" ? "selected" : ""}>Quiet: only what's safety (config, gear, not cleared to land, speed)</option>
           <option value="standard" ${st.crew.verbosity === "standard" ? "selected" : ""}>Standard: callouts, ATC relays and reminders</option>
           <option value="chatty" ${st.crew.verbosity === "chatty" ? "selected" : ""}>Chatty: also status updates and small talk (never below 10,000 ft)</option></select></label></div>
+        <label class="check-row"><input type="checkbox" id="s-crew-first" ${st.crew.talks_first !== false ? "checked" : ""}> Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you</label>
+        <label class="check-row"><input type="checkbox" id="s-crew-checklists" ${st.crew.checklists !== "off" ? "checked" : ""}> Checklists: offered when each is due. Off: only when you ask for one</label>
+        <label class="check-row"><input type="checkbox" id="s-crew-callouts" ${st.crew.callouts !== false ? "checked" : ""}> Callouts: "eighty knots", "rotate", "positive rate", "minimums" and the rest</label>
+        <span class="hint">Warnings (gear, flaps, speed, "not cleared to land") are always said.</span>
         <label class="check-row"><input type="checkbox" id="s-crew-hands" ${st.crew.hands === "pm" ? "checked" : ""}> Let it work the aircraft's controls: its own side by itself (the radios in standby, the transponder, the altimeter, lights, gear and flaps after takeoff, the altitude and heading ATC gives). Off: it says what's due and does only what you ask it to</label>
         <span class="hint">Your side (parking brake, engines, the autopilot, flaps for takeoff and landing) it never touches: it tells you when something's missed. Say "quiet please" or "keep me posted" to change how much it talks mid-flight.</span>
 
@@ -2578,6 +2582,9 @@ const Settings = {
     on("#s-crew-sex", "change", () => this.save("crew", "voice_sex", val("#s-crew-sex")));
     on("#s-crew-verbosity", "change", () => this.save("crew", "verbosity", val("#s-crew-verbosity")));
     on("#s-crew-hands", "change", (e) => this.save("crew", "hands", e.target.checked ? "pm" : "calls"));
+    on("#s-crew-first", "change", (e) => this.save("crew", "talks_first", e.target.checked));
+    on("#s-crew-checklists", "change", (e) => this.save("crew", "checklists", e.target.checked ? "offer" : "off"));
+    on("#s-crew-callouts", "change", (e) => this.save("crew", "callouts", e.target.checked));
     on("#s-crew-pick", "change", () => this.save("crew", "voice_pick", Number(val("#s-crew-pick"))));
     on("#s-crew-preview", "click", async (e) => {
       e.target.disabled = true;

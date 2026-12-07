@@ -109,7 +109,9 @@ runway or approach: ILS LOC RNAV VOR NDB VISUAL), request_return, request_divers
 missed approach), report_conditions (turbulence, icing, the ride: conditions), traffic_report (in sight, \
 looking, no contact), report_standard (altimeter standard, QNE, 29.92, 1013), request_flight_following, \
 request_class_b, request_frequency_change (VFR leaving the frequency or the zone), request_transition (VFR through the \
-zone), request_closed_traffic (VFR circuits, touch and goes), radio_check, pleasantry (small talk), report_problem (a failure, not an emergency), \
+zone), request_closed_traffic (VFR circuits, touch and goes), cancel_ifr (cancelling the IFR flight plan, going on VFR), \
+cancel_following (ending flight following or the radar service, "cancel VFR"), close_flight_plan, request_special_vfr, \
+radio_check, pleasantry (small talk), report_problem (a failure, not an emergency), \
 request_hold (holding asked for; fix), report_holding (established in the hold), request_deviation (for weather: \
 side, degrees), report_back_on_course, \
 say_again (asks ATC to repeat, even naming what), acknowledge (roger, wilco, thanks), emergency (mayday, pan-pan, smoke, fire, medical), other.
@@ -123,7 +125,8 @@ INTENTS = ["request_ifr_clearance", "request_pushback", "ready_to_taxi", "reques
            "request_taxi_parking", "request_altitude", "request_direct", "request_vectors", "request_star", "request_runway",
            "request_return", "request_diversion", "cancel_diversion", "going_around", "report_conditions", "traffic_report",
            "report_standard", "request_flight_following", "request_class_b", "request_frequency_change", "request_transition",
-           "request_closed_traffic", "radio_check", "pleasantry",
+           "request_closed_traffic", "cancel_ifr", "cancel_following", "close_flight_plan", "request_special_vfr",
+           "radio_check", "pleasantry",
            "report_problem", "say_again", "acknowledge", "emergency", "request_hold", "report_holding",
            "request_deviation", "report_back_on_course", "other"]
 TOPICS = ["altimeter", "wind", "weather", "runway", "squawk", "altitude", "frequency", "atis", "ride", "clearance", "other"]

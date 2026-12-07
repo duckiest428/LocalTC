@@ -1148,3 +1148,68 @@ pilot_readback = "Taxiën naar het de-icingplatform, {callsign_short}."
 id = "common.released"
 text = ["{callsign}, vrijgegeven voor vertrek, baan {runway}, meld in de lucht."]
 pilot_readback = "Vrijgegeven voor vertrek, baan {runway}, meld in de lucht, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_enter"
+text = ["{callsign}, toestemming de controlezone van {destination} in te vliegen, speciaal VFR niet boven {altitude}."]
+pilot_readback = "Toestemming de controlezone in te vliegen, speciaal VFR niet boven {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_leave"
+text = ["{callsign}, toestemming tot de zonegrens, speciaal VFR niet boven {altitude}."]
+pilot_readback = "Toestemming tot de zonegrens, speciaal VFR niet boven {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.low_approach"
+text = ["{callsign}, baan {runway}, vrij voor lage nadering."]
+pilot_readback = "Vrij voor lage nadering baan {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.stop_and_go"
+text = ["{callsign}, baan {runway}, wind {wind}, vrij voor stop-and-go."]
+pilot_readback = "Vrij voor stop-and-go baan {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.follow"
+text = ["{callsign}, nummer twee, volg de {message} op finale."]
+pilot_readback = "Nummer twee, {callsign_short}."
+
+[[template]]
+id = "vfr.extend_downwind"
+text = ["{callsign}, verleng het rugwindbeen, nummer twee, nummer één is een {message} op finale."]
+pilot_readback = "Rugwindbeen verlengen, nummer twee, {callsign_short}."
+
+[[template]]
+id = "vfr.orbit"
+text = ["{callsign}, voor separatie een volle cirkel naar {turn}, verkeer is een {message} op finale."]
+pilot_readback = "Volle cirkel naar {turn}, {callsign_short}."
+
+[[template]]
+id = "vfr.turn_base"
+text = ["{callsign}, draai nu het basisbeen in, baan {runway}."]
+pilot_readback = "Draaien basisbeen in, {callsign_short}."
+
+[[template]]
+id = "vfr.popup_ifr"
+text = ["{callsign}, toestemming naar {destination} direct, handhaaf {altitude}, squawk {squawk}."]
+pilot_readback = "Toestemming naar {destination} direct, handhaven {altitude}, squawk {squawk}, {callsign_short}."
+
+[[template]]
+id = "vfr.service_ended"
+text = ["{callsign}, radardienst beëindigd, squawk 7000, frequentiewissel goedgekeurd."]
+pilot_readback = "Squawk 7000, frequentiewissel goedgekeurd, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled"
+text = ["{callsign}, begrepen, IFR-vlucht geannuleerd om {time}."]
+pilot_readback = "IFR-vlucht geannuleerd om {time}, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled_terminated"
+text = ["{callsign}, begrepen, IFR-vlucht geannuleerd om {time}, squawk 7000, frequentiewissel goedgekeurd."]
+pilot_readback = "Squawk 7000, frequentiewissel goedgekeurd, {callsign_short}."
+
+[[template]]
+id = "common.flight_plan_closed"
+text = ["{callsign}, begrepen, vliegplan gesloten."]
+pilot_readback = "Bedankt, {callsign_short}."

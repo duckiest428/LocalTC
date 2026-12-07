@@ -119,6 +119,7 @@ SLOTS: dict[str, SlotType] = {
     "side": WORD,  # which way off the runway: "left" or "right"
     "exit": TAXI_POINT,  # the taxiway it leaves by
     "efc": CLOCK,  # a hold's expected further clearance time
+    "time": CLOCK,  # a time of day (UTC): "IFR flight cancelled at 1432"
 }
 
 # What a slot says when nothing better is known. "Expect FL350 one zero minutes after departure" is what a

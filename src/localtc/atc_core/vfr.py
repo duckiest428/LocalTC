@@ -46,6 +46,11 @@ STRAIGHT_IN_HEADING_DEG = 30.0
 VFR_LIMIT_FT = 4500  # "at or below" when nothing better is known
 TRANSIT_OUT_NM = 6.0  # through a zone: this far from the field, out of it
 AIRBORNE_CONTROLLERS = ("departure", "center", "approach")
+PATTERN_OPTIONS = ("touch_and_go", "option", "stop_and_go", "low_approach")  # back round the pattern after it
+LANDING_TEMPLATE = {"touch_and_go": "vfr.touch_and_go", "option": "vfr.option", "stop_and_go": "vfr.stop_and_go",
+                    "low_approach": "vfr.low_approach"}
+SPACING_FINAL_NM = 4.0  # traffic on the final this close in: a VFR flight joining behind it is spaced (7110.65 3-8-1)
+SVFR_ABOVE_FIELD_FT = 1500  # Special VFR "not above": about this over the field (CAP 413 6.7: "not above altitude 1500 feet")
 
 
 @dataclass
@@ -58,6 +63,7 @@ class VfrState:
     class_b_cleared: bool = False
     option: str | None = None  # "touch_and_go", "option" or "full_stop"
     pattern_side: str = "left"
+    extended: int | None = None  # told to extend the downwind behind this traffic (its object id): base called later
     circuits: int = 0
     b_alerted: set[str] = field(default_factory=set)
 
@@ -78,7 +84,7 @@ class VfrMixin:
     def _vfr_in_pattern(self) -> bool:
         """Working the pattern: closed traffic asked for, a touch and go or the option, or a circuit flown."""
         v = self.vfr
-        return bool(v.circuits) or v.direction == "closed-traffic" or v.option in ("touch_and_go", "option")
+        return bool(v.circuits) or v.direction == "closed-traffic" or v.option in PATTERN_OPTIONS
 
     # --- the airspace ------------------------------------------------------------------------------------
 
@@ -118,10 +124,22 @@ class VfrMixin:
             self.vfr.option = values["option"]
         airborne = own is not None and not own.on_ground
         if intent == "request_ifr_clearance":
-            if airborne:
+            words = {tok for tok in (interp.text or "").lower().replace("-", " ").replace(",", " ").split()}
+            if airborne and (words & {"ifr", "instrument", "pop", "popup"} or "i f r" in " ".join(words)):
+                self._popup_ifr(t, facility, own, interp)  # "request IFR to Boeing Field" in the air: a pop-up clearance
+            elif airborne:
                 self._vfr_class_b(t, facility, own)
             else:
                 self._vfr_departure_clearance(t, facility)
+            return True
+        if intent == "request_special_vfr":
+            self._special_vfr(t, facility, own, leaving=bool(values.get("leaving")))
+            return True
+        if intent == "cancel_following":
+            if self.vfr.following or self.vfr.identified:
+                self._vfr_service_ended(t, facility)
+            else:
+                self._schedule(t, "common.flight_plan_closed", {}, facility, expects_readback=False)  # "cancel VFR": the plan
             return True
         if intent == "request_frequency_change" and airborne:
             self._vfr_frequency_change(t, facility)
@@ -178,6 +196,8 @@ class VfrMixin:
                 return True
             return False  # on final: the landing clearance, as for anyone
         if intent == "position_report" and airborne and facility.controller == "tower":
+            if "landing" not in self.state.clearances and self._vfr_spacing(t, facility, own):
+                return True  # traffic on the final ahead: number two, extend the downwind, or a three-sixty
             if "landing" not in self.state.clearances:
                 self._clear_to_land(t, own, facility, delay=True, runway=self.state.assignments.arrival_runway)
             else:
@@ -236,10 +256,7 @@ class VfrMixin:
         """ "Request frequency change" (leaving the zone, done with the service): approved; with flight following, the
         service ends first."""
         if facility.controller in AIRBORNE_CONTROLLERS and self.vfr.following:
-            self.vfr.following = self.vfr.identified = False
-            self._assign(squawk=None)
-            words = "radar service terminated, squawk VFR, frequency change approved"
-            self._schedule(t, "common.info", {"message": Phrase(words, words)}, facility, expects_readback=False)
+            self._vfr_service_ended(t, facility)
             return
         self.state.flags.add("vfr_departed")
         self.vfr.transit = None
@@ -312,8 +329,162 @@ class VfrMixin:
             self._schedule(t, "vfr.service_terminated", {"station": tower.station, "frequency": tower.mhz}, facility,
                            handoff_to=tower)
         else:
-            words = "radar service terminated, squawk VFR, frequency change approved"
-            self._schedule(t, "common.info", {"message": Phrase(words, words)}, facility, expects_readback=False)
+            self._schedule(t, "vfr.service_ended", {}, facility, expects_readback=False)
+
+    def _vfr_service_ended(self, t: float, facility: "Facility") -> None:
+        """Flight following over (asked to cancel it, or to leave the frequency): "radar service terminated, squawk
+        VFR, frequency change approved" (7110.65 7-6-11)."""
+        self.vfr.following = self.vfr.identified = False
+        self.vfr.want_class_b = False
+        self._assign(squawk=None)
+        self._schedule(t, "vfr.service_ended", {}, facility, expects_readback=False)
+
+    def _cancel_ifr(self, interp: "Interpretation", facility: "Facility", t: float, own: OwnshipState | None) -> list:
+        """ "Cancel IFR", "cancelling my IFR flight, proceeding VFR": the flight goes on VFR from here (7110.65 4-2-10,
+        CAP 413 3.37). Working a radar controller it keeps their traffic advisories (flight following) unless it's
+        close to an airport with no tower, where it's let go."""
+        st = self.state
+        if self._vfr:
+            self._schedule(t, "common.roger", {}, facility, expects_readback=False)  # nothing to cancel
+            return []
+        st.flight.rules = "VFR"
+        if self.hold is not None and self.hold.state in ("cleared", "entering", "holding", "leaving"):
+            self.hold.state = "cancelled"
+        self._vector_leg = self._vector_side = None
+        zulu = own.zulu_s if own is not None else (st.aircraft.zulu_s if st.aircraft is not None else None)
+        from localtc.atc_core.holds import clock
+
+        slots = {"time": clock(zulu, 0.0) or "now"}
+        airborne = own is not None and not own.on_ground
+        dest = self.geometry(st.flight.destination)
+        to_go = dest.distance_nm(own.lat, own.lon) if dest is not None and own is not None else math.inf
+        if airborne and facility.controller in AIRBORNE_CONTROLLERS and to_go <= TERMINATE_NM \
+                and self._destination_facility("tower") is None:
+            self.vfr.following = self.vfr.identified = False
+            self._assign(squawk=None)
+            self._schedule(t, "common.ifr_cancelled_terminated", slots, facility, expects_readback=False)
+            return []
+        if airborne and facility.controller in AIRBORNE_CONTROLLERS:
+            self.vfr.following = self.vfr.identified = True  # on their radar already: advisories go on
+        self._schedule(t, "common.ifr_cancelled", slots, facility, expects_readback=False)
+        return []
+
+    def _close_flight_plan(self, interp: "Interpretation", facility: "Facility", t: float, own: OwnshipState | None) -> list:
+        """ "Close my flight plan": in the air on an IFR plan that's cancelling IFR; otherwise it's closed."""
+        if not self._vfr and own is not None and not own.on_ground:
+            return self._cancel_ifr(interp, facility, t, own)
+        self._schedule(t, "common.flight_plan_closed", {}, facility, expects_readback=False)
+        return []
+
+    def _special_vfr(self, t: float, facility: "Facility", own: OwnshipState | None, *, leaving: bool) -> None:
+        """ "Request Special VFR": into the zone (the surface area) or out of it, not above a height over the field
+        (7110.65 7-5-1, CAP 413 6.7)."""
+        st = self.state
+        st.flight.rules = "VFR"
+        leaving = leaving or own is None or own.on_ground
+        icao = (st.flight.origin if leaving else st.flight.destination) or facility.airport or st.flight.origin
+        geo = self.geometry(icao) if icao else None
+        elev = geo.airport.elev_ft if geo is not None else 0.0
+        limit = int(math.ceil((elev + SVFR_ABOVE_FIELD_FT) / 500.0) * 500)
+        name = self._airport_name(icao) if icao else ""
+        self._schedule(t, "vfr.special_vfr_leave" if leaving else "vfr.special_vfr_enter",
+                       {"destination": name, "altitude": limit}, facility, clearance="special_vfr",
+                       on_issue=lambda: self._assign(altitude_ft=limit))
+
+    def _popup_ifr(self, t: float, facility: "Facility", own: OwnshipState, interp: "Interpretation") -> None:
+        """A VFR flight asking for IFR in the air: cleared direct to where it's going at an IFR altitude above the
+        minimum here, with a code (a "pop-up" clearance), and it's IFR from then on."""
+        st = self.state
+        if facility.controller not in AIRBORNE_CONTROLLERS:
+            radar = self.facility("approach") or self.facility("departure") or self._center()
+            if radar is not None:
+                self._handoff(t, "common.contact", facility, radar, delay=True)
+            else:
+                self._schedule(t, "common.unable", {}, facility)
+            return
+        dest = st.flight.destination
+        if dest is None and (named := self._destination_said(interp.text or "")) is not None:
+            st.flight.destination = dest = named
+            self.tracker.context_builder.destination = named
+        if dest is None:
+            self._schedule(t, "clearance.say_destination", {}, facility)
+            return
+        floor = self._minimum_here(own) or 0
+        altitude = max(3000, int(math.ceil(max(own.alt_indicated_ft, floor) / 1000.0) * 1000))
+        squawk = st.assignments.squawk or self._squawk()
+
+        def issued() -> None:
+            st.flight.rules = "IFR"
+            self.vfr.following = self.vfr.identified = False
+            self._assign(squawk=squawk, altitude_ft=altitude)
+
+        self._schedule(t, "vfr.popup_ifr", {"destination": self._airport_name(dest), "altitude": altitude, "squawk": squawk},
+                       facility, clearance="ifr", on_issue=issued)
+
+    def _pattern_ahead(self, own: OwnshipState, end) -> Any:
+        """Traffic on the final of this runway, in close (``SPACING_FINAL_NM``) and still flying: (miles, it)."""
+        geo = self.geometry(self.state.flight.destination) or self.tracker.context.airport
+        if geo is None:
+            return None
+        ahead = []
+        for target in self._traffic.values():
+            if target.on_ground or target.gs_kt < 40:
+                continue
+            final = geo.final_approach(target.lat, target.lon, target.hdg_true)
+            if final is not None and final.end.ident == end.ident and final.distance_nm <= SPACING_FINAL_NM:
+                ahead.append((final.distance_nm, target.object_id, target))
+        if not ahead:
+            return None
+        miles, _, target = min(ahead)
+        return miles, target
+
+    def _pattern_leg(self, own: OwnshipState, geo, end) -> str:
+        """Where in the pattern the aircraft is, from its heading against the runway's: downwind, base or final."""
+        off = abs((own.hdg_true - end.heading_true + 180) % 360 - 180)
+        if off >= 120:
+            return "downwind"
+        if off >= 45:
+            return "base"
+        return "final"
+
+    def _vfr_spacing(self, t: float, facility: "Facility", own: OwnshipState) -> bool:
+        """A VFR flight reporting in the pattern with traffic on the final ahead of it: number two behind it, the
+        downwind extended ("I'll call your base"), or a three-sixty on the base (7110.65 3-8-1; CAP 413 4.46-4.48).
+        False when there's nobody ahead: the landing clearance, as before."""
+        st = self.state
+        geo = self.geometry(st.flight.destination) or self.tracker.context.airport
+        runway = st.assignments.arrival_runway or (self._landing_runway(own) if geo is not None else None)
+        end = geo.end(runway) if geo is not None and runway else None
+        if end is None or (found := self._pattern_ahead(own, end)) is None:
+            return False
+        miles, target = found
+        kind = self._aircraft(target) or Phrase("aircraft", "aircraft")
+        leg = self._pattern_leg(own, geo, end)
+        if leg == "downwind" and miles >= 1.5:
+            self.vfr.extended = target.object_id
+            self._schedule(t, "vfr.extend_downwind", {"message": kind}, facility, expects_readback=False)
+        elif leg == "base" and miles >= 1.5:
+            self._schedule(t, "vfr.orbit", {"turn": self.vfr.pattern_side, "message": kind}, facility, expects_readback=False)
+        else:
+            self._schedule(t, "vfr.follow", {"message": kind}, facility, expects_readback=False)
+        return True
+
+    def _vfr_call_base(self, t: float, own: OwnshipState) -> bool:
+        """Told to extend the downwind: "turn base now" once the one it was behind has landed (or is short final)."""
+        st = self.state
+        target = self._traffic.get(self.vfr.extended) if self.vfr.extended is not None else None
+        geo = self.geometry(st.flight.destination) or self.tracker.context.airport
+        runway = st.assignments.arrival_runway
+        end = geo.end(runway) if geo is not None and runway else None
+        if self.vfr.extended is None or end is None or st.pending is not None:
+            return False
+        if target is not None and not target.on_ground:
+            final = geo.final_approach(target.lat, target.lon, target.hdg_true)
+            if final is None or final.distance_nm > 1.0:
+                return False  # still out on the final
+        self.vfr.extended = None
+        self._schedule(t, "vfr.turn_base", {"runway": end.ident}, st.comms.tuned, delay=False, expects_readback=False)
+        return True
 
     def _vfr_enter_pattern(self, t: float, facility: "Facility", own: OwnshipState) -> None:
         """Into the pattern from where the aircraft is: straight-in when lined up, else the downwind on its side."""
@@ -354,7 +525,7 @@ class VfrMixin:
 
     def _vfr_landing(self) -> str:
         """The landing clearance's template: to land, the option, or a touch and go."""
-        return {"touch_and_go": "vfr.touch_and_go", "option": "vfr.option"}.get(self.vfr.option or "", "tower.land")
+        return LANDING_TEMPLATE.get(self.vfr.option or "", "tower.land")
 
     def _vfr_touch_and_go(self, t: float) -> None:
         """Back in the air off a touch and go (or a go-around in the pattern): the next circuit needs a new
@@ -378,6 +549,8 @@ class VfrMixin:
                 if st.pending is None:
                     self._schedule(t, "vfr.frequency_change", {}, st.comms.tuned, delay=False, expects_readback=False)
             return True
+        if tuned == "tower" and self.vfr.extended is not None and not own.on_ground and self._vfr_call_base(t, own):
+            return True
         if tuned == "tower" and self._vfr_in_pattern and phase in (P.CRUISE, P.ARRIVAL, P.APPROACH) and not own.on_ground:
             # Around the pattern the landing clearance waits for the pilot's report ("midfield downwind"); a
             # pilot who never reports gets it on a two-mile final for the runway being used.
@@ -393,7 +566,7 @@ class VfrMixin:
             self._vfr_radar_contact(t, st.comms.tuned, own)
             return True
         if phase is P.DEPARTURE and tuned == "tower" and not own.on_ground:
-            if self.vfr.circuits or self.vfr.option in ("touch_and_go", "option") \
+            if self.vfr.circuits or self.vfr.option in PATTERN_OPTIONS \
                     or self.vfr.direction == "closed-traffic":
                 return True  # in the pattern: tower keeps it
             origin = self.geometry(st.flight.origin)

@@ -1148,3 +1148,68 @@ pilot_readback = "Taxar till avisningsplattan, {callsign_short}."
 id = "common.released"
 text = ["{callsign}, klar för avgång, bana {runway}, rapportera i luften."]
 pilot_readback = "Klar för avgång, bana {runway}, rapporterar i luften, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_enter"
+text = ["{callsign}, klar in i kontrollzonen {destination}, special-VFR inte över {altitude}."]
+pilot_readback = "Klar in i kontrollzonen, special-VFR inte över {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_leave"
+text = ["{callsign}, klar till zongränsen, special-VFR inte över {altitude}."]
+pilot_readback = "Klar till zongränsen, special-VFR inte över {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.low_approach"
+text = ["{callsign}, bana {runway}, klar för låg passage."]
+pilot_readback = "Klar för låg passage bana {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.stop_and_go"
+text = ["{callsign}, bana {runway}, vind {wind}, klar för stop and go."]
+pilot_readback = "Klar för stop and go bana {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.follow"
+text = ["{callsign}, nummer två, följ {message} på final."]
+pilot_readback = "Nummer två, {callsign_short}."
+
+[[template]]
+id = "vfr.extend_downwind"
+text = ["{callsign}, förläng medvind, nummer två, nummer ett är en {message} på final."]
+pilot_readback = "Förlänger medvind, nummer två, {callsign_short}."
+
+[[template]]
+id = "vfr.orbit"
+text = ["{callsign}, för separation gör en hel varvsväng {turn}, trafik är en {message} på final."]
+pilot_readback = "Varvsväng {turn}, {callsign_short}."
+
+[[template]]
+id = "vfr.turn_base"
+text = ["{callsign}, sväng in på bas nu, bana {runway}."]
+pilot_readback = "Svänger in på bas, {callsign_short}."
+
+[[template]]
+id = "vfr.popup_ifr"
+text = ["{callsign}, klar till {destination} direkt, håll {altitude}, squawk {squawk}."]
+pilot_readback = "Klar till {destination} direkt, håller {altitude}, squawk {squawk}, {callsign_short}."
+
+[[template]]
+id = "vfr.service_ended"
+text = ["{callsign}, radartjänst avslutad, squawk 7000, frekvensbyte godkänt."]
+pilot_readback = "Squawk 7000, frekvensbyte godkänt, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled"
+text = ["{callsign}, uppfattat, IFR-flygning avbruten {time}."]
+pilot_readback = "IFR-flygning avbruten {time}, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled_terminated"
+text = ["{callsign}, uppfattat, IFR-flygning avbruten {time}, squawk 7000, frekvensbyte godkänt."]
+pilot_readback = "Squawk 7000, frekvensbyte godkänt, {callsign_short}."
+
+[[template]]
+id = "common.flight_plan_closed"
+text = ["{callsign}, uppfattat, färdplanen avslutad."]
+pilot_readback = "Tack, {callsign_short}."

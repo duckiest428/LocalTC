@@ -1671,5 +1671,9 @@
 "Pilot's name": "Имя пилота",
 "The Mark box on the Live Map too": "Поле «Отметить» и на живой карте",
 "The cabin crew welcome you aboard with it (\"Captain Reyes\"). Signed in, it's your account's name too, as on the dashboard: your shared flights say who flew them.": "Бортпроводники приветствуют вас на борту по этому имени («Командир Рейес»). Если вы вошли в аккаунт, это ещё и имя вашего аккаунта, как на панели: в ваших опубликованных полётах видно, кто их выполнил.",
-"✓ Everything is downloaded.": "✓ Всё скачано."
+"✓ Everything is downloaded.": "✓ Всё скачано.",
+"Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "Стандартные доклады: «eighty knots», «rotate», «positive rate», «minimums» и остальные",
+"Checklists: offered when each is due. Off: only when you ask for one": "Чек-листы: предлагаются, когда приходит время каждого. Выкл.: только когда вы попросите",
+"Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "Заговаривает первым: приветствие, напоминания, что услышал, предложения. Выкл.: только отвечает",
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Предупреждения (шасси, закрылки, скорость, «not cleared to land») звучат всегда."
 }

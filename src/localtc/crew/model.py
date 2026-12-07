@@ -560,7 +560,16 @@ def check_reworded(raw: str, original: str) -> tuple[str | None, str]:
     added = [w for w in REWORD_FORBIDDEN.findall(reply.lower()) if w not in original.lower()]
     if added:
         return None, f"adds {', '.join(sorted(set(added)))}"
-    return reply, ""
+    return shown_as_digits(reply, original), ""
+
+
+def shown_as_digits(reply: str, original: str) -> str:
+    """The model's words with its numbers as the original wrote them: "Squawk five-seven-zero-five, initial eight
+    thousand" is shown "Squawk 5705, initial 8,000" (the words on screen were the pronunciation). Said the same."""
+    shown = re.sub(r"\bFL\s+(\d)", r"FL\1", number_words(reply))
+    for written in set(re.findall(r"\d{1,3}(?:,\d{3})+", original)):
+        shown = re.sub(rf"(?<![\d,.]){written.replace(',', '')}(?!\d|,\d)", written, shown)
+    return shown
 
 
 REWORD_FORBIDDEN = re.compile(r"\bclear(?:ed)?\b|\btake ?off\b|\blanding\b|\bline up\b|\bpush(?:back)?\b|\btaxi\b|"

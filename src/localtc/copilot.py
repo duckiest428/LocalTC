@@ -617,7 +617,8 @@ class Copilot(CallWords):
             # In the pattern ("enter left downwind, report midfield", or closed traffic): the downwind report, once a
             # circuit, which is what the landing clearance waits for.
             if (side := self._on_downwind(geo, own)) is not None:
-                option = {"touch_and_go": ", touch and go", "option": ", for the option", "full_stop": ", full stop"}.get(
+                option = {"touch_and_go": ", touch and go", "option": ", for the option", "full_stop": ", full stop",
+                          "stop_and_go": ", stop and go", "low_approach": ", low approach"}.get(
                     getattr(vfr, "option", None) or "", "")
                 self._call_once(f"downwind_{getattr(vfr, 'circuits', 0)}", tower, t,
                                 lambda f: f"{f.station}, {self._callsign()}, {side} downwind runway {runway}{option}")

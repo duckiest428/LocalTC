@@ -37,6 +37,11 @@ TAXI_S = 15 * 60.0  # ... pushing back this long before that
 LOAD_BEFORE_S = 45 * 60.0  # ... and at its gate this long before its push
 LATE_S = 5 * 60.0  # one whose push went by this long ago isn't loaded any more (the app started late)
 DETECT_S = 150.0  # the feed's first this long at an airport, nobody taxiing out: no ground coverage there
+# Some ground in the feed, but far from all of it (Dubai at night: one taxiing, a dozen climbing out): replayed still, unless
+# it has at least this many seen taxiing out, or as many taxiing out as half those climbing out once enough have climbed.
+GOOD_GROUND = 6
+CLIMBS_TO_JUDGE = 4
+JUDGE_MAX_S = 15 * 60.0  # decided by then whatever's been seen
 MEMO_DAYS = 30  # ... and decided that way again at once for this long after (``Replays.remember``)
 GROUND_NM = 3.0  # on its ground: this close to it
 MOVING_KT, TAXI_MAX_KT = 3.0, 35.0  # taxiing: this fast, no faster (a landing's rollout or a takeoff roll isn't)
@@ -109,6 +114,8 @@ class Watch:
     on: bool | None = None  # decided: None not yet
     since: float | None = None  # the feed fresh there since
     moving: int = 0  # live aircraft seen moving on its ground meanwhile
+    out: set[str] = field(default_factory=set)  # ... which ones (taxiing out)
+    climbs: set[str] = field(default_factory=set)  # live ones seen climbing out of it
     asked_t: float = -1e9  # OpenSky last asked
 
 
@@ -120,6 +127,7 @@ class Replays:
         self.watch: Watch | None = None
         self.departures: dict[str, Departure] = {}  # by the real hex
         self.seen: set[str] = set()  # hexes heard before: one first heard on the ground or high isn't a climb-out
+        self.live_out: set[str] = set()  # seen taxiing out in the live feed: shown live, so never replayed as well
         self.tracks_busy_until = 0.0  # OpenSky said it's busy: no tracks asked for until then
         self.memo_path: Path | None = None
         self._memo: dict[str, dict] = {}  # airports decided before: {icao: {"on": bool, "t": unix seconds}}
@@ -163,6 +171,11 @@ class Replays:
             self.leave()
             self.watch = Watch(icao)
         w = self.watch
+        if fresh:
+            for f in flights.values():
+                if f.on_ground and MOVING_KT <= f.gs_kt <= TAXI_MAX_KT and not f.hex.startswith(HEX_PREFIX) \
+                        and haversine_nm(f.lat, f.lon, lat, lon) <= GROUND_NM and not arriving(f) and aircraft(f):
+                    self.live_out.add(f.hex)
         if w.on is not None:
             return w.on
         if self.mode == "on":
@@ -181,11 +194,23 @@ class Replays:
                and not f.hex.startswith(HEX_PREFIX) and haversine_nm(f.lat, f.lon, lat, lon) <= GROUND_NM
                and not arriving(f) and aircraft(f)]
         w.moving += len(out)
-        if w.moving:
-            w.on = False
-            self._note(icao, False)
-            log.info("Traffic: the live feed has %s's departures taxiing out (%s): its own", icao,
-                     ", ".join(f.callsign or f.hex for f in out[:4]))
+        w.out.update(f.hex for f in out)
+        w.climbs.update(f.hex for f in flights.values() if not f.on_ground and f.vs_fpm > 300 and aircraft(f)
+                        and not f.hex.startswith(HEX_PREFIX) and haversine_nm(f.lat, f.lon, lat, lon) <= CLIMB_OUT_NM
+                        and (f.alt_ft or 0.0) - elev_ft <= CLIMB_OUT_AGL and f.hex not in w.out)
+        if w.out:
+            judged = len(w.climbs) >= CLIMBS_TO_JUDGE or now - w.since >= JUDGE_MAX_S
+            if len(w.out) >= GOOD_GROUND or (judged and 2 * len(w.out) >= len(w.climbs)):
+                w.on = False
+                self._note(icao, False)
+                log.info("Traffic: the live feed has %s's departures taxiing out (%d seen, %d climbing out): its own",
+                         icao, len(w.out), len(w.climbs))
+            elif judged:
+                # A little of its ground in the feed: replayed as well, those seen live left out of it.
+                w.on = True
+                self._note(icao, True)
+                log.info("Traffic: the live feed has only some of %s's ground (%d taxiing out, %d climbing out): its real "
+                         "departures replayed %d min late as well", icao, len(w.out), len(w.climbs), REPLAY_S / 60)
         elif now - w.since >= DETECT_S:
             w.on = True
             self._note(icao, True)
@@ -221,7 +246,8 @@ class Replays:
                     d.track.append(f)
                 if not f.on_ground:
                     continue  # (the real one isn't shown: it's the replay's, later)
-            elif airport is not None and self.active and not f.on_ground and f.callsign and f.airline:
+            elif airport is not None and self.active and not f.on_ground and f.callsign and f.airline \
+                    and f.hex not in self.live_out:  # (seen taxiing out live: it goes on live)
                 icao, lat, lon, elev = airport
                 near = haversine_nm(f.lat, f.lon, lat, lon) <= CLIMB_OUT_NM
                 low = (f.alt_ft or 0.0) - elev <= CLIMB_OUT_AGL
@@ -249,8 +275,9 @@ class Replays:
             hex_ = str(r.get("icao24") or "").lower()
             callsign = str(r.get("callsign") or "").strip().upper()
             first = r.get("firstSeen")
-            if not hex_ or not callsign or not isinstance(first, (int, float)) or hex_ in self.departures:
-                continue
+            if not hex_ or not callsign or not isinstance(first, (int, float)) or hex_ in self.departures \
+                    or hex_ in self.live_out:
+                continue  # (one seen taxiing out live was shown then)
             if not (len(callsign) >= 4 and callsign[:3].isalpha() and callsign[3].isdigit()):
                 continue  # an airline's flights only (a registration's a light aircraft or a private jet)
             self.departures[hex_] = Departure(hex_, callsign, icao, float(first),

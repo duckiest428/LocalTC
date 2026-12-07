@@ -110,3 +110,70 @@ text = ["{callsign}, transition approved {direction}, maintain VFR at or below {
         "{callsign}, cleared through the zone {direction}, at or below {altitude}, report clear."]
 readback = { required = ["altitude"] }
 pilot_readback = "Transition approved, at or below {altitude}, wilco, {callsign_short}."
+
+# Special VFR, the low approach and the stop and go, spacing in the pattern, a pop-up IFR clearance, and the radar
+# service ended (JO 7110.65 3-8, 3-10, 7-5, 7-6, 4-2-8).
+[[template]]
+id = "vfr.special_vfr_enter"
+controller = "any"
+text = ["{callsign}, cleared to enter the {destination} surface area, maintain special VFR conditions at or below {altitude}."]
+readback = { required = ["altitude"] }
+pilot_readback = "Cleared to enter the surface area, special VFR at or below {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_leave"
+controller = "any"
+text = ["{callsign}, cleared out of the {destination} surface area, maintain special VFR conditions at or below {altitude}."]
+readback = { required = ["altitude"] }
+pilot_readback = "Cleared out of the surface area, special VFR at or below {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.low_approach"
+controller = "tower"
+text = ["{callsign}, runway {runway}, cleared low approach."]
+readback = { required = ["runway"] }
+pilot_readback = "Cleared low approach runway {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.stop_and_go"
+controller = "tower"
+text = ["{callsign}, runway {runway}, wind {wind}, cleared stop and go."]
+readback = { required = ["runway"] }
+pilot_readback = "Cleared stop and go runway {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.follow"
+controller = "tower"
+text = ["{callsign}, number two, follow the {message} on final, report base."]
+pilot_readback = "Number two, looking for the traffic, {callsign_short}."
+
+[[template]]
+id = "vfr.extend_downwind"
+controller = "tower"
+text = ["{callsign}, extend downwind, number two, traffic is a {message} on final, I'll call your base."]
+pilot_readback = "Extend downwind, number two, {callsign_short}."
+
+[[template]]
+id = "vfr.orbit"
+controller = "tower"
+text = ["{callsign}, make a {turn} three-sixty for spacing, traffic is a {message} on final."]
+pilot_readback = "{turn} three-sixty, {callsign_short}."
+
+[[template]]
+id = "vfr.turn_base"
+controller = "tower"
+text = ["{callsign}, turn base now, runway {runway}."]
+pilot_readback = "Turning base, {callsign_short}."
+
+[[template]]
+id = "vfr.popup_ifr"
+controller = "any"
+text = ["{callsign}, cleared to {destination} airport via direct, maintain {altitude}, squawk {squawk}."]
+readback = { required = ["altitude", "squawk"] }
+pilot_readback = "Cleared to {destination} via direct, maintain {altitude}, squawk {squawk}, {callsign_short}."
+
+[[template]]
+id = "vfr.service_ended"
+controller = "any"
+text = ["{callsign}, radar service terminated, squawk VFR, frequency change approved."]
+pilot_readback = "Squawk VFR, frequency change approved, {callsign_short}."

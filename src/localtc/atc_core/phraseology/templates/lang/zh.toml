@@ -1144,3 +1144,68 @@ pilot_readback = "滑行到除冰坪, {callsign_short}。"
 id = "common.released"
 text = ["{callsign}, 可以离场, 跑道{runway}, 起飞后报告。"]
 pilot_readback = "可以离场, 跑道{runway}, 起飞后报告, {callsign_short}。"
+
+[[template]]
+id = "vfr.special_vfr_enter"
+text = ["{callsign}, 可以进入{destination}管制地带, 特殊目视飞行, 高度不高于{altitude}。"]
+pilot_readback = "可以进入管制地带, 特殊目视飞行不高于{altitude}, {callsign_short}。"
+
+[[template]]
+id = "vfr.special_vfr_leave"
+text = ["{callsign}, 可以飞至管制地带边界, 特殊目视飞行, 高度不高于{altitude}。"]
+pilot_readback = "可以飞至管制地带边界, 特殊目视飞行不高于{altitude}, {callsign_short}。"
+
+[[template]]
+id = "vfr.low_approach"
+text = ["{callsign}, 跑道{runway}, 可以低空通场。"]
+pilot_readback = "可以低空通场, 跑道{runway}, {callsign_short}。"
+
+[[template]]
+id = "vfr.stop_and_go"
+text = ["{callsign}, 跑道{runway}, 风{wind}, 可以停住再起飞。"]
+pilot_readback = "可以停住再起飞, 跑道{runway}, {callsign_short}。"
+
+[[template]]
+id = "vfr.follow"
+text = ["{callsign}, 你是第二个, 跟随五边上的{message}。"]
+pilot_readback = "第二个, {callsign_short}。"
+
+[[template]]
+id = "vfr.extend_downwind"
+text = ["{callsign}, 延长三边, 你是第二个, 第一个是五边上的{message}。"]
+pilot_readback = "延长三边, 第二个, {callsign_short}。"
+
+[[template]]
+id = "vfr.orbit"
+text = ["{callsign}, 为了间隔向{turn}盘旋一圈, 活动是五边上的{message}。"]
+pilot_readback = "向{turn}盘旋一圈, {callsign_short}。"
+
+[[template]]
+id = "vfr.turn_base"
+text = ["{callsign}, 现在转四边, 跑道{runway}。"]
+pilot_readback = "转四边, {callsign_short}。"
+
+[[template]]
+id = "vfr.popup_ifr"
+text = ["{callsign}, 可以直飞{destination}, 保持{altitude}, 应答机{squawk}。"]
+pilot_readback = "直飞{destination}, 保持{altitude}, 应答机{squawk}, {callsign_short}。"
+
+[[template]]
+id = "vfr.service_ended"
+text = ["{callsign}, 雷达服务终止, 应答机7000, 可以转换频率。"]
+pilot_readback = "应答机7000, 可以转换频率, {callsign_short}。"
+
+[[template]]
+id = "common.ifr_cancelled"
+text = ["{callsign}, 收到, 仪表飞行在{time}取消。"]
+pilot_readback = "仪表飞行在{time}取消, {callsign_short}。"
+
+[[template]]
+id = "common.ifr_cancelled_terminated"
+text = ["{callsign}, 收到, 仪表飞行在{time}取消, 应答机7000, 可以转换频率。"]
+pilot_readback = "应答机7000, 可以转换频率, {callsign_short}。"
+
+[[template]]
+id = "common.flight_plan_closed"
+text = ["{callsign}, 收到, 飞行计划已关闭。"]
+pilot_readback = "谢谢, {callsign_short}。"

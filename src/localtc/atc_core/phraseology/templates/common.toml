@@ -576,3 +576,22 @@ text = ["{callsign}, released for departure, runway {runway}, report airborne.",
         "{callsign}, runway {runway}, released for departure, report airborne."]
 readback = { optional = ["runway"] }
 pilot_readback = "Released for departure, runway {runway}, will report airborne, {callsign_short}."
+
+# Cancelling IFR (JO 7110.65 4-2-10; CAP 413 3.37), and the flight plan closed.
+[[template]]
+id = "common.ifr_cancelled"
+controller = "any"
+text = ["{callsign}, IFR cancellation received."]
+pilot_readback = "Roger, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled_terminated"
+controller = "any"
+text = ["{callsign}, IFR cancellation received, radar service terminated, squawk VFR, frequency change approved."]
+pilot_readback = "Squawk VFR, frequency change approved, {callsign_short}."
+
+[[template]]
+id = "common.flight_plan_closed"
+controller = "any"
+text = ["{callsign}, roger, flight plan closed."]
+pilot_readback = "Thanks, {callsign_short}."

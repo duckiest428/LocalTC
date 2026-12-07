@@ -51,3 +51,54 @@ pilot_readback = "Straight in runway {runway}, {callsign_short}."
 id = "vfr.option"
 text = ["{callsign}, runway {runway}, wind {wind}, cleared touch and go."]
 pilot_readback = "Cleared touch and go runway {runway}, {callsign_short}."
+
+# CAP 413 6.7, 6.14, 4.46-4.60; ICAO Doc 4444 12.3.4.
+[[template]]
+id = "vfr.special_vfr_enter"
+text = ["{callsign}, cleared to enter the control zone, Special VFR not above {altitude}."]
+pilot_readback = "Cleared to enter the control zone, Special VFR not above {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_leave"
+text = ["{callsign}, cleared to the zone boundary, Special VFR not above {altitude}."]
+pilot_readback = "Cleared to the zone boundary, Special VFR not above {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.low_approach"
+text = ["{callsign}, runway {runway}, cleared low approach."]
+pilot_readback = "Runway {runway}, cleared low approach, {callsign_short}."
+
+[[template]]
+id = "vfr.stop_and_go"
+text = ["{callsign}, runway {runway}, cleared stop and go, surface wind {wind}."]
+pilot_readback = "Runway {runway}, cleared stop and go, {callsign_short}."
+
+[[template]]
+id = "vfr.follow"
+text = ["{callsign}, number 2, follow the {message} on final."]
+pilot_readback = "Number 2, {callsign_short}."
+
+[[template]]
+id = "vfr.extend_downwind"
+text = ["{callsign}, extend downwind, number 2, number 1 is a {message} on final."]
+pilot_readback = "Extend downwind, number 2, {callsign_short}."
+
+[[template]]
+id = "vfr.orbit"
+text = ["{callsign}, for spacing orbit {turn}, number 2, number 1 is a {message} on final."]
+pilot_readback = "Orbit {turn}, {callsign_short}."
+
+[[template]]
+id = "vfr.turn_base"
+text = ["{callsign}, turn base now, runway {runway}, report final."]
+pilot_readback = "Turning base, wilco, {callsign_short}."
+
+[[template]]
+id = "vfr.popup_ifr"
+text = ["{callsign}, cleared to {destination} via direct, maintain {altitude}, squawk {squawk}."]
+pilot_readback = "Cleared to {destination} via direct, maintain {altitude}, squawk {squawk}, {callsign_short}."
+
+[[template]]
+id = "vfr.service_ended"
+text = ["{callsign}, radar service terminated, squawk 7000, frequency change approved."]
+pilot_readback = "Squawk 7000, frequency change approved, {callsign_short}."

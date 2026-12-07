@@ -322,6 +322,8 @@ def test_taxiing_out_it_waits_for_the_user_in_its_way():
     for k in range(1, 20):
         m.tick(t + k)
         speeds.append(loc.follow.gs_kt)
+        if speeds[-1] == 0.0:
+            break  # (stopped: after REROUTE_AFTER_S it looks for another way round, and may go on)
     # Braked to a stop, not stopped dead ("this plane in front of me stopping so suddenly"), and short of the user.
     assert speeds[0] > 0 and speeds[-1] == 0.0 and all(b <= a for a, b in zip(speeds, speeds[1:]))
     assert haversine_nm(loc.lat, loc.lon, ahead[0], ahead[1]) * 1852 > 30
@@ -386,7 +388,7 @@ def test_taxiing_out_it_lines_up_behind_the_one_ahead():
                               stage="hold_short"))
     m.planes[ahead.key] = ahead
     m._released_t = t + 1e6  # held there (another just went)
-    for k in range(1, 20):
+    for k in range(1, 20):  # (it waits REROUTE_AFTER_S stopped before it looks for another way)
         m.on_feed([real("07", "ANA7", gate.lat, gate.lon, gs=4.0, t=t + k)], "test", t + k)
         m.tick(t + k)
     gap = haversine_nm(loc.lat, loc.lon, lat, lon) * 1852

@@ -1148,3 +1148,68 @@ pilot_readback = "Рулим на площадку противообледен�
 id = "common.released"
 text = ["{callsign}, вылет разрешён, полоса {runway}, доложите в воздухе."]
 pilot_readback = "Вылет разрешён, полоса {runway}, доложу в воздухе, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_enter"
+text = ["{callsign}, вход в диспетчерскую зону {destination} разрешаю, особые ПВП не выше {altitude}."]
+pilot_readback = "Вход в диспетчерскую зону разрешили, особые ПВП не выше {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.special_vfr_leave"
+text = ["{callsign}, разрешаю до границы зоны, особые ПВП не выше {altitude}."]
+pilot_readback = "До границы зоны разрешили, особые ПВП не выше {altitude}, {callsign_short}."
+
+[[template]]
+id = "vfr.low_approach"
+text = ["{callsign}, полоса {runway}, проход на малой высоте разрешаю."]
+pilot_readback = "Проход на малой высоте, полоса {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.stop_and_go"
+text = ["{callsign}, полоса {runway}, ветер {wind}, посадку с остановкой и взлётом разрешаю."]
+pilot_readback = "Посадка с остановкой и взлётом, полоса {runway}, {callsign_short}."
+
+[[template]]
+id = "vfr.follow"
+text = ["{callsign}, вы второй, следуйте за {message} на посадочной прямой."]
+pilot_readback = "Второй, {callsign_short}."
+
+[[template]]
+id = "vfr.extend_downwind"
+text = ["{callsign}, продлите третий разворот, вы второй, первый — {message} на посадочной прямой."]
+pilot_readback = "Продлеваем, второй, {callsign_short}."
+
+[[template]]
+id = "vfr.orbit"
+text = ["{callsign}, для интервала выполните вираж {turn}, борт {message} на посадочной прямой."]
+pilot_readback = "Вираж {turn}, {callsign_short}."
+
+[[template]]
+id = "vfr.turn_base"
+text = ["{callsign}, выполняйте четвёртый разворот сейчас, полоса {runway}."]
+pilot_readback = "Выполняем четвёртый, {callsign_short}."
+
+[[template]]
+id = "vfr.popup_ifr"
+text = ["{callsign}, разрешаю на {destination} напрямую, сохраняйте {altitude}, ответчик {squawk}."]
+pilot_readback = "На {destination} напрямую, сохраняем {altitude}, ответчик {squawk}, {callsign_short}."
+
+[[template]]
+id = "vfr.service_ended"
+text = ["{callsign}, радиолокационное обслуживание прекращено, ответчик 7000, переход на другую частоту разрешаю."]
+pilot_readback = "Ответчик 7000, переход разрешили, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled"
+text = ["{callsign}, понял, полёт по ППП отменён в {time}."]
+pilot_readback = "Полёт по ППП отменён в {time}, {callsign_short}."
+
+[[template]]
+id = "common.ifr_cancelled_terminated"
+text = ["{callsign}, понял, полёт по ППП отменён в {time}, ответчик 7000, переход на другую частоту разрешаю."]
+pilot_readback = "Ответчик 7000, переход разрешили, {callsign_short}."
+
+[[template]]
+id = "common.flight_plan_closed"
+text = ["{callsign}, понял, план полёта закрыт."]
+pilot_readback = "Спасибо, {callsign_short}."

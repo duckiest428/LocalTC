@@ -169,6 +169,8 @@ hands = "calls"               # calls: it says what's due and does what you ask 
 repeat_atc = false            # chatty only: the key part of each ATC instruction said back to you before your readback
 checklists = "offer"          # the checklists (the aircraft's own, else its family's normal one; none made up): "offer"
                               # each when it's due, "run" it straight away, "off" only when you ask for one
+callouts = true               # the standard callouts: "eighty knots", "rotate", "positive rate", "minimums" ...
+talks_first = true            # it speaks first (greeting, reminders, what it heard, offers); off: it answers you only
 checklist_mode = "challenge"  # challenge (it asks, you answer) | read (it reads and checks) | auto (it also sets what it can)
 
 [turnaround]                  # the turnaround as a timeline, against the plan's off-block time

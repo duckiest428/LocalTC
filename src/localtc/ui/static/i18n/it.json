@@ -1671,5 +1671,9 @@
 "Pilot's name": "Nome del pilota",
 "The Mark box on the Live Map too": "Il riquadro Segna anche sulla mappa dal vivo",
 "The cabin crew welcome you aboard with it (\"Captain Reyes\"). Signed in, it's your account's name too, as on the dashboard: your shared flights say who flew them.": "L'equipaggio di cabina vi dà il benvenuto a bordo con questo nome («Comandante Reyes»). Con l'accesso, è anche il nome del vostro account, come nella dashboard: i vostri voli condivisi dicono chi li ha pilotati.",
-"✓ Everything is downloaded.": "✓ È tutto scaricato."
+"✓ Everything is downloaded.": "✓ È tutto scaricato.",
+"Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "Chiamate: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" e le altre",
+"Checklists: offered when each is due. Off: only when you ask for one": "Checklist: proposte quando ciascuna è dovuta. Disattivato: solo quando la chiedi",
+"Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "Ti parla per primo: il saluto, i promemoria, quello che ha sentito, le proposte. Disattivato: risponde soltanto",
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Gli avvisi (carrello, flap, velocità, \"not cleared to land\") vengono sempre detti."
 }

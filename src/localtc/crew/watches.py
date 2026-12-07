@@ -35,6 +35,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Any
 
+from localtc.airports.world import world_airport
 from localtc.atc_core import region as regions
 from localtc.atc_core.airport.classes import bearing_words
 from localtc.atc_core.phraseology import speech
@@ -74,6 +75,7 @@ TAXI_END_M = 150.0  # this close to the route's end, nothing said about being of
 TAXI_OFF_S = 6.0
 DIVERT_NM = 150.0
 DIVERT_WAIT_S = 15.0
+WEATHER_WITHIN_NM = 300.0  # the destination's weather said only this close to it (about the last 40 minutes)
 WEATHER_ABOVE_FT = 10000.0  # climbing out, the weather ahead said once above this (the sterile cockpit)
 SHORT_RUNWAY_FT = 7000
 
@@ -694,6 +696,9 @@ class WatchMixin:
             return
         if self.phase == "DEPARTURE" and own.alt_indicated_ft < WEATHER_ABOVE_FT:
             return
+        if self.phase != "ARRIVAL" and (dest := world_airport(st.flight.destination or "")) is not None \
+                and haversine_nm(own.lat, own.lon, dest.lat, dest.lon) > WEATHER_WITHIN_NM:
+            return  # (Haneda's ceiling, six times over China: "why would I need to know that"; said when it's near)
         for icao, role in ((st.flight.destination, "destination"), (self.alternate, "alternate")):
             info = self._atis(icao) if icao else None
             if info is None:

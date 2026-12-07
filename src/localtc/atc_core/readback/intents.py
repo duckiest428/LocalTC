@@ -313,11 +313,13 @@ def _looking_for_something(tokens: list[Token]) -> bool:
     return False
 
 
+CANCEL_WORDS = (("cancel",), ("cancelling",), ("canceling",), ("cancelled",), ("canceled",), ("terminate",),
+                ("terminating",), ("close",), ("closing",))
 FOLLOWING_WORDS = (("flight", "following"), ("vfr", "advisories"), ("traffic", "advisories"), ("radar", "advisories"),
                    ("flight", "information", "service"), ("basic", "service"), ("traffic", "service"),
                    ("radar", "service"))
 OPTION_WORDS = {("touch", "and", "go"): "touch_and_go", ("touch", "go"): "touch_and_go", ("the", "option"): "option",
-                ("stop", "and", "go"): "option", ("low", "approach"): "option", ("full", "stop"): "full_stop"}
+                ("stop", "and", "go"): "stop_and_go", ("low", "approach"): "low_approach", ("full", "stop"): "full_stop"}
 PATTERN_LEGS = (("midfield",), ("downwind",), ("base",), ("crosswind",), ("upwind",), ("abeam",))
 PATTERN_WORDS = (*PATTERN_LEGS, ("in", "the", "pattern"), ("in", "the", "circuit"))  # "remaining in the pattern" asks
 CLOSED_WORDS = (("closed", "traffic"), ("remain", "in", "the", "pattern"), ("remaining", "in", "the", "pattern"),
@@ -344,7 +346,7 @@ def _vfr_direction(tokens: list[Token]) -> str | None:
 
 
 def _option(tokens: list[Token]) -> str | None:
-    """ "touch_and_go", "option" or "full_stop" when the pilot asks for one."""
+    """ "touch_and_go", "stop_and_go", "low_approach", "option" or "full_stop" when the pilot asks for one."""
     return next((kind for phrase, kind in OPTION_WORDS.items() if _has_any(tokens, phrase)), None)
 
 
@@ -369,6 +371,21 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
                      ("in", "climb"), ("in", "descent"), ("on", "way", "up"), ("on", "way", "down"))
     # "climbing 4,500, request a Class Bravo clearance": a check-in asking for Class B, not an IFR clearance
     b_in_flight = bool(class_b) and _has_any(tokens, *checkin_words)
+    # Cancelling: the IFR flight plan ("cancel IFR", "cancelling my IFR flight, proceeding VFR"), the flight plan itself
+    # ("close my flight plan"), or the radar service ("cancel flight following", "terminate radar services", "cancel VFR")
+    cancelling = _has_any(tokens, *CANCEL_WORDS)
+    special_vfr = _has_any(tokens, ("special", "vfr"), ("special", "v", "f", "r"), ("svfr",))
+    if cancelling and _has_any(tokens, ("ifr",), ("i", "f", "r"), ("instrument", "flight")):
+        add("cancel_ifr")
+    elif cancelling and _has_any(tokens, ("flight", "plan")):
+        add("close_flight_plan")
+    elif cancelling and (following or _has_any(tokens, ("vfr",), ("radar",), ("following",), ("advisories",))):
+        add("cancel_following")
+        following = vfr["flight_following"] = None  # (not asking for it)
+    elif special_vfr and _has_any(tokens, *REQUEST_WORDS, ("we'd",), ("like",), ("able",)):
+        # "request Special VFR into the zone", "request Special VFR out of the surface area to the north"
+        leaving = _has_any(tokens, ("out",), ("leave",), ("leaving",), ("depart",), ("departure",), ("departing",))
+        add("request_special_vfr", leaving=True if leaving else None, direction=direction)
 
     # (Not "a passenger feels sick but it's not an emergency".)
     # "Emergency" alone, unless it's the word in "emergency equipment" (asking for the trucks, or saying they aren't needed)

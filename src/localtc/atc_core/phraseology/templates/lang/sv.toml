@@ -1213,3 +1213,8 @@ pilot_readback = "Squawk 7000, frekvensbyte godkänt, {callsign_short}."
 id = "common.flight_plan_closed"
 text = ["{callsign}, uppfattat, färdplanen avslutad."]
 pilot_readback = "Tack, {callsign_short}."
+
+[[template]]
+id = "vfr.enter_zone"
+text = ["{callsign}, klar in i kontrollzonen {destination} VFR, inte över {altitude}, rapportera flygplatsen i sikte."]
+pilot_readback = "Klar in i kontrollzonen VFR, inte över {altitude}, wilco, {callsign_short}."

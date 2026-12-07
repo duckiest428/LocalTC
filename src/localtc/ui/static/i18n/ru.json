@@ -1675,5 +1675,6 @@
 "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "Стандартные доклады: «eighty knots», «rotate», «positive rate», «minimums» и остальные",
 "Checklists: offered when each is due. Off: only when you ask for one": "Чек-листы: предлагаются, когда приходит время каждого. Выкл.: только когда вы попросите",
 "Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "Заговаривает первым: приветствие, напоминания, что услышал, предложения. Выкл.: только отвечает",
-"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Предупреждения (шасси, закрылки, скорость, «not cleared to land») звучат всегда."
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Предупреждения (шасси, закрылки, скорость, «not cleared to land») звучат всегда.",
+"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.": "Всегда включено, пока собственный трафик LocalTC выключен: другие рейсы — это то, что есть в симуляторе (его собственный трафик или трафик другого инжектора, например FSLTL или AIG), и УВД работает с ними как обычно."
 }

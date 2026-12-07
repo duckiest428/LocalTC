@@ -1675,5 +1675,6 @@
 "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "Chiamate: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" e le altre",
 "Checklists: offered when each is due. Off: only when you ask for one": "Checklist: proposte quando ciascuna è dovuta. Disattivato: solo quando la chiedi",
 "Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "Ti parla per primo: il saluto, i promemoria, quello che ha sentito, le proposte. Disattivato: risponde soltanto",
-"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Gli avvisi (carrello, flap, velocità, \"not cleared to land\") vengono sempre detti."
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Gli avvisi (carrello, flap, velocità, \"not cleared to land\") vengono sempre detti.",
+"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.": "Sempre attivo finché il traffico di LocalTC è spento: gli altri voli sono quelli del simulatore (i suoi, o quelli di un altro iniettore come FSLTL o AIG), gestiti dall'ATC come farebbe."
 }

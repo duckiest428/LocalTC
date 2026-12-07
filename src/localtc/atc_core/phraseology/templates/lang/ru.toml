@@ -1213,3 +1213,8 @@ pilot_readback = "Ответчик 7000, переход разрешили, {cal
 id = "common.flight_plan_closed"
 text = ["{callsign}, понял, план полёта закрыт."]
 pilot_readback = "Спасибо, {callsign_short}."
+
+[[template]]
+id = "vfr.enter_zone"
+text = ["{callsign}, вход в диспетчерскую зону {destination} по ПВП разрешаю, не выше {altitude}, доложите аэродром в видимости."]
+pilot_readback = "Вход в диспетчерскую зону по ПВП разрешили, не выше {altitude}, выполняем, {callsign_short}."

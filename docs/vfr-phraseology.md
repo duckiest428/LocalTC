@@ -36,6 +36,33 @@ says the same in the ten other languages (`templates/lang/`).
 | Pop-up IFR in the air | "request IFR to Boeing Field" | "cleared to (airport) via direct, maintain (altitude), squawk …" (an IFR altitude above the minimum there); IFR from then on | ✓ new |
 | VFR-on-top (IFR flights) | | "climb to and report reaching VFR-on-top" (7-3-1) | – rarely flown in a sim, not done |
 
+## The airspace
+
+LocalTC's shapes are simplified (`atc_core/airport/classes.py`): Class B a three-step wedding cake to 10,000 ft, Class C
+the surface to 4,000 ft above the field within 5 nm and from 1,200 ft out to 10 nm, Class D 4 nm to 2,500 ft, an ICAO
+control zone 10 nm to 2,500 ft, a traffic zone 2.5 nm to 2,000 ft.
+
+| Rule | What happens | |
+|---|---|---|
+| Class B needs a clearance (91.131) | entering without one: the copilot says so | ✓ |
+| Class C needs two-way contact with approach (91.130) | 2.5 nm before it, no contact yet: the copilot says who to call and on what; gone in without it: said | ✓ new |
+| Class D needs two-way contact with the tower (91.129) | the same, with the tower | ✓ new |
+| An ICAO control zone needs a clearance | calling approach outside the destination's: "cleared to enter the control zone VFR, not above 2,500 feet, report aerodrome in sight" (CAP 413 6.14); the same warnings | ✓ new |
+| Two-way contact | the controller there answering you (their callsign back) | ✓ new |
+| Class A is IFR only (US from 18,000 ft; SERA: VFR not above FL195) | VFR up there: the copilot says to get lower | ✓ new |
+| VFR cruising altitudes (91.159; SERA 5005) | level above 3,000 ft AGL for a minute at the wrong one: "VFR eastbound is odd thousands plus five hundred: 3,500 or 5,500" | ✓ new |
+| Mode C veil (91.215: 30 nm of Class B) | transponder not on ALT inside it: the copilot says so | ✓ new |
+| VFR clear of cloud | in cloud: the copilot says so | ✓ new |
+| 200 knots below Class B / in Class C and D | | – not yet |
+| Restricted areas and TFRs | known from the ops data and kept out of directs; no warning yet when VFR heads into one | – not yet |
+
+## Other flights on the frequency
+
+ATC talks to the other aircraft the sim has within about 27 nm, whoever made them (MSFS's own, or another injector's:
+FSLTL, AIG): what each one's doing is worked out from where it is and how it's moving (at a gate, taxiing, holding
+short, on final, climbing, level), and the calls and readbacks are made for it. It's always on while LocalTC's own
+traffic is off; with LocalTC's traffic on, Settings, ATC, "Other traffic on the frequency" says.
+
 ## Cancelling and closing
 
 | Situation | Pilot | ATC | |

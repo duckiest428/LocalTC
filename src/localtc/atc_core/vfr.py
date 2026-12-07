@@ -50,6 +50,10 @@ PATTERN_OPTIONS = ("touch_and_go", "option", "stop_and_go", "low_approach")  # b
 LANDING_TEMPLATE = {"touch_and_go": "vfr.touch_and_go", "option": "vfr.option", "stop_and_go": "vfr.stop_and_go",
                     "low_approach": "vfr.low_approach"}
 SPACING_FINAL_NM = 4.0  # traffic on the final this close in: a VFR flight joining behind it is spaced (7110.65 3-8-1)
+ZONE_AHEAD_NM = 2.5  # a zone this far ahead along the way it's going, no contact yet: the copilot says who to call
+CLASS_A_FT = {False: 18000, True: 19500}  # VFR not above: the US's Class A from 18,000 ft; Europe's VFR limit FL195 (SERA)
+ZONE_CONTROLLER = {"C": ("approach", "departure", "tower"), "D": ("tower",), "ATZ": ("tower",),
+                   "CTR": ("approach", "tower")}  # who to talk to before going in
 SVFR_ABOVE_FIELD_FT = 1500  # Special VFR "not above": about this over the field (CAP 413 6.7: "not above altitude 1500 feet")
 
 
@@ -64,6 +68,12 @@ class VfrState:
     option: str | None = None  # "touch_and_go", "option" or "full_stop"
     pattern_side: str = "left"
     extended: int | None = None  # told to extend the downwind behind this traffic (its object id): base called later
+    talked: set[str] = field(default_factory=set)  # airports whose controllers this flight has talked to (two-way contact)
+    inside: set[str] = field(default_factory=set)  # the zones it's in now (Class C, D, a control zone or traffic zone)
+    warned: set[str] = field(default_factory=set)  # zones it's been told are ahead without contact
+    entered: set[str] = field(default_factory=set)  # zones it went into without contact (said once each)
+    class_a: bool = False  # VFR up in Class A: said
+    looked: bool = False  # the zones it's in found once (in one already at the start isn't "gone into")
     circuits: int = 0
     b_alerted: set[str] = field(default_factory=set)
 
@@ -109,6 +119,59 @@ class VfrMixin:
                                       geo, own.lat, own.lon, own.alt_msl_ft):
                 self.vfr.b_alerted.add(icao)
                 return self._alert(own.t, "class_b_entry", f"entered the {icao} Class Bravo without a clearance")
+        return None
+
+    def _vfr_airspace_watch(self, own: OwnshipState) -> list[AtcAlert]:
+        """A VFR flight and the airspace around it (14 CFR 91.129-91.135; SERA 5005): Class C and D, an ICAO control zone
+        or traffic zone, need two-way contact with their controller before going in (a control zone a clearance), and
+        VFR doesn't go up into Class A. A zone ahead without contact: who to call, once; gone into without it: said
+        once. The copilot says them (``crew.monitor``)."""
+        if not self._vfr or own.on_ground:
+            return []
+        st, v, out = self.state, self.vfr, []
+        tuned = st.comms.tuned
+        if tuned is not None and tuned.airport and (st.comms.last_atc_t or -math.inf) >= self._tuned_since:
+            v.talked.add(tuned.airport)  # (the controller there has answered: two-way contact)
+        icao_style = region_for(st.flight.origin or st.flight.destination or "").icao
+        limit = CLASS_A_FT[bool(icao_style)]
+        if own.alt_indicated_ft >= limit and not v.class_a:
+            v.class_a = True
+            out.append(self._alert(own.t, "vfr_class_a", f"VFR above {limit:,} ft" + (" (FL195)" if icao_style else ": Class Alpha")))
+        elif own.alt_indicated_ft < limit - 1000:
+            v.class_a = False
+        rad = math.radians(own.hdg_true)
+        ahead_lat = own.lat + ZONE_AHEAD_NM / 60.0 * math.cos(rad)
+        ahead_lon = own.lon + ZONE_AHEAD_NM / 60.0 * math.sin(rad) / max(0.1, math.cos(math.radians(own.lat)))
+        for icao, geo in self.tracker.context_builder.airports.items():
+            zone = self._zone(icao)
+            if zone.kind in ("", "B"):
+                continue
+            inside = classes.inside_zone(zone, geo, own.lat, own.lon, own.alt_msl_ft)
+            was = icao in v.inside
+            v.inside.discard(icao)
+            if inside:
+                v.inside.add(icao)
+            if not v.looked or icao in v.talked or icao == v.transit:
+                continue
+            name = self._airport_name(icao)
+            who = self._zone_controller(icao, zone)
+            call = f"{who.station} on {f'{who.mhz:.3f}'.rstrip('0').rstrip('.')}" if who is not None else "them"
+            if inside and not was and icao not in v.entered:
+                v.entered.add(icao)
+                out.append(self._alert(own.t, "vfr_zone_entry", f"In the {name} {zone.name} without talking to {call}"))
+            elif not inside and icao not in v.warned \
+                    and classes.inside_zone(zone, geo, ahead_lat, ahead_lon, own.alt_msl_ft):
+                v.warned.add(icao)
+                out.append(self._alert(own.t, "vfr_zone_ahead", f"The {name} {zone.name} is ahead: call {call} first"))
+        v.looked = True
+        return out
+
+    def _zone_controller(self, icao: str, zone: classes.Zone) -> "Facility | None":
+        """Who a VFR flight talks to before going into a zone: approach for Class C and a control zone, else the tower."""
+        for controller in ZONE_CONTROLLER.get(zone.kind, ("tower",)):
+            found = next((f for f in self.facilities if f.airport == icao and f.controller == controller), None)
+            if found is not None:
+                return found
         return None
 
     # --- the pilot's calls -------------------------------------------------------------------------------
@@ -220,6 +283,8 @@ class VfrMixin:
         pattern."""
         if own is None or own.on_ground:
             return False
+        if facility.controller in AIRBORNE_CONTROLLERS and self._vfr_zone_entry(t, facility, own):
+            return True
         if facility.controller in AIRBORNE_CONTROLLERS:
             if self.vfr.identified:
                 self._schedule(t, "common.roger", {}, facility, expects_readback=False)
@@ -330,6 +395,25 @@ class VfrMixin:
                            handoff_to=tower)
         else:
             self._schedule(t, "vfr.service_ended", {}, facility, expects_readback=False)
+
+    def _vfr_zone_entry(self, t: float, facility: "Facility", own: OwnshipState) -> bool:
+        """Calling approach outside the destination's ICAO control zone: "cleared to enter the control zone VFR, not
+        above 2,500 feet, report aerodrome in sight" (CAP 413 6.14). False: not that (it goes on as flight following)."""
+        dest = self.state.flight.destination
+        geo = self.geometry(dest) if dest else None
+        if geo is None or facility.airport not in (dest, None):
+            return False
+        zone = self._zone(dest)
+        if zone.kind != "CTR" or dest in self.vfr.talked and dest in self.vfr.inside \
+                or classes.inside_zone(zone, geo, own.lat, own.lon, own.alt_msl_ft) \
+                or geo.distance_nm(own.lat, own.lon) > zone.radius_nm + 20:
+            return False
+        limit = int(math.ceil((geo.airport.elev_ft + zone.ceiling_agl_ft) / 500.0) * 500)
+        self.vfr.talked.add(dest)
+        self.vfr.following = self.vfr.identified = True  # (on approach's radar: over to the tower near the field)
+        self._schedule(t, "vfr.enter_zone", {"destination": self._airport_name(dest), "altitude": limit}, facility,
+                       clearance="zone", on_issue=lambda: self._assign(altitude_ft=limit))
+        return True
 
     def _vfr_service_ended(self, t: float, facility: "Facility") -> None:
         """Flight following over (asked to cancel it, or to leave the frequency): "radar service terminated, squawk

@@ -102,3 +102,8 @@ pilot_readback = "Cleared to {destination} via direct, maintain {altitude}, squa
 id = "vfr.service_ended"
 text = ["{callsign}, radar service terminated, squawk 7000, frequency change approved."]
 pilot_readback = "Squawk 7000, frequency change approved, {callsign_short}."
+
+[[template]]
+id = "vfr.enter_zone"
+text = ["{callsign}, cleared to enter the control zone VFR, not above {altitude}, report aerodrome in sight."]
+pilot_readback = "Cleared to enter the control zone VFR, not above {altitude}, wilco, {callsign_short}."

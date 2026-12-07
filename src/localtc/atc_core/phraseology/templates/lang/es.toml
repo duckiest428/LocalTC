@@ -1213,3 +1213,8 @@ pilot_readback = "Transpondedor 7000, cambio de frecuencia aprobado, {callsign_s
 id = "common.flight_plan_closed"
 text = ["{callsign}, recibido, plan de vuelo cerrado."]
 pilot_readback = "Gracias, {callsign_short}."
+
+[[template]]
+id = "vfr.enter_zone"
+text = ["{callsign}, autorizado a entrar en la zona de control de {destination} VFR, no por encima de {altitude}, notifique aeródromo a la vista."]
+pilot_readback = "Autorizado a entrar en la zona de control VFR, no por encima de {altitude}, wilco, {callsign_short}."

@@ -54,7 +54,7 @@ from localtc.sim_api import (
 log = logging.getLogger(__name__)
 
 
-def engine_config(flight: FlightConfig, atc: AtcConfig):
+def engine_config(flight: FlightConfig, atc: AtcConfig, *, own_traffic: bool = True):
     """Map ``[flight]`` and ``[atc]`` config to the ATC engine's settings."""
     from localtc.atc_core.engine import EngineConfig
     from localtc.atc_core.phase import PhaseThresholds
@@ -75,7 +75,9 @@ def engine_config(flight: FlightConfig, atc: AtcConfig):
         humanize=atc.humanize,
         shift=atc.shift,
         radio_range=atc.radio_range,
-        chatter=atc.chatter,
+        # The other flights on the frequency: always, unless LocalTC flies its own traffic (then the setting says).
+        # Without it, they're whatever the sim has (its own, or another injector's: FSLTL, AIG), worked as ATC would.
+        chatter=atc.chatter or not own_traffic,
         transition_ft=atc.transition_ft,
         phraseology=atc.phraseology,
         seed=atc.seed,
@@ -597,7 +599,7 @@ def build_engine(cfg: Config, backend=None):  # noqa: C901
         phraser = LlmPhraser(backend, timeout_s=timeout_s, max_attempts=llm.max_attempts, budget_s=budget_s,
                              beyond_facts=llm.beyond_facts,
                              patience_s=llm.patience_s)
-    engine = AtcEngine(engine_config(cfg.flight, cfg.atc), interpreter=interpreter, phraser=phraser)
+    engine = AtcEngine(engine_config(cfg.flight, cfg.atc, own_traffic=cfg.traffic.enabled), interpreter=interpreter, phraser=phraser)
     from localtc.languages import radio_language
 
     engine.cfg.radio_language = radio_language(cfg)  # called in your language, ATC answers in it
@@ -1000,7 +1002,7 @@ class LiveSession:
         apply_plan(plan, flight)
         self.cfg.flight = flight
         if self.engine is not None:
-            self.engine.file_plan(engine_config(flight, self.cfg.atc))
+            self.engine.file_plan(engine_config(flight, self.cfg.atc, own_traffic=self.cfg.traffic.enabled))
         if self.crew is not None:
             self.crew.file_plan(flight.perf, flight.plan_source, flight.alternate)
         self.note(f"Flight plan filed: {plan.summary()}")

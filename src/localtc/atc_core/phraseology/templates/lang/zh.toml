@@ -1209,3 +1209,8 @@ pilot_readback = "应答机7000, 可以转换频率, {callsign_short}。"
 id = "common.flight_plan_closed"
 text = ["{callsign}, 收到, 飞行计划已关闭。"]
 pilot_readback = "谢谢, {callsign_short}。"
+
+[[template]]
+id = "vfr.enter_zone"
+text = ["{callsign}, 可以目视飞行进入{destination}管制地带, 高度不高于{altitude}, 看到机场报告。"]
+pilot_readback = "可以目视进入管制地带, 不高于{altitude}, 照办, {callsign_short}。"

@@ -77,6 +77,25 @@ def inside_class_b(zone: Zone, geo: AirportGeometry, lat: float, lon: float, alt
     return floor is not None and floor <= alt_msl_ft <= 10000
 
 
+def inside_zone(zone: Zone, geo: AirportGeometry, lat: float, lon: float, alt_msl_ft: float) -> bool:
+    """Inside Class C or D, or an ICAO control zone or traffic zone (Class B: ``inside_class_b``). Class C is the
+    surface to 4,000 ft above the field within 5 nm, and from 1,200 ft between 5 and 10 nm; the others are a cylinder
+    from the surface to their ceiling."""
+    if zone.kind in ("", "B"):
+        return False
+    distance = geo.distance_nm(lat, lon)
+    above = alt_msl_ft - geo.airport.elev_ft
+    if distance > zone.radius_nm or above > zone.ceiling_agl_ft:
+        return False
+    if zone.kind == "C" and distance > CLASS_C_CORE_NM:
+        return above >= CLASS_C_SHELF_AGL_FT
+    return True
+
+
+CLASS_C_CORE_NM, CLASS_C_SHELF_AGL_FT = 5.0, 1200  # Class C's surface area, and its shelf's floor beyond it
+MODE_C_VEIL_NM = 30.0  # within this of a Class B airport, below 10,000 ft: a transponder with altitude (14 CFR 91.215)
+
+
 def bearing_words(from_lat: float, from_lon: float, to_lat: float, to_lon: float) -> str:
     """ "north", "southwest": where (to) is from (from), in eight points."""
     d_lat = to_lat - from_lat

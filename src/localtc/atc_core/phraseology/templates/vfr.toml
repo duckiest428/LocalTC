@@ -177,3 +177,11 @@ id = "vfr.service_ended"
 controller = "any"
 text = ["{callsign}, radar service terminated, squawk VFR, frequency change approved."]
 pilot_readback = "Squawk VFR, frequency change approved, {callsign_short}."
+
+# A VFR flight cleared into the destination's control zone by approach (CAP 413 6.14).
+[[template]]
+id = "vfr.enter_zone"
+controller = "any"
+text = ["{callsign}, cleared into the {destination} surface area, maintain VFR at or below {altitude}, report the field in sight."]
+readback = { required = ["altitude"] }
+pilot_readback = "Cleared into the surface area, VFR at or below {altitude}, wilco, {callsign_short}."

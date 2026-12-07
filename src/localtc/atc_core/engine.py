@@ -2362,6 +2362,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
 
         if (entered := self._vfr_class_b_watch(own)) is not None:
             out.append(entered)
+        out += self._vfr_airspace_watch(own)  # Class C and D, the control zones, Class A
         if self.cfg.unscripted and not self._transmitting(t) and self._stop_takeoff(own):
             return out  # an aircraft about to be on the runway ahead of the takeoff roll: that can't wait either
         if self.cfg.unscripted and st.phase is not None and P(st.phase) in (P.APPROACH, P.LANDING) \

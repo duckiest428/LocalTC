@@ -1675,5 +1675,6 @@
 "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "标准喊话：“eighty knots”、“rotate”、“positive rate”、“minimums”等",
 "Checklists: offered when each is due. Off: only when you ask for one": "检查单：到时主动提出。关闭：只在你要求时",
 "Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "主动跟你说话：问候、提醒、听到的内容、提议。关闭：只回答你",
-"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "警告（起落架、襟翼、速度、“not cleared to land”）始终会说。"
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "警告（起落架、襟翼、速度、“not cleared to land”）始终会说。",
+"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.": "在 LocalTC 自己的交通关闭时始终开启：其他航班就是模拟器中现有的（模拟器自带的，或 FSLTL、AIG 等其他注入工具的），管制员会照常指挥它们。"
 }

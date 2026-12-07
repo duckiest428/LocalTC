@@ -1442,7 +1442,8 @@ const Setup = {
   atc() {
     const st = S.settings.settings;
     return `<p>How ATC works with you.</p>
-      <label class="check-row"><input type="checkbox" id="w-chatter" ${st.atc.chatter ? "checked" : ""}> Other flights on the frequency</label>`;
+      <label class="check-row"><input type="checkbox" id="w-chatter" ${st.atc.chatter || !st.traffic.enabled ? "checked" : ""} ${st.traffic.enabled ? "" : "disabled"}> Other flights on the frequency</label>
+      ${st.traffic.enabled ? "" : `<span class="hint">Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.</span>`}`;
   },
   wire_atc() {
     $("#w-chatter").onchange = (e) => this.save("atc", "chatter", e.target.checked);
@@ -2409,7 +2410,8 @@ const Settings = {
             <label class="check-row"><input type="checkbox" id="s-traffic-vehicles" ${t.ground_vehicles ? "checked" : ""}> Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)</label>`;
           })()}
         </div>
-        <label class="check-row"><input type="checkbox" id="s-chatter" ${st.atc.chatter ? "checked" : ""}> Other traffic on the frequency: other flights cleared and reading back now and then</label>
+        <label class="check-row"><input type="checkbox" id="s-chatter" ${st.atc.chatter || !st.traffic.enabled ? "checked" : ""} ${st.traffic.enabled ? "" : "disabled"}> Other traffic on the frequency: other flights cleared and reading back now and then</label>
+        <span class="hint" id="s-chatter-hint" ${st.traffic.enabled ? "hidden" : ""}>Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.</span>
       </div>
 
       <div class="savebar"><span class="muted small" title="${esc(S.settings.path)}">Changes save as you make them.</span><span class="small green" id="saved-note"></span>
@@ -2631,7 +2633,13 @@ const Settings = {
       if (S.settings && e.target.checked) S.settings.settings.atc.online_network = "local";
       Online.render();
     });
-    on("#s-traffic", "change", (e) => { this.save("traffic", "enabled", e.target.checked); $("#traffic-opts")?.classList.toggle("off", !e.target.checked); });
+    on("#s-traffic", "change", (e) => {
+      this.save("traffic", "enabled", e.target.checked);
+      $("#traffic-opts")?.classList.toggle("off", !e.target.checked);
+      const chatter = $("#s-chatter");  // (the other flights on the frequency: always, without LocalTC's own traffic)
+      if (chatter) { chatter.disabled = !e.target.checked; chatter.checked = !e.target.checked || S.settings.settings.atc.chatter; }
+      $("#s-chatter-hint")?.toggleAttribute("hidden", e.target.checked);
+    });
     const parkedLimit = () => {
       if ($("#s-traffic-max-parked")) $("#s-traffic-max-parked").disabled = val("#s-traffic-parked") === "none";
       if ($("#s-traffic-max-gates")) $("#s-traffic-max-gates").disabled = val("#s-traffic-gates") === "none";

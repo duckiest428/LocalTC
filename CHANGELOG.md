@@ -7,6 +7,13 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **VFR and the airspace:** Class C and D, and a European control zone or traffic zone, need you to talk to their
+  controller before you go in. 2.5 miles before one, with no contact yet, the copilot says who to call and on what
+  ("The Paine Field Class Delta is ahead: call Paine Tower on 120.2 first"); go in without it and it says so. Calling
+  approach outside the destination's control zone gets "cleared to enter the control zone VFR, not above 2,500 feet,
+  report aerodrome in sight". The copilot also says when you're VFR up in Class A, at the wrong VFR cruising altitude
+  for your direction ("VFR eastbound is odd thousands plus five hundred: 3,500 or 5,500"), inside a Class B's Mode C
+  veil without the transponder on ALT, or in cloud. In all ten languages.
 - **More of VFR, as the FAA's controller handbook (JO 7110.65) and the UK's radiotelephony manual (CAP 413) have it:**
   - **Cancelling IFR:** "cancel IFR" or "cancelling my IFR flight, proceeding VFR" in the air is answered "IFR
     cancellation received" ("IFR flight cancelled at 1432" in ICAO words), and the flight goes on VFR. A radar
@@ -167,6 +174,9 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **The other flights on the frequency are always on while LocalTC's own traffic is off.** ATC works whatever traffic
+  the sim has (its own, or another injector's: FSLTL, AIG): it works out what each aircraft is doing and makes its calls
+  and readbacks. With LocalTC's own traffic on, Settings, ATC, "Other traffic on the frequency" decides as before.
 - **Approach works the other arrivals the way it works you:** while you're held for the arrival traffic, the ones
   still well out are held at the same fix, stacked a thousand feet apart above you with later EFCs, and told their
   new number as the line moves (always behind yours); the ones coming in fast are slowed (210 knots on the downwind,

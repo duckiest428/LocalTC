@@ -166,6 +166,7 @@
 "Alternate",
 "Alternates near {0}",
 "Always",
+"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.",
 "Amber avionics",
 "American",
 "An NVIDIA GPU: Whisper hears more accurately at the same speed.",

@@ -1675,5 +1675,6 @@
 "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" en de rest",
 "Checklists: offered when each is due. Off: only when you ask for one": "Checklists: aangeboden wanneer ze aan de beurt zijn. Uit: alleen als je erom vraagt",
 "Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "Spreekt jou als eerste aan: de begroeting, herinneringen, wat hij hoorde, aanbiedingen. Uit: hij antwoordt alleen",
-"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Waarschuwingen (landingsgestel, flaps, snelheid, \"not cleared to land\") worden altijd gezegd."
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Waarschuwingen (landingsgestel, flaps, snelheid, \"not cleared to land\") worden altijd gezegd.",
+"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.": "Altijd aan zolang LocalTC's eigen verkeer uit staat: de andere vluchten zijn wat de simulator heeft (zijn eigen, of die van een andere injector zoals FSLTL of AIG), en de luchtverkeersleiding behandelt ze zoals altijd."
 }

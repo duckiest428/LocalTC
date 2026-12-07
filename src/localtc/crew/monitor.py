@@ -139,6 +139,10 @@ CALLOUTS = ("speed_check", "v1", "rotate", "positive_rate", "gear_up", "10k_clim
             "lined_up:", "flaps_retract:", "flaps_ext:", "gear_prompt:", "set_alt:", "set_hdg:", "atc_altimeter:")
 # What the copilot says first that isn't a callout, a checklist or a warning ([crew] talks_first): the greeting,
 # reminders, what it's heard and relays, offers and small talk. Off: it answers, and does what's asked.
+AIRSPACE_ALERTS = ("class_b_entry", "vfr_zone_entry", "vfr_zone_ahead", "vfr_class_a")
+VFR_LEVEL_AGL_FT = 3000  # above this in level flight, VFR flies its direction's altitude: odd or even thousands, plus 500
+VFR_LEVEL_HELD_S = 60.0  # ... once it's been level this long
+VFR_LEVEL_SLACK_FT = 200
 PROMPTS = ("clearance_prompt", "brief", "prompt:", "flaps_for_takeoff", "tod_soon", "step:", "divert:",
            "app_mode", "lights:", "push_brake", "seatbelt", "turb:belts")
 
@@ -352,6 +356,15 @@ class Monitor(WatchMixin):
             told = self._online_told_to
             if told is None or told[1] != to.station or t - told[0] > 15.0:
                 self._call("joined", ROUTINE, t, f"We should be with {to.station}, {speech.frequency_display(to.mhz)}.")
+        elif isinstance(ev, AtcAlert) and ev.kind in AIRSPACE_ALERTS:
+            # A VFR flight and the airspace (ATC's watch, ``atc_core.vfr``): the zone ahead and who to call, or gone in
+            # without it, said by the copilot as a crew member would.
+            detail = (ev.detail or "").rstrip(".")
+            words = {"class_b_entry": "We're in the Class Bravo without a clearance!",
+                     "vfr_zone_entry": f"We're {detail[:1].lower()}{detail[1:]}!",
+                     "vfr_zone_ahead": f"{detail}.",
+                     "vfr_class_a": f"We're {detail}. VFR doesn't go up there, we need to get lower."}[ev.kind]
+            self._call(f"airspace:{ev.kind}:{detail}", ROUTINE if ev.kind == "vfr_zone_ahead" else SAFETY, t, words)
         elif isinstance(ev, AtcAlert) and ev.kind == "online" and (heard := ONLINE_ALERT.search(ev.detail or "")):
             # An online network's controller works the airspace (the ATC hands over to them, or the copilot says
             # so first): the copilot is the one who says it's the network's, once a controller, whatever the verbosity.
@@ -482,7 +495,7 @@ class Monitor(WatchMixin):
         """Whether a call of this kind is wanted, by the Settings' switches (a warning always is)."""
         if key.startswith(CALLOUTS):
             return self.callouts
-        if key.startswith(("prompt:", "run:", "checklist:", "brief:", "status:")):
+        if key.startswith(("prompt:", "run:", "checklist:", "brief:", "status:", "airspace:", "vfr:")):
             return True  # (the checklists have their own setting; a brief or the status is asked for)
         return self.talks_first or self.answering
 
@@ -1052,7 +1065,46 @@ class Monitor(WatchMixin):
             if not ok:
                 self._call(f"hold_short:{rwy.name}", SAFETY, t, f"Hold short, runway {min(idents)} ahead!", again_s=90)
 
+    def _vfr_watch(self, own: OwnshipState, t: float) -> None:
+        """Flying VFR: the cruising altitude for the direction of flight (14 CFR 91.159, SERA 5005: magnetic course 0 to
+        179 odd thousands plus 500, 180 to 359 even), a transponder with altitude inside a Class B's Mode C veil, and
+        flying into cloud."""
+        engine = self.engine
+        if engine is None or not getattr(engine, "_vfr", False):
+            return
+        if own.in_cloud and not getattr(self, "_vfr_cloud", False):
+            self._vfr_cloud = True
+            self._call(f"vfr:cloud:{t:.0f}", SAFETY, t, "We're in cloud, and we're VFR. Let's turn back to clear air.")
+        elif not own.in_cloud:
+            self._vfr_cloud = False
+        agl = self._agl(own)
+        if abs(own.vs_fpm) > 150 or agl < VFR_LEVEL_AGL_FT or own.alt_indicated_ft >= 17500:
+            self._vfr_level_t = None
+        else:
+            self._vfr_level_t = getattr(self, "_vfr_level_t", None) or t
+            if t - self._vfr_level_t >= VFR_LEVEL_HELD_S:
+                east = (own.hdg_mag % 360) < 180
+                thousands = int(own.alt_indicated_ft // 1000)
+                odd = thousands % 2 == 1
+                right = abs(own.alt_indicated_ft - (thousands * 1000 + 500)) <= VFR_LEVEL_SLACK_FT and odd == east
+                if not right:
+                    below = (thousands - 1) if (thousands - 1) % 2 == (1 if east else 0) else thousands - 2
+                    above = below + 2
+                    fit = [f"{n * 1000 + 500:,}" for n in (below, above) if n >= 1]
+                    way = "eastbound" if east else "westbound"
+                    self._call(f"vfr:level:{thousands}:{way}", ROUTINE, t,
+                               f"VFR {way} is {'odd' if east else 'even'} thousands plus five hundred: {' or '.join(fit)}.")
+        st = engine.state
+        if own.alt_indicated_ft < 10000 and own.xpdr_mode not in ("alt", "on") and st is not None:
+            from localtc.atc_core.airport import classes
+
+            for icao, geo in engine.tracker.context_builder.airports.items():
+                if icao in classes.CLASS_B and geo.distance_nm(own.lat, own.lon) <= classes.MODE_C_VEIL_NM:
+                    self._call(f"vfr:mode_c:{icao}", ROUTINE, t, "Transponder to ALT, we're inside the Bravo's Mode C veil.")
+                    break
+
     def _air(self, own: OwnshipState, prev: OwnshipState, t: float) -> None:  # noqa: C901
+        self._vfr_watch(own, t)
         p, s = self.c.profile, self.c.systems
         st = self.engine.state if self.engine is not None else None
         agl = self._agl(own)

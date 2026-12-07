@@ -1213,3 +1213,8 @@ pilot_readback = "Squawk 7000, zmiana częstotliwości zatwierdzona, {callsign_s
 id = "common.flight_plan_closed"
 text = ["{callsign}, przyjąłem, plan lotu zamknięty."]
 pilot_readback = "Dziękuję, {callsign_short}."
+
+[[template]]
+id = "vfr.enter_zone"
+text = ["{callsign}, zezwalam na wlot do strefy kontrolowanej {destination} VFR, nie wyżej niż {altitude}, zgłoś lotnisko w zasięgu wzroku."]
+pilot_readback = "Zezwolenie na wlot do strefy kontrolowanej VFR, nie wyżej niż {altitude}, wilco, {callsign_short}."

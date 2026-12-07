@@ -149,3 +149,84 @@ def test_every_new_call_is_in_every_language():
         library = TemplateLibrary.load(language=lang) if lang else TemplateLibrary.load()
         for iid in ids:
             assert library.get(iid).text, (lang, iid)
+
+
+# --- the airspace ---------------------------------------------------------------------------------------------------
+
+
+def test_class_c_is_a_core_and_a_shelf():
+    from localtc.atc_core.airport import classes
+
+    engine, own = parked_engine(destination="KPAE", rules="VFR", callsign="N172LT")
+    geo = engine.geometry("KPAE")
+    c = classes.zone_for("KFLL", towered=True, approach=True, icao_region=False)
+    lat, lon, elev = geo.airport.lat, geo.airport.lon, geo.airport.elev_ft
+    seven_out = lat + 7 / 60.0
+    assert classes.inside_zone(c, geo, lat, lon, elev + 500)  # the core, from the surface
+    assert not classes.inside_zone(c, geo, seven_out, lon, elev + 800)  # under the shelf
+    assert classes.inside_zone(c, geo, seven_out, lon, elev + 2500)  # in the shelf
+    assert not classes.inside_zone(c, geo, lat, lon, elev + 4500)  # over the top
+
+
+def _at(own, lat, lon, alt, hdg):
+    return msgspec.structs.replace(own, lat=lat, lon=lon, alt_msl_ft=alt, alt_indicated_ft=alt, hdg_true=hdg, hdg_mag=hdg,
+                                   on_ground=False, gs_kt=100.0)
+
+
+def test_a_class_d_ahead_says_who_to_call_and_going_in_without_it_is_said():
+    engine, own = parked_engine(destination="KBFI", origin="KBFI", rules="VFR", callsign="N172LT")
+    engine.state.comms.tuned = None
+    geo = engine.geometry("KPAE")
+    lat, lon = geo.airport.lat, geo.airport.lon
+    assert engine._vfr_airspace_watch(_at(own, lat + 20 / 60.0, lon, 1500.0, 180.0)) == []  # (the first look, far out)
+    north = _at(own, lat + 5.5 / 60.0, lon, 1500.0, 180.0)  # 5.5 nm north, heading for it
+    engine.state.aircraft = north
+    kinds = [(a.kind, a.detail) for a in engine._vfr_airspace_watch(north)]
+    assert kinds and kinds[0][0] == "vfr_zone_ahead" and "Paine Tower" in kinds[0][1], kinds
+    inside = _at(own, lat + 2 / 60.0, lon, 1500.0, 180.0)
+    assert [a.kind for a in engine._vfr_airspace_watch(inside)] == ["vfr_zone_entry"]
+    assert engine._vfr_airspace_watch(inside) == []  # said once
+
+
+def test_talking_to_the_tower_first_is_the_contact_it_needs():
+    engine, own = parked_engine(destination="KBFI", origin="KBFI", rules="VFR", callsign="N172LT")
+    engine.vfr.talked.add("KPAE")
+    geo = engine.geometry("KPAE")
+    inside = _at(own, geo.airport.lat + 2 / 60.0, geo.airport.lon, 1500.0, 180.0)
+    assert not [a for a in engine._vfr_airspace_watch(inside) if a.kind.startswith("vfr_zone")]
+
+
+def test_vfr_up_into_class_a_is_said():
+    engine, own = parked_engine(destination="KBFI", rules="VFR", callsign="N172LT")
+    high = _at(own, 40.0, -100.0, 18200.0, 90.0)
+    assert [a.kind for a in engine._vfr_airspace_watch(high)] == ["vfr_class_a"]
+
+
+def test_the_copilot_says_the_vfr_altitude_for_the_way_were_going():
+    from localtc.crew.pm import PilotMonitoring
+
+    engine, own = parked_engine(destination="KBFI", rules="VFR", callsign="N172LT")
+    pm = PilotMonitoring(engine)
+    east = _at(own, 40.0, -100.0, 4500.0, 90.0)
+    east = msgspec.structs.replace(east, alt_agl_ft=3800.0, vs_fpm=0.0)
+    pm.monitor._vfr_watch(east, 100.0)
+    pm.monitor._vfr_watch(east, 170.0)
+    said = [q.text for q in pm.monitor.queue]
+    assert any("3,500 or 5,500" in w for w in said), said
+    pm.monitor.queue.clear()
+    right = msgspec.structs.replace(east, alt_indicated_ft=5500.0, alt_msl_ft=5500.0)
+    pm.monitor._vfr_level_t = None
+    pm.monitor._vfr_watch(right, 200.0)
+    pm.monitor._vfr_watch(right, 270.0)
+    assert not [q for q in pm.monitor.queue if q.key.startswith("vfr:level")]
+
+
+def test_the_other_flights_are_always_on_without_localtcs_own_traffic():
+    """Another injector's traffic (FSLTL's, AIG's) or the sim's own: ATC works it on the frequency whatever the switch,
+    unless LocalTC flies its own traffic (then the switch says)."""
+    from localtc.app import engine_config
+    from localtc.config import AtcConfig, FlightConfig
+
+    off = AtcConfig(chatter=False)
+    assert engine_config(FlightConfig(), off, own_traffic=False).chatter is True
+    assert engine_config(FlightConfig(), off, own_traffic=True).chatter is False

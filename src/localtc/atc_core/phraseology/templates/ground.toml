@@ -1,11 +1,11 @@
 [[template]]
 id = "ground.taxi_out"
 controller = "ground"
+# The FAA's words, always the runway first (7110.65 3-7-2): "runway 22R, taxi via ..." ("taxi to runway 22R" isn't said
+# in the US). Canada's ways are its dialect's (dialect/ca.toml), ICAO's "holding point" the ICAO layer's.
 text = [
     "{callsign}, runway {runway}, taxi via {taxi_route}.",
-    "{callsign}, taxi to runway {runway} via {taxi_route}.",
-    "{callsign}, taxi runway {runway} via {taxi_route}.",
-    "{callsign}, taxi via {taxi_route}, runway {runway}.",
+    "{callsign}, runway {runway}, taxi via {taxi_route}, have a good flight.",
 ]
 readback = { required = ["runway"], optional = ["taxi_route"] }
 pilot_readback = "Runway {runway}, taxi via {taxi_route}, {callsign_short}."
@@ -16,8 +16,6 @@ id = "ground.taxi_out_at"
 controller = "ground"
 text = [
     "{callsign}, runway {runway} at {hold_point}, taxi via {taxi_route}.",
-    "{callsign}, taxi to runway {runway} at {hold_point} via {taxi_route}.",
-    "{callsign}, taxi via {taxi_route}, runway {runway} at {hold_point}.",
 ]
 readback = { required = ["runway"], optional = ["taxi_route"] }
 pilot_readback = "Runway {runway} at {hold_point}, taxi via {taxi_route}, {callsign_short}."
@@ -27,8 +25,6 @@ id = "ground.taxi_out_hold_short"
 controller = "ground"
 text = [
     "{callsign}, runway {runway}, taxi via {taxi_route}, hold short runway {hold_short}.",
-    "{callsign}, taxi to runway {runway} via {taxi_route}, hold short of runway {hold_short}.",
-    "{callsign}, taxi runway {runway} via {taxi_route}, hold short runway {hold_short}.",
     "{callsign}, runway {runway}, taxi via {taxi_route}, hold short of runway {hold_short}.",
 ]
 readback = { required = ["runway", "hold_short"], optional = ["taxi_route"] }

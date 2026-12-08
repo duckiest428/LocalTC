@@ -849,6 +849,11 @@ text = ["{callsign}, 跑道{runway}, 可以起飞。"]
 pilot_readback = "跑道{runway}, 可以起飞, {callsign_short}。"
 
 [[template]]
+id = "tower.takeoff_heading"
+text = ["{callsign}, 跑道{runway}, 飞航向{heading}, 可以起飞。"]
+pilot_readback = "航向{heading}, 跑道{runway}, 可以起飞, {callsign_short}。"
+
+[[template]]
 id = "tower.takeoff_backtrack"
 text = ["{callsign}, 沿跑道{runway}反向滑行, 可以起飞。"]
 pilot_readback = "沿跑道{runway}反向滑行, 可以起飞, {callsign_short}。"

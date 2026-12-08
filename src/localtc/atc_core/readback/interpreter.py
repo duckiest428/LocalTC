@@ -40,6 +40,32 @@ Status = Literal["correct", "incorrect", "unclear", "incomplete", "no_match"]
 FOLLOW_UP = (*REQUEST_WORDS, ("actually",), ("instead",), ("also",), ("and", "can"), ("unable",))
 # "Affirm" answers a "confirm ...".
 AFFIRM = {"affirm", "affirmative", "correct", "yes", "yep", "confirmed", "confirm"}
+# What a pilot says around an altimeter setting read back on its own ("altimeter 3012, Delta 123", "roger, 30.12").
+SETTING_WORDS = {"altimeter", "qnh", "roger", "and", "set", "setting", "checking", "check", "the", "copy", "copied",
+                 "wilco", "thanks", "thank", "you", "with", "us", "we", "have", "it", "information", "good", "day"}
+
+
+def setting_read_back(tokens: list[Token], callsign: Callsign | None = None) -> bool:
+    """The altimeter setting said back and nothing else: "3012, Delta 123", "altimeter three zero one two", "QNH
+    1013". Nobody has to read one back (FAA 7110.65 2-7-1: a pilot may), and it isn't asking for one either: it's
+    a roger. It was taken for a call nobody understood, or a question about the altimeter answered with it again."""
+    words = {t.text for t in tokens if t.kind == "word"}
+    if callsign is not None:  # "United 1921": its words
+        words -= set(f"{callsign.telephony} {callsign.type_name}".lower().replace("-", " ").split())
+    if not words <= SETTING_WORDS:
+        return False
+    qnh = "qnh" in words
+
+    def setting(text: str) -> bool:
+        try:
+            value = float(text)
+        except ValueError:
+            return False
+        if "." not in text and value >= 1000 and not (qnh and 940 <= value <= 1060):
+            value /= 100  # "3012": 30.12
+        return 27.5 <= value <= 31.5 or (qnh and 940 <= value <= 1060)
+
+    return any(t.kind == "number" and setting(t.text) for t in tokens)
 
 
 @dataclass(frozen=True)
@@ -160,6 +186,10 @@ class GrammarInterpreter:
             elif "topic" not in chosen.values:
                 # "Short final runway 32, and can we also get the altimeter?": the report, and the question with it.
                 chosen = IntentMatch(chosen.intent, {**chosen.values, "asks": topic})
+
+        if (chosen is None or chosen.values.get("topic") == "altimeter" or chosen.intent == "acknowledge") \
+                and pending is None and not asks(text) and setting_read_back(tokens, context.callsign):
+            chosen, ambiguous = IntentMatch("acknowledge"), False
 
         if chosen is not None and chosen.intent == EMERGENCY:
             return Interpretation(

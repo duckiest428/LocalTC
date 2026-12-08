@@ -1646,5 +1646,7 @@
 "Taxiing in to {0}": "Taxiet naar {0}",
 "Taxiing out": "Taxiet naar buiten",
 "Taxiing to runway {0}": "Taxiet naar baan {0}",
-"{0} ft · {1} kt": "{0} ft · {1} kt"
+"{0} ft · {1} kt": "{0} ft · {1} kt",
+"LocalTC traffic": "LocalTC-verkeer",
+"MSFS traffic": "MSFS-verkeer"
 }

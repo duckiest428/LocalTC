@@ -27,7 +27,8 @@ CODE = re.compile(r"\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,8}\b")
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 # A single capital on its own, as a taxiway or an ATIS letter is written ("via A, B", "information C."): not "I", and
 # not "A" starting a sentence's next word ("A Cessna").
-LETTER = re.compile(r"(?<![\w-])([B-HJ-Z]|A(?=\s*(?:[,.;]|$|\s+(?:and|then)\b|\s+[A-Z](?:\W|$))))(?![\w-])")
+# Not a letter of a name with an apostrophe: O'Hare is "O'Hare", never "oscar Hare".
+LETTER = re.compile(r"(?<![\w'’-])([B-HJ-Z]|A(?=\s*(?:[,.;]|$|\s+(?:and|then)\b|\s+[A-Z](?:\W|$))))(?![\w'’-])")
 # Abbreviations said as letters, written spaced out for the voice ("Q N H", "I L S"): one word again, so the letters
 # aren't taken for taxiways and read "quebec november hotel", "I lima sierra".
 ACRONYM = re.compile(r"\b(Q N H|I L S|G P S|V O R|N D B|D M E|A T I S|A T C|I F R|V F R|T C A S|R N P)\b")

@@ -392,6 +392,10 @@ const AtcMap = (() => {
     if (t.departs_min) lines.push(`Leaves in ${t.departs_min} min`);
     lines.push(t.ground ? `${Math.round(t.gs || 0)} kt` : `${Math.round(t.alt || 0)} ft · ${Math.round(t.gs || 0)} kt`);
     if (t.squawk) lines.push(`Squawk ${esc(String(t.squawk))}`);
+    // Whose it is (LocalTC's own, flying a real flight, or the sim's), and the model it's drawn with: an FSLTL model's
+    // title says so.
+    if (t.source) lines.push(t.source === "localtc" ? "LocalTC traffic" : "MSFS traffic");
+    if (t.model) lines.push(`<span class="tfc-model">${esc(t.model)}</span>`);
     return lines.join("<br>");
   }
   /** The traffic ``list`` on ``map``, its markers kept in ``markers`` (a Map by id) from one update to the next. */

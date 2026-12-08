@@ -194,6 +194,7 @@ class TrafficFlight(msgspec.Struct, frozen=True, kw_only=True):
     com_mhz: float = 0.0
     squawk: int = 0
     departs_t: float | None = None  # when it's due off its stand (session time), asleep at the gate; None: not known
+    livery: str = ""  # LocalTC's own traffic (``LocalTrafficFlights``): the livery it's drawn with
 
 
 class TrafficDetails(Event, tag="traffic_details"):
@@ -414,13 +415,32 @@ class ArrivalData(Event, tag="arrival_data"):
     others: tuple[ArrivalProcedure, ...] = ()
 
 
+class DepartureLeg(msgspec.Struct, frozen=True, kw_only=True):
+    """A leg of a SID as the navdata has it: its ARINC 424 type ("VA" a heading to an altitude, "VM" a heading flown until
+    vectored, "DF" direct to a fix, "TF" a track between fixes ...), the fix it ends at, the altitude published there
+    (as ``ArrivalLeg``'s), its course (magnetic, degrees) and the transition it's on ("RW21L" a runway's, a name an
+    enroute one's, "" the common part)."""
+
+    kind: str
+    fix: str = ""
+    lat: float | None = None
+    lon: float | None = None
+    altitude: str = ""  # "", at, above, below, between
+    alt1_ft: int = 0
+    alt2_ft: int = 0
+    course_deg: float = 0.0
+    transition: str = ""
+
+
 class DepartureProcedure(msgspec.Struct, frozen=True, kw_only=True):
-    """A SID: the runways it's flown from ("15", "24R"; none listed: any), its enroute transitions and the fixes on it."""
+    """A SID: the runways it's flown from ("15", "24R"; none listed: any), its enroute transitions and the fixes on it;
+    ``legs`` each leg, in the order flown (a runway's transition, the common part, the enroute transitions)."""
 
     name: str
     runways: tuple[str, ...] = ()
     enroute: tuple[str, ...] = ()
     fixes: tuple[str, ...] = ()
+    legs: tuple[DepartureLeg, ...] = ()
 
 
 class ApproachFix(msgspec.Struct, frozen=True, kw_only=True):
@@ -765,6 +785,15 @@ class TrafficIdentity(Event, tag="traffic_identity"):
     state: str = ""
 
 
+class LocalTrafficFlights(Event, tag="local_traffic_flights"):
+    """LocalTC's own traffic as it flies it, for the Live Map's card: each aircraft's model and livery, where it's
+    flying from and to, what it's doing (in the sim AI's state words, ``TrafficFlight.state``), its runway, stand and
+    squawk. Sent on only when one changes (``gone``: the ones taken away since)."""
+
+    flights: tuple[TrafficFlight, ...] = ()
+    gone: tuple[int, ...] = ()
+
+
 class AiObjectAssigned(Event, tag="ai_object_assigned"):
     """The sim's answer to an aircraft LocalTC created: its object id (``SpawnAiAircraft.request_id``)."""
 
@@ -818,7 +847,7 @@ class TrafficControlStatus(Event, tag="traffic_control_status"):
 
 SimEvent = Union[OwnshipState, AircraftIdentity, TrafficSnapshot, TrafficDetails, SimLifecycle, ConnectionStatus, AirportData,
                  NearbyAirports, AircraftSystems, ArrivalData, DeparturesData, ApproachesData, TrafficIdentity, AiObjectAssigned, ModelList,
-                 TrafficControlStatus, AircraftInputEvents, WeatherReport, PilotReports, AtisReport, AircraftVars, NoticesReport,
+                 TrafficControlStatus, LocalTrafficFlights, AircraftInputEvents, WeatherReport, PilotReports, AtisReport, AircraftVars, NoticesReport,
                  OpsSnapshot, TerrainGrid, SimFrameRate, OnlineAtc]
 RadioEvent = Union[PttPressed, PttReleased, Transcript, AtcTransmission]
 AtcEvent = Union[PhaseChanged, ReadbackEvaluated, AtcAlert, RadioTuned, LlmExchange, AtisBroadcast, RadioChatter,

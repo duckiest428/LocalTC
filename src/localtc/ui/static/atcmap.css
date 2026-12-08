@@ -10,6 +10,8 @@
   border: 1px solid rgba(255, 255, 255, .14); border-radius: 3px; padding: 1px 4px; display: inline-block; }
 /* Further out, smaller: the traffic's names stay readable without covering the airport */
 .tfc-label.small { font-size: 9px; line-height: 1.15; padding: 0 3px; }
+/* An aircraft's card: the model it's drawn with, small (a long FSLTL title wraps rather than widening the card) */
+.tfc-model { display: inline-block; max-width: 260px; white-space: normal; word-break: break-all; font-size: 10px; opacity: .75; }
 .map-far .apt-minor { display: none; }
 /* An airport's ground close in (AtcMap.ground): runway numbers, taxiway names, the gates by name. */
 .rwy-num { width: max-content; color: #fff; font: 700 13px var(--z-mono); white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }

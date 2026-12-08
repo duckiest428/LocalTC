@@ -71,7 +71,8 @@ def test_a_check_in_said_a_moment_before_the_switch_is_answered_by_departure(alo
     """"Denver Departure, with you climbing 9,000" heard on the tower's frequency, the pilot on departure's a moment
     later: departure answers it (radar contact and the climb), not fourteen minutes of nothing under the mountains."""
     after = atc(at(alone.lines, 1995.0, 2010.0))
-    assert any("Denver Departure 126.1" in line and "radar contact" in line and "17,000" in line for line in after)
+    assert any("Denver Departure 126.1" in line and "radar contact" in line for line in after)
+    assert any("Denver Departure 126.1" in line and "17,000" in line for line in after)  # (with it, or just after)
 
 
 def test_a_request_for_more_altitude_gets_a_climb_not_unable_terrain(with_copilot):

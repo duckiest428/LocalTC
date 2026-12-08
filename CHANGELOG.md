@@ -22,7 +22,8 @@ a new minor version adds features, a patch fixes them.
     towards the ATIS's runway in use.
 - **A card for each aircraft on the Live Map:** point at one to see its callsign, airline, type, where it's flying
   from and to, what it's doing ("Taxiing to runway 26R", "At Gate 17J", "Leaves in 15 min"), its altitude and speed,
-  and its squawk. In all ten languages.
+  and its squawk. In all ten languages. LocalTC's own traffic has the card too, and every card says whose aircraft it
+  is ("LocalTC traffic" or "MSFS traffic") and the model it's drawn with, so an FSLTL model's name shows it's in use.
 - **VFR and the airspace:** Class C and D, and a European control zone or traffic zone, need you to talk to their
   controller before you go in. 2.5 miles before one, with no contact yet, the copilot says who to call and on what
   ("The Paine Field Class Delta is ahead: call Paine Tower on 120.2 first"); go in without it and it says so. Calling
@@ -312,6 +313,41 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **Departures in the US, as a US tower and departure control give them:**
+  - On an RNAV SID the takeoff clearance gives no heading: "RNAV to KAYLN, runway 21L, cleared for takeoff".
+    On a SID flown by radar vectors it's the SID's published heading ("runway 30L, fly heading 250, cleared for
+    takeoff"), or runway heading, and departure turns the flight on course after. Which
+    kind a SID is now comes from its legs in the sim's navdata (a heading flown until vectored, or a path from the
+    runway), not a guess from the flight plan's fixes.
+  - The clearance's altitude: jets are cleared higher than props, as published SIDs have them ("jets 7,000, props
+    5,000"), and never below the highest altitude restriction published on the SID.
+  - "Expect FL350 10 minutes after departure", always ten in the US ("17" and "19 minutes" aren't said).
+- **Arrivals in the US:**
+  - "Descend via" only on an arrival with altitudes published on it. Chicago's WYNDE3 has none: it's "descend and
+    maintain" an altitude now, as for a flight without a STAR, and approach takes it down from there.
+  - The centre no longer gives the runway or the approach ("expect ILS runway 28C"): approach does, as in the US.
+    Outside the US the area controller still says what to expect.
+  - A STAR that runs on past the airport (the WYNDE3 to BAMBB, its downwind for O'Hare's east flow, flown while
+    landing west) is left early for vectors onto a base, rather than flown out past the field and turned back round. A
+    STAR that ends ahead of the field, or on a downwind abeam it, is still flown to its end.
+- **US taxi clearances** always start with the runway: "runway 22R, taxi via B, C" (never "taxi to runway 22R via ...",
+  which isn't said in the US). The language model's example taught it the other way round; its wording is now turned
+  away if it changes the order. Canada keeps its own "taxi to runway" wordings.
+- **The altimeter read back:** "3012, Delta 123", "altimeter three zero one two" or "30.12" with nothing else is a
+  roger (nobody has to read the altimeter back); it was taken for a call nobody understood, or as asking for the
+  altimeter.
+- **"O'Hare" said "Oscar Hare":** a capital letter before an apostrophe was spelled in the phonetic alphabet.
+- **LocalTC's traffic on the ground and on the runways:**
+  - Nothing of LocalTC's taxis across a runway with one of its departures lined up or rolling on it, one landing on
+    it, or one within 2.5 miles of landing on it; and a departure isn't cleared with one crossing its runway downfield.
+  - An arrival isn't cleared to land while another is lined up waiting on its runway or crossing it (before, it
+    was cleared and then sent around).
+  - A light aircraft with no known route, descending near a hub, is left to land at the field beside it (Flying Cloud
+    and St Paul by Minneapolis), not flown onto the hub's runways, unless it's lined up on one of them.
+  - Your takeoff waits for an arrival by how long it is from the runway, not by its miles alone: a Cessna four miles
+    out is nearly three minutes away, a gap a departure goes in.
+  - FSLTL has no livery of every airline's every type: a flight it has nothing for in its colours is drawn in them on
+    another type of its size (Endeavor's E175 as Delta's CRJ-900), not as the unpainted model.
 - **The sim's own traffic's types:** a type the sim gives as "AC_MODEL_PRAETOR" or "AC_MODEL_B757" was read out
   letter by letter on the radio ("alpha charlie mike oscar delta echo lima ..."); it's "Praetor" and "Boeing 757" now.
   FSLTL's "777" counted as no type at all (so not a heavy, and nothing on the Live Map); the type now comes from the

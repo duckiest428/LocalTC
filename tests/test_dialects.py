@@ -44,10 +44,18 @@ def test_the_dialect_never_makes_two_regions_different():
     assert Region("icao", 6000, "uk") == Region("icao", 6000, "eu")
 
 
+# A dialect's wordings in place of the FAA's: NAV CANADA's taxi clearances (the US's always start with the runway) and
+# its centres naming the approach to expect (a US centre leaves that to approach).
+OWN_WORDS = {("ca", iid) for iid in ("ground.taxi_out", "ground.taxi_out_at", "ground.taxi_out_hold_short", "center.descend",
+                                     "center.descend_pd", "center.descend_via", "center.maintain", "center.descend_cross")}
+
+
 def test_a_dialect_adds_wordings_and_keeps_the_styles():
     for dialect, library in LIBRARIES.items():
         base = LIBRARIES[STYLE.get(dialect, "icao")] if dialect not in ("faa", "icao") else library
         for iid, template in library.templates.items():
+            if (dialect, iid) in OWN_WORDS:
+                continue  # Canada's own, where the US's are only the US's
             assert template.text[: len(base.templates[iid].text)] == base.templates[iid].text, (dialect, iid)
     assert len(LIBRARIES["faa"].templates["clearance.ifr"].text) >= 4
     assert len(LIBRARIES["icao"].templates["clearance.ifr_sid"].text) >= 4

@@ -67,9 +67,10 @@ text = ["{callsign}, {station}, roger, descend via the {procedure} arrival."]
 [[template]]
 id = "center.descend"
 controller = "center"
+# A US centre gives the descent and nothing of the runway: that's approach's to give (or a STAR's runway transition).
+# ICAO's area controllers say what to expect (icao/icao.toml).
 text = [
-    "{callsign}, descend and maintain {altitude}, expect {approach} approach.",
-    "{callsign}, descend and maintain {altitude}, expect the {approach} approach.",
+    "{callsign}, descend and maintain {altitude}.",
 ]
 readback = { required = ["altitude"] }
 pilot_readback = "Descend and maintain {altitude}, {callsign_short}."
@@ -78,7 +79,7 @@ pilot_readback = "Descend and maintain {altitude}, {callsign_short}."
 [[template]]
 id = "center.descend_pd"
 controller = "center"
-text = ["{callsign}, descend at pilot's discretion, maintain {altitude}, expect {approach} approach."]
+text = ["{callsign}, descend at pilot's discretion, maintain {altitude}."]
 readback = { required = ["altitude"] }
 pilot_readback = "Pilot's discretion, descend and maintain {altitude}, {callsign_short}."
 
@@ -86,8 +87,7 @@ pilot_readback = "Pilot's discretion, descend and maintain {altitude}, {callsign
 id = "center.descend_via"
 controller = "center"
 text = [
-    "{callsign}, descend via the {procedure} arrival, expect {approach} approach.",
-    "{callsign}, descend via the {procedure} arrival, expect the {approach} approach.",
+    "{callsign}, descend via the {procedure} arrival.",
 ]
 readback = { required = ["descend_via"], optional = ["procedure"] }
 pilot_readback = "Descend via the {procedure} arrival, {callsign_short}."
@@ -120,8 +120,7 @@ pilot_readback = "Continue descent {altitude}, {procedure} arrival, {callsign_sh
 id = "center.maintain"
 controller = "center"
 text = [
-    "{callsign}, maintain {altitude}, expect {approach} approach.",
-    "{callsign}, maintain {altitude} for now, expect {approach} approach.",
+    "{callsign}, maintain {altitude}.",
 ]
 readback = { required = ["altitude"] }
 pilot_readback = "Maintain {altitude}, {callsign_short}."
@@ -177,7 +176,7 @@ text = ["{callsign}, advise when able to proceed direct {fix}."]
 [[template]]
 id = "center.descend_cross"
 controller = "center"
-text = ["{callsign}, cross {fix} at {altitude}, descend at pilot's discretion, expect {approach} approach.",
-        "{callsign}, descend at pilot's discretion, cross {fix} at {altitude}, expect {approach} approach."]
+text = ["{callsign}, cross {fix} at {altitude}, descend at pilot's discretion.",
+        "{callsign}, descend at pilot's discretion, cross {fix} at {altitude}."]
 readback = { required = ["fix", "altitude"] }
 pilot_readback = "Cross {fix} at {altitude}, pilot's discretion, {callsign_short}."

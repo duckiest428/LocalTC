@@ -252,6 +252,10 @@ STAR_CLEAR_NM = 25.0  # on a STAR that runs onto the final: cleared for the appr
 WHEN_ESTABLISHED = frozenset({"approach.cleared_star_descend_tower", "approach.cleared"})  # tower once on the final
 ONWARD_MAX_NM = 25.0  # an approach transition from the STAR's end no longer than this is flown; longer, vectors from there
 STAR_END_NM = 1.0  # on a STAR that ends off the final: vectors start this close to its last fix
+US_EXPECT_MINUTES = 10  # "expect FL350 10 minutes after departure", the FAA's every time
+RUNWAY_HEADING_DEG = 5  # a vectors SID's published heading this close to the runway's is "fly runway heading"
+# Takeoff clearances that leave the flight on a heading: departure (or the centre) turns it on course.
+VECTORED_TAKEOFFS = {"tower.takeoff", "tower.takeoff_heading"}
 STAR_STEP_LEAD_FT = 2000  # on a STAR: the next step down given this close above the level cleared to (no level-off)
 STAR_STEP_GAP_S = 60.0  # ... and no sooner than this after the last
 STAR_STEP_AHEAD_NM = 30.0  # ... to the lowest of its restrictions on this far ahead
@@ -390,6 +394,10 @@ RUNWAY_MOVING_KT = 5.0
 # Landing traffic this close on final and a departure waits for it: 4 nm (about 90 s at approach speed)
 # with the runway empty, 6 nm when it first has to be vacated, 2.5 nm once lined up and ready to roll.
 DEPARTURE_ARRIVAL_NM, OCCUPIED_ARRIVAL_NM, LINED_UP_ARRIVAL_NM = 4.0, 6.0, 2.5
+# ... those miles at most: by time, the arrival this many seconds from the threshold (a jet's 4 nm at 140 kt is 100 s;
+# a light aircraft at 90 kt is that far off at 2.5 nm), and never closer than GAP_MIN_NM
+DEPARTURE_ARRIVAL_S, OCCUPIED_ARRIVAL_S, LINED_UP_ARRIVAL_S = 100.0, 150.0, 65.0
+GAP_MIN_NM = 2.0
 FLOW_KT = 50.0  # traffic this fast along a runway, low over it or on it, is taking off or landing on it
 FLOW_WINDOW_S = 1200.0  # the traffic's runway direction from the takeoffs and landings seen in this long ...
 FLOW_MOVES = 2  # ... at least this many of them, and twice as many that way as the other
@@ -1740,7 +1748,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         arriving = icao == self.state.flight.destination and icao != self.state.flight.origin
         mine = kind if kind != "both" else "arrival" if arriving else "departure"
         first, other = latest(mine), latest("departure" if mine == "arrival" else "arrival")
-        return (real_atis.combined(first, other) if first is not None and other is not None else first or other)             or latest("both")
+        return (real_atis.combined(first, other) if first is not None and other is not None else first or other) \
+                or latest("both")
 
     def _real_for(self, icao: str, kind: str, own: OwnshipState) -> real_atis.RealAtis | None:
         """The airport's real ATIS for a broadcast of ``kind``: its arrival and departure ones read as one, the letter
@@ -1759,7 +1768,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         first, other = fresh(mine), fresh("departure" if mine == "arrival" else "arrival")
         # One ATIS for both, where LocalTC broadcasts two (Los Angeles' "LAX ATIS INFO G" on 133.8 and 135.65): it's
         # each one's (its arrival broadcast had been LocalTC's own, letter Q, on the runways the other way round)
-        return (real_atis.combined(first, other) if first is not None and other is not None else first or other)             or fresh("both")
+        return (real_atis.combined(first, other) if first is not None and other is not None else first or other) \
+                or fresh("both")
 
     def atis_source_text(self, info: AtisInfo, own: OwnshipState | None) -> str:
         """Where an ATIS is from and how old: "real ATIS 1756Z, 12 min old", "simulator, observed 3 min ago"."""
@@ -3909,15 +3919,43 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
 
     def _ifr_takeoff(self, runway: str) -> tuple[str, dict[str, Any]]:
         """The takeoff clearance and what it says to fly (procedures.py): "RNAV to FACTS" on a US RNAV SID; the
-        SID alone elsewhere; "fly runway heading" with no SID, or one flown by radar vectors."""
+        SID alone elsewhere; "fly runway heading" with no SID, or one flown by radar vectors (its published heading,
+        "fly heading 250", where that's another). The SID's legs in the sim's navdata say which it is; without them,
+        a first fix near the field in the plan is an RNAV SID's."""
         origin = self.state.flight.origin
-        sid = self.route.procedure(self.cfg.sid, "CLB") if self.cfg.sid else ()
-        first = procedures.sid_first_fix(self.geometry(origin) if origin else None, sid)
         if self.cfg.sid and (self.region.icao or (origin or "").upper().startswith("C")):
             return "tower.takeoff_sid", {"runway": runway}  # ICAO and Canada: the SID says what to fly
-        if first is not None:
-            return "tower.takeoff_rnav", {"runway": runway, "fix": first.ident}
+        start = self._sid_start(runway)
+        if start is not None and start.kind == "rnav" and start.fix:
+            # KAYLN3 out of Detroit: a path from the runway, no heading ("on an RNAV SID, you're already on course").
+            return "tower.takeoff_rnav", {"runway": runway, "fix": start.fix}
+        if start is not None and start.kind == "pilot":
+            return "tower.takeoff_sid", {"runway": runway}
+        if start is not None and start.kind == "vectors" and start.heading is not None \
+                and (own := self.state.aircraft) is not None and (geo := self.geometry(origin)) is not None \
+                and (end := geo.end(runway)) is not None \
+                and abs(((start.heading - self._magnetic(own, end.heading_true) + 540) % 360) - 180) > RUNWAY_HEADING_DEG:
+            return "tower.takeoff_heading", {"runway": runway, "heading": start.heading}
+        if start is None:
+            sid = self.route.procedure(self.cfg.sid, "CLB") if self.cfg.sid else ()
+            first = procedures.sid_first_fix(self.geometry(origin) if origin else None, sid)
+            if first is not None:
+                return "tower.takeoff_rnav", {"runway": runway, "fix": first.ident}
         return "tower.takeoff", {"runway": runway}
+
+    def _sid_procedure(self):
+        """The SID the flight is cleared on, as the sim's navdata has it (``DepartureProcedure``), or None."""
+        if not self.cfg.sid:
+            return None
+        known = self._departures.get((self.state.flight.origin or "").upper(), ())
+        return next((d for d in known if d.name.upper() == self.cfg.sid.upper()), None) \
+                or next((d for d in known if procedures._same_sid(d.name, self.cfg.sid)), None)
+
+    def _sid_start(self, runway: str) -> "procedures.SidStart | None":
+        """How the SID the flight is cleared on starts from ``runway`` (``procedures.sid_start``); None: no SID, or its
+        legs aren't known."""
+        departure = self._sid_procedure()
+        return procedures.sid_start(departure, runway) if departure is not None else None
 
     def _departure_blocked(self, runway: str, *, lined_up: bool = False) -> tuple[str, TrafficTarget, float] | None:
         """What stops a takeoff on ``runway`` now: ("arrival", aircraft, miles) for landing traffic close in on
@@ -3955,6 +3993,12 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 arriving.append((final.distance_nm, target.object_id, target))  # landing across ours: it goes first
         closest = min(arriving, default=None)
         margin = LINED_UP_ARRIVAL_NM if lined_up else OCCUPIED_ARRIVAL_NM if occupied is not None else DEPARTURE_ARRIVAL_NM
+        if closest is not None:
+            # By the time it takes to be over the threshold, not its miles alone: a Cessna at 90 knots four miles out is
+            # nearly three minutes away, a gap a departure goes in (Minneapolis held the pilot twenty minutes behind
+            # slow light aircraft with "so much space" in front of each). Never closer than the miles for a jet.
+            seconds = (LINED_UP_ARRIVAL_S if lined_up else OCCUPIED_ARRIVAL_S if occupied is not None else DEPARTURE_ARRIVAL_S)
+            margin = min(margin, max(GAP_MIN_NM, max(closest[2].gs_kt, 60.0) * seconds / 3600.0))
         if closest is not None and closest[0] <= margin:
             return "arrival", closest[2], closest[0]
         return ("occupied", occupied, 0.0) if occupied is not None else None
@@ -5948,6 +5992,10 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if own.alt_indicated_ft > assigned + STAR_STEP_LEAD_FT or t - self._descend_t < STAR_STEP_GAP_S:
             return False
         wanted = self._star_next_floor(own, runway)
+        if wanted is None and (distance := self.tracker.context.destination_distance_nm) is not None \
+                and (geo := self.geometry(self.state.flight.destination)) is not None:
+            # Nothing published on it to go down to (the WYNDE3): down with the miles to the field, as vectors would be.
+            wanted = vectors.step_altitude(distance, geo.airport.elev_ft, plan["approach_alt"])
         if wanted is None:
             return False
         wanted = max(wanted, int(math.ceil(plan["approach_alt"] / 1000.0) * 1000))
@@ -6020,6 +6068,12 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # Still on the way in to where it starts, pointed at it: on the arrival as filed, its miles from here.
             return join is not None or onward, where.left_nm + where.off_nm
         if where is None or where.off_nm > procedures.ON_PATH_NM or (join is not None and where.left_nm <= 0):
+            return None
+        if join is None and not onward and geo.distance_nm(own.lat, own.lon) <= VECTOR_FROM_NM \
+                and procedures.shortcut_nm(geo, end, fixes, target, own.lat, own.lon, own.hdg_true,
+                                           slow=own.gs_kt < vectors.SLOW_KT) >= procedures.SHORTCUT_NM:
+            # The rest of it goes on past the field (the WYNDE3's downwind for O'Hare's east flow, landing west): off it
+            # now, onto a base, not flown out past the airport and turned back round.
             return None
         return join is not None or onward, where.left_nm
 
@@ -7273,7 +7327,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             t += random.Random(self.cfg.seed + 1).uniform(*self.cfg.standby_s)
         slots: dict[str, Any] = {"destination": destination, "altitude": initial, "cruise": cruise,
                                  "frequency": departure.mhz, "squawk": squawk,
-                                 "minutes": self.route.minutes_to_cruise(cruise)}
+                                 "minutes": self._minutes_to_cruise(cruise)}
         if st.aircraft is not None and (end := self._runway_end(st.flight.origin, st.aircraft)) is not None:
             # The runway to plan the departure for ("there should be an 'expect runway'").
             slots["runway_note"] = self.library.say("expect_runway_note", runway=end.ident)
@@ -7283,6 +7337,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             self._filed_sid = self.cfg.sid or ""  # the plan's, kept: the runway may change on the taxi
         filed = self._filed_sid
         self.cfg.sid = self._sid_from(end.ident if st.aircraft is not None and end is not None else None, filed)
+        if st.aircraft is not None and end is not None and (start := self._sid_start(end.ident)) is not None \
+                and initial < start.top_ft <= INITIAL_MAX_FT:
+            # Never below what the SID itself climbs to ("at or below 7,000" on it, the clearance's 5,000 under it).
+            initial = slots["altitude"] = min(cruise, int(math.ceil(start.top_ft / 1000.0) * 1000))
+            instruction = "clearance.ifr" if cruise > initial else "clearance.ifr_at_cruise"
         if filed and not self.cfg.sid and (first := self._after_sid(filed)) and "runway_note" in slots:
             # Nothing from this runway goes that way: said, not left for the pilot to find out in the FMS.
             slots["runway_note"] = self.library.say("vectors_to_note", message=slots["runway_note"], fix=first)
@@ -7333,12 +7392,25 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         # The airport, the SID and the runway (each departure procedure tops out at its own altitude), and the flight:
         # one flight is cleared lower than another, as traffic and the time of day have it.
         runway = self.state.assignments.departure_runway or ""
+        # Jets higher than props, as published departures have them ("JETS 7,000, PROPS 5,000"): the props from the
+        # lower steps, the jets from the upper ones.
+        code = aircraft_size.designator(self.state.flight.aircraft_type or self._aircraft_title)
+        prop = self._own_wake() == "L" or bool(code and code.startswith(aircraft_size.TURBOPROPS))
+        half = max(1, (len(steps) + 1) // 2)
+        steps = steps[:half] if prop else steps[len(steps) - half:]
         pick = zlib.crc32(f"initial{self.state.flight.origin}{self.cfg.sid}{runway}{self._callsign().ident}".encode()) % len(steps)
         msa = self.terrain.msa_ft(geo.airport.lat, geo.airport.lon) if geo is not None and self.terrain else None
         if msa is not None and steps[pick] < msa:
             # Mountains around the field: the first stop is above the minimum sector altitude.
             return int(math.ceil(msa / 1000.0)) * 1000
         return steps[pick]
+
+    def _minutes_to_cruise(self, cruise: int) -> int:
+        """The clearance's "expect FL350 ... minutes after departure": ten in the US, always (7110.65 4-3-3: the time to
+        expect it, not how long the climb takes: "17 and 19 minutes after departure" were never said); elsewhere the
+        plan's own climb."""
+        us = not self.region.icao and not (self.state.flight.origin or "").upper().startswith("C")  # (not Canada)
+        return US_EXPECT_MINUTES if us else self.route.minutes_to_cruise(cruise)
 
     def _departure_runway(self, own: OwnshipState | None) -> str | None:
         geo = self.geometry(self.state.flight.origin)
@@ -7459,7 +7531,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         """Where departure sends a flight it has on runway heading (no SID: "fly runway heading" from the tower): the
         first fix of its route still ahead, or its destination when the route has none. None when the flight isn't
         on runway heading. Nobody turned the flight on course: it flew runway heading until the pilot asked."""
-        if "tower.takeoff" not in self.state.issued or own is None or "on_course" in self.state.flags:
+        if not VECTORED_TAKEOFFS & set(self.state.issued) or own is None or "on_course" in self.state.flags:
             return None
         flight = self.state.flight
         for fix in self.route.fixes:
@@ -7479,7 +7551,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # no departure controller): the centre turns it on course, as departure would, or it flies runway
             # heading until the pilot asks.
             self._schedule(t, "common.direct", {"fix": fix}, facility)
-        if facility.controller in ("departure", "center") and "tower.takeoff" in st.issued:
+        if facility.controller in ("departure", "center") and VECTORED_TAKEOFFS & set(st.issued):
             st.flags.add("on_course")
 
     def _checkin_answer(self, t: float, facility: Facility, own: OwnshipState | None) -> None:
@@ -7737,7 +7809,15 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return apply
 
         self._star_for_runway(approach.landing_runway)
-        if self.cfg.star:
+        if self.cfg.star and not self.region.icao and self._star_legs.get(self.cfg.star.upper()) \
+                and self._star_floor() is None:
+            # Nothing published on the arrival to descend via (Chicago's WYNDE3: its legs in the navdata, no altitudes on
+            # them): an altitude to descend to, as for a flight with no STAR ("descend via" left the pilot guessing where to
+            # stop). It's still the arrival flown, and approach takes it down from there. (Its legs not known at all:
+            # "descend via", as before.)
+            logging.getLogger(__name__).info("ATC: no altitudes published on %s: descend and maintain, not descend via",
+                                             self.cfg.star)
+        elif self.cfg.star:
             planned = self.route.arrival_floor_ft
             if planned is not None and planned > STAR_FLOOR_MAX_FT:
                 planned = None  # a plan's predicted level at the arrival's last fix (FL250 thirty miles out): no floor

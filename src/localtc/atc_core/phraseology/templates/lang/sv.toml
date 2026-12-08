@@ -853,6 +853,11 @@ text = ["{callsign}, bana {runway}, klar för start."]
 pilot_readback = "Bana {runway}, klar för start, {callsign_short}."
 
 [[template]]
+id = "tower.takeoff_heading"
+text = ["{callsign}, bana {runway}, flyg kurs {heading}, klar för start."]
+pilot_readback = "Kurs {heading}, bana {runway}, klar för start, {callsign_short}."
+
+[[template]]
 id = "tower.takeoff_backtrack"
 text = ["{callsign}, backtrack, bana {runway}, klar för start."]
 pilot_readback = "Backtrack, bana {runway}, klar för start, {callsign_short}."

@@ -1646,5 +1646,7 @@
 "Taxiing in to {0}": "Taxar till {0}",
 "Taxiing out": "Taxar ut",
 "Taxiing to runway {0}": "Taxar till bana {0}",
-"{0} ft · {1} kt": "{0} ft · {1} kt"
+"{0} ft · {1} kt": "{0} ft · {1} kt",
+"LocalTC traffic": "LocalTC-trafik",
+"MSFS traffic": "MSFS-trafik"
 }

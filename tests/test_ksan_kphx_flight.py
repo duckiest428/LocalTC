@@ -324,7 +324,8 @@ def planned() -> list[str]:
 def test_the_clearance_expects_the_cruise_when_the_plan_reaches_it(planned):
     """Always "one zero minutes" before. The plan's top of climb says about twenty, and the flight took 20.6."""
     clearance = next(line for line in planned if "cleared to Phoenix" in line)
-    assert "expect FL350 two zero minutes after departure" in clearance, clearance
+    # In the US it's always ten minutes, whatever the plan's climb: what to expect, not how long the climb takes.
+    assert "expect FL350 one zero minutes after departure" in clearance, clearance
 
 
 def test_the_descent_is_cleared_before_the_aircraft_starts_down(planned):

@@ -1646,5 +1646,7 @@
 "Taxiing in to {0}": "Рулит к {0}",
 "Taxiing out": "Рулит к ВПП",
 "Taxiing to runway {0}": "Рулит к ВПП {0}",
-"{0} ft · {1} kt": "{0} фт · {1} уз"
+"{0} ft · {1} kt": "{0} фт · {1} уз",
+"LocalTC traffic": "Трафик LocalTC",
+"MSFS traffic": "Трафик MSFS"
 }

@@ -9,6 +9,8 @@ beside the airport or on a downwind, is flown to its end, and the vectors start 
 
 - ``star_join``: the STAR fix where its path joins the runway's final, or None when it doesn't.
 - ``progress``: how far the aircraft is from the path, and how much of it is left to a given fix.
+- ``shortcut_nm``: what vectors from here save over a STAR that runs on past the field (one runway direction's
+  downwind flown for the other): a controller turns the flight off it onto a base instead.
 
 **Departures.** The takeoff clearance says what to fly first (7110.65 3-9-9, 4-3-2). On an RNAV SID whose
 path starts at the runway, a US tower says "RNAV to FACTS, runway 36R, cleared for takeoff"; on a SID flown
@@ -33,6 +35,8 @@ JOIN_SIDE_NM = 2.0  # ... and this close to its centreline is on it
 JOIN_TRACK_DEG = 45.0  # the STAR leg into that fix has to be heading down the final, not across it
 ON_PATH_NM = 6.0  # this close to the STAR's path, the aircraft is flying it
 SID_PATH_NM = 15.0  # a SID whose first fix is this close to the field is a path from the runway (RNAV)
+SHORTCUT_PAST_NM = 2.0  # a STAR ending no further out than this along the final (abeam the field, or past it) ...
+SHORTCUT_NM = 10.0  # ... is left for vectors where they save this much
 
 
 @dataclass(frozen=True)
@@ -79,6 +83,30 @@ def progress(geo: AirportGeometry, fixes: tuple[RouteFix, ...], lat: float, lon:
     return Progress(off / NM_M, left / NM_M)
 
 
+def shortcut_nm(geo: AirportGeometry, end: RunwayEndGeometry, fixes: tuple[RouteFix, ...], target: RouteFix, lat: float,
+                lon: float, heading_true: float, *, slow: bool = False) -> float:
+    """The miles vectors from here save over flying the rest of a STAR that ends off the final, when its end is past the
+    field (abeam the threshold or beyond it): Chicago's WYNDE3 runs on west to BAMBB, a downwind for landing east, and a
+    flight landing west on 28C flew past O'Hare to it and was turned back round ("vector you off of the arrival and put
+    you on the base"). 0 for a STAR that ends ahead of the field, on a downwind abeam the final or out on it: that's
+    flown to its end."""
+    if target not in fixes or fixes.index(target) == 0:
+        return 0.0
+    end_out, _ = vectors.frame(geo, end, target.lat, target.lon)
+    out, _ = vectors.frame(geo, end, lat, lon)
+    if end_out > SHORTCUT_PAST_NM or out <= end_out:
+        return 0.0
+    where = progress(geo, fixes[:fixes.index(target) + 1], lat, lon, target)
+    if where is None or where.left_nm <= 0:
+        return 0.0
+    before = fixes[fixes.index(target) - 1]
+    (ax, ay), (bx, by) = geo.xy(before.lat, before.lon), geo.xy(target.lat, target.lon)
+    last_track = math.degrees(math.atan2(bx - ax, by - ay)) % 360
+    from_end = vectors.vector(geo, end, target.lat, target.lon, slow=slow, heading_true=last_track)
+    from_here = vectors.vector(geo, end, lat, lon, slow=slow, heading_true=heading_true)
+    return max(0.0, where.left_nm + from_end.track_nm - from_here.track_nm)
+
+
 def sid_first_fix(geo: AirportGeometry | None, fixes: tuple[RouteFix, ...]) -> RouteFix | None:
     """The first fix of a SID flown as a path from the runway (an RNAV SID). A radar vector SID in a plan
     lists only the fixes far out where the vectors end: None."""
@@ -86,6 +114,60 @@ def sid_first_fix(geo: AirportGeometry | None, fixes: tuple[RouteFix, ...]) -> R
         return None
     first = fixes[0]
     return first if geo.distance_nm(first.lat, first.lon) <= SID_PATH_NM else None
+
+
+VECTOR_LEGS = ("VM", "FM")  # a heading (or a course from a fix) flown until ATC turns the flight: radar vectors
+RNAV_LEGS = ("TF", "DF", "RF")  # fix to fix: an RNAV path
+HEADING_LEGS = ("VA", "VM", "VI", "VD", "VR", "FM")
+
+
+@dataclass(frozen=True)
+class SidStart:
+    """How a SID starts from a runway, by its legs in the sim's navdata: ``kind`` "vectors" (a heading flown until
+    departure turns the flight on course: "fly heading 250"), "rnav" (a path from the runway: "RNAV to KAYLN"), or
+    "pilot" (a conventional SID the pilot navigates, radials and courses: the SID is the instruction). ``heading``: the
+    published heading to fly (magnetic) of a vectors SID; ``fix``: an RNAV SID's first fix; ``top_ft``: its highest
+    "at" or "at or below" altitude, where the climb on it stops (0: none published)."""
+
+    kind: str
+    heading: int | None = None
+    fix: str = ""
+    top_ft: int = 0
+
+
+def sid_legs(departure, runway: str) -> list:
+    """``departure``'s legs flown from ``runway``: its transition from there ("RW21L"; "RW21B" both 21s), then the common
+    part. Not its enroute transitions: where it goes after, not how it starts."""
+    want = runway.upper().lstrip("0")
+
+    def from_here(transition: str) -> bool:
+        r = transition.upper()[2:].lstrip("0")
+        return r == want or (r.endswith("B") and r[:-1] == want.rstrip("LRC")) or (r.isdigit() and r == want.rstrip("LRC"))
+
+    legs = list(getattr(departure, "legs", ()) or ())
+    mine = [leg for leg in legs if leg.transition.upper().startswith("RW") and from_here(leg.transition)]
+    return mine + [leg for leg in legs if not leg.transition]
+
+
+def sid_start(departure, runway: str) -> SidStart | None:
+    """How ``departure`` is flown from ``runway`` (``SidStart``), or None when its legs aren't known (an older sim
+    reply, or nothing from that runway)."""
+    legs = sid_legs(departure, runway)
+    kinds = [leg.kind for leg in legs]
+    if not legs or not any(kinds):
+        return None
+    top = max((leg.alt1_ft for leg in legs if leg.altitude in ("at", "below") and leg.alt1_ft > 0), default=0)
+    vectors_at = next((i for i, k in enumerate(kinds) if k in VECTOR_LEGS), None)
+    if vectors_at is not None and not any(k in RNAV_LEGS for k in kinds[:vectors_at]):
+        # Off the runway on a heading, then vectors (Minneapolis's, O'Hare's): the heading's the published one.
+        course = legs[vectors_at].course_deg or next((leg.course_deg for leg in legs[:vectors_at] if leg.kind in HEADING_LEGS
+                                                      and leg.course_deg), 0.0)
+        heading = int(round(course)) % 360 or 360 if course else None
+        return SidStart("vectors", heading=heading, top_ft=top)
+    if any(k in RNAV_LEGS for k in kinds):
+        first = next((leg for leg in legs if leg.fix and leg.kind in (*RNAV_LEGS, "CF", "IF")), None)
+        return SidStart("rnav", fix=first.fix if first is not None else "", top_ft=top)
+    return SidStart("pilot", top_ft=top)
 
 
 def _same_sid(sim: str, plan: str) -> bool:

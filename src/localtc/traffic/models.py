@@ -165,6 +165,15 @@ class ModelPicker:
         for m in self._fsltl:
             same, kin = m.type == code, family(m.type) == family(code)
             if not kin:
+                if airline and airline in m.airlines and not m.generic and size_of(m.type) == size_of(code):
+                    # Its airline's colours on another type of its size (Endeavor's E175 as Delta's CRJ-900) before
+                    # the type unpainted: FSLTL has no livery of every airline's every type, and blank ones stood out
+                    # all over Minneapolis ("a lot of blank liveries").
+                    score = 3.5 + (m.airlines[0] == airline) * 0.25
+                    if best is None or score > best[0]:
+                        best = (score, [m])
+                    elif score == best[0]:
+                        best[1].append(m)
                 continue
             if airline and airline in m.airlines:
                 score = 4.0 + same + (m.airlines[0] == airline) * 0.5  # its own colours (operator first: SkyWest's)

@@ -67,7 +67,8 @@ def test_misheard_numbers_in_readbacks_are_confirmed(replay):
 
 def test_a_low_cruise_is_not_told_to_descend_or_climb(replay):
     atc = [line for line in replay if " ATC " in line]
-    assert any("maintain 1,500, expect RNAV runway" in line for line in atc)
+    # (approach names the approach: "maintain 1,500, expect the RNAV runway 26 approach")
+    assert any(re.search(r"maintain 1,500, expect (?:the )?RNAV runway", line) for line in atc)
     assert not any("descend and maintain 1,500" in line or "3,200" in line for line in atc)
 
 

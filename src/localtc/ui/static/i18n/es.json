@@ -1646,5 +1646,7 @@
 "Taxiing in to {0}": "Rodando a {0}",
 "Taxiing out": "Rodando a pista",
 "Taxiing to runway {0}": "Rodando a la pista {0}",
-"{0} ft · {1} kt": "{0} ft · {1} kt"
+"{0} ft · {1} kt": "{0} ft · {1} kt",
+"LocalTC traffic": "Tráfico de LocalTC",
+"MSFS traffic": "Tráfico de MSFS"
 }

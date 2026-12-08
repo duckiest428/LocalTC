@@ -239,6 +239,16 @@ id = "center.descend_pd"
 text = ["{callsign}, when ready descend to {altitude}, expect {approach} approach."]
 pilot_readback = "When ready descend to {altitude}, {callsign_short}."
 
+# An area controller says the approach to expect, as the FAA's centres don't (their approach does).
+[[template]]
+id = "center.maintain"
+text = ["{callsign}, maintain {altitude}, expect {approach} approach.",
+        "{callsign}, maintain {altitude} for now, expect {approach} approach."]
+
+[[template]]
+id = "center.descend_cross"
+text = ["{callsign}, cross {fix} at {altitude}, descend at pilot's discretion, expect {approach} approach."]
+
 [[template]]
 id = "center.descend_via"
 text = ["{callsign}, descend via the {procedure} arrival, expect {approach} approach."]

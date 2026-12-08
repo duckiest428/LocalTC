@@ -44,3 +44,53 @@ more = ["{callsign}, {station}, identified."]
 [[template]]
 id = "common.contact"
 more = ["{callsign}, contact {station} {frequency}, good day."]
+
+# NAV CANADA's taxi clearances, "taxi to runway" among them (the US words only ever start with the runway).
+[[template]]
+id = "ground.taxi_out"
+text = [
+    "{callsign}, runway {runway}, taxi via {taxi_route}.",
+    "{callsign}, taxi to runway {runway} via {taxi_route}.",
+    "{callsign}, taxi runway {runway} via {taxi_route}.",
+    "{callsign}, taxi via {taxi_route}, runway {runway}.",
+]
+
+[[template]]
+id = "ground.taxi_out_at"
+text = [
+    "{callsign}, runway {runway} at {hold_point}, taxi via {taxi_route}.",
+    "{callsign}, taxi to runway {runway} at {hold_point} via {taxi_route}.",
+    "{callsign}, taxi via {taxi_route}, runway {runway} at {hold_point}.",
+]
+
+[[template]]
+id = "ground.taxi_out_hold_short"
+text = [
+    "{callsign}, runway {runway}, taxi via {taxi_route}, hold short runway {hold_short}.",
+    "{callsign}, taxi to runway {runway} via {taxi_route}, hold short of runway {hold_short}.",
+    "{callsign}, taxi runway {runway} via {taxi_route}, hold short runway {hold_short}.",
+    "{callsign}, runway {runway}, taxi via {taxi_route}, hold short of runway {hold_short}.",
+]
+
+# NAV CANADA's area controllers say the approach to expect with the descent (a US centre leaves it to approach).
+[[template]]
+id = "center.descend"
+text = ["{callsign}, descend and maintain {altitude}, expect {approach} approach.",
+        "{callsign}, descend and maintain {altitude}, expect the {approach} approach."]
+
+[[template]]
+id = "center.descend_pd"
+text = ["{callsign}, descend at pilot's discretion, maintain {altitude}, expect {approach} approach."]
+
+[[template]]
+id = "center.descend_via"
+text = ["{callsign}, descend via the {procedure} arrival, expect {approach} approach."]
+
+[[template]]
+id = "center.maintain"
+text = ["{callsign}, maintain {altitude}, expect {approach} approach.",
+        "{callsign}, maintain {altitude} for now, expect {approach} approach."]
+
+[[template]]
+id = "center.descend_cross"
+text = ["{callsign}, cross {fix} at {altitude}, descend at pilot's discretion, expect {approach} approach."]

@@ -1,6 +1,6 @@
 [     0.0] PHASE     - -> PARKED (initial state)
 [     7.0] PILOT     121.8: Paine Ground, november one seven two lima tango, at parking, VFR, remaining in the pattern, with information bravo, ready to taxi.
-[     9.0] ATC       Paine Ground 121.8: N172LT, taxi to runway 34L at A1 via C, A, A1, information Oscar is current, altimeter 29.92.
+[     9.0] ATC       Paine Ground 121.8: N172LT, runway 34L at A1, taxi via C, A, A1, information Oscar is current, altimeter 29.92.
 [    11.0] PILOT     121.8: Runway three four left at alpha one, taxi via charlie, alpha, alpha one, Cessna two lima tango.
 [    11.0] READBACK  ground.taxi_out_at correct
 [    62.0] PHASE     PARKED -> TAXI_OUT (started moving)

@@ -11,7 +11,7 @@
 [    35.0] READBACK  clearance.ifr_at_cruise correct
 [    38.0] ATC       Paine Clearance 127.25: Cessna 2LT, that's correct, contact Paine Ground 121.8 when ready to go, good day.
 [    40.0] PILOT     121.8: Paine Ground, two lima tango, ready to taxi.
-[    43.0] ATC       Paine Ground 121.8: Cessna 2LT, taxi to runway 34L at A1 via C, A, A1, information Oscar is current, altimeter 29.92.
+[    43.0] ATC       Paine Ground 121.8: Cessna 2LT, runway 34L at A1, taxi via C, A, A1, information Oscar is current, altimeter 29.92.
 [    45.0] PILOT     121.8: Taxi via charlie, alpha, alpha one, two lima tango.
 [    45.0] READBACK  ground.taxi_out_at incomplete missing=runway
 [    47.0] ATC       Paine Ground 121.8: Cessna 2LT, read back runway 34L.

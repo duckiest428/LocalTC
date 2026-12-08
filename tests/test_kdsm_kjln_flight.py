@@ -153,7 +153,7 @@ def test_a_crosswind_under_the_caution_keeps_the_runway():
 
 
 def test_the_taxi_goes_to_the_runway_the_wind_favours(flight):
-    taxi = next(line for line in flight if "Des Moines Ground" in line and re.search(r"taxi (?:to )?runway", line))
+    taxi = next(line for line in flight if "Des Moines Ground" in line and re.search(r"taxi (?:to )?runway|runway \w+, taxi via", line))
     assert "runway 13" in taxi, taxi
 
 

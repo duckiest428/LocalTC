@@ -312,7 +312,7 @@ negative, unable ...
 REWORD_EXAMPLES: tuple[tuple[str, str], ...] = (
     ('Pilot said: "ground, DP69 at gate 12, ready to taxi with information bravo"\n'
      'Reply: "runway 06L, taxi via B, C, hold short of runway 06L"\nKeep: 06L; B; C',
-     '{"reply":"taxi to runway 06L via B and C, hold short of runway 06L"}'),
+     '{"reply":"runway 06L, taxi via B and C, hold short of runway 06L"}'),
     ('Pilot said: "center, N172LT, any chance of higher?"\nReply: "climb and maintain 9,000"\nKeep: 9,000',
      '{"reply":"climb and maintain 9,000"}'),
     ('Pilot said: "tower, 2LT, 5 mile final 14R"\nReply: "runway 14R, cleared to land, wind 150 at 8"\n'
@@ -410,6 +410,9 @@ _DIGIT_WORDS = {"zero": "0", "one": "1", "two": "2", "three": "3", "tree": "3", 
                 "six": "6", "seven": "7", "eight": "8", "nine": "9", "niner": "9"}
 _DIGIT_RUN = re.compile(r"\b(?:(?:%s)(?:[\s-]+(?:point|decimal)[\s-]+|[\s-]+)){1,}(?:%s)\b" % (
     "|".join(_DIGIT_WORDS), "|".join(_DIGIT_WORDS)), re.IGNORECASE)
+# The FAA's taxi clearance, the runway first; and the way it isn't said in the US.
+RUNWAY_FIRST = re.compile(r"\brunway [0-9]{1,2}[lrc]?(?: at [a-z0-9]+)?, taxi via\b")
+TAXI_TO_RUNWAY = re.compile(r"\btaxi (?:to )?runway\b")
 # Phrases whose words carry the meaning together: kept as phrases ("tail right" is not "tailwind right").
 KEPT_PHRASES = ("tail right", "tail left", "hold short", "line up and wait", "cleared for takeoff", "cleared to land",
                 "go around", "until established", "descend via", "climb via", "at or above", "at or below",
@@ -502,6 +505,10 @@ def check_reworded(raw: str, scripted: str, callsigns: tuple[str, ...]) -> str:
     if not _in_order(_last_of_each(_sequence(scripted)), _sequence(text)):
         # "via G, C" is not "via C and G": a taxi route, the fixes of a route, are in the order given.
         raise PhraseError(f"reply changes the order of {' '.join(_sequence(scripted))}; keep them in order")
+    if RUNWAY_FIRST.search(said) and TAXI_TO_RUNWAY.search(got):
+        # The FAA's taxi clearance names the runway first ("runway 22R, taxi via B"): "taxi to runway 22R via B" was
+        # the model's, and isn't said in the US.
+        raise PhraseError('reply changes "runway ..., taxi via"; start with the runway, as written')
     if internal := sorted(words & INTERNAL):
         raise PhraseError(f"reply talks about the prompt ({', '.join(internal)}); answer as a controller would")
     if "readback correct" in said and "readback correct" not in got.replace("read back", "readback"):

@@ -1646,5 +1646,7 @@
 "Taxiing in to {0}": "正滑行至 {0}",
 "Taxiing out": "正在滑出",
 "Taxiing to runway {0}": "正滑行至 {0} 号跑道",
-"{0} ft · {1} kt": "{0} 英尺 · {1} 节"
+"{0} ft · {1} kt": "{0} 英尺 · {1} 节",
+"LocalTC traffic": "LocalTC 交通",
+"MSFS traffic": "MSFS 交通"
 }

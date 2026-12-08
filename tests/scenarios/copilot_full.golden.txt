@@ -8,7 +8,7 @@
 [    29.0] ATC       Paine Clearance 127.25: Cessna 2LT, that's correct, contact Paine Ground 121.8 when ready to go, good day.
 [    34.0] TUNE      COM1 121.8
 [    39.0] PILOT     121.8: Paine Ground, N172LT, ready to taxi, with information Oscar
-[    41.0] ATC       Paine Ground 121.8: N172LT, taxi to runway 34L at A1 via C, A, A1.
+[    41.0] ATC       Paine Ground 121.8: N172LT, runway 34L at A1, taxi via C, A, A1.
 [    44.0] PILOT     121.8: Runway three four left at alpha one, taxi via charlie, alpha, alpha one, Cessna two lima tango.
 [    44.0] READBACK  ground.taxi_out_at correct
 [    92.0] PHASE     PARKED -> TAXI_OUT (started moving)
@@ -32,7 +32,7 @@
 [   505.0] PILOT     124.675: Climb and maintain five thousand, direct Boeing Field, Cessna two lima tango.
 [   505.0] READBACK  departure.radar_contact_direct correct
 [   843.0] PHASE     DEPARTURE -> CRUISE (level at 5000 ft)
-[   843.0] ATC       Seattle Departure 124.675: Cessna 2LT, descend at pilot's discretion, maintain 3,000, expect ILS runway 14R approach, Boeing altimeter 29.92.
+[   843.0] ATC       Seattle Departure 124.675: Cessna 2LT, descend at pilot's discretion, maintain 3,000, Boeing altimeter 29.92.
 [   847.0] PILOT     124.675: Pilot's discretion, descend and maintain three thousand, Cessna two lima tango.
 [   847.0] READBACK  center.descend_pd correct
 [  1070.0] ATC       Seattle Departure 124.675: Cessna 2LT, contact Seattle Center on 125.1, have a good flight.

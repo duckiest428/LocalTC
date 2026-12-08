@@ -35,6 +35,16 @@ pilot_readback = "Runway {runway}, cleared for takeoff, {callsign_short}."
 
 # Onto the runway part way down it, with less ahead than the departure needs: back to its end first, turned round
 # there for the full length (Princess Juliana's 10: "we need scenarios where you do a U-turn at the end").
+# A SID flown by radar vectors whose published heading isn't the runway's (procedures.sid_start): that heading, until
+# departure turns the flight on course.
+[[template]]
+id = "tower.takeoff_heading"
+controller = "tower"
+text = ["{callsign}, runway {runway}, fly heading {heading}, cleared for takeoff.",
+        "{callsign}, fly heading {heading}, runway {runway}, cleared for takeoff."]
+readback = { required = ["runway", "cleared_for_takeoff", "heading"] }
+pilot_readback = "Heading {heading}, runway {runway}, cleared for takeoff, {callsign_short}."
+
 [[template]]
 id = "tower.takeoff_backtrack"
 controller = "tower"

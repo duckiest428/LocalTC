@@ -1,4 +1,4 @@
-I’ll tidy the README’s voice and formatting, reducing emoji-only framing and repetitive or awkward copy.```markdown
+# _https://buymeacoffee.com/petey1_
 # LocalTC
 
 <p align="center">

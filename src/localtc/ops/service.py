@@ -73,7 +73,7 @@ class OpsData:
         shown = [a for a in [*tfrs, *areas] if _near(a.polygon, lat, lon)]
         return {"sigmets": [s.to_json() for s in near], "sigmets_meta": meta(sig_got),
                 "areas": [a.to_json() for a in shown], "tfrs_meta": meta(tfr_got),
-                "airspace_meta": meta(area_got, "" if self.keys.has("openaip") else "no openAIP key (Settings > Real-world data)"),
+                "airspace_meta": meta(area_got, "" if self.keys.has("openaip") else "no openAIP key"),
                 "radar": self.weather.radar()}
 
     def hazards(self, places: list[tuple[float, float]], *, weather: bool = True, restrictions: bool = True) -> list[dict]:

@@ -358,7 +358,7 @@ class OpsConfig(_Section):
     are sent; nothing about the flight."""
 
     weather: bool = True  # TAFs, SIGMETs/AIRMETs, the weather radar on the map
-    restrictions: bool = True  # TFRs (the US) and restricted, danger and prohibited areas (openAIP key: Settings > Real-world data)
+    restrictions: bool = True  # TFRs (the US) and restricted, danger and prohibited areas (openAIP: with a key already saved)
     terrain: bool = True  # terrain tiles: ATC's vectors and altitudes above the ground, minimum safe altitudes
     max_age_h: float = 6.0  # data older than this isn't used for a live flight (shown as stale)
 
@@ -692,14 +692,16 @@ MANAGED = (("llm", "mode"), ("crew", "mode"), ("cabin", "llm"), ("ground", "llm"
 # phraseology by region and ATC's language by the pilot's, LocalTC's own traffic under ATC with the runways the sim's
 # traffic uses, the other flights on the frequency (whoever's traffic they are), the copilot never repeating ATC's
 # words first, the cabin crew's words in the radio log, each airline's own turnaround (a balanced one for an airline
-# not known), the radio effect, the ATIS read aloud and the copilot's calls spoken. Only this file, for working on LocalTC, can set another.
+# not known), the radio effect, the ATIS read aloud and the copilot's calls spoken; the built-in SimConnect, speakers
+# (no sidetone) and the controllers' speaking speed. Only this file, for working on LocalTC, can set another.
 FIXED = (("atc", "radio_range"), ("atc", "personalities"), ("atc", "humanize"), ("cabin", "english_too"),
          ("cloud", "copilot"), ("crew", "beyond_facts"), ("crew", "timeout_s"), ("crew", "patience_s"),
          ("llm", "timeout_s"), ("llm", "budget_s"), ("llm", "patience_s"),
          ("account", "companion_lan"), ("account", "companion_remote_map"),
          ("atc", "unscripted"), ("atc", "callsign_check"), ("session", "auto_stop_at_gate"), ("atc", "phraseology"),
          ("atc", "language"), ("atc", "chatter"), ("traffic", "atc_control"), ("atc", "traffic_runways"),
-         ("crew", "repeat_atc"), ("cabin", "show_log"), ("turnaround", "profile"), ("tts", "radio_effect"), ("tts", "atis"), ("tts", "copilot"))
+         ("crew", "repeat_atc"), ("cabin", "show_log"), ("turnaround", "profile"), ("tts", "radio_effect"), ("tts", "atis"),
+         ("tts", "copilot"), ("live", "connection"), ("mixer", "sidetone"), ("tts", "rate"))
 
 
 def _managed(data: dict) -> dict:

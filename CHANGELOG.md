@@ -177,6 +177,17 @@ a new minor version adds features, a patch fixes them.
 - **The other flights on the frequency are always on**, and their switch ("Other traffic on the frequency") is gone
   from Settings and the setup guide. ATC works whatever traffic the sim has (LocalTC's own, the sim's, or another
   injector's: FSLTL, AIG): it works out what each aircraft is doing and makes its calls and readbacks.
+- **One box for each key:** the transmit, intercom and cabin keys are each a single box, in Settings and the setup
+  guide. Click it, then press a keyboard key or a yoke or joystick button, and that's the key. There's no separate
+  push-to-talk type or button field any more, and a key replaces the button set before (and a button the key).
+- **Fewer settings:**
+  - Speakers for everyone: the headset or speakers choice is gone from the setup guide, and the sidetone is gone from
+    the mixer.
+  - The setup guide no longer checks the microphone's gain (the mixer still has it).
+  - The built-in SimConnect is always used (its switch is gone).
+  - The openAIP key box (Account, Real-world data) is gone.
+  - Settings' Mixer button and the voice's Speed and Static sliders are gone (the mixer at the top of the window
+    still has Static).
 - **ATC no longer says minimum altitudes:** no "caution, mountainous terrain, the minimum altitude in your area is",
   no "low altitude alert", and a descent asked for below the terrain is just "unable". An altitude ATC itself gave
   under the terrain is still put right with a climb, and the map still shows the minimums.

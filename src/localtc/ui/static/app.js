@@ -142,10 +142,7 @@ function setState(st) {
 
 function pttName(p) {
   if (!p) return "Right Ctrl";
-  if (p.mode === "joystick") {
-    const m = /^joystick:(\d+):button:(\d+)$/.exec(p.joystick || "");
-    return m ? `button ${m[2]} on controller ${m[1]}` : p.joystick;  // (not "joystick:0:button:0")
-  }
+  if (p.mode === "joystick") return joyLabel(p.joystick);
   if (p.mode === "enter") return "the headset button";
   return keyLabel(p.key);
 }
@@ -774,7 +771,6 @@ const Mixer = {
   GROUPS: [
     ["You", [
       ["mixer", "mic_gain", "Microphone gain", "How loud your microphone reaches speech-to-text. Test it: you'll hear yourself as ATC does.", 3],
-      ["mixer", "sidetone", "Hear yourself on the radio", "Your voice in your headset while you hold the key, as in a real aircraft. Headsets only: with speakers the microphone hears it.", 1],
     ]],
     ["Master", [["tts", "volume", "Everything", "", 1]]],
     ["Radio", [
@@ -1267,67 +1263,24 @@ const Setup = {
   },
 
   talk() {
-    const v = S.settings.settings.voice, mix = S.settings.settings.mixer;
+    const v = S.settings.settings.voice;
     return `<p>Talk to ATC as on a real radio: hold your push-to-talk, say the call, let go. Typing a call works too.</p>
       <label class="check-row"><input type="checkbox" id="w-voice" ${v.enabled ? "checked" : ""}> Talk to ATC with a microphone</label>
       <div class="row"><label>Microphone<select id="w-mic">${this.devices(S.devices.inputs || [], v.input_device)}</select></label></div>
-      <div class="row"><label>Push-to-talk<select id="w-ptt">
-        <option value="keyboard" ${v.ptt === "keyboard" ? "selected" : ""}>A keyboard key (works while the sim has focus)</option>
-        <option value="joystick" ${v.ptt === "joystick" ? "selected" : ""}>A yoke or joystick button</option>
-        <option value="enter" ${v.ptt === "enter" ? "selected" : ""}>Only the headset button in this window</option></select></label></div>
-      <div class="row" ${v.ptt === "keyboard" ? "" : "hidden"}><span>Transmit key</span><span class="keycap" id="w-key">${esc(keyLabel(v.ptt_key))}</span>
-        <button type="button" class="btn small" id="w-key-set">Change</button><span class="muted small" id="w-key-hint"></span></div>
-      <div class="row" ${v.ptt === "joystick" ? "" : "hidden"}><label>Transmit button<input id="w-joy" value="${esc(v.ptt_joystick)}" placeholder="joystick:0:button:3"></label>
-        ${Settings.joyPicker("wptt")}</div>
-      <div class="row"><span>Intercom key (talk to the copilot)</span><span class="keycap" id="w-ic-key">${esc(keyLabel(v.intercom_key))}</span>
-        <button type="button" class="btn small" id="w-ic-key-set">Change</button><span class="muted small" id="w-ic-key-hint"></span></div>
-      <div class="row"><label>Or an intercom button<input id="w-ic-joy" value="${esc(v.intercom_joystick)}" placeholder="joystick:0:button:4"></label>
-        ${Settings.joyPicker("wic")}</div>
-      <div class="wbox"><b>Check your microphone</b>
-        <div class="row"><label>Gain <input type="range" id="w-gain" min="0" max="3" step="0.05" value="${mix.mic_gain}"></label>
-          <button type="button" class="btn small" id="w-mic-test">&#127908; Test</button></div>
-        <span class="muted small" id="w-mic-note">Press Test and say a call: you'll hear yourself as ATC does, and whether the level is right.</span></div>`;
+      ${Settings.inputBox("radio", "w-key", "Transmit key")}
+      ${Settings.inputBox("intercom", "w-ic-key", "Intercom key (talk to the copilot)")}`;
   },
   wire_talk() {
-    const val = (id) => $(id).value;
     $("#w-voice").onchange = (e) => this.save("voice", "enabled", e.target.checked);
-    $("#w-mic").onchange = () => this.save("voice", "input_device", val("#w-mic"));
-    $("#w-ptt").onchange = async () => { await this.save("voice", "ptt", val("#w-ptt")); this.render(); };
-    $("#w-key-set").onclick = () => Settings.captureKey("ptt_key", "#w-key", "#w-key-hint");
-    $("#w-ic-key-set").onclick = () => Settings.captureKey("intercom_key", "#w-ic-key", "#w-ic-key-hint");
-    $("#w-joy").onchange = () => this.save("voice", "ptt_joystick", val("#w-joy").trim());
-    $("#w-ic-joy").onchange = () => this.save("voice", "intercom_joystick", val("#w-ic-joy").trim());
-    Settings.bindJoy("wptt", "#w-joy", "ptt_joystick");
-    Settings.bindJoy("wic", "#w-ic-joy", "intercom_joystick");
-    $("#w-gain").onchange = () => api("mixer", { settings: { mixer: { mic_gain: Number(val("#w-gain")) } }, save: true })
-      .then(() => (S.settings.settings.mixer.mic_gain = Number(val("#w-gain")))).catch(fail);
-    $("#w-mic-test").onclick = async (e) => {
-      const b = e.target, note = $("#w-mic-note");
-      b.disabled = true;
-      note.textContent = "Listening for 4 seconds ... say a call.";
-      try {
-        const r = await api("voice/mic_test", { seconds: 4 });
-        note.innerHTML = {
-          silent: "<b class=\"bad\">Nothing heard.</b> Pick the microphone you talk into above, and check it isn't muted.",
-          quiet: "<b class=\"warn\">Quiet.</b> Raise the gain a little, or speak closer to the microphone.",
-          loud: "<b class=\"warn\">Too loud: it clips.</b> Lower the gain a little.",
-          good: "<b class=\"ok\">Good level.</b> That's how ATC hears you.",
-        }[r.verdict] || "";
-      } catch (err) { note.textContent = err.message; }
-      b.disabled = false;
-    };
+    $("#w-mic").onchange = () => this.save("voice", "input_device", $("#w-mic").value);
+    Settings.bindInput("radio", "w-key");
+    Settings.bindInput("intercom", "w-ic-key");
   },
 
   hear() {
-    const st = S.settings.settings, t = st.tts, headset = st.mixer.sidetone > 0;
+    const st = S.settings.settings, t = st.tts;
     return `<p>ATC, the other flights and your copilot come through a radio, as in a real aircraft.</p>
       <div class="row"><label>Speakers or headset<select id="w-out">${this.devices(S.devices.outputs || [], t.output_device)}</select></label></div>
-      <div class="wchoice">
-        <button type="button" class="wcard ${headset ? "current" : ""}" data-wear="headset"><b>&#127911; A headset</b>
-          <span class="muted small">You'll hear yourself on the radio while you hold the key, as in a real cockpit.</span></button>
-        <button type="button" class="wcard ${headset ? "" : "current"}" data-wear="speakers"><b>&#128266; Speakers</b>
-          <span class="muted small">No sidetone: the microphone would hear it.</span></button>
-      </div>
       <p class="muted small">The voices are the LocalTC voice library: every controller with the accent of where they are
         (a 340 MB download, with the others). Until it's here, a simpler voice speaks.</p>
       <div class="row"><button type="button" class="btn small" id="w-hear">&#9654; Hear ATC</button>
@@ -1335,12 +1288,6 @@ const Setup = {
   },
   wire_hear() {
     $("#w-out").onchange = () => this.save("tts", "output_device", $("#w-out").value);
-    $$("[data-wear]").forEach((b) => (b.onclick = async () => {
-      const sidetone = b.dataset.wear === "headset" ? 0.4 : 0;
-      await api("mixer", { settings: { mixer: { sidetone } }, save: true }).catch(fail);
-      S.settings.settings.mixer.sidetone = sidetone;
-      this.render();
-    }));
     $("#w-hear").onclick = async (e) => {
       e.target.disabled = true;
       try { await api("voice/preview", { accent: "gb" }); } catch (err) { fail(err); }
@@ -1489,7 +1436,7 @@ const Setup = {
     const st = S.settings.settings, v = st.voice;
     const who = (S.settings.personalities || []).find((p) => p.id === (st.crew.personality || "neutral"));
     const copilot = who && who.sex ? who.name : "your copilot";
-    const ptt = v.ptt === "keyboard" ? keyLabel(v.ptt_key) : v.ptt === "joystick" ? "your yoke or joystick button" : "the headset button";
+    const ptt = v.ptt === "joystick" ? "your yoke or joystick button" : v.ptt === "enter" ? "the headset button" : keyLabel(v.ptt_key);
     // One sentence each way, so it's one sentence in every language ("Hold" alone was a holding pattern).
     const ic = st.crew.enabled && v.intercom_key ? keyLabel(v.intercom_key) : "";
     const named = who && who.sex;  // (one with a name, else "your copilot": a sentence of its own, for the grammar)
@@ -1700,6 +1647,11 @@ function keyName(e) {
   if (m) return m[1];
   if (e.keyCode > 0 && e.keyCode < 255) return `vk_${e.keyCode}`;
   return null;
+}
+// A yoke or joystick button as people say it: "Button 4, controller 1" (not "joystick:0:button:3").
+function joyLabel(name) {
+  const m = /^joystick:(\d+):button:(\d+)$/.exec(name || "");
+  return m ? `Button ${Number(m[2]) + 1}, controller ${Number(m[1]) + 1}` : (name || "none");
 }
 function keyLabel(name) {
   const labels = { ctrl_r: "Right Ctrl", ctrl_l: "Left Ctrl", alt_r: "Right Alt", alt_l: "Left Alt", shift_r: "Right Shift",
@@ -1914,24 +1866,6 @@ const Settings = {
       this.render();
     } catch (e) { body.innerHTML = `<div class="error">${esc(e.message)}</div>`; }
   },
-  /** The data service's key, kept in the system's credential store. */
-  async renderDataKeys() {
-    const box = $("#s-data-keys");
-    const r = await api("data/keys").catch(() => null);
-    if (!box || !r) return;
-    box.innerHTML = `<h3>Real-world data</h3>
-      <p class="muted small">A free account of your own. The key is kept in Windows' credential store, never in a file; leave the box empty to keep the key you have.</p>
-      ${r.services.map((s) => `<div class="keyrow"><b>${esc(s.name)}</b> ${s.has_key ? `<span class="tag ok">set</span>` : `<span class="tag">not set</span>`}
-        <div class="small muted">${esc(s.what)} · <a href="${esc(s.signup)}" data-ext>get one</a></div>
-        ${s.fields.map((f) => `<input type="password" data-key="${esc(f)}" placeholder="${esc(f.replace(/_/g, " "))}" autocomplete="off">`).join("")}</div>`).join("")}
-      <div class="row"><button class="btn small primary" id="keys-save">Save keys</button></div>`;
-    Efb.bindExt(box);
-    $("#keys-save").onclick = async () => {
-      const keys = Object.fromEntries($$("[data-key]", box).filter((i) => i.value.trim()).map((i) => [i.dataset.key, i.value.trim()]));
-      try { await api("data/keys", { keys }); toast("Keys saved"); this.renderDataKeys(); } catch (e) { fail(e); }
-    };
-  },
-
   async save(section, key, value) {
     try {
       const r = await api("settings", { settings: { [section]: { [key]: value } } });
@@ -2057,32 +1991,70 @@ const Settings = {
         <div class="progress" id="p-voice" hidden><div></div></div>
       </div>`;
   },
-  // A yoke or joystick button found by pressing it: LocalTC reads the controllers from Windows (as during a flight,
-  // whichever window has focus), so Detect then press it. Written as MSFS names it, joystick:<device>:button:<n>.
-  joyPicker(id) {
-    return `<div class="joy-pick">
-      <button class="btn small" id="joy-detect-${id}">Detect</button>
-      <span class="muted small" id="joy-hint-${id}"></span></div>`;
+  // One box per key: clicked, it takes the next keyboard key or yoke/joystick button pressed (LocalTC reads the
+  // controllers from Windows as during a flight). A key replaces the button and a button the key. The radio's key
+  // also says which kind it is (the push-to-talk switch); joystick buttons as MSFS names them, joystick:<device>:button:<n>.
+  INPUTS: { radio: ["ptt_key", "ptt_joystick"], intercom: ["intercom_key", "intercom_joystick"], cabin: ["cabin_key", "cabin_joystick"] },
+  inputLabel(role) {
+    const v = S.settings.settings.voice, [key, joy] = this.INPUTS[role];
+    if (role === "radio") return v.ptt === "joystick" ? joyLabel(v.ptt_joystick) : v.ptt === "enter" ? "none" : keyLabel(v.ptt_key);
+    return v[joy] ? joyLabel(v[joy]) : keyLabel(v[key]);
   },
-  bindJoy(id, input, key) {
-    const button = $(`#joy-detect-${id}`), hint = $(`#joy-hint-${id}`);
-    if (!button) return;
-    button.onclick = async (e) => {
+  inputBox(role, id, label) {
+    return `<div class="row"><span>${esc(label)}</span>
+      <button type="button" class="keycap keybind" id="${id}" title="Click, then press a key or a yoke or joystick button">${esc(this.inputLabel(role))}</button>
+      <span class="muted small" id="${id}-hint">Click it, then press a key or a yoke or joystick button.</span></div>`;
+  },
+  bindInput(role, id) {
+    const box = $(`#${id}`), hint = $(`#${id}-hint`);
+    if (!box) return;
+    const [key, joy] = this.INPUTS[role];
+    let listening = null;  // the capture under way: { stop }
+    const done = (text = "Click it, then press a key or a yoke or joystick button.") => {
+      if (!listening) return;
+      document.removeEventListener("keydown", listening.onKey, true);
+      listening = null;
+      box.classList.remove("listening");
+      box.textContent = this.inputLabel(role);
+      hint.textContent = text;
+    };
+    const take = async (changes, text) => {
+      try {
+        await api("settings", { settings: { voice: changes } });
+        Object.assign(S.settings.settings.voice, changes);
+        if (role === "radio") {
+          if (S.state.ptt) Object.assign(S.state.ptt, { mode: changes.ptt, key: changes.ptt_key ?? S.state.ptt.key, joystick: changes.ptt_joystick ?? S.state.ptt.joystick });
+          $("#help-ptt").textContent = this.inputLabel("radio");
+        }
+        if ($("#restart-bar")) $("#restart-bar").hidden = true;
+      } catch (err) { fail(err); }
+      done(text);
+    };
+    box.onclick = async (e) => {
       e.preventDefault();
-      hint.textContent = "Press the button now ...";
-      button.disabled = true;
+      if (listening) { done(); return; }
+      const me = {};
+      me.onKey = (ev) => {
+        ev.preventDefault(); ev.stopPropagation();
+        if (ev.code === "Escape") { done(); return; }
+        const name = keyName(ev);
+        if (!name) { toast(`${ev.code} can't be a push-to-talk key`, true); return; }
+        take(role === "radio" ? { ptt: "keyboard", ptt_key: name } : { [key]: name, [joy]: "" });
+      };
+      listening = me;
+      box.classList.add("listening");
+      box.textContent = "press a key or button";
+      hint.textContent = "Esc cancels. Pick one the sim doesn't use (Right Ctrl, F13, Scroll Lock, a spare button ...).";
+      document.addEventListener("keydown", me.onKey, true);
       try {
         const r = await api("joystick/detect", {});
-        if (!r.button) {
-          const d = await api("joystick").catch(() => ({ devices: [] }));
-          hint.textContent = d.devices.length ? "Nothing pressed in 15 s: Detect, then press it." : "No controller connected.";
-        } else {
-          $(input).value = r.button;
-          await this.save("voice", key, r.button);
-          hint.textContent = `Got it: button ${r.number + 1} on ${r.device}.`;
-        }
-      } catch (err) { hint.textContent = ""; fail(err); }
-      button.disabled = false;
+        if (listening !== me) return;  // a key came first, or cancelled
+        if (!r.button) { done("Nothing pressed in 15 s: click it, then press a key or button."); return; }
+        take(role === "radio" ? { ptt: "joystick", ptt_joystick: r.button } : { [joy]: r.button, [key]: "" },
+          `Got it: button ${r.number + 1} on ${r.device}.`);
+      } catch (err) {
+        if (listening === me) done();
+      }
     };
   },
   bindCloud() {
@@ -2219,31 +2191,13 @@ const Settings = {
       <div class="card" data-section="voice">
         <h3>Push-to-talk</h3>
         <label class="check-row"><input type="checkbox" id="s-voice-on" ${st.voice.enabled ? "checked" : ""}> Talk to ATC with a microphone</label>
-        <div class="row">
-          <label>Push-to-talk switch<select id="s-ptt">
-            <option value="keyboard" ${st.voice.ptt === "keyboard" ? "selected" : ""}>A keyboard key (works while the sim has focus)</option>
-            <option value="joystick" ${st.voice.ptt === "joystick" ? "selected" : ""}>A yoke or joystick button (works while the sim has focus)</option>
-            <option value="enter" ${st.voice.ptt === "enter" ? "selected" : ""}>Only the headset button in this window</option></select></label>
-        </div>
-        <div class="row" id="ptt-key-row" ${st.voice.ptt === "keyboard" ? "" : "hidden"}>
-          <span>Key</span><span class="keycap" id="s-key">${esc(keyLabel(st.voice.ptt_key))}</span>
-          <button class="btn small" id="s-key-set">Change</button><span class="muted small" id="s-key-hint"></span>
-        </div>
-        <div class="row" id="ptt-joy-row" ${st.voice.ptt === "joystick" ? "" : "hidden"}>
-          <label>Button<input id="s-joy" value="${esc(st.voice.ptt_joystick)}" placeholder="joystick:0:button:3"></label>
-          ${this.joyPicker("ptt")}
-        </div>
+        ${this.inputBox("radio", "s-key", "Transmit key")}
         <div class="row"><label>Microphone<select id="s-mic">${devOpts(S.devices.inputs || [], st.voice.input_device)}</select></label></div>
       </div>
 
       <div class="card" data-section="voice">
         <h3>ATC voice</h3>
         <div class="row"><label>Speakers or headset<select id="s-out">${devOpts(S.devices.outputs || [], st.tts.output_device)}</select></label></div>
-        <div class="row">
-          <div><button type="button" class="btn small" id="s-open-mixer" title="The volume of ATC, the ATIS, other flights, the copilot and the radio's clicks, and your microphone">Mixer &hellip;</button></div>
-          <label>Speed <input type="range" id="s-rate" min="0.8" max="1.5" step="0.05" value="${st.tts.rate}"></label>
-          <label>Static <input type="range" id="s-static" min="0" max="1" step="0.05" value="${st.tts.static}"></label>
-        </div>
       </div>
 
       <div class="card" data-section="crew">
@@ -2258,12 +2212,7 @@ const Settings = {
           <label class="toggle" title="Intercom copilot on or off"><input type="checkbox" id="s-crew" ${st.crew.enabled ? "checked" : ""}><span></span></label>
         </div>
         <div id="crew-opts" class="${st.crew.enabled ? "" : "off"}">
-        <div class="row">
-          <span>Intercom key</span><span class="keycap" id="s-ic-key">${esc(keyLabel(st.voice.intercom_key))}</span>
-          <button class="btn small" id="s-ic-key-set">Change</button><span class="muted small" id="s-ic-key-hint"></span>
-        </div>
-        <div class="row"><label>Or a yoke or joystick button<input id="s-ic-joy" value="${esc(st.voice.intercom_joystick)}" placeholder="joystick:0:button:4"></label>
-          ${this.joyPicker("ic")}</div>
+        ${this.inputBox("intercom", "s-ic-key", "Intercom key")}
         ${personalityRow(S.settings.personalities, st.crew.personality)}
         <div class="row" id="crew-voice-row" ${(st.crew.personality || "neutral") === "neutral" ? "" : "hidden"}>
           <label>Copilot's voice<select id="s-crew-sex">${["female", "male", "any"].map((s) => `<option value="${s}" ${st.crew.voice_sex === s ? "selected" : ""}>${{ female: "Female", male: "Male", any: "Either" }[s]}</option>`).join("")}</select></label>
@@ -2294,12 +2243,7 @@ const Settings = {
           <label class="toggle" title="Cabin crew on or off"><input type="checkbox" id="s-cabin" ${st.cabin.enabled ? "checked" : ""}><span></span></label>
         </div>
         <div id="cabin-opts" class="${st.cabin.enabled ? "" : "off"}">
-        <div class="row">
-          <span>Cabin key</span><span class="keycap" id="s-cab-key">${esc(keyLabel(st.voice.cabin_key))}</span>
-          <button class="btn small" id="s-cab-key-set">Change</button><span class="muted small" id="s-cab-key-hint"></span>
-        </div>
-        <div class="row"><label>Or a yoke or joystick button<input id="s-cab-joy" value="${esc(st.voice.cabin_joystick)}" placeholder="joystick:0:button:5"></label>
-          ${this.joyPicker("cab")}</div>
+        ${this.inputBox("cabin", "s-cab-key", "Cabin key")}
         <div class="row"><label>Who leads the cabin<select id="s-cabin-crew">
           <option value="auto" ${(st.cabin.crew || "auto") === "auto" ? "selected" : ""}>A different one each flight</option>
           ${(S.settings.cabin_crew || []).map((p) =>  // (translate="no": put together here, its manner in the language)
@@ -2411,7 +2355,6 @@ const Settings = {
         ${Language.picker("s")}
       </div>
 
-      <div class="card" id="s-data-keys" data-section="account"></div>
 
       <div class="card" data-section="account">
         <h3>Third party</h3>
@@ -2441,8 +2384,6 @@ const Settings = {
         <span class="hint" ${st.ui.source === "replay" ? "hidden" : ""}>LocalTC finds the simulator running and connects to it. X-Plane 12.1.4 or later: its web API is on by default (if it's been turned off: X-Plane's Settings, Network, allow incoming connections). While connected, LocalTC keeps X-Plane's own ATC from retuning your radios.</span>
         <div class="row" ${st.ui.source === "replay" ? "" : "hidden"}><label>Recording<input id="s-replay" value="${esc(st.replay.path)}"></label>
           <label style="flex:0 1 100px">Speed<input id="s-replay-speed" type="number" step="0.5" min="0" value="${st.replay.speed}"></label></div>
-        <label class="check-row" ${st.ui.source === "replay" || st.live.sim === "xplane" ? "hidden" : ""}><input type="checkbox" id="s-sc-builtin" ${(st.live.connection || "builtin") === "builtin" ? "checked" : ""}> Built-in SimConnect: nothing to install</label>
-        <span class="hint" ${st.ui.source === "replay" || st.live.sim === "xplane" ? "hidden" : ""}>Off: through the MSFS SDK's SimConnect.dll instead (installed with the SDK). From the next flight.</span>
         <label class="check-row"><input type="checkbox" id="s-tiles" ${st.ui.map_tiles ? "checked" : ""}> Map background from OpenStreetMap (needs the internet)</label>
         <div class="row"><label>Keep LocalTC above other windows<select id="s-on-top">${[["off", "Never"], ["flying", "While flying (above the sim)"], ["always", "Always"]]
           .map(([v, label]) => `<option value="${v}" ${st.ui.on_top === v ? "selected" : ""}>${label}</option>`).join("")}</select></label></div>
@@ -2558,16 +2499,9 @@ const Settings = {
     $$("[data-install]").forEach((b) => (b.onclick = () => api("models/install", { kinds: [b.dataset.install] }).catch(fail)));
     on("#s-install-all", "click", () => api("models/install", { kinds: S.models.status.filter((s) => !s.installed).map((s) => s.kind) }).catch(fail));
     on("#s-voice-on", "change", (e) => this.save("voice", "enabled", e.target.checked));
-    on("#s-ptt", "change", async () => { await this.save("voice", "ptt", val("#s-ptt")); this.render(); });
-    on("#s-joy", "change", () => this.save("voice", "ptt_joystick", val("#s-joy").trim()));
-    on("#s-key-set", "click", () => this.captureKey());
-    on("#s-ic-key-set", "click", () => this.captureKey("intercom_key", "#s-ic-key", "#s-ic-key-hint"));
-    on("#s-ic-joy", "change", () => this.save("voice", "intercom_joystick", val("#s-ic-joy").trim()));
-    on("#s-cab-key-set", "click", () => this.captureKey("cabin_key", "#s-cab-key", "#s-cab-key-hint"));
-    on("#s-cab-joy", "change", () => this.save("voice", "cabin_joystick", val("#s-cab-joy").trim()));
-    this.bindJoy("cab", "#s-cab-joy", "cabin_joystick");
-    this.bindJoy("ptt", "#s-joy", "ptt_joystick");
-    this.bindJoy("ic", "#s-ic-joy", "intercom_joystick");
+    this.bindInput("radio", "s-key");
+    this.bindInput("intercom", "s-ic-key");
+    this.bindInput("cabin", "s-cab-key");
     on("#s-crew", "change", (e) => { this.save("crew", "enabled", e.target.checked); $("#crew-opts")?.classList.toggle("off", !e.target.checked); });
     on("#s-crew-sex", "change", () => this.save("crew", "voice_sex", val("#s-crew-sex")));
     on("#s-crew-verbosity", "change", () => this.save("crew", "verbosity", val("#s-crew-verbosity")));
@@ -2589,9 +2523,6 @@ const Settings = {
     });
     on("#s-mic", "change", () => this.save("voice", "input_device", val("#s-mic")));
     on("#s-out", "change", () => this.save("tts", "output_device", val("#s-out")));
-    on("#s-open-mixer", "click", () => Mixer.open());
-    for (const [id, key] of [["#s-rate", "rate"], ["#s-static", "static"]])
-      on(id, "change", () => this.save("tts", key, Number(val(id))));
     on("#s-copilot", "change", () => api("radio/copilot", { mode: val("#s-copilot") }).then(() => this.save("ui", "copilot", val("#s-copilot"))).catch(fail));
     on("#s-cabin", "change", (e) => { this.save("cabin", "enabled", e.target.checked); $("#cabin-opts")?.classList.toggle("off", !e.target.checked); });
     on("#s-cabin-crew", "change", () => this.save("cabin", "crew", val("#s-cabin-crew")));
@@ -2647,7 +2578,6 @@ const Settings = {
     on("#s-keepalive", "change", () => this.save("llm", "keep_alive", val("#s-keepalive")));
     on("#s-cpu-only", "change", () => this.save("llm", "cpu_only", $("#s-cpu-only").checked));
     Language.wire("s", () => this.render());
-    this.renderDataKeys();
     on("#s-simbrief", "change", () => this.save("ui", "simbrief_user", val("#s-simbrief").trim()));
     on("#s-require-plan", "change", (e) => requirePlan(e.target.checked));
     on("#s-simbrief-fetch", "click", async (e) => {
@@ -2670,7 +2600,6 @@ const Settings = {
     }));
     on("#s-replay", "change", () => this.save("replay", "path", val("#s-replay").trim()));
     on("#s-replay-speed", "change", () => this.save("replay", "speed", Number(val("#s-replay-speed"))));
-    on("#s-sc-builtin", "change", (e) => this.save("live", "connection", e.target.checked ? "builtin" : "dll"));
     on("#s-sim", "change", async (e) => { await this.save("live", "sim", e.target.value); this.render(); });
     on("#s-xp-port", "change", (e) => this.save("live", "xplane_port", Math.max(1, Math.min(65535, Number(e.target.value) || 8086))));
     on("#s-tiles", "change", async (e) => { await this.save("ui", "map_tiles", e.target.checked); S.state.map_tiles = e.target.checked; MapView.tiles(); });
@@ -2861,23 +2790,6 @@ const Settings = {
   stopSharing() {
     api("account/sharing/stop", {}).then((v) => { S.account.sharing = v; this.liveShare(); toast("Stopped sharing on Live Flights"); })
       .catch((e) => { fail(e); this.liveShare(); });
-  },
-  captureKey(field = "ptt_key", capId = "#s-key", hintId = "#s-key-hint") {
-    const cap = $(capId), hint = $(hintId);
-    cap.classList.add("listening"); cap.textContent = "press a key";
-    hint.textContent = "Esc cancels. Pick a key the sim doesn't use (Right Ctrl, F13, Scroll Lock ...).";
-    const handler = async (e) => {
-      e.preventDefault(); e.stopPropagation();
-      document.removeEventListener("keydown", handler, true);
-      cap.classList.remove("listening");
-      hint.textContent = "";
-      const name = e.code === "Escape" ? null : keyName(e);
-      if (e.code !== "Escape" && !name) { toast(`${e.code} can't be a push-to-talk key`, true); }
-      if (name && field === "ptt_key" && await this.save("voice", "ptt_key", name)) { S.state.ptt.key = name; $("#help-ptt").textContent = keyLabel(name); }
-      else if (name && field !== "ptt_key") await this.save("voice", field, name);
-      cap.textContent = keyLabel(S.settings.settings.voice[field]);
-    };
-    document.addEventListener("keydown", handler, true);
   },
   jobs(jobs) {
     if (!$("#settings-body .card")) return;

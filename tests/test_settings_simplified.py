@@ -53,3 +53,10 @@ def test_an_existing_pilots_file_loses_what_isnt_theirs_any_more_and_keeps_the_r
     assert "timeout_s" not in text and "copilot" not in text and "humanize" not in text
     assert 'personality = "marcus"' in text and "strict_callsign = true" in text
     assert msgspec.to_builtins(load_config(settings=saved)) == msgspec.to_builtins(before)
+
+
+def test_speakers_the_built_in_simconnect_and_the_voices_speed_are_always_used(tmp_path):
+    saved = tmp_path / "settings.toml"
+    saved.write_text("[live]\nconnection = \"dll\"\n[mixer]\nsidetone = 0.4\n[tts]\nrate = 1.4\n", encoding="utf-8")
+    cfg = load_config(settings=saved)
+    assert cfg.live.connection == "builtin" and cfg.mixer.sidetone == 0.0 and cfg.tts.rate == 1.15

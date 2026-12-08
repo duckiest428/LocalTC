@@ -374,7 +374,6 @@
 "Hold {0} to talk to ATC.": "按住 {0} 与管制通话。",
 "Holding at {0}": "在 {0} 上空等待",
 "Holding short": "在跑道外等待",
-"How ATC works with you.": "管制如何与你配合。",
 "How loud your microphone reaches speech-to-text. Test it: you'll hear yourself as ATC does.": "你的麦克风传到语音识别的音量。试一下：你会听到管制听到的你。",
 "IC": "IC",
 "ICAO": "ICAO",
@@ -613,8 +612,6 @@
 "Other aircraft on the frequency and ATC's calls to them.": "频率上的其他飞机，以及管制对它们的呼叫。",
 "Other airports": "其他机场",
 "Other flights": "其他航班",
-"Other flights on the frequency": "频率上的其他航班",
-"Other traffic on the frequency: other flights cleared and reading back now and then": "频率上的其他交通：不时有其他航班获得许可并复诵",
 "Out of radio range": "超出无线电范围",
 "Over a limit: take payload or fuel off.": "超出限制：减少业载或燃油。",
 "PDFs, pictures and text files in {0}.": "{0} 中的 PDF、图片和文本文件。",
@@ -1675,6 +1672,5 @@
 "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "标准喊话：“eighty knots”、“rotate”、“positive rate”、“minimums”等",
 "Checklists: offered when each is due. Off: only when you ask for one": "检查单：到时主动提出。关闭：只在你要求时",
 "Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "主动跟你说话：问候、提醒、听到的内容、提议。关闭：只回答你",
-"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "警告（起落架、襟翼、速度、“not cleared to land”）始终会说。",
-"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.": "在 LocalTC 自己的交通关闭时始终开启：其他航班就是模拟器中现有的（模拟器自带的，或 FSLTL、AIG 等其他注入工具的），管制员会照常指挥它们。"
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "警告（起落架、襟翼、速度、“not cleared to land”）始终会说。"
 }

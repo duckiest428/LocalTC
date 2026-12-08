@@ -222,11 +222,25 @@ def test_the_copilot_says_the_vfr_altitude_for_the_way_were_going():
 
 
 def test_the_other_flights_are_always_on_without_localtcs_own_traffic():
-    """Another injector's traffic (FSLTL's, AIG's) or the sim's own: ATC works it on the frequency whatever the switch,
-    unless LocalTC flies its own traffic (then the switch says)."""
+    """Another injector's traffic (FSLTL's, AIG's) or the sim's own: ATC works it on the frequency (the app's settings
+    can't turn it off at all: tests/test_settings_simplified.py; only the developers' file can, with LocalTC's traffic)."""
     from localtc.app import engine_config
     from localtc.config import AtcConfig, FlightConfig
 
     off = AtcConfig(chatter=False)
     assert engine_config(FlightConfig(), off, own_traffic=False).chatter is True
     assert engine_config(FlightConfig(), off, own_traffic=True).chatter is False
+
+
+def test_atc_says_no_minimum_altitude_lines():
+    """Taken out at the pilot's word: no "caution, mountainous terrain", "low altitude alert" or "unable, terrain, the
+    minimum altitude in your area is ..." in any language (the map still shows the minimums)."""
+    from pathlib import Path
+
+    import localtc.atc_core.phraseology as phraseology
+
+    root = Path(phraseology.__file__).parent / "templates"
+    for f in root.rglob("*.toml"):
+        text = f.read_text(encoding="utf-8")
+        for gone in ("common.terrain_caution", "common.low_altitude", "common.unable_terrain"):
+            assert f'"{gone}"' not in text, (f.name, gone)

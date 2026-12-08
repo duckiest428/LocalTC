@@ -1090,7 +1090,7 @@ function componentsPart(m, only = COMPONENT_KINDS) {
 const Setup = {
   STEPS: [
     ["language", "Welcome"], ["account", "Your account"], ["computer", "Your computer"], ["talk", "Talking to ATC"],
-    ["hear", "Hearing"], ["copilot", "Your copilot"], ["people", "Who flies with you"], ["cabin", "Cabin crew"], ["atc", "ATC"],
+    ["hear", "Hearing"], ["copilot", "Your copilot"], ["people", "Who flies with you"], ["cabin", "Cabin crew"],
     ["flight", "Your flights"], ["traffic", "Traffic"], ["done", "Ready"],
   ],
   step: 0,
@@ -1437,16 +1437,6 @@ const Setup = {
       card.onclick = pick;
       card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
     });
-  },
-
-  atc() {
-    const st = S.settings.settings;
-    return `<p>How ATC works with you.</p>
-      <label class="check-row"><input type="checkbox" id="w-chatter" ${st.atc.chatter || !st.traffic.enabled ? "checked" : ""} ${st.traffic.enabled ? "" : "disabled"}> Other flights on the frequency</label>
-      ${st.traffic.enabled ? "" : `<span class="hint">Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.</span>`}`;
-  },
-  wire_atc() {
-    $("#w-chatter").onchange = (e) => this.save("atc", "chatter", e.target.checked);
   },
 
   flight() {
@@ -2410,8 +2400,6 @@ const Settings = {
             <label class="check-row"><input type="checkbox" id="s-traffic-vehicles" ${t.ground_vehicles ? "checked" : ""}> Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)</label>`;
           })()}
         </div>
-        <label class="check-row"><input type="checkbox" id="s-chatter" ${st.atc.chatter || !st.traffic.enabled ? "checked" : ""} ${st.traffic.enabled ? "" : "disabled"}> Other traffic on the frequency: other flights cleared and reading back now and then</label>
-        <span class="hint" id="s-chatter-hint" ${st.traffic.enabled ? "hidden" : ""}>Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.</span>
       </div>
 
       <div class="savebar"><span class="muted small" title="${esc(S.settings.path)}">Changes save as you make them.</span><span class="small green" id="saved-note"></span>
@@ -2624,7 +2612,6 @@ const Settings = {
       e.target.disabled = false;
     });
     on("#s-strict", "change", (e) => this.save("atc", "strict_callsign", e.target.checked));
-    on("#s-chatter", "change", (e) => this.save("atc", "chatter", e.target.checked));
     on("#s-fpln-rwy", "change", (e) => this.save("atc", "enforce_fpln_runways", e.target.checked));
     on("#s-real-gates", "change", (e) => this.save("atc", "real_gates", e.target.checked));
     on("#s-online", "change", async (e) => {
@@ -2636,9 +2623,6 @@ const Settings = {
     on("#s-traffic", "change", (e) => {
       this.save("traffic", "enabled", e.target.checked);
       $("#traffic-opts")?.classList.toggle("off", !e.target.checked);
-      const chatter = $("#s-chatter");  // (the other flights on the frequency: always, without LocalTC's own traffic)
-      if (chatter) { chatter.disabled = !e.target.checked; chatter.checked = !e.target.checked || S.settings.settings.atc.chatter; }
-      $("#s-chatter-hint")?.toggleAttribute("hidden", e.target.checked);
     });
     const parkedLimit = () => {
       if ($("#s-traffic-max-parked")) $("#s-traffic-max-parked").disabled = val("#s-traffic-parked") === "none";

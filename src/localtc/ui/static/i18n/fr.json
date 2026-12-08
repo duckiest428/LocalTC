@@ -374,7 +374,6 @@
 "Hold {0} to talk to ATC.": "Maintiens {0} pour parler à l'ATC.",
 "Holding at {0}": "En attente à {0}",
 "Holding short": "Attente avant la piste",
-"How ATC works with you.": "Comment l'ATC travaille avec toi.",
 "How loud your microphone reaches speech-to-text. Test it: you'll hear yourself as ATC does.": "À quel volume ton micro arrive à la reconnaissance vocale. Teste-le : tu t'entendras comme l'ATC t'entend.",
 "IC": "IC",
 "ICAO": "OACI",
@@ -613,8 +612,6 @@
 "Other aircraft on the frequency and ATC's calls to them.": "Les autres avions sur la fréquence et les appels de l'ATC à leur intention.",
 "Other airports": "Autres aéroports",
 "Other flights": "Autres vols",
-"Other flights on the frequency": "Les autres vols sur la fréquence",
-"Other traffic on the frequency: other flights cleared and reading back now and then": "Autre trafic sur la fréquence : d'autres vols autorisés qui collationnent de temps en temps",
 "Out of radio range": "Hors de portée radio",
 "Over a limit: take payload or fuel off.": "Au-dessus d'une limite : retire de la charge ou du carburant.",
 "PDFs, pictures and text files in {0}.": "PDF, images et fichiers texte dans {0}.",
@@ -1675,6 +1672,5 @@
 "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "Annonces : « eighty knots », « rotate », « positive rate », « minimums » et les autres",
 "Checklists: offered when each is due. Off: only when you ask for one": "Check-lists : proposées quand chacune est due. Désactivé : seulement quand vous la demandez",
 "Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "Vous parle en premier : l'accueil, les rappels, ce qu'il a entendu, les propositions. Désactivé : il répond seulement",
-"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Les alertes (train, volets, vitesse, « not cleared to land ») sont toujours dites.",
-"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.": "Toujours activé tant que le trafic de LocalTC est désactivé : les autres vols sont ceux du simulateur (les siens, ou ceux d'un autre injecteur comme FSLTL ou AIG), gérés par l'ATC comme il le ferait."
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Les alertes (train, volets, vitesse, « not cleared to land ») sont toujours dites."
 }

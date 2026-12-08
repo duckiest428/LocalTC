@@ -60,8 +60,7 @@ control zone 10 nm to 2,500 ft, a traffic zone 2.5 nm to 2,000 ft.
 
 ATC talks to the other aircraft the sim has within about 27 nm, whoever made them (MSFS's own, or another injector's:
 FSLTL, AIG): what each one's doing is worked out from where it is and how it's moving (at a gate, taxiing, holding
-short, on final, climbing, level), and the calls and readbacks are made for it. It's always on while LocalTC's own
-traffic is off; with LocalTC's traffic on, Settings, ATC, "Other traffic on the frequency" says.
+short, on final, climbing, level), and the calls and readbacks are made for it. It's always on (not a setting).
 
 ## Cancelling and closing
 

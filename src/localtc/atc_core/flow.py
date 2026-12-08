@@ -149,7 +149,7 @@ class FlowMixin:
             or self._spacing(own, facility) or self._traffic_turn(own, facility)
 
     def _mountain_warning(self: Any, own: OwnshipState, facility: "Facility") -> bool:
-        """Below or near the minimum in mountains: said once in a while, before it's a low altitude alert."""
+        """Kept by ATC's own altitude below or near the minimum in mountains: a climb above it, once in a while."""
         if not self.terrain or not self.terrain.mountainous(own.lat, own.lon) or own.vs_fpm > -200 \
                 or "approach" in self.state.clearances:
             return False  # (cleared for the approach: its own altitudes keep it clear, Dubai's ILS heard "mountainous")
@@ -161,10 +161,9 @@ class FlowMixin:
             return False  # going down to an altitude ATC gave that's clear of it: nothing to warn of
         if not self._flow_due("mountain", own.t, MOUNTAIN_EVERY_S):
             return False
-        self._pending_alerts.append(self._alert(own.t, "terrain", f"mountainous terrain, minimum {minimum} ft"))
-        self._schedule(own.t, "common.terrain_caution", {"altitude": minimum}, facility, delay=False, expects_readback=False)
-        self._terrain_climb(own, facility, minimum)
-        return True
+        # No "caution, mountainous terrain, the minimum altitude in your area is ..." (taken out at the pilot's word):
+        # only ATC's own altitude under it is put right, with a climb.
+        return self._terrain_climb(own, facility, minimum)
 
     def _above_terrain(self: Any, own: OwnshipState, minimum: int | None) -> int | None:
         """The altitude to climb to when ATC's own altitude is under the terrain's minimum here (``minimum``): that

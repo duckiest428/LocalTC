@@ -374,7 +374,6 @@
 "Hold {0} to talk to ATC.": "Houd {0} ingedrukt om met ATC te praten.",
 "Holding at {0}": "In het wachtpatroon boven {0}",
 "Holding short": "Wachtend vóór de baan",
-"How ATC works with you.": "Hoe ATC met je werkt.",
 "How loud your microphone reaches speech-to-text. Test it: you'll hear yourself as ATC does.": "Hoe luid je microfoon bij de spraakherkenning aankomt. Test het: je hoort jezelf zoals ATC je hoort.",
 "IC": "IC",
 "ICAO": "ICAO",
@@ -613,8 +612,6 @@
 "Other aircraft on the frequency and ATC's calls to them.": "Andere vliegtuigen op de frequentie en de oproepen van ATC aan hen.",
 "Other airports": "Andere luchthavens",
 "Other flights": "Andere vluchten",
-"Other flights on the frequency": "Andere vluchten op de frequentie",
-"Other traffic on the frequency: other flights cleared and reading back now and then": "Ander verkeer op de frequentie: af en toe andere vluchten die een klaring krijgen en teruglezen",
 "Out of radio range": "Buiten radiobereik",
 "Over a limit: take payload or fuel off.": "Over een limiet: haal lading of brandstof weg.",
 "PDFs, pictures and text files in {0}.": "PDF's, afbeeldingen en tekstbestanden in {0}.",
@@ -1675,6 +1672,5 @@
 "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" en de rest",
 "Checklists: offered when each is due. Off: only when you ask for one": "Checklists: aangeboden wanneer ze aan de beurt zijn. Uit: alleen als je erom vraagt",
 "Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "Spreekt jou als eerste aan: de begroeting, herinneringen, wat hij hoorde, aanbiedingen. Uit: hij antwoordt alleen",
-"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Waarschuwingen (landingsgestel, flaps, snelheid, \"not cleared to land\") worden altijd gezegd.",
-"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.": "Altijd aan zolang LocalTC's eigen verkeer uit staat: de andere vluchten zijn wat de simulator heeft (zijn eigen, of die van een andere injector zoals FSLTL of AIG), en de luchtverkeersleiding behandelt ze zoals altijd."
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Waarschuwingen (landingsgestel, flaps, snelheid, \"not cleared to land\") worden altijd gezegd."
 }

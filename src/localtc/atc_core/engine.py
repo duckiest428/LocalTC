@@ -553,7 +553,7 @@ NO_GREETING = ("say_again", "how_read", "read_back", "read_back_hold_short", "ne
 TOWER_SWITCH_S = 60.0  # a flight sent to tower that read it back has this long to switch before being sent around
 ESTABLISHED_M = 600.0  # this close to a final's centreline, pointing down it, is established on it
 # A radar controller's calls that don't wait for the pilot's check-in on a frequency just tuned.
-CHECKIN_EXEMPT = ("common.low_altitude", "common.terrain_caution", "common.unable_terrain", "common.emergency",
+CHECKIN_EXEMPT = ("common.emergency",
                   "common.how_read", "common.radio_check", "approach.go_around", "approach.missed", "common.descend_now")
 TOWER_CHECKIN_WAIT_S = 10.0  # on the final, the tower waits this long for the pilot's call before clearing it to land
 CHECK_IN_WAIT_S = 30.0  # the tower waits this long for an arrival's call before saying where it is in the sequence
@@ -2685,8 +2685,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         return self.hold is not None and self.hold.state in ("cleared", "entering", "holding")
 
     def _low_altitude(self, own: OwnshipState) -> bool:
-        """Below the minimum altitude where it is, off the final approach: "low altitude alert" (the controller's
-        minimum safe altitude warning). Only where the terrain is known; once in two minutes."""
+        """Kept by ATC's own altitude under the minimum altitude where it is, off the final approach: a climb out of
+        it. Only where the terrain is known; once in two minutes. (No "low altitude alert" is said any more.)"""
         st, ctx, t = self.state, self.tracker.context, own.t
         tuned = st.comms.tuned
         if not self.terrain or tuned is None or tuned.controller not in ("departure", "approach", "center", "tower") \
@@ -2718,12 +2718,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 self._low_altitude_t = t
                 return True
             return False
-        if minimum is None or own.alt_indicated_ft >= minimum - LOW_ALTITUDE_MARGIN_FT or own.vs_fpm > 500:
-            return False
-        self._low_altitude_t = t
-        self._pending_alerts.append(self._alert(t, "low_altitude", f"{int(own.alt_indicated_ft)} ft, minimum {minimum}"))
-        self._schedule(t, "common.low_altitude", {"altitude": minimum}, tuned, delay=False, expects_readback=False)
-        return True
+        # The pilot's own altitude under it: no "low altitude alert ... the minimum altitude in your area is" (taken
+        # out at the pilot's word; the map still shows the minimums).
+        return False
 
     def _terrain_floor(self, own: OwnshipState, heading_true: float | None = None, miles: float = 10.0) -> int | None:
         """The lowest altitude ATC may give here: the minimum vectoring altitude, along the heading for ``miles``
@@ -6788,7 +6785,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return
         climbing = wanted > own.alt_indicated_ft
         if not climbing and (minimum := self._minimum_here(own)) is not None and wanted < minimum:
-            self._schedule(t, "common.unable_terrain", {"altitude": minimum}, facility, expects_readback=False)
+            self._schedule(t, "common.unable", {}, facility)  # (no minimum altitude said: the pilot's word)
             return
         if not climbing and "descend" not in st.flags and st.phase in (P.DEPARTURE, P.CRUISE) \
                 and own.alt_indicated_ft >= 10000 and self._descent_due(own, lead_min=DESCENT_ASK_MIN) \

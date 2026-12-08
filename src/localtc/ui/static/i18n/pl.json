@@ -374,7 +374,6 @@
 "Hold {0} to talk to ATC.": "Przytrzymaj {0}, by mówić do ATC.",
 "Holding at {0}": "Oczekiwanie nad {0}",
 "Holding short": "Oczekiwanie przed pasem",
-"How ATC works with you.": "Jak ATC z tobą współpracuje.",
 "How loud your microphone reaches speech-to-text. Test it: you'll hear yourself as ATC does.": "Jak głośno twój mikrofon trafia do rozpoznawania mowy. Przetestuj: usłyszysz siebie tak, jak słyszy cię ATC.",
 "IC": "IC",
 "ICAO": "ICAO",
@@ -613,8 +612,6 @@
 "Other aircraft on the frequency and ATC's calls to them.": "Inne samoloty na częstotliwości i wywołania ATC do nich.",
 "Other airports": "Inne lotniska",
 "Other flights": "Inne loty",
-"Other flights on the frequency": "Inne loty na częstotliwości",
-"Other traffic on the frequency: other flights cleared and reading back now and then": "Inny ruch na częstotliwości: od czasu do czasu inne loty dostające zgody i je powtarzające",
 "Out of radio range": "Poza zasięgiem radia",
 "Over a limit: take payload or fuel off.": "Powyżej limitu: zdejmij ładunek lub paliwo.",
 "PDFs, pictures and text files in {0}.": "Pliki PDF, obrazy i pliki tekstowe w {0}.",
@@ -1675,6 +1672,5 @@
 "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "Zapowiedzi: „eighty knots”, „rotate”, „positive rate”, „minimums” i pozostałe",
 "Checklists: offered when each is due. Off: only when you ask for one": "Listy kontrolne: proponowane, gdy przychodzi pora na każdą. Wyłączone: tylko gdy o nią poprosisz",
 "Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "Odzywa się pierwszy: powitanie, przypomnienia, co usłyszał, propozycje. Wyłączone: tylko odpowiada",
-"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Ostrzeżenia (podwozie, klapy, prędkość, „not cleared to land”) są mówione zawsze.",
-"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.": "Zawsze włączone, gdy własny ruch LocalTC jest wyłączony: inne loty to te, które ma symulator (jego własne lub z innego wtryskiwacza, jak FSLTL czy AIG), a kontrola prowadzi je tak, jak zawsze."
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Ostrzeżenia (podwozie, klapy, prędkość, „not cleared to land”) są mówione zawsze."
 }

@@ -41,16 +41,6 @@ controller = "any"
 text = ["{callsign}, turn {message} for traffic."]
 
 [[template]]
-id = "common.terrain_caution"
-controller = "any"
-text = ["{callsign}, caution, mountainous terrain, the minimum altitude in your area is {altitude}."]
-
-[[template]]
-id = "common.unable_terrain"
-controller = "any"
-text = ["{callsign}, unable, terrain, the minimum altitude in your area is {altitude}."]
-
-[[template]]
 id = "common.traffic_gone"
 controller = "any"
 text = ["{callsign}, the traffic you were following is no longer a factor."]
@@ -491,12 +481,6 @@ text = ["{callsign}, you didn't enter the hold, hold cancelled, proceed direct {
         "{callsign}, I see you're past the holding fix, cancel the hold, proceed direct {fix}."]
 readback = { required = ["fix"] }
 pilot_readback = "Hold cancelled, direct {fix}, {callsign_short}."
-
-# Below the minimum altitude where it is, off the final approach (the minimum safe altitude warning).
-[[template]]
-id = "common.low_altitude"
-controller = "any"
-text = ["{callsign}, low altitude alert, check your altitude immediately, the minimum altitude in your area is {altitude}."]
 
 # A direct asked for with arrivals stacked ahead (sequencing.py), and given once the sequence allows it.
 [[template]]

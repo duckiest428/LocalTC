@@ -374,7 +374,6 @@
 "Hold {0} to talk to ATC.": "Halte {0}, um mit ATC zu sprechen.",
 "Holding at {0}": "Warteschleife über {0}",
 "Holding short": "Vor der Piste wartend",
-"How ATC works with you.": "Wie ATC mit dir arbeitet.",
 "How loud your microphone reaches speech-to-text. Test it: you'll hear yourself as ATC does.": "Wie laut dein Mikrofon bei der Spracherkennung ankommt. Teste es: Du hörst dich so, wie ATC dich hört.",
 "IC": "IC",
 "ICAO": "ICAO",
@@ -613,8 +612,6 @@
 "Other aircraft on the frequency and ATC's calls to them.": "Andere Flugzeuge auf der Frequenz und die Funksprüche von ATC an sie.",
 "Other airports": "Andere Flughäfen",
 "Other flights": "Andere Flüge",
-"Other flights on the frequency": "Andere Flüge auf der Frequenz",
-"Other traffic on the frequency: other flights cleared and reading back now and then": "Anderer Verkehr auf der Frequenz: ab und zu andere Flüge, die Freigaben bekommen und zurücklesen",
 "Out of radio range": "Außer Funkreichweite",
 "Over a limit: take payload or fuel off.": "Über einem Grenzwert: Nimm Zuladung oder Kraftstoff weg.",
 "PDFs, pictures and text files in {0}.": "PDFs, Bilder und Textdateien in {0}.",
@@ -1675,6 +1672,5 @@
 "Callouts: \"eighty knots\", \"rotate\", \"positive rate\", \"minimums\" and the rest": "Ausrufe: „eighty knots“, „rotate“, „positive rate“, „minimums“ und die übrigen",
 "Checklists: offered when each is due. Off: only when you ask for one": "Checklisten: angeboten, wenn sie fällig sind. Aus: nur wenn du danach fragst",
 "Talks to you first: the greeting, reminders, what it heard, offers. Off: it only answers you": "Spricht dich von sich aus an: die Begrüßung, Erinnerungen, was er gehört hat, Angebote. Aus: er antwortet nur",
-"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Warnungen (Fahrwerk, Klappen, Geschwindigkeit, „not cleared to land“) kommen immer.",
-"Always on while LocalTC's own traffic is off: the other flights are whatever the sim has (its own, or another injector's such as FSLTL or AIG), worked by ATC as it would work them.": "Immer an, solange LocalTCs eigener Verkehr aus ist: Die anderen Flüge sind, was der Simulator hat (seinen eigenen oder den eines anderen Injektors wie FSLTL oder AIG), und die Flugsicherung arbeitet sie wie sonst auch."
+"Warnings (gear, flaps, speed, \"not cleared to land\") are always said.": "Warnungen (Fahrwerk, Klappen, Geschwindigkeit, „not cleared to land“) kommen immer."
 }

@@ -371,14 +371,6 @@ id = "common.turn_for_traffic"
 text = ["{callsign}, virez {message} pour un trafic."]
 
 [[template]]
-id = "common.terrain_caution"
-text = ["{callsign}, attention, relief, l'altitude minimale dans votre secteur est {altitude}."]
-
-[[template]]
-id = "common.unable_terrain"
-text = ["{callsign}, impossible, relief, l'altitude minimale dans votre secteur est {altitude}."]
-
-[[template]]
 id = "common.traffic_gone"
 text = ["{callsign}, le trafic que vous suiviez n'est plus un facteur."]
 
@@ -633,10 +625,6 @@ pilot_readback = "Quittons l'attente, direct {fix}, {callsign_short}."
 id = "common.hold_missed"
 text = ["{callsign}, vous n'êtes pas entré dans l'attente, attente annulée, procédez direct {fix}."]
 pilot_readback = "Attente annulée, direct {fix}, {callsign_short}."
-
-[[template]]
-id = "common.low_altitude"
-text = ["{callsign}, alerte altitude basse, vérifiez votre altitude immédiatement, l'altitude minimale dans votre secteur est {altitude}."]
 
 [[template]]
 id = "common.unable_direct_sequence"

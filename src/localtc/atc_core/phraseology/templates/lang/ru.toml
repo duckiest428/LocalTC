@@ -371,14 +371,6 @@ id = "common.turn_for_traffic"
 text = ["{callsign}, отворот {message} из-за борта."]
 
 [[template]]
-id = "common.terrain_caution"
-text = ["{callsign}, внимание, горная местность, минимальная высота в вашем районе {altitude}."]
-
-[[template]]
-id = "common.unable_terrain"
-text = ["{callsign}, не могу, рельеф, минимальная высота в вашем районе {altitude}."]
-
-[[template]]
 id = "common.traffic_gone"
 text = ["{callsign}, борт, за которым вы следовали, больше не помеха."]
 
@@ -633,10 +625,6 @@ pilot_readback = "Выходим из зоны ожидания, напряму�
 id = "common.hold_missed"
 text = ["{callsign}, вы не вошли в зону ожидания, ожидание отменено, следуйте напрямую на {fix}."]
 pilot_readback = "Ожидание отменено, напрямую на {fix}, {callsign_short}."
-
-[[template]]
-id = "common.low_altitude"
-text = ["{callsign}, опасная высота, немедленно проверьте высоту, минимальная высота в вашем районе {altitude}."]
 
 [[template]]
 id = "common.unable_direct_sequence"

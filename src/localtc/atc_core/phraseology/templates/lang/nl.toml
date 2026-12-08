@@ -371,14 +371,6 @@ id = "common.turn_for_traffic"
 text = ["{callsign}, draai {message} voor verkeer."]
 
 [[template]]
-id = "common.terrain_caution"
-text = ["{callsign}, let op, bergachtig terrein, de minimale hoogte in uw gebied is {altitude}."]
-
-[[template]]
-id = "common.unable_terrain"
-text = ["{callsign}, niet mogelijk, terrein, de minimale hoogte in uw gebied is {altitude}."]
-
-[[template]]
 id = "common.traffic_gone"
 text = ["{callsign}, het verkeer dat u volgde is geen factor meer."]
 
@@ -633,10 +625,6 @@ pilot_readback = "Verlaten het wachtpatroon, direct {fix}, {callsign_short}."
 id = "common.hold_missed"
 text = ["{callsign}, u bent het wachtpatroon niet ingevlogen, wachtpatroon geannuleerd, vlieg direct {fix}."]
 pilot_readback = "Wachtpatroon geannuleerd, direct {fix}, {callsign_short}."
-
-[[template]]
-id = "common.low_altitude"
-text = ["{callsign}, waarschuwing lage hoogte, controleer onmiddellijk uw hoogte, de minimale hoogte in uw gebied is {altitude}."]
 
 [[template]]
 id = "common.unable_direct_sequence"

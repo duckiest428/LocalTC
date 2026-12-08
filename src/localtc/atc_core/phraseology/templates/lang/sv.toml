@@ -371,14 +371,6 @@ id = "common.turn_for_traffic"
 text = ["{callsign}, sväng {message} för trafik."]
 
 [[template]]
-id = "common.terrain_caution"
-text = ["{callsign}, varning, bergig terräng, minsta höjd i ert område är {altitude}."]
-
-[[template]]
-id = "common.unable_terrain"
-text = ["{callsign}, inte möjligt, terräng, minsta höjd i ert område är {altitude}."]
-
-[[template]]
 id = "common.traffic_gone"
 text = ["{callsign}, trafiken ni följde är inte längre aktuell."]
 
@@ -633,10 +625,6 @@ pilot_readback = "Lämnar vänteläget, direkt {fix}, {callsign_short}."
 id = "common.hold_missed"
 text = ["{callsign}, ni gick inte in i vänteläget, väntan avbruten, flyg direkt {fix}."]
 pilot_readback = "Väntan avbruten, direkt {fix}, {callsign_short}."
-
-[[template]]
-id = "common.low_altitude"
-text = ["{callsign}, varning låg höjd, kontrollera höjden omedelbart, minsta höjd i ert område är {altitude}."]
 
 [[template]]
 id = "common.unable_direct_sequence"

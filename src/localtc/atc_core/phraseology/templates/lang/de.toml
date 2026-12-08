@@ -371,14 +371,6 @@ id = "common.turn_for_traffic"
 text = ["{callsign}, drehen Sie {message} wegen Verkehr."]
 
 [[template]]
-id = "common.terrain_caution"
-text = ["{callsign}, Achtung, Gelände, die Mindesthöhe in Ihrem Bereich ist {altitude}."]
-
-[[template]]
-id = "common.unable_terrain"
-text = ["{callsign}, nicht möglich, Gelände, die Mindesthöhe in Ihrem Bereich ist {altitude}."]
-
-[[template]]
 id = "common.traffic_gone"
 text = ["{callsign}, der Verkehr, dem Sie gefolgt sind, ist kein Faktor mehr."]
 
@@ -633,10 +625,6 @@ pilot_readback = "Verlassen die Warteschleife, direkt {fix}, {callsign_short}."
 id = "common.hold_missed"
 text = ["{callsign}, Sie sind nicht in die Warteschleife eingeflogen, Warteschleife aufgehoben, fliegen Sie direkt {fix}."]
 pilot_readback = "Warteschleife aufgehoben, direkt {fix}, {callsign_short}."
-
-[[template]]
-id = "common.low_altitude"
-text = ["{callsign}, Warnung niedrige Höhe, prüfen Sie sofort Ihre Höhe, die Mindesthöhe in Ihrem Bereich ist {altitude}."]
 
 [[template]]
 id = "common.unable_direct_sequence"

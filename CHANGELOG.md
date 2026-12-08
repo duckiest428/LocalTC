@@ -174,9 +174,12 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
-- **The other flights on the frequency are always on while LocalTC's own traffic is off.** ATC works whatever traffic
-  the sim has (its own, or another injector's: FSLTL, AIG): it works out what each aircraft is doing and makes its calls
-  and readbacks. With LocalTC's own traffic on, Settings, ATC, "Other traffic on the frequency" decides as before.
+- **The other flights on the frequency are always on**, and their switch ("Other traffic on the frequency") is gone
+  from Settings and the setup guide. ATC works whatever traffic the sim has (LocalTC's own, the sim's, or another
+  injector's: FSLTL, AIG): it works out what each aircraft is doing and makes its calls and readbacks.
+- **ATC no longer says minimum altitudes:** no "caution, mountainous terrain, the minimum altitude in your area is",
+  no "low altitude alert", and a descent asked for below the terrain is just "unable". An altitude ATC itself gave
+  under the terrain is still put right with a climb, and the map still shows the minimums.
 - **Approach works the other arrivals the way it works you:** while you're held for the arrival traffic, the ones
   still well out are held at the same fix, stacked a thousand feet apart above you with later EFCs, and told their
   new number as the line moves (always behind yours); the ones coming in fast are slowed (210 knots on the downwind,

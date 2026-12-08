@@ -7,6 +7,22 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.1] - Upcoming
 
 ### Added
+- **MSFS's own traffic, as its AI says it is:** with the sim's air traffic on, LocalTC now reads what the sim's AI says
+  of each of its aircraft every few seconds: where it's flying from and to, what it's doing (asleep at its gate until
+  its departure time, pushing back, taxiing, lining up, landing, taxiing in), the runway and stand it was given,
+  whether it's a heavy, the frequency its radio is on and its squawk. ATC uses it:
+  - An aircraft at its gate is pushed back only when it's about to go, not one that'll sit there another forty minutes.
+  - Departures are told the runway the sim is really sending them to, and arrivals are cleared to land on theirs
+    (before, ATC guessed the runway, and the aircraft then went to another).
+  - One taxiing in is sent to its own stand ("American 1660, taxi to gate 22E via ..."), the way there from where it is.
+  - Each is talked to by the controller its radio is on: ground doesn't taxi one in that's still with the tower, the
+    tower doesn't clear one to land that's still with approach, and the centre leaves those with approach alone.
+  - Heavies are called heavies ("Abex 3108 heavy"), and "super" for an A380 in FAA airspace.
+  - Their flights' lengths shape the climbs and descents they're given, and the runways they're sent to count
+    towards the ATIS's runway in use.
+- **A card for each aircraft on the Live Map:** point at one to see its callsign, airline, type, where it's flying
+  from and to, what it's doing ("Taxiing to runway 26R", "At Gate 17J", "Leaves in 15 min"), its altitude and speed,
+  and its squawk. In all ten languages.
 - **VFR and the airspace:** Class C and D, and a European control zone or traffic zone, need you to talk to their
   controller before you go in. 2.5 miles before one, with no contact yet, the copilot says who to call and on what
   ("The Paine Field Class Delta is ahead: call Paine Tower on 120.2 first"); go in without it and it says so. Calling
@@ -296,6 +312,13 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **The sim's own traffic's types:** a type the sim gives as "AC_MODEL_PRAETOR" or "AC_MODEL_B757" was read out
+  letter by letter on the radio ("alpha charlie mike oscar delta echo lima ..."); it's "Praetor" and "Boeing 757" now.
+  FSLTL's "777" counted as no type at all (so not a heavy, and nothing on the Live Map); the type now comes from the
+  model's name too ("FSLTL_TFS_B77L_UAE" is a 777-200LR).
+- **LocalTC's own traffic** sends the sim its airline as it's said ("United", as the sim's own traffic does, not
+  "UAL"), and a transponder code once it's moving (the real flight's, from the live feed, where it has one), so other
+  add-ons showing traffic see them as the sim's own. Its heavies are called heavies on the radio too.
 - **The push with GSX:** a pushback asked for without a way ("can we get a pushback here?") was taken as straight
   back, which GSX couldn't do at that stand; it's the way ground cleared ("tail right") again, or GSX's question. An
   aircraft whose parking brake reads set through the push (the 777) had none of the push's words ("set parking brake",

@@ -1631,5 +1631,20 @@
 "Click, then press a key or a yoke or joystick button": "Нажмите сюда, затем клавишу или кнопку штурвала или джойстика",
 "Esc cancels. Pick one the sim doesn't use (Right Ctrl, F13, Scroll Lock, a spare button ...).": "Esc отменяет. Выберите ту, что не занята в симуляторе (правый Ctrl, F13, Scroll Lock, свободная кнопка ...).",
 "Nothing pressed in 15 s: click it, then press a key or button.": "За 15 с ничего не нажато: нажмите сюда, затем клавишу или кнопку.",
-"press a key or button": "нажмите клавишу или кнопку"
+"press a key or button": "нажмите клавишу или кнопку",
+"At {0}": "У {0}",
+"Landed": "Приземлился",
+"Landed on runway {0}": "Приземлился на ВПП {0}",
+"Landing on runway {0}": "Садится на ВПП {0}",
+"Leaves in {0} min": "Вылет через {0} мин",
+"Lining up": "Выруливает на ВПП",
+"Lining up on runway {0}": "Выруливает на ВПП {0}",
+"Squawk {0}": "Сквок {0}",
+"Taking off": "Взлетает",
+"Taking off from runway {0}": "Взлетает с ВПП {0}",
+"Taxiing in": "Рулит на стоянку",
+"Taxiing in to {0}": "Рулит к {0}",
+"Taxiing out": "Рулит к ВПП",
+"Taxiing to runway {0}": "Рулит к ВПП {0}",
+"{0} ft · {1} kt": "{0} фт · {1} уз"
 }

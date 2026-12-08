@@ -225,7 +225,10 @@ def test_what_counts_as_parked():
 def test_chatter_is_the_aircraft_in_the_sim():
     result = run(scenario(), FLIGHT, recording=FLIGHT, recorded_pilot=True, recorded_copilot=True, chatter=True,
                  speech_s_per_char=0.06)
-    heard_from = {o.callsign for o in result.outputs if isinstance(o, RadioChatter)}
+    # (A heavy is called one: "FedEx 358 heavy" is the sim's FDX358)
+    heard_from = {o.callsign.removesuffix(" heavy").removesuffix(" super") for o in result.outputs
+                  if isinstance(o, RadioChatter)}
+    assert any(o.callsign == "FedEx 358 heavy" for o in result.outputs if isinstance(o, RadioChatter))
 
     def said(cs: Callsign) -> str:
         return f"{cs.telephony} {cs.flight_number}" if cs.is_airline else cs.ident

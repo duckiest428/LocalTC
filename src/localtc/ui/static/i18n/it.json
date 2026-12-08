@@ -1631,5 +1631,20 @@
 "Click, then press a key or a yoke or joystick button": "Clicca, poi premi un tasto o un pulsante della cloche o del joystick",
 "Esc cancels. Pick one the sim doesn't use (Right Ctrl, F13, Scroll Lock, a spare button ...).": "Esc annulla. Scegline uno che il simulatore non usa (Ctrl destro, F13, Bloc Scorr, un pulsante libero ...).",
 "Nothing pressed in 15 s: click it, then press a key or button.": "Niente premuto in 15 s: clicca, poi premi un tasto o un pulsante.",
-"press a key or button": "premi un tasto o un pulsante"
+"press a key or button": "premi un tasto o un pulsante",
+"At {0}": "Al {0}",
+"Landed": "Atterrato",
+"Landed on runway {0}": "Atterrato sulla pista {0}",
+"Landing on runway {0}": "Atterra sulla pista {0}",
+"Leaves in {0} min": "Parte tra {0} min",
+"Lining up": "Si allinea",
+"Lining up on runway {0}": "Si allinea sulla pista {0}",
+"Squawk {0}": "Squawk {0}",
+"Taking off": "Decolla",
+"Taking off from runway {0}": "Decolla dalla pista {0}",
+"Taxiing in": "Rulla al parcheggio",
+"Taxiing in to {0}": "Rulla verso {0}",
+"Taxiing out": "Rulla verso la pista",
+"Taxiing to runway {0}": "Rulla verso la pista {0}",
+"{0} ft · {1} kt": "{0} ft · {1} kt"
 }

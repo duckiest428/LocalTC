@@ -1631,5 +1631,20 @@
 "Click, then press a key or a yoke or joystick button": "点击，然后按下一个键或驾驶杆/摇杆上的按钮",
 "Esc cancels. Pick one the sim doesn't use (Right Ctrl, F13, Scroll Lock, a spare button ...).": "Esc 取消。选一个模拟器不用的（右 Ctrl、F13、Scroll Lock、空闲的按钮……）。",
 "Nothing pressed in 15 s: click it, then press a key or button.": "15 秒内没有按下任何键：点击它，然后按下一个键或按钮。",
-"press a key or button": "按下一个键或按钮"
+"press a key or button": "按下一个键或按钮",
+"At {0}": "在 {0}",
+"Landed": "已着陆",
+"Landed on runway {0}": "已在 {0} 号跑道着陆",
+"Landing on runway {0}": "正在 {0} 号跑道着陆",
+"Leaves in {0} min": "{0} 分钟后出发",
+"Lining up": "正在进跑道",
+"Lining up on runway {0}": "正在进入 {0} 号跑道",
+"Squawk {0}": "应答机 {0}",
+"Taking off": "正在起飞",
+"Taking off from runway {0}": "正从 {0} 号跑道起飞",
+"Taxiing in": "正在滑入",
+"Taxiing in to {0}": "正滑行至 {0}",
+"Taxiing out": "正在滑出",
+"Taxiing to runway {0}": "正滑行至 {0} 号跑道",
+"{0} ft · {1} kt": "{0} 英尺 · {1} 节"
 }

@@ -47,6 +47,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from localtc.atc_core import airlines
 from localtc.atc_core.airport.aircraft_size import departure_gap_s, wake_category, wingspan_m
 from localtc.atc_core.airport.geometry import AirportGeometry
 from localtc.atc_core.airport.taxi_route import TaxiGraph
@@ -408,6 +409,7 @@ class Plane:
     turn_dps: float = 0.0
     last_track: tuple[float, float] | None = None  # (track, when): the turn worked out from the next one
     lights: tuple = ()
+    squawk_sent: str = ""  # the transponder code the sim was last given for it
     spoilers_shown: bool = False  # what the sim was last told of its spoilers
     gear_told_t: float = -1e9  # when it was last told again that its gear should be down
     created_t: float = 0.0
@@ -628,8 +630,11 @@ class TrafficManager:
             # Who it is, for ATC (and the map): the airline's code and number, or a registration.
             out += [SetAiVar(object_id=ev.object_id, name="ATC ID", text=plane.callsign[:9])]
             if plane.flight is not None and plane.flight.airline:
-                out += [SetAiVar(object_id=ev.object_id, name="ATC AIRLINE", text=plane.flight.airline),
-                        SetAiVar(object_id=ev.object_id, name="ATC FLIGHT NUMBER", text=plane.callsign[3:])]
+                # The airline as it's said ("United", as the sim's own traffic carries it: not "UAL"), and its number
+                parts = airlines.split(plane.callsign)
+                said, number = (parts[1], parts[2]) if parts is not None else (plane.flight.airline, plane.callsign[3:])
+                out += [SetAiVar(object_id=ev.object_id, name="ATC AIRLINE", text=said),
+                        SetAiVar(object_id=ev.object_id, name="ATC FLIGHT NUMBER", text=number)]
         out += self._track(plane, now)  # from where it was made (the bridge holds it there): eased, not jumped
         return out
 
@@ -1342,17 +1347,37 @@ class TrafficManager:
             low = agl < 10_000
             state = (gear, (on_runway and gs > 30) or (not on_ground and low), on_ground and gs > 3, True,
                      on_runway or not on_ground, True, self._night())
+        out: list[Any] = []
+        if not parked and plane.object_id is not None and (code := self._squawk_for(plane)) != plane.squawk_sent:
+            # Its transponder code once it's moving, as the sim's own traffic has one (0 at the gate, then its own): the
+            # real flight's where the feed has it. Other add-ons (TCAS, a traffic display) see it by it.
+            plane.squawk_sent = code
+            out.append(SetAiVar(object_id=plane.object_id, name="TRANSPONDER CODE:1", unit="Bco16", value=float(int(code, 16))))
         if state == plane.lights or plane.object_id is None:
-            return []
+            return out
         was = plane.lights
         plane.lights = state
         gear, landing, taxi, beacon, strobe, nav, logo = state
-        out: list[Any] = [AiLights(object_id=plane.object_id, gear_down=gear, landing=landing, taxi=taxi, beacon=beacon,
+        out += [AiLights(object_id=plane.object_id, gear_down=gear, landing=landing, taxi=taxi, beacon=beacon,
                                    strobe=strobe, nav=nav, logo=logo, engines=beacon)]
         if not was or was[0] != gear:
             # The gear handle too: the key event alone left arrivals landing with their wheels up.
             out.append(SetAiVar(object_id=plane.object_id, name="GEAR HANDLE POSITION", unit="Bool", value=float(gear)))
         return out
+
+    def _squawk_for(self, plane: Plane) -> str:
+        """Its transponder code: the real flight's (the feed's), else one of its own that stays the same, 1200 (7000
+        outside the US) for one flying under its registration."""
+        real = self.flights.get(plane.key[5:]) if plane.live else None
+        code = (real.squawk if real is not None else "") or ""
+        if len(code) == 4 and all(c in "01234567" for c in code) and code not in ("0000", "7500", "7600", "7700"):
+            return code
+        cs = plane.callsign or plane.key
+        if cs and not (len(cs) >= 4 and cs[:3].isalpha() and cs[3].isdigit()):
+            return "1200" if cs.upper().startswith("N") else "7000"
+        n = zlib.crc32(f"squawk{cs}".encode())
+        digits = [1 + n % 6] + [(n >> (3 * i + 4)) % 8 for i in range(3)]  # (never 0xxx nor 7xxx)
+        return "".join(str(d) for d in digits)
 
     # --- airports ----------------------------------------------------------------------------------------------
 

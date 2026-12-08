@@ -8,6 +8,10 @@ from localtc.atc_core import airlines
 # MSFS 2024 hands out untranslated localization tokens for ATC TYPE and ATC MODEL.
 # "ATCCOM.AC_MODEL A330.0.text", and "ATCCOM.AC_MODEL_A20N.0.text" (the A320neo V2 writes it with an underscore)
 SIM_TOKEN = re.compile(r"ATCCOM\.(?:ATC_NAME|AC_MODEL)[\s_]+(.+?)\.\d+\.(?:text|tts)", re.IGNORECASE)
+# The same token bare, as the sim's own traffic carries it ("AC_MODEL_PRAETOR", "AC_MODEL_B757": read at KMIA, and a
+# Praetor's type went out letter by letter, "alpha charlie mike oscar delta echo lima ...").
+BARE_TOKEN = re.compile(r"^(?:ATCCOM\.)?(?:ATC_NAME|AC_MODEL)[\s_]+([A-Z0-9][A-Z0-9 _-]*?)(?:\.\d+(?:\.(?:text|tts))?)?$",
+                        re.IGNORECASE)
 # Three letters and a number (EXP69, ASA123): an airline-style callsign, said in full every time.
 AIRLINE_STYLE = re.compile(r"[A-Z]{3}\d{1,4}[A-Z]{0,2}")
 
@@ -16,9 +20,9 @@ def clean_sim_name(value: str) -> str:
     """ "ATCCOM.ATC_NAME AIRBUS.0.text" -> "Airbus", "ATCCOM.AC_MODEL A330.0.text" -> "A330"."""
     value = value.strip()
     value = value.removeprefix("$$:")  # "$$:E170": how some add-on liveries carry the type
-    if (match := SIM_TOKEN.search(value)) is not None:
-        word = match.group(1).strip()
-        return word.title() if word.isalpha() else word.upper()
+    if (match := SIM_TOKEN.search(value) or BARE_TOKEN.match(value)) is not None:
+        word = match.group(1).strip().replace("_", " ")
+        return word.title() if word.replace(" ", "").isalpha() else word.upper()
     return "" if ".text" in value or ".tts" in value or value.upper().startswith("ATCCOM") else value
 
 
@@ -58,6 +62,9 @@ class Callsign:
     flight_number: str = ""
     type_name: str = ""  # e.g. "Skyhawk", used for abbreviated GA callsigns
     abbreviated: bool = False
+    # "heavy" or "super" after it: another flight's, from the sim's ATC HEAVY or its type ("American 3184 heavy"). Never
+    # the pilot's own (their readback isn't held to it).
+    weight: str = ""
 
     @property
     def is_airline(self) -> bool:

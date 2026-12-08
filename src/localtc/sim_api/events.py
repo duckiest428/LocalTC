@@ -174,6 +174,36 @@ class TrafficSnapshot(Event, tag="traffic_snapshot"):
     targets: tuple[TrafficTarget, ...] = ()
 
 
+class TrafficFlight(msgspec.Struct, frozen=True, kw_only=True):
+    """What the sim's own AI says of one of its aircraft (MSFS 2020 and 2024): its model, where it's flying from and
+    to, what it's doing (``state``: "STATE_SLEEP", "STATE_PUSH_BACK_BEGIN", "STATE_TAXI_FOR_TAKEOFF",
+    "STATE_TAXI_ONTO_RUNWAY", "STATE_TAKEOFF", "STATE_ENROUTE_AS_FILED", "STATE_LANDING", "STATE_LANDING_ROLLOUT",
+    "STATE_TAXI_TO_PARKING", "STATE_SUPPORT_POSTFLIGHT" ...), the runway and stand it was given ("27", "Gate 22E,
+    GATE med, AAL,BAW,IBE": the stand's airlines after it), whether it's a heavy, the frequency its radio is on (the
+    controller it's talking to: 121.8 taxiing, 123.9 lining up) and its squawk. Read at KMIA with the sim's traffic
+    on, 2026-12-08."""
+
+    object_id: int
+    title: str = ""
+    origin: str = ""
+    destination: str = ""
+    state: str = ""
+    runway: str = ""
+    parking: str = ""
+    heavy: bool = False
+    com_mhz: float = 0.0
+    squawk: int = 0
+    departs_t: float | None = None  # when it's due off its stand (session time), asleep at the gate; None: not known
+
+
+class TrafficDetails(Event, tag="traffic_details"):
+    """The sim's AI aircraft whose details changed since the last of these (``TrafficFlight``), asked every few
+    seconds: kept by object id until it's gone from the traffic. Only what changed is sent, so a long flight's
+    recording doesn't carry them again every second."""
+
+    flights: tuple[TrafficFlight, ...] = ()
+
+
 LifecycleKind = Literal[
     "sim_start", "sim_stop", "paused", "unpaused", "flight_loaded", "aircraft_loaded", "crashed"
 ]
@@ -786,7 +816,7 @@ class TrafficControlStatus(Event, tag="traffic_control_status"):
     vehicles: tuple[tuple[str, float, float, float], ...] = ()
 
 
-SimEvent = Union[OwnshipState, AircraftIdentity, TrafficSnapshot, SimLifecycle, ConnectionStatus, AirportData,
+SimEvent = Union[OwnshipState, AircraftIdentity, TrafficSnapshot, TrafficDetails, SimLifecycle, ConnectionStatus, AirportData,
                  NearbyAirports, AircraftSystems, ArrivalData, DeparturesData, ApproachesData, TrafficIdentity, AiObjectAssigned, ModelList,
                  TrafficControlStatus, AircraftInputEvents, WeatherReport, PilotReports, AtisReport, AircraftVars, NoticesReport,
                  OpsSnapshot, TerrainGrid, SimFrameRate, OnlineAtc]

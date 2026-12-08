@@ -138,7 +138,11 @@ class ConditionsMixin:
     # --- what the conditions know of the traffic -----------------------------------------------------------------
 
     def _wake_of(self, target: TrafficTarget) -> str:
-        return aircraft_size.wake_category(target.atc_model)
+        """Its wake category by its type (the sim's model words and title), and a heavy whatever its type when the sim's
+        AI says it is (ATC HEAVY)."""
+        wake = aircraft_size.wake_category(self._type_of(target))  # type: ignore[attr-defined]
+        flight = self._flights.get(target.object_id) if hasattr(self, "_flights") else None  # type: ignore[attr-defined]
+        return "H" if flight is not None and flight.heavy and wake not in ("H", "J") else wake
 
     def _own_wake(self) -> str:
         return aircraft_size.wake_category(self.state.flight.aircraft_type or self._aircraft_title) or "M"

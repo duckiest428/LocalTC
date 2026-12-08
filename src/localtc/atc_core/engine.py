@@ -87,6 +87,7 @@ from localtc.atc_core.readback.intents import match_intents
 from localtc.atc_core.readback.normalize import normalize
 from localtc.atc_core.readback.questions import asks
 from localtc.atc_core.route import Route, RouteFix
+from localtc.atc_core import sim_flights
 from localtc.atc_core.session import (
     Clearance,
     Exchange,
@@ -158,6 +159,8 @@ from localtc.sim_api import (
     RadioTuned,
     ReadbackEvaluated,
     SimLifecycle,
+    TrafficDetails,
+    TrafficFlight,
     TrafficSnapshot,
     TrafficTarget,
     Transcript,
@@ -753,6 +756,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._go_around_t = -1e9
         self._star_asked: tuple[str, float, float] | None = None  # the arrival asked for: sent direct to this fix
         self._traffic: dict[int, TrafficTarget] = {}
+        # What the sim's own AI says of its aircraft (TrafficDetails): its flight, state, runway, stand, frequency
+        self._flights: dict[int, TrafficFlight] = {}
         # LocalTC's own traffic (its object ids): the controllers talk to those flights as the real ones do things
         # (``traffic_call``), never about them from the chatter's guesses (a made-up parked aircraft was told to push).
         self.managed_traffic: set[int] = set()
@@ -1109,12 +1114,16 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                     comms.last_pilot_t += gap
         elif isinstance(event, NearbyAirports):
             self._on_nearby(event)
+        elif isinstance(event, TrafficDetails):
+            self._flights.update((f.object_id, f) for f in event.flights)
         elif isinstance(event, TrafficSnapshot):
             # Aircraft on the ground are kept too: they are the ones occupying a runway or crossing in
             # front of a taxiing aircraft. The advisory call is the only thing that wants them left out.
             if self._traffic:
                 self._traffic_before, self._traffic_before_t = self._traffic, self._traffic_t
             self._traffic, self._traffic_t = {target.object_id: target for target in event.targets}, event.t
+            if self._flights:
+                self._flights = {k: v for k, v in self._flights.items() if k in self._traffic}
             self._seen_moving.update(target.object_id for target in event.targets if target.gs_kt >= MOVING_KT)
             if self.cfg.traffic_runways:
                 self._watch_runway_flow(event.t)
@@ -2794,6 +2803,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         callsign = _vehicle_callsign(ident) if vehicle else Callsign.named(ident)
         if not callsign.ident:
             return []
+        if callsign.is_airline and (target := next((x for x in self._traffic.values()
+                                                    if x.atc_id.strip().upper() == callsign.ident), None)) is not None:
+            wake = self._wake_of(target)  # a heavy of LocalTC's, called one ("Emirates 213 heavy")
+            weight = "super" if wake == "J" and not self.region.icao else "heavy" if wake in ("H", "J") else ""
+            callsign = replace(callsign, weight=weight)
         geo = self.geometry(icao)
         elev = geo.airport.elev_ft if geo is not None else 0.0
         own = self.state.aircraft
@@ -2804,6 +2818,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         iid, slots = found
         slots = {**slots, "callsign": callsign}
         shown = callsign.telephony + " " + callsign.flight_number if callsign.is_airline else callsign.ident
+        shown = f"{shown} {callsign.weight}" if callsign.weight else shown
         atc = self.library.render(iid, slots, rng=random.Random(zlib.crc32(f"{ident}{kind}".encode())))
         at = max(t, self._radio_busy_until) if not urgent else t
         out: list[BusEvent] = []
@@ -3074,6 +3089,29 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             self._routes_from[key] = route.taxiways if route is not None and route.taxiways else ()
         return self._routes_from[key]
 
+    def _stand_of(self, geo: AirportGeometry, flight: TrafficFlight | None) -> tuple[str, tuple[str, ...]] | None:
+        """The stand the sim's AI is taxiing in to, as ATC names it ("Gate 22E": the real gate's name where there's
+        one), and its way there from where it is (empty: none found). None: no stand, or none of the airport's."""
+        name = sim_flights.stand(flight)
+        if not name or flight is None:
+            return None
+        key = sim_flights.stand_key(name)
+        gate = next((g for g in stands.gates(geo, self._real_gates(geo.icao)) if sim_flights.stand_key(g.spot.name) == key),
+                    None)
+        if gate is None:
+            return None
+        target = self._traffic.get(flight.object_id)
+        route: tuple[str, ...] = ()
+        if target is not None:
+            cache = (flight.object_id, round(target.lat, 4), round(target.lon, 4), f"stand{gate.index}")
+            if cache not in self._routes_from:
+                if len(self._routes_from) > ROUTES_FROM_KEPT:
+                    self._routes_from.clear()
+                found = self._taxi_graph(geo).parking_route(target.lat, target.lon, gate.index, heading=target.hdg_true)
+                self._routes_from[cache] = found.taxiways if found is not None and found.taxiways else ()
+            route = self._routes_from[cache]
+        return gate.display, route
+
     def _chatter_routes(self, geo: AirportGeometry, end) -> list[tuple[str, ...]]:
         """Real taxi routes at this airport, from a few of its gates to the runway in use (the other way round
         for arrivals), worked out once: other flights taxi along the taxiways that are there."""
@@ -3122,20 +3160,28 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 continue  # heard just now, or enough: somebody else
             if (doing := self._doing(target, geo, facility, own)) is not None:
                 lined_up = ""
+                # The runway the sim's AI was given: the one it's really going to (MSFS picks its traffic's runways)
+                flight = self._flights.get(oid)
+                given = sim_flights.runway_end(geo.ends, flight.runway) if geo is not None and flight is not None else None
                 if doing == "landing" and geo is not None:
                     theirs = geo.final_approach(target.lat, target.lon, target.hdg_true)
-                    if theirs is None:
+                    if theirs is None and given is None:
                         continue  # can't tell which runway it's landing on: not cleared for a made-up one
-                    lined_up = theirs.end.ident
+                    lined_up = given.ident if given is not None else theirs.end.ident
                 if doing in ("at_gate", "taxiing_out", "holding") and geo is not None:
-                    # Its own departure runway, given as it would be (by size and gate, spread over the runways in use)
-                    lined_up = self.runway_for(geo.icao, landing=False, aircraft_type=clean_sim_name(target.atc_model),
-                                               lat=target.lat, lon=target.lon, key=callsign.ident, t=own.t) or ""
+                    # Its own departure runway: the sim's, else given as it would be (by size and gate, spread over the
+                    # runways in use)
+                    lined_up = given.ident if given is not None else self.runway_for(
+                        geo.icao, landing=False, aircraft_type=self._type_of(target), lat=target.lat, lon=target.lon,
+                        key=callsign.ident, t=own.t) or ""
                     if lined_up and lined_up not in by_runway and (end_for := geo.end(lined_up)) is not None:
                         by_runway[lined_up] = self._chatter_routes(geo, end_for)
                 route = self._route_from(geo, target, lined_up) if doing in ("at_gate", "taxiing_out") else ()
+                gate = ""
+                if doing == "taxiing_in" and geo is not None and (found := self._stand_of(geo, flight)) is not None:
+                    gate, route = found  # its own stand, the way there from where it is ("taxi to gate 22E via ...")
                 other = chatter.Other(oid, callsign, doing, int(round(self._as_flown(target.alt_ft, own) / 1000) * 1000),
-                                      lined_up, route=route, gs_kt=target.gs_kt,
+                                      lined_up, route=route, gs_kt=target.gs_kt, gate=gate,
                                       out_nm=geo.distance_nm(target.lat, target.lon) if geo is not None else None,
                                       **self._trip_of(callsign, target))
                 if plan is not None and doing in ("descending", "level"):
@@ -3161,15 +3207,16 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
     def _trip_of(self, callsign: Callsign, target: TrafficTarget) -> dict[str, Any]:
         """Where another flight is going, for the levels it's given: the miles from its origin, to its destination and
         the whole trip (its route by callsign, the airports from the world list), and its type's ceiling."""
-        out: dict[str, Any] = {"ceiling_ft": aircraft_size.ceiling_ft(clean_sim_name(target.atc_model))}
+        out: dict[str, Any] = {"ceiling_ft": aircraft_size.ceiling_ft(self._type_of(target))}
         route = None
         if self.route_of is not None:
             try:
                 route = self.route_of(callsign.ident)
             except Exception:  # (the traffic's book, read from another thread's writes: never ATC's problem)
                 route = None
-        origin = world_airport(getattr(route, "origin", "")) if route is not None else None
-        dest = world_airport(getattr(route, "destination", "")) if route is not None else None
+        flight = self._flights.get(target.object_id)  # the sim's own AI says where it's going
+        origin = world_airport(getattr(route, "origin", "") if route is not None else flight.origin if flight else "")
+        dest = world_airport(getattr(route, "destination", "") if route is not None else flight.destination if flight else "")
         if origin is not None:
             out["from_nm"] = _distance_nm(target.lat, target.lon, origin.lat, origin.lon)
         if dest is not None:
@@ -3202,6 +3249,16 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             geo = self.geometry(icao)
             if geo is None:
                 continue
+            for oid, flight in self._flights.items():
+                # The runway the sim gave its own traffic, before any of it is seen on it: its departures taxiing out
+                # to it, its arrivals landing on it
+                stage = sim_flights.stage(flight)
+                going = stage in ("taxi_out", "lining_up", "takeoff") and flight.origin == icao
+                coming = stage in ("landing", "rollout") and flight.destination == icao
+                if (going or coming) and (icao, oid) not in self._flow_seen \
+                        and (end := sim_flights.runway_end(geo.ends, flight.runway)) is not None:
+                    self._flow_seen.add((icao, oid))
+                    self._flow_moves.append((t, icao, end.heading_true))
             for target in self._traffic.values():
                 if target.gs_kt < FLOW_KT or target.alt_ft - geo.airport.elev_ft > OVER_RUNWAY_FT \
                         or (icao, target.object_id) in self._flow_seen:
@@ -3230,15 +3287,29 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         dt = self._traffic_t - self._traffic_before_t if self._traffic_before else 0.0
         return before is not None and dt > 0 and (target.alt_ft - before.alt_ft) / dt * 60.0 > CLIMBING_FPM
 
-    @staticmethod
-    def _aircraft(target: TrafficTarget) -> Phrase | None:
+    def _type_of(self, target: TrafficTarget) -> str:
+        """Another aircraft's type: its ICAO designator where the sim's model words or its title give one ("737" and
+        "FSLTL_FAIB_B738_AAL-American" are a B738, "AC_MODEL_PRAETOR" an E550), else the sim's word for it."""
+        flight = self._flights.get(target.object_id)
+        return sim_flights.aircraft_type(target.atc_model, flight.title if flight is not None else "")
+
+    def _aircraft(self, target: TrafficTarget) -> Phrase | None:
         """The other aircraft's type as a controller names it ("Boeing 737", "Embraer 170"), or None if the sim
         doesn't say. Never spelled out: "B737" isn't "bravo seven three seven" on the radio."""
-        display, spoken = speech.aircraft_type(clean_sim_name(target.atc_model))
+        display, spoken = speech.aircraft_type(self._type_of(target))
         return Phrase(display, spoken) if display else None
 
     def _traffic_callsign(self, target: TrafficTarget) -> Callsign | None:
-        """The callsign the sim's AI traffic flies under, or None for parked scenery and anything unnamed."""
+        """The callsign the sim's AI traffic flies under, or None for parked scenery and anything unnamed; "heavy" after
+        it for a heavy (the sim's ATC HEAVY, or its type), "super" for an A380 where the FAA's rules are used."""
+        found = self._traffic_callsign_of(target)
+        if found is None or not found.is_airline:
+            return found
+        wake = self._wake_of(target)
+        weight = "super" if wake == "J" and not self.region.icao else "heavy" if wake in ("H", "J") else ""
+        return replace(found, weight=weight) if weight else found
+
+    def _traffic_callsign_of(self, target: TrafficTarget) -> Callsign | None:
         ident = target.atc_id.strip().upper()
         if AIRLINE_CALLSIGN.fullmatch(ident) and (named := Callsign.named(ident)).is_airline:
             return named
@@ -3277,6 +3348,32 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         for gone in [k for k in self._traffic_area if k not in seen]:
             del self._traffic_area[gone]
 
+    def _doing_by_stage(self, target: TrafficTarget, flight: TrafficFlight, stage: str, on: str,
+                        geo: AirportGeometry | None, controller: str, own: OwnshipState | None, mine) -> str | None:
+        """``_doing`` for one of the sim's own AI on the ground, by what its AI says it's doing (``sim_flights.stage``):
+        pushed back only when it's about to go (asleep at its gate until its time off it, then "push back"), taxied
+        out once it's taxiing, given its takeoff at the runway, and taxied in once it's off the tower's frequency."""
+        if controller not in ("ground", "tower") or geo is None or geo.distance_nm(target.lat, target.lon) > 3.0:
+            return None
+        at_stand = target.gs_kt < 1.0 and self._at_parking(geo, target.lat, target.lon)
+        if controller == "ground":
+            if stage == "pushing":
+                return "at_gate" if at_stand else None
+            if stage == "parked":
+                due = flight.departs_t
+                soon = due is not None and own is not None and -60.0 <= due - own.t <= sim_flights.PUSH_SOON_S
+                return "at_gate" if soon and at_stand else None  # (asleep for another forty minutes: nothing to say)
+            if stage == "taxi_out":
+                return "taxiing_out" if on in ("", "ground", "clearance") else None  # (with the tower already: its)
+            if stage == "taxi_in":
+                return "taxiing_in" if on != "tower" and geo.runway_at(target.lat, target.lon) is None else None
+            return None
+        # Tower: its takeoff, at the runway. Nobody else cleared onto it while this flight has it, or is on final for it.
+        busy = own is not None and ({"takeoff", "line_up"} & set(self.state.clearances)) and own.on_ground
+        at_runway = stage == "lining_up" or (stage == "taxi_out" and on == "tower" and target.gs_kt < 1.0
+                                              and geo.runway_at(target.lat, target.lon, 120.0) is not None)
+        return "holding" if at_runway and mine is None and not busy else None
+
     def _doing(self, target: TrafficTarget, geo: AirportGeometry | None, facility: Facility,
                own: OwnshipState | None = None) -> str | None:
         """What another aircraft is doing that ``facility``'s controller would be talking to it about, or None.
@@ -3289,6 +3386,16 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         mine = self.tracker.context.final if own is not None and not own.on_ground and controller == "tower" else None
         if mine is not None and mine.distance_nm > FINAL_OWNED_NM:
             mine = None
+        flight = self._flights.get(target.object_id)
+        if (stage := sim_flights.stage(flight)) and flight is not None:
+            # The sim's own AI, which says what it's doing and who it's talking to (its radio's frequency): told what
+            # fits that, by the controller it's with, not guessed from where it stands.
+            on = sim_flights.controller_on(geo.airport if geo is not None else None, flight.com_mhz)
+            if target.on_ground:
+                return self._doing_by_stage(target, flight, stage, on, geo, controller, own, mine)
+            terminal = {"approach": "terminal", "departure": "terminal"}
+            if on in ("tower", "approach", "departure", "center") and terminal.get(on, on) != terminal.get(controller, controller):
+                return None  # on another controller's frequency: not this one's to talk to
         if target.on_ground:
             if controller not in ("ground", "tower") or geo is None or geo.distance_nm(target.lat, target.lon) > 3.0:
                 return None
@@ -3309,7 +3416,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         dt = self._traffic_t - self._traffic_before_t
         fpm = (target.alt_ft - before.alt_ft) / dt * 60 if before is not None and dt > 0 else 0.0
         trend = "climbing" if fpm > 300 else "descending" if fpm < -300 else "level"
-        if aircraft_size.wake_category(clean_sim_name(target.atc_model)) == "L" and target.gs_kt >= 50:
+        if aircraft_size.wake_category(self._type_of(target)) == "L" and target.gs_kt >= 50:
             # A light aircraft: in the circuit at a mixed airport (a trainer doing touch and goes beside the airliners),
             # or on a cross-country with radar's flight following. Never one the pilot's own flight is landing behind.
             agl = target.alt_ft - (geo.airport.elev_ft if geo is not None else 0.0)

@@ -286,6 +286,11 @@ def circling(value: Approach) -> tuple[str, str]:
 
 
 def callsign(value: Callsign) -> str:
+    said = _callsign(value)
+    return f"{said} {value.weight}" if value.weight and said else said
+
+
+def _callsign(value: Callsign) -> str:
     if (tg := tongues.current()) is not None:
         if value.is_airline:
             return tg.callsign_said(value.telephony, value.flight_number)
@@ -301,6 +306,11 @@ def callsign(value: Callsign) -> str:
 
 
 def callsign_display(value: Callsign) -> str:
+    shown = _callsign_display(value)
+    return f"{shown} {value.weight}" if value.weight and shown else shown
+
+
+def _callsign_display(value: Callsign) -> str:
     if value.is_airline:
         return f"{value.telephony} {value.flight_number}"
     if value.abbreviated:

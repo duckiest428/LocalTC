@@ -364,6 +364,36 @@ const AtcMap = (() => {
     return L.divIcon({ className: "", html: `<div style="transform:rotate(${Number(t.hdg) || 0}deg);width:${size}px;height:${size}px">${PLANE(color, size, kind)}</div>${label}`,
       iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
   }
+  /* What an aircraft is doing, as the sim's own AI says (its "doing", runway and stand): one line of its card. */
+  function doingLine(t) {
+    const r = esc(t.runway || ""), s = esc(t.stand || "");
+    switch (t.doing) {
+      case "parked": return s ? `At ${s}` : "Parked";
+      case "pushing": return "Pushing back";
+      case "taxi_out": return r ? `Taxiing to runway ${r}` : "Taxiing out";
+      case "lining_up": return r ? `Lining up on runway ${r}` : "Lining up";
+      case "takeoff": return r ? `Taking off from runway ${r}` : "Taking off";
+      case "enroute": return "En route";
+      case "landing": return r ? `Landing on runway ${r}` : "Landing";
+      case "rollout": return r ? `Landed on runway ${r}` : "Landed";
+      case "taxi_in": return s ? `Taxiing in to ${s}` : "Taxiing in";
+      case "postflight": return s ? `At ${s}` : "Parked";
+      default: return "";
+    }
+  }
+  /** The card shown when an aircraft is pointed at: who it is, its type, where it's flying from and to, what it's
+      doing, how high and fast, and its squawk. */
+  function trafficCard(t) {
+    const lines = [`<b>${esc(t.callsign || "")}</b>${t.heavy ? " heavy" : ""}${t.airline ? ` · ${esc(t.airline)}` : ""}`];
+    if (t.type) lines.push(esc(t.type));
+    if (t.from || t.to) lines.push(`${esc(t.from || "?")} → ${esc(t.to || "?")}`);
+    const doing = doingLine(t);
+    if (doing) lines.push(doing);
+    if (t.departs_min) lines.push(`Leaves in ${t.departs_min} min`);
+    lines.push(t.ground ? `${Math.round(t.gs || 0)} kt` : `${Math.round(t.alt || 0)} ft · ${Math.round(t.gs || 0)} kt`);
+    if (t.squawk) lines.push(`Squawk ${esc(String(t.squawk))}`);
+    return lines.join("<br>");
+  }
   /** The traffic ``list`` on ``map``, its markers kept in ``markers`` (a Map by id) from one update to the next. */
   function traffic(map, markers, list) {
     const seen = new Set(), zoom = map.getZoom();
@@ -371,8 +401,16 @@ const AtcMap = (() => {
       if (t.lat == null || t.lon == null) continue;
       seen.add(t.id);
       const pos = at(t.lat, t.lon), m = markers.get(t.id);
-      if (m) { m.setLatLng(pos); m.setIcon(trafficIcon(t, zoom)); }
-      else markers.set(t.id, L.marker(pos, { icon: trafficIcon(t, zoom), interactive: false }).addTo(map));
+      const card = t.vehicle ? "" : trafficCard(t);
+      if (m) {
+        m.setLatLng(pos); m.setIcon(trafficIcon(t, zoom));
+        if (card && m._card !== card) { m.setTooltipContent(card); m._card = card; }
+      } else {
+        // (Pointed at, its card; a vehicle has none and isn't in the way of the map)
+        const made = L.marker(pos, { icon: trafficIcon(t, zoom), interactive: !!card }).addTo(map);
+        if (card) { made.bindTooltip(card, { direction: "top", offset: [0, -10], className: "tfc-card" }); made._card = card; }
+        markers.set(t.id, made);
+      }
     }
     for (const [id, m] of markers) if (!seen.has(id)) { m.remove(); markers.delete(id); }
   }

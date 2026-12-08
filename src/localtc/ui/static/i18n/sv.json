@@ -1631,5 +1631,20 @@
 "Click, then press a key or a yoke or joystick button": "Klicka, tryck sedan på en tangent eller en knapp på oket eller joysticken",
 "Esc cancels. Pick one the sim doesn't use (Right Ctrl, F13, Scroll Lock, a spare button ...).": "Esc avbryter. Välj en som simulatorn inte använder (höger Ctrl, F13, Scroll Lock, en ledig knapp ...).",
 "Nothing pressed in 15 s: click it, then press a key or button.": "Inget tryckt på 15 s: klicka, tryck sedan på en tangent eller knapp.",
-"press a key or button": "tryck på en tangent eller knapp"
+"press a key or button": "tryck på en tangent eller knapp",
+"At {0}": "Vid {0}",
+"Landed": "Landat",
+"Landed on runway {0}": "Landat på bana {0}",
+"Landing on runway {0}": "Landar på bana {0}",
+"Leaves in {0} min": "Avgår om {0} min",
+"Lining up": "Rullar upp",
+"Lining up on runway {0}": "Rullar upp på bana {0}",
+"Squawk {0}": "Squawk {0}",
+"Taking off": "Startar",
+"Taking off from runway {0}": "Startar från bana {0}",
+"Taxiing in": "Taxar in",
+"Taxiing in to {0}": "Taxar till {0}",
+"Taxiing out": "Taxar ut",
+"Taxiing to runway {0}": "Taxar till bana {0}",
+"{0} ft · {1} kt": "{0} ft · {1} kt"
 }

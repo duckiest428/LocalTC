@@ -31,6 +31,7 @@ from localtc.sim_bridge.simconnect_source import (
     REQ_IDENTITY,
     REQ_OWNSHIP,
     REQ_TRAFFIC,
+    REQ_TRAFFIC_FLIGHT,
 )
 
 USER_OBJECT_ID = 1
@@ -58,6 +59,13 @@ def traffic_values(atc_id: str) -> dict:
         "atc_id": atc_id, "airline": "", "flight_number": "", "atc_model": "PA28", "lat": 47.91,
         "lon": -122.29, "alt_ft": 1600.0, "hdg_true": 90.0, "gs_kt": 95.0, "on_ground": 0, "gear": 1.0,
     }
+
+
+def flight_values(**given) -> dict:
+    """A TRAFFIC_FLIGHT reply: an AAL 737 taxiing out of Miami to 8R on ground's 121.8, as read at KMIA."""
+    return {"title": "FSLTL_FAIB_B738_AAL-American", "origin": "KMIA", "destination": "KIND",
+            "state": "STATE_TAXI_FOR_TAKEOFF", "runway": "8R", "parking": "", "heavy": 0.0, "com_mhz": 121.8,
+            "squawk": 0x3303, "etd_s": 0.0, **given}
 
 
 def data_message(recv_id: RecvId, request_id: int, object_id: int, entry: int, out_of: int, payload: bytes) -> bytes:
@@ -185,6 +193,7 @@ class FakeSimConnect:
         self.facility_requests: list[str] = []
         self.sim_major = sim_major
         self.traffic = traffic
+        self.flights: dict[int, dict] = {}  # what the sim's AI says of each (TRAFFIC_FLIGHT), by object id
         self.failed_opens = failed_opens
         self.opens = 0
         self.closes = 0
@@ -257,6 +266,12 @@ class FakeSimConnect:
         self.written.append((self.definitions[define_id][-1], data))
 
     def request_data_on_sim_object_type(self, handle, request_id, define_id, radius_m, object_type) -> None:
+        if request_id == REQ_TRAFFIC_FLIGHT:
+            n = len(self.flights)
+            for entry, (object_id, raw) in enumerate(self.flights.items(), start=1):
+                payload = defs.pack(defs.TRAFFIC_FLIGHT, flight_values(**raw))
+                self.push(data_message(RecvId.SIMOBJECT_DATA_BYTYPE, request_id, object_id, entry, n, payload))
+            return
         assert request_id == REQ_TRAFFIC
         n = len(self.traffic)
         for entry, (object_id, atc_id) in enumerate(self.traffic, start=1):

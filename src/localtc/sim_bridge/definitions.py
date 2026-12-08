@@ -8,12 +8,14 @@ import struct
 from dataclasses import dataclass
 from typing import Any
 
-from localtc.sim_api import AircraftIdentity, AircraftSystems, OwnshipState, TrafficTarget
+import msgspec
+
+from localtc.sim_api import AircraftIdentity, AircraftSystems, OwnshipState, TrafficFlight, TrafficTarget
 from localtc.sim_api.units import bco16_to_squawk, round_mhz, xpdr_mode_name
 from localtc.sim_bridge.protocol import DataType
 
 F64, I32 = DataType.FLOAT64, DataType.INT32
-S8, S32, S64, S256 = DataType.STRING8, DataType.STRING32, DataType.STRING64, DataType.STRING256
+S8, S32, S64, S128, S256 = DataType.STRING8, DataType.STRING32, DataType.STRING64, DataType.STRING128, DataType.STRING256
 
 
 @dataclass(frozen=True)
@@ -174,6 +176,22 @@ TRAFFIC_IDENTITY: tuple[Datum, ...] = (
     Datum("origin", "AI TRAFFIC FROMAIRPORT", None, S8),
     Datum("destination", "AI TRAFFIC TOAIRPORT", None, S8),
     Datum("state", "AI TRAFFIC STATE", None, S32),
+)
+# What the sim's own AI says of each aircraft (``TrafficFlight``), asked every few seconds whatever the settings: its
+# flight (from, to), what it's doing, the runway and stand it was given, the frequency its radio is on and its squawk.
+# All in MSFS 2020's SDK as in 2024's; read live at KMIA (2026-12-08): the frequency is the controller it's talking to
+# (121.8 ground taxiing, 123.9 tower lining up, 135.35 clearance pushing back), the stand "Gate 22E, GATE med, AAL,BAW".
+TRAFFIC_FLIGHT: tuple[Datum, ...] = (
+    Datum("title", "TITLE", None, S256),
+    Datum("origin", "AI TRAFFIC FROMAIRPORT", None, S8),
+    Datum("destination", "AI TRAFFIC TOAIRPORT", None, S8),
+    Datum("state", "AI TRAFFIC STATE", None, S32),
+    Datum("runway", "AI TRAFFIC ASSIGNED RUNWAY", None, S8),
+    Datum("parking", "AI TRAFFIC ASSIGNED PARKING", None, S128),
+    Datum("heavy", "ATC HEAVY", "Bool"),
+    Datum("com_mhz", "COM ACTIVE FREQUENCY:1", "MHz"),
+    Datum("squawk", "TRANSPONDER CODE:1", "Bco16", I32),
+    Datum("etd_s", "AI TRAFFIC ETD", "seconds"),
 )
 # Its livery, MSFS 2024 only (a definition of its own: a sim without it loses only this).
 TRAFFIC_LIVERY: tuple[Datum, ...] = (Datum("livery", "LIVERY NAME", None, S256),)
@@ -338,3 +356,32 @@ def traffic_from_raw(raw: dict[str, Any], object_id: int) -> TrafficTarget:
         on_ground=bool(raw["on_ground"]),
         gear=float(raw.get("gear", 1.0)),
     )
+
+
+FLIGHT_DEPARTS_SLACK_S = 120.0  # a stand's departure time read again this close to the last: the same, not a change
+
+
+def flight_from_raw(raw: dict[str, Any], object_id: int, t: float) -> TrafficFlight:
+    """One aircraft's ``TRAFFIC_FLIGHT`` reply. Its time off the stand only while it's asleep there and due later (the
+    sim says -2452 s and the like for "none")."""
+    etd = float(raw.get("etd_s") or 0.0)
+    state = raw["state"].strip()
+    asleep = state.upper().endswith("SLEEP")
+    squawk = bco16_to_squawk(int(raw.get("squawk") or 0))
+    mhz = float(raw.get("com_mhz") or 0.0)
+    return TrafficFlight(
+        object_id=object_id, title=raw["title"].strip(), origin=raw["origin"].strip().upper(),
+        destination=raw["destination"].strip().upper(), state=state, runway=raw["runway"].strip().upper(),
+        parking=raw["parking"].strip(), heavy=bool(raw.get("heavy")), com_mhz=round_mhz(mhz) if mhz > 0 else 0.0,
+        squawk=int(squawk) if squawk.isdigit() else 0,
+        departs_t=round(t + etd) if asleep and 0.0 < etd < 24 * 3600 else None)
+
+
+def same_flight(a: TrafficFlight, b: TrafficFlight) -> bool:
+    """Nothing worth sending again: all but the departure time the same, and that within a couple of minutes (it's
+    read off a countdown, a second off every time)."""
+    if (a.departs_t is None) != (b.departs_t is None):
+        return False
+    if a.departs_t is not None and b.departs_t is not None and abs(a.departs_t - b.departs_t) > FLIGHT_DEPARTS_SLACK_S:
+        return False
+    return msgspec.structs.replace(a, departs_t=None) == msgspec.structs.replace(b, departs_t=None)

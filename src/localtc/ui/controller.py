@@ -73,6 +73,7 @@ from localtc.sim_api import (
     RadioTuned,
     TrafficControlStatus,
     OnlineAtc,
+    TrafficDetails,
     TrafficSnapshot,
     encode_event,
 )
@@ -158,6 +159,7 @@ class AppController:
         self.muted = False
         self.online_view: dict = {}  # the online network's controllers, for the ATC tab (``_online``)
         self._vehicles: list[dict] = []  # the ground vehicles LocalTC drives, for the Live Map
+        self._flights: dict = {}  # what the sim's own AI says of its aircraft (TrafficDetails), by object id
         self._network_shown = False  # the network's pilots are on the Live Map (``_network_traffic``)
         self.account_prompt = False
         self.model_move: dict | None = None  # the new language model to ask about, once (models.model_move)
@@ -907,10 +909,14 @@ class AppController:
                 self.own = own_view(ev)
                 self.publish("own", self.own)
             return
+        if isinstance(ev, TrafficDetails):
+            self._flights.update((f.object_id, f) for f in ev.flights)
+            return
         if isinstance(ev, TrafficSnapshot):
-            self.traffic = [{"id": t.object_id, "callsign": t.atc_id or f"{t.airline} {t.flight_number}".strip(),
-                             "type": _model(t.atc_model), "lat": t.lat, "lon": t.lon, "alt": round(t.alt_ft),
-                             "hdg": round(t.hdg_true), "gs": round(t.gs_kt), "ground": t.on_ground} for t in ev.targets]
+            if self._flights:
+                ids = {t.object_id for t in ev.targets}
+                self._flights = {k: v for k, v in self._flights.items() if k in ids}
+            self.traffic = [_traffic_view(t, self._flights.get(t.object_id), ev.t) for t in ev.targets]
             self.publish("traffic", self.traffic + self._vehicles)
             return
         if isinstance(ev, PhaseChanged) and ev.phase == "PARKED" and ev.previous == "TAXI_IN" and self.source_kind == "live":
@@ -1976,6 +1982,27 @@ def _platform_name() -> str:
 
 def _title(name: str) -> str:
     return name if not name.isupper() else " ".join(w.capitalize() for w in name.split())
+
+
+def _traffic_view(t, flight, now: float) -> dict:
+    """One aircraft for the Live Map: where it is, and what the sim's own AI says of it (its type, where it's flying
+    from and to, what it's doing, its runway and stand, its squawk) for the card shown when it's pointed at."""
+    from localtc.atc_core import sim_flights
+
+    view = {"id": t.object_id, "callsign": t.atc_id or f"{t.airline} {t.flight_number}".strip(),
+            "type": sim_flights.aircraft_type(t.atc_model, flight.title if flight is not None else "") or _model(t.atc_model),
+            "lat": t.lat, "lon": t.lon, "alt": round(t.alt_ft), "hdg": round(t.hdg_true), "gs": round(t.gs_kt),
+            "ground": t.on_ground}
+    if t.airline.strip():
+        view["airline"] = t.airline.strip()
+    if flight is not None:
+        view.update({k: v for k, v in (
+            ("from", flight.origin), ("to", flight.destination), ("doing", sim_flights.stage(flight)),
+            ("runway", flight.runway), ("stand", sim_flights.stand(flight)), ("squawk", flight.squawk or ""),
+            ("heavy", flight.heavy or "")) if v})
+        if flight.departs_t is not None and flight.departs_t > now:
+            view["departs_min"] = max(1, round((flight.departs_t - now) / 60))
+    return view
 
 
 def _model(atc_model: str) -> str:

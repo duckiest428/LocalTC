@@ -107,6 +107,7 @@ class Other:
     ceiling_ft: int = 41000  # its type's usual highest level
     gs_kt: float = 0.0  # its speed over the ground (an arrival going faster than its leg's is slowed)
     out_nm: float | None = None  # from approach's airport (an arrival still well out is held when the pilot's is)
+    gate: str = ""  # taxiing in: the stand the sim's AI was given ("Gate 22E"), its route the way there
 
 
 @dataclass
@@ -161,6 +162,7 @@ class Chatter:
         cs = other.callsign
         slots = {**slots, "callsign": cs}
         shown = cs.telephony + " " + cs.flight_number if cs.is_airline else cs.ident
+        shown = f"{shown} {cs.weight}" if cs.weight else shown  # "American 3184 heavy"
         atc = self.library.render(iid, slots, rng=self.rng)
         lines = []
         if kind == "checkin":  # the aircraft calls first: "Montreal Centre, Westjet 452, flight level 350"
@@ -205,7 +207,7 @@ class Chatter:
         station = scene.station if rng.random() < 0.8 else scene.station.split()[-1]  # "Phoenix Ground", "Ground"
         if iid.startswith("ground.pushback"):
             ask = rng.choice(("request pushback", "ready to push", "request push and start", "ready for pushback"))
-        elif iid.startswith("ground.taxi_in"):
+        elif iid.startswith(("ground.taxi_in", "ground.taxi_to_gate")):
             ask = rng.choice(("clear of the runway", "clear of the runway, taxi to the gate", "with you, clear of the runway"))
         elif iid.startswith("tower."):
             r = slots.get("runway", "")
@@ -240,6 +242,10 @@ class Chatter:
                 out.append(("atc", "ground.handoff_tower", {"station": station, "frequency": mhz}))
             elif doing == "taxiing_out" and runway and route:
                 out.append(("request", "ground.taxi_out", {"runway": runway, "taxi_route": route}))
+            elif doing == "taxiing_in" and other.gate and other.route:
+                out.append(("request", "ground.taxi_to_gate", {"gate": other.gate, "taxi_route": other.route}))
+            elif doing == "taxiing_in" and other.gate:
+                out.append(("request", "ground.taxi_to_gate_no_route", {"gate": other.gate}))
             elif doing == "taxiing_in" and route:
                 out.append(("request", "ground.taxi_in", {"taxi_route": tuple(reversed(route))}))  # the way back in
         elif c == "tower" and runway and doing == "pattern" and wind is not None:

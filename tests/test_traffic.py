@@ -1,6 +1,8 @@
 """LocalTC's traffic (localtc.traffic), without the sim or the network: the real flights flown in the sim with their
 own airline's model, the gates filled for the hour and kept clear for the user, and the traffic answering to ATC."""
 
+from dataclasses import replace
+
 from localtc.sim_api import (
     AiLights,
     AiObjectAssigned,
@@ -153,8 +155,12 @@ def test_a_real_flight_is_flown_in_the_sim_with_its_model_and_callsign():
     spawn = of(SpawnAiAircraft, out)[0]
     assert spawn.title == "FSLTL_FAIB_B738_UAL-United_NC" and not spawn.on_ground and spawn.kind == "parked"
     out = assign(m, out)
-    assert [c.text for c in of(SetAiVar, out) if c.text] == ["UAL123", "UAL", "123"]  # who it is, for ATC
-    assert [(c.name, c.value) for c in of(SetAiVar, out) if not c.text] == [("GEAR HANDLE POSITION", 1.0)]  # its gear too (low, coming in)
+    # Who it is, for ATC: its airline as it's said ("United", as the sim's own traffic has it), not "UAL"
+    assert [c.text for c in of(SetAiVar, out) if c.text] == ["UAL123", "United", "123"]
+    numbers = [(c.name, c.value) for c in of(SetAiVar, out) if not c.text]
+    assert ("GEAR HANDLE POSITION", 1.0) in numbers  # its gear too (low, coming in)
+    squawk = next(v for n, v in numbers if n == "TRANSPONDER CODE:1")  # and a code of its own, the same every time
+    assert all(c in "01234567" for c in f"{int(squawk):04x}") and f"{int(squawk):04x}"[0] not in "07"
     track = of(AiTrack, out)[0]
     assert not track.on_ground and track.gs_kt == 180 and abs(track.hdg - 180) < 1e-9
     assert of(AiLights, out)[0].gear_down and of(AiLights, out)[0].landing  # low, on the way in
@@ -162,6 +168,16 @@ def test_a_real_flight_is_flown_in_the_sim_with_its_model_and_callsign():
     m.on_feed([flight(lat=0.046, alt=1900.0, t=NOW + 5)], "adsb.lol", NOW + 5)
     out = m.tick(NOW + 5)
     assert of(AiTrack, out) and abs(of(AiTrack, out)[0].lat - 0.046) < 1e-6
+
+
+def test_its_transponder_squawks_the_real_flights_code_and_1200_for_a_registration():
+    m = manager()
+    real = flight(alt=2000.0)
+    m.on_feed([replace(real, squawk="4512")], "adsb.lol", NOW)
+    out = assign(m, m.tick(NOW))
+    assert ("TRANSPONDER CODE:1", float(0x4512)) in [(c.name, c.value) for c in of(SetAiVar, out)]
+    plane = next(iter(m.planes.values()))
+    assert m._squawk_for(replace(plane, callsign="N172SP", key="parked:KTST:1")) == "1200"
 
 
 def test_one_out_of_the_area_or_lost_is_taken_away():

@@ -923,7 +923,7 @@ class AppController:
             if self._flights:
                 ids = {t.object_id for t in ev.targets}
                 self._flights = {k: v for k, v in self._flights.items() if k in ids}
-            self.traffic = [_traffic_view(t, self._flights.get(t.object_id) or self._ours.get(t.object_id), ev.t,
+            self.traffic = [_traffic_view(t, self._ours.get(t.object_id) or self._flights.get(t.object_id), ev.t,
                                           ours=t.object_id in self._ours) for t in ev.targets]
             self.publish("traffic", self.traffic + self._vehicles)
             return

@@ -42,6 +42,7 @@ from localtc.sim_api import (
 
 CopilotMode = Literal["assist", "full"]
 QUIET_S = 4.0  # radio silence before the copilot starts a call of its own
+READY_AGAIN_S = 300.0  # "ready for departure" said: not said again for this long (tower has it)
 VACATED_WAIT_S = 120.0  # landed and handed to ground: its call waits this long at most for the runway to be left
 AFTER_PUSH_S = 45.0  # pushed back and stopped: this long (engines going) before "ready to taxi"
 STARTED_AT_GATE_S = 20.0  # started up at the gate without a push: this long after, "ready to taxi" all the same
@@ -211,6 +212,14 @@ class CallWords:
         return f"{f.station}, {self._callsign()}{way}, ready to taxi" + self._with_atis(self.engine.state.flight.origin)
 
     def _ready_for_departure(self, f: Facility) -> str:
+        # Said once, whichever way it came (the check-in on tower's frequency, or at the hold line): Kennedy heard it at
+        # the check-in, then again 20 s later at the line, after "hold short, traffic landing" ("why did he ask again?").
+        self._done.add("departure")
+        said = self._ready_words_for(f)
+        self._ready_words.add(said)
+        return said
+
+    def _ready_words_for(self, f: Facility) -> str:
         runway = self.engine.state.assignments.departure_runway
         if not self._vfr() and (own := self._own("ready" if runway else "ready_no_runway", f, runway=runway or "")):
             return own
@@ -298,6 +307,8 @@ class Copilot(CallWords):
         self._answered: set[tuple[str, float]] = set()  # (instruction id, ATC transmission time) read back
         self._evaluated: dict[str, ReadbackEvaluated] = {}  # how ATC judged the last readback of each instruction
         self._done: set[str] = set()  # one-shot calls already made
+        self._ready_words: set[str] = set()  # "ready for departure" as worded, whichever way it was queued ...
+        self._ready_said_t = -math.inf  # ... and when it was last said
         self._last_said = ""
         self._last_said_t = -1e9
         self._repeats = 0
@@ -674,6 +685,7 @@ class Copilot(CallWords):
             self._call_once("taxi", engine.facility("ground"), t, self._taxi_request)
         elif self.deck.take_want("departure", t) and not ({"takeoff", "line_up"} & st.clearances.keys()):
             self._done.discard("departure")
+            self._ready_said_t = -math.inf  # (the captain's asked: said again)
             self._call_once("departure", engine.facility("tower"), t, self._ready_for_departure)
         elif self.deck.take_want("go_around", t) and st.comms.tuned is not None:
             self._push("say", t, text=self._own("going_around", st.comms.tuned) or
@@ -899,6 +911,10 @@ class Copilot(CallWords):
             return [Tune(t, item.facility.mhz)] if item.tries == 2 else []
         if not text:
             return []
+        if text in self._ready_words or item.once == "departure":
+            if t - self._ready_said_t < READY_AGAIN_S:
+                return self._skip(item, t, "ready for departure said already")  # (queued twice: at tower, at the line)
+            self._ready_said_t = t
         if item.item is not None and item.kind == "say" and (why := self.deck.check(item.item, t)) is not None:
             if why in HELD:
                 item.due = t + 1.0

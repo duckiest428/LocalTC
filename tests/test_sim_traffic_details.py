@@ -64,7 +64,7 @@ def _raw(fake, oid):
 
 
 def test_the_states_the_sim_flies_its_traffic_through():
-    states = {"STATE_SLEEP": "parked", "STATE_WAIT_INIT_CONFIRM": "parked", "STATE_PUSH_BACK_BEGIN": "pushing",
+    states = {"STATE_SLEEP": "parked", "STATE_WAIT_INIT_CONFIRM": "", "STATE_PUSH_BACK_BEGIN": "pushing",
               "STATE_TAXI_FOR_TAKEOFF": "taxi_out", "STATE_TAXI_ONTO_RUNWAY": "lining_up", "STATE_TAKEOFF": "takeoff",
               "STATE_ENROUTE_AS_FILED": "enroute", "STATE_LANDING": "landing", "STATE_LANDING_ROLLOUT": "rollout",
               "STATE_TAXI_TO_PARKING": "taxi_in", "STATE_SUPPORT_POSTFLIGHT": "postflight", "": ""}

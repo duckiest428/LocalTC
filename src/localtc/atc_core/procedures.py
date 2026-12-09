@@ -55,6 +55,16 @@ def star_join(geo: AirportGeometry, end: RunwayEndGeometry, fixes: tuple[RouteFi
         inbound, across = was_out - out, abs(side - was_side)
         if inbound > 0 and math.degrees(math.atan2(across, inbound)) <= JOIN_TRACK_DEG:
             return fix
+    # Or onto it at a wider angle at a fix from which it goes on down the final: Princess Juliana's ULUBA1 comes in at
+    # 53 degrees to ULUBA, on 10's final 10 miles out, then on to PJM at the field. Taken for a STAR ending at the field,
+    # it was vectored off into a loop out west and back ("couldn't we have just gone direct ULUBA?").
+    for fix, after in itertools.pairwise(fixes):
+        out, side = vectors.frame(geo, end, fix.lat, fix.lon)
+        if not (JOIN_OUT_NM[0] <= out <= JOIN_OUT_NM[1] and abs(side) <= JOIN_SIDE_NM):
+            continue
+        next_out, next_side = vectors.frame(geo, end, after.lat, after.lon)
+        if next_out < out and abs(next_side) <= JOIN_SIDE_NM + 1.0:
+            return fix
     return None
 
 

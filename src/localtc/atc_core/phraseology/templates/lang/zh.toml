@@ -1080,6 +1080,7 @@ text = ["{callsign}, 同意{direction}穿越, 目视飞行保持{altitude}或以
 pilot_readback = "同意穿越, {altitude}或以下, wilco, {callsign_short}。"
 
 [fragments]
+backtrack_lead = "沿跑道{runway}反向滑行"
 hold_fix = "在{fix}上空等待"
 altitude = "保持{altitude}"
 cruise = "预计{cruise}"

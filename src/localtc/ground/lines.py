@@ -123,6 +123,9 @@ LINES = {
     "done_OperateStairs": ("Stairs are done.", "That's the stairs sorted."),
     "done_Boarding": ("Boarding's complete.",),
     "done_Deboarding": ("Everyone's off.", "Deboarding's complete."),
+    "farewell": ("Have a nice trip to {place}!", "Have a good one, enjoy {place}.", "Safe trip to {place}, see you next time.",
+                 "Enjoy {place}, have a good flight."),
+    "farewell_no_place": ("Have a nice trip!", "Have a good flight, see you next time.", "Safe trip, have a good one."),
     "done_Departure": ("All clear on the ramp, have a good flight.", "That's you clear, have a good one."),
     "relay_boarding": ("That's one for the cabin crew, I'll pass it on.", "Cabin crew handle that, I'll let them know."),
 }

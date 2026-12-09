@@ -1084,6 +1084,7 @@ text = ["{callsign}, транзит {direction} разрешаю, по ПВП н
 pilot_readback = "Транзит разрешили, на или ниже {altitude}, wilco, {callsign_short}."
 
 [fragments]
+backtrack_lead = "руление по полосе {runway} в обратном направлении"
 hold_fix = "зона ожидания над {fix}"
 altitude = "сохраняйте {altitude}"
 cruise = "рассчитывайте {cruise}"

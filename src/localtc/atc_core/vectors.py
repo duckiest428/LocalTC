@@ -168,7 +168,8 @@ def vector(geo: AirportGeometry, end: RunwayEndGeometry, lat: float, lon: float,
 
 
 STEEP_FT_PER_NM = 400  # a jet with the speedbrakes out, which has the miles to use them
-STEEP_FROM_NM = 20.0  # further than this from the join, there's room to get down steeper than the glideslope
+STEEP_FROM_NM = 15.0  # further than this from the runway, there's room to get down steeper than the glideslope (at 20, an
+# A321 at 8,400 ft 19 miles out was sent outbound on a downwind and round, a loop it could have flown straight in from)
 
 
 def too_high(leg: Vector, altitude_ft: float, elev_ft: float, *, slow: bool = False, margin_ft: float = 0.0) -> bool:

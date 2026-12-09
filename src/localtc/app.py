@@ -398,6 +398,7 @@ def start_ground(cfg: Config, engine, source, bus, backend, get_cabin):
                     gate=lambda: (engine.gate_given() or "") if engine._landed else "",
                     cleared_push_way=lambda: {"left": "nose_right", "right": "nose_left"}.get(engine.cleared_tail or "", ""),  # tail left: nose right
                     airline=lambda: _airline_name(engine),
+                    destination=lambda: _destination_place(engine),
                     request_gate=lambda label: engine.request_gate(engine.state.flight.destination, label),
                     # At the de-icing spot pinned on the EFB's gate map, stopped: the crew de-ices it there.
                     deice_due=engine.deice_due, deice_done=engine.deice_done,
@@ -1142,6 +1143,18 @@ def cabin_facts(engine, cfg: Config):
                  dest_lat=dest_lat, dest_lon=dest_lon, origin_lat=origin_lat, origin_lon=origin_lon,
                  planned_s=float(planned), cruise_ft=flight.cruise_ft or cfg.flight.cruise_ft or 0,
                  sched_out_s=cfg.flight.perf.sched_out_s, pax=cfg.flight.perf.pax)
+
+
+def _destination_place(engine) -> str:
+    """Where the flight's going, as the ground crew would say it: the city ("Sint Maarten", "Chicago"), else the
+    airport's name; "" with no destination."""
+    from localtc.airports.world import world_airport
+
+    icao = (engine.state.flight.destination or "").upper()
+    if not icao:
+        return ""
+    known = world_airport(icao)
+    return (known.city or known.name) if known is not None else ""
 
 
 def _airline_name(engine) -> str:

@@ -3,11 +3,15 @@
 Every version of localtc.tech, newest first. It carries the same version as LocalTC; the website's changelog page
 (Website) is built from this file.
 
-## [0.6.1] - Upcoming
+## [0.6.3] - Upcoming
+
+Nothing yet.
+
+## [0.6.2] - 2026-12-08
 
 ### Added
 - **A blog post on the next update:** why LocalTC's model on your PC is now Qwen3 1.7B instead of Llama 3.2 3B (lighter,
-  quicker, the sim first on the graphics card), what's asked when you update, and what else is in 0.6.1.
+  quicker, the sim first on the graphics card), what's asked when you update, and what else is in 0.6.2.
 
 ### Fixed
 - **Live Flights across the date line:** a flight from Beijing to Anchorage had its path and route drawn over Asia,

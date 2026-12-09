@@ -127,7 +127,9 @@ const AtcMap = (() => {
       const colour = { yours: COLOURS.yours, taken: COLOURS.parked, free: COLOURS.free }[cls];
       L.circleMarker(at(s.lat, s.lon), { renderer: r, radius: s.yours ? 6 : 3.5, color: s.yours ? "#fff" : "#0b0d0f", weight: s.yours ? 2 : 1,
         fillColor: colour, fillOpacity: 1 }).addTo(g.gates)
-        .bindTooltip(`${esc(s.word === "gate" ? "Gate" : "Stand")} ${esc(s.label)}${s.yours ? ": yours" : s.occupied ? ": taken" : ""}`);
+        // (Its card when clicked, not pointed at: a ramp full of them flickered cards over everything under the mouse)
+        .bindPopup(`${esc(s.word === "gate" ? "Gate" : "Stand")} ${esc(s.label)}${s.yours ? ": yours" : s.occupied ? ": taken" : ""}`,
+                   { closeButton: false, autoPan: false, className: "tfc-card" });
       L.marker(at(s.lat, s.lon), { icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="gate-label ${cls}">${esc(s.label)}</div>` }),
         interactive: false, keyboard: false }).addTo(g.gateLabels);
     }
@@ -381,7 +383,7 @@ const AtcMap = (() => {
       default: return "";
     }
   }
-  /** The card shown when an aircraft is pointed at: who it is, its type, where it's flying from and to, what it's
+  /** The card shown when an aircraft is clicked: who it is, its type, where it's flying from and to, what it's
       doing, how high and fast, and its squawk. */
   function trafficCard(t) {
     const lines = [`<b>${esc(t.callsign || "")}</b>${t.heavy ? " heavy" : ""}${t.airline ? ` · ${esc(t.airline)}` : ""}`];
@@ -408,11 +410,14 @@ const AtcMap = (() => {
       const card = t.vehicle ? "" : trafficCard(t);
       if (m) {
         m.setLatLng(pos); m.setIcon(trafficIcon(t, zoom));
-        if (card && m._card !== card) { m.setTooltipContent(card); m._card = card; }
+        if (card && m._card !== card) { m.setPopupContent(card); m._card = card; }
       } else {
-        // (Pointed at, its card; a vehicle has none and isn't in the way of the map)
+        // (Clicked, its card, kept up to date while it's open; a vehicle has none and isn't in the way of the map)
         const made = L.marker(pos, { icon: trafficIcon(t, zoom), interactive: !!card }).addTo(map);
-        if (card) { made.bindTooltip(card, { direction: "top", offset: [0, -10], className: "tfc-card" }); made._card = card; }
+        if (card) {
+          made.bindPopup(card, { offset: [0, -6], closeButton: false, autoPan: false, className: "tfc-card" });
+          made._card = card;
+        }
         markers.set(t.id, made);
       }
     }

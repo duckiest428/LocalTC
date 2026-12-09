@@ -4,7 +4,11 @@ Every release of LocalTC, newest first. The app shows a version's section when a
 and the website's changelog page is built from this file. Versions follow [semantic versioning](https://semver.org):
 a new minor version adds features, a patch fixes them.
 
-## [0.6.1] - Upcoming
+## [0.6.3] - Upcoming
+
+Nothing yet.
+
+## [0.6.2] - 2026-12-08
 
 ### Added
 - **MSFS's own traffic, as its AI says it is:** with the sim's air traffic on, LocalTC now reads what the sim's AI says
@@ -191,6 +195,8 @@ a new minor version adds features, a patch fixes them.
   voices already there stand in meanwhile. In all ten languages.
 
 ### Changed
+- **The Live Map's cards open when clicked:** an aircraft's or a gate's card shows when you click it, not whenever the
+  mouse passes over one.
 - **The other flights on the frequency are always on**, and their switch ("Other traffic on the frequency") is gone
   from Settings and the setup guide. ATC works whatever traffic the sim has (LocalTC's own, the sim's, or another
   injector's: FSLTL, AIG): it works out what each aircraft is doing and makes its calls and readbacks.
@@ -313,6 +319,24 @@ a new minor version adds features, a patch fixes them.
   of your call contradicts your words and the script has one that fits, the script's is used, not a second try.
 
 ### Fixed
+- **An arrival that joins the final at a fix on it is cleared for the approach from it:** Princess Juliana's ULUBA1 comes
+  in to ULUBA, ten miles out on runway 10's final, at an angle, then goes on to the field. It was taken for an arrival
+  ending at the airport and vectored off into a loop out west and back; approach now clears the RNAV 10 from the STAR.
+  And a jet a little high 15 to 20 miles out is let get down on the way in, not sent outbound and round.
+- **"Backtrack runway 10":** rolled out past the taxiway the way in starts from (a runway with no parallel taxiway), the
+  taxi clearance says to backtrack the runway first ("back-taxi on runway 10" in the US). In all ten languages.
+- **The taxi readback:** speech-to-text running two taxiways together ("via FA, G, Z" for F, A, G, Z) or mishearing one
+  ("Foxtra") is read as said; it was "negative" three times over.
+- **A departure lifting off isn't "landing" traffic:** an A330 rotating off the runway, not yet climbing, was "Airbus
+  A330 landing" to a pilot held short for it.
+- **"Ready for departure" is said once:** the copilot said it on tower's frequency, then again at the hold line after
+  "hold short, traffic landing".
+- **The ground crew keeps to its own words:** the model's "just need you to line up on the ramp" for "we just need you
+  cleared by ground first" is turned away (a crew line may not add a controller's words, nor leave out the one it
+  names). And with the tug off and the pin out, the crew says goodbye: "Have a nice trip to Sint Maarten!", in the
+  crew's language.
+- **Aircraft cards in the cruise said "parked":** the sim reports every aircraft an add-on flies (LocalTC's own among
+  them) as waiting to start; that's no longer read as parked, and LocalTC's own say what LocalTC is flying them doing.
 - **Departures in the US, as a US tower and departure control give them:**
   - On an RNAV SID the takeoff clearance gives no heading: "RNAV to KAYLN, runway 21L, cleared for takeoff".
     On a SID flown by radar vectors it's the SID's published heading ("runway 30L, fly heading 250, cleared for

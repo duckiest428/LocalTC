@@ -16,6 +16,9 @@ from localtc.sim_api import Airport, TrafficFlight
 
 # The stages ATC works with, from the sim's states (matched by their words: the list isn't published whole).
 STAGES = (
+    # Not the sim's ATC traffic at all: an aircraft another add-on (LocalTC, FSLTL) created and flies. Not "parked":
+    # LocalTC's own airliners in the cruise showed "at the gate" on their cards.
+    ("INIT_CONFIRM", ""),
     ("POSTFLIGHT", "postflight"), ("DEBOARD", "postflight"), ("SUPPORT", "postflight"),
     ("PUSH_BACK", "pushing"), ("PUSHBACK", "pushing"),
     ("TAXI_TO_PARKING", "taxi_in"), ("TAXI_IN", "taxi_in"),

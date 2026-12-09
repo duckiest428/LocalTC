@@ -1084,6 +1084,7 @@ text = ["{callsign}, genomflygning godkänd {direction}, bibehåll VFR på eller
 pilot_readback = "Genomflygning godkänd, på eller under {altitude}, wilco, {callsign_short}."
 
 [fragments]
+backtrack_lead = "backtrack bana {runway}"
 hold_fix = "vänteläge över {fix}"
 altitude = "bibehåll {altitude}"
 cruise = "räkna med {cruise}"

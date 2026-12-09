@@ -54,6 +54,12 @@ HOLD_OFF = re.compile(r"\b(?:hold off|hold on|hold tight|stand by|wait(?:ing)? (
 
 
 # "Jetway's clear, you're good to go" for "taking away the jetway", with it still on the door, and the copilot then told the captain it was.
+# Words of the flight deck's and ATC's, never the crew's to add: "Push is ready, just need you to line up on the ramp" for
+# "We just need you cleared by ground first" (a line-up is the tower's, and the push waits on ground, said no more).
+ATC_WORDS = re.compile(r"\b(?:line up|lined up|taxi|takeoff|take off|runway|hold short|approved|tower)\b", re.IGNORECASE)
+# The controller a line names, which its rewording must keep ("cleared by ground first": ground's the one to call).
+NAMES_KEPT = ("ground", "tower", "clearance")
+
 SAYS_DONE = re.compile(r"\b(?:clear|cleared|good to go|all set|all done|done|finished|complete|completed|disconnected|gone)\b", re.IGNORECASE)
 
 
@@ -134,7 +140,11 @@ class RampModel:
         why = "it had the crew waiting for the pilot" if reply and WAITS_ON_THE_PILOT.search(reply) and not WAITS_ON_THE_PILOT.search(draft) \
             else "it said something was done that isn't yet" if reply and SAYS_DONE.search(reply) and not SAYS_DONE.search(draft) \
             else "it answered the crew's own question" if reply and "?" in draft and "?" not in reply \
-            else "it told the pilot to wait" if reply and HOLD_OFF.search(reply) and not HOLD_OFF.search(draft) else ""
+            else "it told the pilot to wait" if reply and HOLD_OFF.search(reply) and not HOLD_OFF.search(draft) \
+            else "it added an instruction that's ATC's" if reply and {w.lower() for w in ATC_WORDS.findall(reply)} - {
+                w.lower() for w in ATC_WORDS.findall(draft)} \
+            else "it left out the controller it names" if reply and any(
+                n in draft.lower() and n not in reply.lower() for n in NAMES_KEPT) else ""
         if why:
             return draft, [LlmExchange(t=t, purpose=record.purpose, model=record.model, key=record.key, prompt=record.prompt, response=record.response,
                                        outcome="rejected", detail=why, latency_ms=record.latency_ms)]

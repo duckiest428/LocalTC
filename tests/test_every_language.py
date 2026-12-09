@@ -317,7 +317,7 @@ def test_every_ramp_line_is_there_and_fills_in(code):
     assert not missing
     table = lines.Words(1, code)
     values = {"list": "a", "name": "b", "low": "35", "high": "100", "percent": "60", "message": "m", "choices": "c", "direction": "d", "why": "w", "title": "t", "choice": "c",
-              "parked": "p", "gate": "g", "report": "r", "door": "R4", "fuel": ""}
+              "parked": "p", "gate": "g", "report": "r", "door": "R4", "fuel": "", "place": "Sint Maarten"}
     for key in lines.LINES:
         assert "{" not in table.line(key, **values)
         assert table.in_language(key)

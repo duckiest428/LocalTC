@@ -1084,6 +1084,7 @@ text = ["{callsign}, transit approuvé {direction}, maintenez VFR à ou en desso
 pilot_readback = "Transit approuvé, à ou en dessous de {altitude}, on rappellera, {callsign_short}."
 
 [fragments]
+backtrack_lead = "remontez la piste {runway}"
 hold_fix = "attente à {fix}"
 altitude = "maintenez {altitude}"
 cruise = "prévoyez {cruise}"

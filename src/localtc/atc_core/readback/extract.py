@@ -383,7 +383,26 @@ def headings(tokens: list[Token], expected: Any = None) -> list[int]:
 ROUTE_FILLER = ("and", "then", "hold", "holding", "short", "point", "at", "to")
 
 
+def _split_run_together(tokens: list[Token], expected: Any) -> list[Token]:
+    """Taxiways speech-to-text ran together, split again: "via FA, G, Z" for "via F, A, G, Z" (the route given has F
+    then A: "FA", one word, matched none of it, and the readback was "negative")."""
+    want = [str(n).lower().replace(" ", "") for n in expected] if expected else []
+    if len(want) < 2:
+        return tokens
+    out: list[Token] = []
+    for token in tokens:
+        if token.kind == "word" and 2 <= len(token.text) <= 6 and token.text not in want:
+            split = next((want[i:j] for i in range(len(want)) for j in range(i + 2, len(want) + 1)
+                          if "".join(want[i:j]) == token.text), None)
+            if split is not None:
+                out += [Token("letter" if len(n) == 1 and n.isalpha() else "word", n) for n in split]
+                continue
+        out.append(token)
+    return out
+
+
 def taxi_routes(tokens: list[Token], expected: Any = None) -> list[tuple[str, ...]]:
+    tokens = _split_run_together(tokens, expected)
     names = {str(n).lower() for n in expected} if expected else set()
     names |= {n.split()[0] for n in names if " " in n}  # "link 54": "link" is a taxiway's word (Heathrow's links)
     # "GATE4" said "gate four": its word too, or the route stopped at "gate" (Barajas, a perfect readback "negative").

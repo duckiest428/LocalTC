@@ -97,6 +97,7 @@ class RampLink:
     gate: Callable[[], str] = lambda: ""  # the gate ATC gave
     cleared_push_way: Callable[[], str] = lambda: ""  # the way ATC cleared the push: grammar.NOSE_LEFT, NOSE_RIGHT or ""
     airline: Callable[[], str] = lambda: ""  # the flight's airline by name ("Delta"): the handler to ask for
+    destination: Callable[[], str] = lambda: ""  # where the flight's going, as a place ("Sint Maarten"): the crew's goodbye
     request_gate: Callable[[str], tuple[bool, str]] = lambda label: (False, "there's no ATC to ask.")
     locale: Callable[[str], str] = lambda airport: ""  # the crew's English, by the airport
     # The cabin crew's or the copilot's turn on boarding and deboarding: ("boarding_start", ...) -> what they say ([]: they'll
@@ -798,6 +799,9 @@ class RampCrew:
         if push.stage == "start" and (not svc.active or any(w in status for w in TUG_OFF)):
             side = SIDE.get(push.direction)
             out.append(self._speech("disconnecting" if side else "disconnecting_no_side", t, side=side or ""))
+            # The tug off and the pin out: the crew's goodbye, the push done ("have a nice trip to Sint Maarten")
+            place = self.link.destination()
+            out.append(self._speech("farewell" if place else "farewell_no_place", t, place=place))
             self._push = None
         return out
 

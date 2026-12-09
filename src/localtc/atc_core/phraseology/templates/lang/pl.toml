@@ -1084,6 +1084,7 @@ text = ["{callsign}, przelot zatwierdzony {direction}, utrzymuj VFR na lub poni�
 pilot_readback = "Przelot zatwierdzony, na lub poniżej {altitude}, wilco, {callsign_short}."
 
 [fragments]
+backtrack_lead = "kołowanie wstecz pasem {runway}"
 hold_fix = "oczekiwanie nad {fix}"
 altitude = "utrzymuj {altitude}"
 cruise = "spodziewaj się {cruise}"

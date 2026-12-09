@@ -381,6 +381,7 @@ text = ["{callsign}, you did not enter the holding pattern, hold cancelled, proc
 pilot_readback = "Hold cancelled, direct {fix}, {callsign_short}."
 
 [fragments]
+backtrack_lead = "backtrack runway {runway}"
 hold_fix = "hold at {fix}"
 hold_short = "hold short of runway {hold_short}"
 

@@ -1084,6 +1084,7 @@ text = ["{callsign}, Durchflug genehmigt {direction}, halten Sie VFR in oder unt
 pilot_readback = "Durchflug genehmigt, in oder unter {altitude}, wilco, {callsign_short}."
 
 [fragments]
+backtrack_lead = "Piste {runway} zurückrollen"
 hold_fix = "Warteschleife über {fix}"
 altitude = "halten Sie {altitude}"
 cruise = "erwarten Sie {cruise}"

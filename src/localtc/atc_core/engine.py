@@ -253,6 +253,7 @@ WHEN_ESTABLISHED = frozenset({"approach.cleared_star_descend_tower", "approach.c
 ONWARD_MAX_NM = 25.0  # an approach transition from the STAR's end no longer than this is flown; longer, vectors from there
 STAR_END_NM = 1.0  # on a STAR that ends off the final: vectors start this close to its last fix
 US_EXPECT_MINUTES = 10  # "expect FL350 10 minutes after departure", the FAA's every time
+BACKTRACK_LOOK_M = 150.0  # the way in this far on still on the runway, behind the aircraft: a backtrack
 RUNWAY_HEADING_DEG = 5  # a vectors SID's published heading this close to the runway's is "fly runway heading"
 # Takeoff clearances that leave the flight on a heading: departure (or the centre) turns it on course.
 VECTORED_TAKEOFFS = {"tower.takeoff", "tower.takeoff_heading"}
@@ -398,6 +399,7 @@ DEPARTURE_ARRIVAL_NM, OCCUPIED_ARRIVAL_NM, LINED_UP_ARRIVAL_NM = 4.0, 6.0, 2.5
 # a light aircraft at 90 kt is that far off at 2.5 nm), and never closer than GAP_MIN_NM
 DEPARTURE_ARRIVAL_S, OCCUPIED_ARRIVAL_S, LINED_UP_ARRIVAL_S = 100.0, 150.0, 65.0
 GAP_MIN_NM = 2.0
+LIFTED_OFF_S = 40.0  # off the ground this soon after rolling fast along it: lifting off, not landing
 FLOW_KT = 50.0  # traffic this fast along a runway, low over it or on it, is taking off or landing on it
 FLOW_WINDOW_S = 1200.0  # the traffic's runway direction from the takeoffs and landings seen in this long ...
 FLOW_MOVES = 2  # ... at least this many of them, and twice as many that way as the other
@@ -804,6 +806,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._seen_moving: set[int] = set()  # traffic seen under way at least once: not parked scenery
         self._dead_ahead: dict[int, float] = {}  # parked aircraft off the nose, and since when
         self._seen_airborne: set[int] = set()  # ... and seen flying: on the ground again, it's taxiing in
+        self._rolled: dict[int, float] = {}  # when each was last rolling fast on the ground (a takeoff roll)
         # Traffic up in a centre's airspace: (the centre's area it's in, when it came into it, when that was last looked
         # at). A centre hears a flight check in as it comes in, not at any moment (``_doing``).
         self._traffic_area: dict[int, tuple[str, float, float]] = {}
@@ -1136,6 +1139,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             if self.cfg.traffic_runways:
                 self._watch_runway_flow(event.t)
             self._seen_airborne.update(target.object_id for target in event.targets if not target.on_ground)
+            # Rolling fast along the ground: a takeoff roll (or a landing's), for a moment after it lifts off.
+            self._rolled.update({target.object_id: event.t for target in event.targets
+                                 if target.on_ground and target.gs_kt >= FLOW_KT})
             self._note_areas(event)
             self._note_wake(event.t)
         elif isinstance(event, OnlineAtc):
@@ -3292,10 +3298,22 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 self.atis.flows[icao] = main
 
     def _climbing(self, target: TrafficTarget) -> bool:
-        """Climbing since the last traffic picture: a departure, where only the altitude tells it from an arrival."""
+        """Climbing since the last traffic picture, or just off the ground from a roll along it: a departure, where only
+        the altitude tells it from an arrival. (Kennedy's A330 rotating off 31L at 34 ft, not yet climbing, was "an Airbus
+        A330 landing" to a pilot held short for it, and two minutes' wake behind it "departing" a minute later.)"""
+        rolled = self._rolled.get(target.object_id)
+        if not target.on_ground and rolled is not None and 0.0 <= self._traffic_t - rolled <= LIFTED_OFF_S \
+                and target.object_id not in self._airborne_before_roll(target):
+            return True
         before = self._traffic_before.get(target.object_id) if self._traffic_before else None
         dt = self._traffic_t - self._traffic_before_t if self._traffic_before else 0.0
         return before is not None and dt > 0 and (target.alt_ft - before.alt_ft) / dt * 60.0 > CLIMBING_FPM
+
+    def _airborne_before_roll(self, target: TrafficTarget) -> set[int]:
+        """Itself, if it was in the air on the picture before this one: a touch-and-go or a bounce, landing, not a
+        departure lifting off."""
+        before = self._traffic_before.get(target.object_id) if self._traffic_before else None
+        return {target.object_id} if before is not None and not before.on_ground and before.alt_ft > target.alt_ft + 50 else set()
 
     def _type_of(self, target: TrafficTarget) -> str:
         """Another aircraft's type: its ICAO designator where the sim's model words or its title give one ("737" and
@@ -7853,6 +7871,17 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._schedule(t, "center.descend_pd", {"altitude": altitude, "approach": approach}, facility, delay=False,
                        on_issue=assigned(altitude, False), note=self._altimeter_note(st.flight.destination))
 
+    @staticmethod
+    def _backtracks(geo: AirportGeometry, runway, own: OwnshipState, path: list[tuple[float, float]]) -> bool:
+        """The way in from here starts back along the runway it's on, the way it came: the first stretch of ``path`` (local
+        metres) BACKTRACK_LOOK_M on is still on the runway, behind the aircraft."""
+        here = geo.xy(own.lat, own.lon)
+        ahead = next((p for p in path if math.dist(p, here) >= BACKTRACK_LOOK_M), None)
+        if ahead is None or not runway.contains(ahead, 10.0):
+            return False
+        way = math.degrees(math.atan2(ahead[0] - here[0], ahead[1] - here[1])) % 360
+        return abs(((way - own.hdg_true + 540) % 360) - 180) > 120.0
+
     def _star_for_runway(self, runway: str | None) -> None:
         """The filed STAR doesn't go to the runway landing on (the sim's navdata knows its runway transitions): the one
         from the same place that does is given instead, its fixes in the route in place of the filed one's; with none,
@@ -8064,6 +8093,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 on = geo.runway_at(own.lat, own.lon, 30.0) if own is not None else None
                 self._crossings = tuple(r for r in route.crossings if on is None or r != on.name)
                 self._crossed = set()
+                if on is not None and own is not None and self._backtracks(geo, on, own, [graph.positions[n] for n in route.nodes
+                                                                                         if n in graph.positions]):
+                    # Rolled out past the turn-off it's going in by (Princess Juliana's 10, no parallel taxiway: the
+                    # way in is back along the runway): "backtrack runway 10, taxi to Gate A2 via G1, E".
+                    landed = self.state.assignments.arrival_runway or next(
+                        (e.ident for e in on.ends if abs(((e.heading_true - own.hdg_true + 540) % 360) - 180) < 90), on.name)
+                    back = self.library.say("backtrack_lead", runway=landed)
+                    lead = back if lead is None else lead + back
             self._assign(gate=gate.display if gate else None, gate_index=gate.index if gate else None)
         where = a.gate
 
@@ -8089,7 +8126,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                            note=busy_note, lead=lead)
         elif taxiways:
             self._schedule(t, "ground.taxi_in_ramp" if ramp else "ground.taxi_in", {"taxi_route": taxiways}, facility,
-                           clearance="taxi_in", on_issue=keep)
+                           clearance="taxi_in", on_issue=keep, lead=lead)
         else:
             self._schedule(t, "ground.taxi_in_no_route", {}, facility, clearance="taxi_in")
 

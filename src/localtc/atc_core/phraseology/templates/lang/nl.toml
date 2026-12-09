@@ -1084,6 +1084,7 @@ text = ["{callsign}, doorvlucht goedgekeurd {direction}, handhaaf VFR op of onde
 pilot_readback = "Doorvlucht goedgekeurd, op of onder {altitude}, wilco, {callsign_short}."
 
 [fragments]
+backtrack_lead = "backtrack baan {runway}"
 hold_fix = "wachtpatroon boven {fix}"
 altitude = "handhaaf {altitude}"
 cruise = "verwacht {cruise}"

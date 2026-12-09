@@ -6,7 +6,8 @@ a new minor version adds features, a patch fixes them.
 
 ## [0.6.3] - Upcoming
 
-Nothing yet.
+- **X-Plane 12 named beside MSFS 2020 and 2024:** in the installer's welcome page, the setup guide's "Load the aircraft"
+  step (in all ten languages), the README (a badge, the requirements, and how X-Plane connects) and the banner.
 
 ## [0.6.2] - 2026-12-08
 

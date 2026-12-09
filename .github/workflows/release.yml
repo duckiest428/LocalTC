@@ -63,5 +63,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           PRE=""; [[ "$V" == *-* ]] && PRE="--prerelease"
-          gh release create "$GITHUB_REF_NAME" $PRE --title "LocalTC $V" --notes-file dist/notes.md \
+          # An annotated tag's message, when it has a body, is the release's title (its first line) and notes (the
+          # rest): git tag -a --cleanup=verbatim -F message.txt vX.Y.Z. Otherwise "LocalTC X.Y.Z" and the changelog.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          TITLE="LocalTC $V"
+          if [ "$(git cat-file -t "$GITHUB_REF_NAME")" = tag ]; then
+            git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME" > dist/tag-body.md
+            if [ -n "$(tr -d '[:space:]' < dist/tag-body.md)" ]; then
+              TITLE="$(git tag -l --format='%(contents:subject)' "$GITHUB_REF_NAME")"
+              cp dist/tag-body.md dist/notes.md
+            fi
+          fi
+          gh release create "$GITHUB_REF_NAME" $PRE --title "$TITLE" --notes-file dist/notes.md \
             "dist/LocalTC-$V.zip" dist/LocalTC-Setup.exe dist/SHA256SUMS

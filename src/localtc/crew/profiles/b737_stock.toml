@@ -16,6 +16,12 @@ speed_check_kt = 80
 rollout_call_kt = 60
 ceiling_ft = 41000
 
+# Its seatbelt sign is a three-way switch the sim's variable has as 0 on, 1 auto, 2 off: read as on or off, the sign
+# was "off" with it on and "on" with it off (the cabin said "the seatbelt sign's off" as it went on for the descent, and
+# never served the drinks with it off in the cruise).
+[reads]
+seatbelt = "A:CABIN SEATBELTS ALERT SWITCH == 0"
+
 [actions.light_landing]
 input = "LIGHTING_LANDING_LIGHT_FIXED_L, LIGHTING_LANDING_LIGHT_FIXED_R"
 on = 0

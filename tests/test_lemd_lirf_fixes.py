@@ -210,3 +210,67 @@ def test_the_copilot_tunes_the_radio_the_pilot_transmits_on():
 
     tunes = [c for c in asyncio.run(main()) if isinstance(c, SetComFrequency)]
     assert tunes and all(c.radio == 2 for c in tunes), tunes
+
+
+# --- Dallas Love to Cleveland (the stock 737 MAX, a tester on 0.6.0) ------------------------------------------------
+
+
+def test_the_737_maxs_seatbelt_sign_is_read_the_right_way_round():
+    """Its three-way switch is 0 on, 1 auto, 2 off: read as on/off, the cabin said "the seatbelt sign's off" as it went
+    on for the descent, and never served drinks with it off in the cruise."""
+    from localtc.crew.cabin_service import CabinService
+    from localtc.crew.profiles import for_aircraft, load_all
+    from localtc.bus import EventBus
+    from localtc.sim_api import AircraftSystems, AircraftVars
+
+    profile = for_aircraft(load_all(), "737 Max 8 Passengers", "N738B")
+    assert "CABIN SEATBELTS ALERT SWITCH" in profile.watch
+    service = CabinService.__new__(CabinService)
+    service._profile, service._vars = profile, {}
+    service._as_read(AircraftVars(t=1.0, values={"CABIN SEATBELTS ALERT SWITCH": 0.0}))
+    assert service._as_read(AircraftSystems(t=1.0, seatbelt=False)).seatbelt is True  # on
+    service._as_read(AircraftVars(t=2.0, values={"CABIN SEATBELTS ALERT SWITCH": 2.0}))
+    assert service._as_read(AircraftSystems(t=2.0, seatbelt=True)).seatbelt is False  # off
+    assert EventBus  # (the service is built by the app with its bus)
+
+
+def test_a_frequency_read_back_with_zeros_put_in_is_still_it():
+    from localtc.atc_core.readback.extract import values_equal
+
+    assert values_equal("frequency", "124.005", "124.5")  # "one two four decimal five", written "124.005"
+    assert not values_equal("frequency", "124.05", "124.5")
+
+
+def test_a_reworded_correction_doesnt_name_another_controller():
+    import json
+
+    import pytest
+
+    from localtc.atc_core.llm.phrase import PhraseError, check_reworded
+
+    with pytest.raises(PhraseError):
+        check_reworded(json.dumps({"reply": "Southwest 853, negative, frequency 124.5, contact Cleveland Approach."}),
+                       "Negative, frequency 124.5.", ("Southwest 853",))
+
+
+def test_no_have_a_good_flight_at_the_end_of_it():
+    from test_atc_operations import engine_at_kbfi
+
+    engine = engine_at_kbfi()
+    engine.state.phase = "CRUISE"
+    assert not engine._ending()
+    engine.state.phase = "TAXI_IN"
+    assert engine._ending()
+
+
+def test_an_altitude_given_outright_ends_descend_via():
+    """Approach's "descend and maintain 7,000" (the arrival's own bottom) had the copilot still calling the arrival's
+    restrictions missed: the "descend via" was never over."""
+    from test_atc_operations import CENTER, engine_at_kbfi
+
+    engine = engine_at_kbfi()
+    engine._via_floor = 7000
+    engine._schedule(0.0, "common.descend", {"altitude": 7000}, CENTER, delay=False)
+    for t in range(1, 40):
+        engine._flush(float(t))
+    assert engine._via_floor is None

@@ -12,7 +12,9 @@ import logging
 import msgspec
 
 from localtc.bus import EventBus
+from localtc.crew.actions import as_read
 from localtc.crew.cabin import WATCHED, CabinCrew
+from localtc.crew.profiles import Profile, for_aircraft, load_all
 from localtc.sim_api import (
     AircraftIdentity,
     AircraftSystems,
@@ -62,13 +64,34 @@ class CabinService:
         if intercom:
             kinds.append(IntercomHeard)
         self._inputs = bus.subscribe(*kinds)
+        # The aircraft's profile and its own variables: the switches seen as the copilot sees them (the stock 737 MAX's
+        # seatbelt sign read the wrong way round: "the seatbelt sign's off" as it went on for the descent)
+        self._profile: Profile = Profile()
+        self._vars: dict[str, float] = {}
+
+    def _as_read(self, event):
+        if isinstance(event, AircraftVars):
+            self._vars.update(event.values)
+        if isinstance(event, (AircraftSystems, OwnshipState)) and self._profile.reads:
+            return as_read(event, self._profile, self._vars)
+        return event
 
     async def run(self) -> None:
         asked = False
         async for event in self._inputs:
             if not asked and self.source is not None and isinstance(event, OwnshipState):  # connected: GSX, the doors
                 asked = True
-                await self.source.send(WatchVars(names=WATCHED, owner="cabin"))
+                await self.source.send(WatchVars(names=tuple(dict.fromkeys((*WATCHED, *self._profile.watch))), owner="cabin"))
+            if isinstance(event, AircraftIdentity):
+                try:
+                    profile = for_aircraft(load_all(), event.title, event.atc_model)
+                except Exception:  # noqa: BLE001 - the raw readings, as before
+                    log.exception("Cabin crew couldn't find the aircraft's profile")
+                    profile = Profile()
+                if profile.watch != self._profile.watch and self.source is not None:
+                    await self.source.send(WatchVars(names=tuple(dict.fromkeys((*WATCHED, *profile.watch))), owner="cabin"))
+                self._profile = profile
+            event = self._as_read(event)
             try:
                 if isinstance(event, IntercomHeard):
                     if not self.cabin.claims(event.text, event.t, event.to):

@@ -1072,7 +1072,13 @@ def values_equal(element: str, heard: Any, expected: Any) -> bool:
     if isinstance(heard, Unclear):
         return False
     if element == "frequency":
-        return abs(float(heard) - float(expected)) < 0.0005
+        if abs(float(heard) - float(expected)) < 0.0005:
+            return True
+        # "One two four decimal five" written down by speech-to-text as "124.005": the same digits with the decimal's
+        # zeros put in front of its one digit (the tester said "decimal five" every time, and was told "negative").
+        h, _, h_dec = str(heard).partition(".")
+        e, _, e_dec = f"{float(expected):.3f}".rstrip("0").partition(".")
+        return h == e and len(e_dec) == 1 and h_dec == "00" + e_dec
     if element in ("hold_short", "runway"):
         # A letter on a runway that has none: "29R" for runway 29, "niner" written down as "9R" (a pilot couldn't
         # say "two niner" without it: "runway 29R" was "unclear" every time). An airport with a 29 has no 29R.

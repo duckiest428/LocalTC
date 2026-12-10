@@ -1621,6 +1621,12 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return select_runway(geo, flow, 10.0)
         return select_runway(geo, 0.0, 0.0)
 
+    def _ending(self) -> bool:
+        """The flight coming in to land or landed: its words are for the end of it, not the start."""
+        phase = self.state.phase
+        return phase is not None and P(phase) in (P.ARRIVAL, P.APPROACH, P.LANDING, P.TAXI_IN) \
+            or bool(getattr(self, "_landed", False))
+
     def _planned_departure(self, icao: str) -> str | None:
         """The flight plan's departure runway at ``icao`` when it's the origin (for an ATIS that doesn't say)."""
         return self.cfg.dep_runway if icao == self.state.flight.origin and self.cfg.dep_runway else None
@@ -8515,6 +8521,12 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # The controller who sent the flight on gave it a clearance after all (ground's taxi, after a "contact
             # tower" too soon): it's still theirs. Otherwise every call after it got "contact tower" again.
             st.comms.expected, self._last_handoff = None, None
+        if self._via_floor is not None and "altitude" in item.slots and "via" not in item.instruction_id \
+                and re.search(r"(?:descend|climb|maintain)", item.instruction_id):
+            # An altitude given outright ends the "descend via" (its restrictions no longer the flight's): approach's
+            # "descend and maintain 7,000", the arrival's own bottom, had the copilot calling the arrival's restrictions
+            # missed, one after another, on the way down to it.
+            self._via_floor = None
         if item.on_issue is not None:
             item.on_issue()
         return AtcTransmission(
@@ -9094,6 +9106,10 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 if self.cfg.personalities and self._persona_rng.random() < 0.25:
                     offs = traits.icao_sign_offs if who.icao else traits.sign_offs
                     words = self._persona_rng.choice(offs)
+                if self._ending() and re.search(r"\b(?:flight|trip|journey)\b", words, re.I):
+                    # Landed, or on the way down to land: the flight's over, not about to start ("turn left onto B,
+                    # contact ground, have a good flight" on the rollout)
+                    words = "good night" if evening else "good day"
                 return replace(rendered, text=personality.sign_off(rendered.text, words),
                                spoken=personality.sign_off(rendered.spoken, words))
             return rendered

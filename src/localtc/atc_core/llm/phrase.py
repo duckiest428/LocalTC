@@ -438,6 +438,8 @@ PHONETIC = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ("Alpha", "Bravo", "Charlie", 
                                                    "Tango", "Uniform", "Victor", "Whiskey", "X-?ray", "Yankee", "Zulu"), strict=True))
 
 
+STATION_WORDS = {"approach", "tower", "ground", "center", "centre", "departure", "clearance", "delivery", "radar",
+                 "control", "director", "apron", "ramp", "information", "radio", "unicom", "arrival"}
 PLACE_WORDS = {"airport", "international", "intl", "field", "airfield", "municipal", "regional", "the", "de", "of"}
 
 
@@ -515,6 +517,10 @@ def check_reworded(raw: str, scripted: str, callsigns: tuple[str, ...]) -> str:
         raise PhraseError("reply leaves out readback correct; keep it")
     if (twice := _repeats(text)) is not None and _repeats(scripted) is None:
         raise PhraseError(f'reply says "{twice}" twice; say each thing once')
+    if added := sorted((words & STATION_WORDS) - want):
+        # A controller the script didn't name: "negative, frequency 124.5" came back "... contact Cleveland Approach"
+        # from approach, sending the pilot to tower.
+        raise PhraseError(f"reply adds {', '.join(added)}, a controller the script didn't name")
     if (never := ATC_NEVER.search(got)) and not ATC_NEVER.search(said):
         raise PhraseError(f'reply adds "{never.group(0)}", which a controller doesn\'t say; keep to the instruction')
     return text

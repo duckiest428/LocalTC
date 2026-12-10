@@ -79,7 +79,15 @@ class Write:
 
 # A reading of the aircraft's own variables, for a field of the sim's state ("L:VC_GEAR_Lever >= 50"): the variable, and
 # optionally an operator and a number.
-READ = re.compile(r"^\s*(L:[\w.]+)\s*(?:(>=|<=|==|!=|>|<|/|\*)\s*(-?[\d.]+))?\s*$")
+# An L:var, or one of the sim's own variables as a number ("A:CABIN SEATBELTS ALERT SWITCH == 0": the stock 737 MAX's
+# three-way switch, read as on/off, had its sign on when it was off and off when it was on)
+READ = re.compile(r"^\s*(L:[\w.]+|A:[A-Za-z0-9_: ]+?)\s*(?:(>=|<=|==|!=|>|<|/|\*)\s*(-?[\d.]+))?\s*$")
+
+
+def var_name(read: str) -> str:
+    """The name a variable of a ``reads`` expression is asked for (and comes back) by: an L:var as written, one of the
+    sim's own without its "A:"."""
+    return read[2:].strip() if read.startswith("A:") else read
 OPS = {">=": operator.ge, "<=": operator.le, "==": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt,
        "/": operator.truediv, "*": operator.mul}
 
@@ -91,9 +99,9 @@ def read_var(expr: str, values: dict[str, float]) -> float | bool | None:
     except ValueError:
         pass
     m = READ.match(expr)
-    if not m or m.group(1) not in values:
+    if not m or var_name(m.group(1)) not in values:
         return None
-    value = values[m.group(1)]
+    value = values[var_name(m.group(1))]
     return OPS[m.group(2)](value, float(m.group(3))) if m.group(2) else value
 
 
@@ -152,7 +160,7 @@ class Profile:
     @property
     def watch(self) -> tuple[str, ...]:
         """The variables to read for this aircraft: its ``reads``, and the switches its actions look at first."""
-        names = [m.group(1) for expr in self.reads.values() if (m := READ.match(expr))]
+        names = [var_name(m.group(1)) for expr in self.reads.values() if (m := READ.match(expr))]
         names += [w.fine_var for w in self.actions.values() if w.fine_var]
         return tuple(dict.fromkeys(names))
 

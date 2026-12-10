@@ -45,6 +45,17 @@ a new minor version adds features, a patch fixes them.
   deboarding now.
 - **A card that said "Barcelona"** for an aircraft LocalTC had just landed at Madrid: the route database's destination
   was wrong, and the card now shows the airport LocalTC lands it at (and departs it from).
+- **The stock 737 MAX's seatbelt sign was read the wrong way round:** its switch has three positions, and LocalTC saw
+  the sign off when it was on and on when it was off. The cabin crew announced "the seatbelt sign's off" as it went on
+  for the descent, and never started the drinks service with it off in the cruise. It's read the right way now, and
+  the cabin crew see the switches as the copilot does on every aircraft with a profile.
+- **"Have a good flight" after landing:** a controller's sign-off on the way down or after landing is "good day" (or
+  "good night"), never one for a flight about to begin.
+- **The copilot and ATC contradicting each other on the descent:** given "descend and maintain" by approach, the
+  copilot went on calling the arrival's restrictions missed; an altitude given outright now ends the "descend via".
+- **A frequency read back right was "negative":** "one two four decimal five" written by speech-to-text as "124.005"
+  is 124.5. And a correction reworded by the language model can't name a controller it wasn't meant to ("negative,
+  frequency 124.5, contact Cleveland Approach", sending the pilot back to approach instead of to the tower).
 
 ## [0.6.2] - 2026-12-08
 

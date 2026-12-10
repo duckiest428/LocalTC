@@ -115,7 +115,10 @@ class AtcService:
                                             language=getattr(self.engine, "radio_language", "")))
             elif action.kind == "tune":
                 if self.source is not None:
-                    await self.source.send(SetComFrequency(hz=action.hz))
+                    # The radio the pilot transmits on: switched to COM2, the copilot set COM1 (which nobody was
+                    # listening to) and told the captain at every handoff that the frequency "didn't change".
+                    own = self.engine.state.aircraft
+                    await self.source.send(SetComFrequency(hz=action.hz, radio=own.tx_radio if own is not None else 1))
             elif action.kind == "aside":
                 self.bus.publish(CrewSpeech(t=action.t, text=action.text, kind="callout"))
             elif action.kind == "note":

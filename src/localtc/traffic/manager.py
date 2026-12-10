@@ -39,6 +39,7 @@ just made carries on from where it was made (the bridge holds it there the momen
 """
 
 import logging
+import contextlib
 import math
 import random
 import zlib
@@ -168,6 +169,9 @@ GIVE_WAY_MAX_S = 180.0  # ... or after this long at most
 # Taxiing, it stops this far (nose to nose) behind another of LocalTC's ahead going the same way: a line to the hold
 # short, not all of them piled onto it ("the aircraft ahead of me are all bundled up together").
 QUEUE_M = 75.0
+USER_PATH_M = 35.0  # a stretch of taxiway this near the user's cleared route still ahead of them ...
+USER_PATH_PENALTY_M = 400.0  # ... costs this much more, so another way round is taken where there's one
+USER_PATH_STEP_M = 25.0
 # In line, it brakes to stop this far behind the one ahead (nose to nose), slowing in good time (v = sqrt(2 a d)):
 # stopped dead from taxi speed, the one in front of the user "stopped so suddenly", again and again.
 QUEUE_GAP_M = 55.0
@@ -355,6 +359,9 @@ class AtcLink:
     # The user arriving: (airport, the runway end ATC gave it), in the air for it; None otherwise. No departure off the
     # other end of that runway towards it (Fort Lauderdale's went off 10L into the user's landing on 28R).
     user_arrival: Callable[[], tuple[str, str] | None] = lambda: None
+    # The user's cleared taxi route still ahead of them: (airport, [(lat, lon), ...]), or None. LocalTC's traffic plans
+    # its own ways round it (Madrid: an arrival taxied in head-on along it, and stood nose to nose with the user).
+    user_taxi: Callable[[], tuple[str, list[tuple[float, float]]] | None] = lambda: None
 
 
 @dataclass
@@ -734,9 +741,19 @@ class TrafficManager:
                 and 0 <= plane.spot[1] < len(airport.parking):
             parking = " ".join(w.capitalize() if w.isalpha() else w for w in airport.parking[plane.spot[1]].name.split())
         kind = (f.type if f is not None else "") or plane.title
+        origin, destination = getattr(route, "origin", "") or "", getattr(route, "destination", "") or ""
+        state = self._state_word(plane)
+        # Where LocalTC is landing it or taking it off from, over what the route database says: SWT223's route was
+        # Palma to Barcelona, and its card said Barcelona as it rolled out on Madrid's 32R.
+        here = (runway[0] if runway else "") or (plane.spot[0] if plane.spot is not None else "")
+        if here and state in ("STATE_LANDING", "STATE_LANDING_ROLLOUT", "STATE_TAXI_TO_PARKING") and destination != here:
+            origin, destination = ("" if origin == here else origin), here
+        elif here and state in ("STATE_PUSH_BACK_BEGIN", "STATE_TAXI_FOR_TAKEOFF", "STATE_TAXI_ONTO_RUNWAY",
+                                "STATE_TAKEOFF") and origin != here:
+            origin, destination = here, ("" if destination == here else destination)
         return TrafficFlight(object_id=plane.object_id or 0, title=plane.title, livery=plane.livery,
-                             origin=getattr(route, "origin", "") or "", destination=getattr(route, "destination", "") or "",
-                             state=self._state_word(plane), runway=runway[1] if runway else "", parking=parking,
+                             origin=origin, destination=destination,
+                             state=state, runway=runway[1] if runway else "", parking=parking,
                              heavy=wake_category(kind) in ("H", "J"),
                              squawk=int(plane.squawk_sent) if plane.squawk_sent.isdigit() else 0)
 
@@ -1270,7 +1287,8 @@ class TrafficManager:
                         owned=True, stage="hold_short", stage_t=now, push_to=(lat, lon))
         else:
             end = self._departure_end(plane, geo)
-            route = graph.departure_route(f.lat, f.lon, end) if end is not None else None
+            with self._round_users_route(geo, graph):
+                route = graph.departure_route(f.lat, f.lon, end) if end is not None else None
             nodes = [n for n in route.nodes if n in graph.positions] if route is not None else []
             if end is None or len(nodes) < 2:
                 return None
@@ -2750,7 +2768,11 @@ class TrafficManager:
         geo, graph = self._geo(icao), self._graph(icao)
         end = self._departure_end(plane, geo) if geo is not None else None
         stand = geo.airport.parking[index] if geo is not None else None
-        route = graph.departure_route(stand.lat, stand.lon, end) if graph is not None and end is not None else None
+        if graph is not None and end is not None:
+            with self._round_users_route(geo, graph):
+                route = graph.departure_route(stand.lat, stand.lon, end)
+        else:
+            route = None
         nodes = [n for n in route.nodes if n in graph.positions] if route is not None else []
         if len(nodes) < 2:
             plane.push_due, plane.stood_t = False, 0.0
@@ -2931,7 +2953,9 @@ class TrafficManager:
         """Stood ``REROUTE_AFTER_S`` waiting for the user standing on its way: another way to its stand (or runway) that
         keeps clear of the user, taken if there is one. Las Vegas: a Korean 777 taxiing in stood nose to nose with the
         user just pushed back, 200 m apart, for three minutes, each waiting for the other. True when it's going round."""
-        if own.gs_kt >= 2 or loc.user_wait_t is None or now - loc.user_wait_t < REROUTE_AFTER_S or loc.follow is None:
+        # (The user moving too, along their own route towards it: it goes round as well. An arrival stood nose to nose
+        # with the user taxiing out at Madrid, and the user went another way round it.)
+        if loc.user_wait_t is None or now - loc.user_wait_t < REROUTE_AFTER_S or loc.follow is None:
             return False
         if loc.rerouted_t is not None and now - loc.rerouted_t < REROUTE_AFTER_S:
             return False
@@ -2943,7 +2967,11 @@ class TrafficManager:
         start = graph.nearest_node(loc.lat, loc.lon)
         if start is None:
             return False
-        with graph.avoiding(geo.xy(own.lat, own.lon), USER_SPAN_M * 1.5):
+        users = self.atc.user_taxi()
+        keep_clear = [geo.xy(own.lat, own.lon)]
+        if users is not None and users[0] == geo.icao:
+            keep_clear += [geo.xy(lat, lon) for lat, lon in users[1][:12]]  # (the way the user's coming)
+        with graph.avoiding(keep_clear, USER_SPAN_M * 1.5):
             if loc.follow.spot is not None:
                 route = graph.route(start, {("parking", loc.follow.spot)}, heading=loc.hdg)
             else:
@@ -3084,6 +3112,22 @@ class TrafficManager:
         span = wingspan_m(kind) if kind else 0.0
         return max(8.0, min(32.0, 0.4 * span)) if span > 0 else WHEELBASE_M
 
+    @contextlib.contextmanager
+    def _round_users_route(self, geo: AirportGeometry | None, graph):
+        """Routes planned meanwhile go round the user's cleared taxi route still ahead of them where there's another
+        way (crossing it is fine: that's a crossing, not two aircraft nose to nose on one taxiway)."""
+        got = self.atc.user_taxi() if geo is not None and graph is not None else None
+        if got is None or got[0] != geo.icao or len(got[1]) < 2:
+            yield graph
+            return
+        xy = [geo.xy(lat, lon) for lat, lon in got[1]]
+        points = [xy[0]]
+        for a, b in zip(xy, xy[1:]):
+            n = max(1, int(math.dist(a, b) // USER_PATH_STEP_M))
+            points += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(1, n + 1)]
+        with graph.avoiding(points, USER_PATH_M, penalty_m=USER_PATH_PENALTY_M):
+            yield graph
+
     def _way_in(self, plane: Plane, geo: AirportGeometry, loc: Local) -> Follower | None:
         """Rolled out with no word from the real one: the way off the runway and in to a free stand its wings fit."""
         graph = self._graph(geo.icao)
@@ -3094,7 +3138,8 @@ class TrafficManager:
                           seed=f"{plane.callsign}{geo.icao}")
         if graph is None or spot is None:
             return None
-        got = taxi_in_path(geo, graph, loc.lat, loc.lon, loc.hdg, spot)
+        with self._round_users_route(geo, graph):
+            got = taxi_in_path(geo, graph, loc.lat, loc.lon, loc.hdg, spot)
         if got is None:
             return None
         points, exit_index = got

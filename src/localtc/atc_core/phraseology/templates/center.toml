@@ -167,6 +167,15 @@ text = ["{callsign}, I show you {distance} miles off your route, say intentions.
         "{callsign}, you appear to be off course, {distance} miles from your route, verify your routing."]
 
 # A deviation for weather going on a long time.
+
+# A quiet centre's shortcut further down the route, offered first: the pilot says if they want it (a direct given
+# out of nowhere changed a route the pilot had planned).
+[[template]]
+id = "center.offer_direct"
+controller = "center"
+text = ["{callsign}, direct {fix} is available, it saves about {distance} miles, advise if you'd like it.",
+        "{callsign}, I can offer you direct {fix}, about {distance} miles shorter, let me know if you want it."]
+
 [[template]]
 id = "center.advise_direct"
 controller = "center"

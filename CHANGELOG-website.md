@@ -3,7 +3,7 @@
 Every version of localtc.tech, newest first. It carries the same version as LocalTC; the website's changelog page
 (Website) is built from this file.
 
-## [0.6.3] - Upcoming
+## [0.6.4] - Upcoming
 
 Nothing yet.
 

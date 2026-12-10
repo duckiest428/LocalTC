@@ -139,6 +139,10 @@ class Chatter:
         self.rng = random.Random(seed or 1)
         self.last: Other | None = None  # who the last exchange was with
         self.held: dict[str, tuple[int, int, str]] = {}  # others told to hold: ident -> (place in the stack, number said, EFC)
+        # Who has checked in with which controller, and who's been sent on from one: a flight checks in once, and once
+        # handed on it's gone from that frequency (Air Crete 923 checked in with Madrid Control four times).
+        self.checked_in: set[tuple[str, str]] = set()
+        self.sent_on: set[tuple[str, str]] = set()
 
     def gap(self, controller: str) -> float:
         low, high = GAP_S.get(controller, (60.0, 150.0))
@@ -154,6 +158,10 @@ class Chatter:
             return []
         other, (kind, iid, slots) = self.rng.choice(choices)
         self.last = other
+        if kind in ("checkin", "arrival_checkin"):
+            self.checked_in.add((scene.station, other.callsign.ident))
+        if iid == "common.contact":
+            self.sent_on.add((scene.station, other.callsign.ident))
         if iid == "common.hold":
             self.held[other.callsign.ident] = (slots["place"], slots["number"], slots["efc"])
         elif iid == "common.hold_update":
@@ -224,6 +232,8 @@ class Chatter:
 
     def _options(self, scene: Scene, other: Other) -> list[tuple[str, str, dict[str, Any]]]:
         """What this controller would say to ``other``, given what it's doing."""
+        if (scene.station, other.callsign.ident) in self.sent_on:
+            return []  # handed on already: it's on the next controller's frequency
         rng = self.rng
         c, doing = scene.controller, other.doing
         out: list[tuple[str, str, dict[str, Any]]] = []
@@ -291,7 +301,8 @@ class Chatter:
                 # controller), now and then "maintain FL350", and now and then a step climb (only a long flight's, still
                 # far from where it's going, and never past what its type flies).
                 checkin = "center.checkin_level" if rng.random() < 0.25 else "center.checkin_ack"
-                out.append(("checkin", checkin, {"level": level, "station": scene.station, "altitude": level}))
+                if (scene.station, other.callsign.ident) not in self.checked_in:
+                    out.append(("checkin", checkin, {"level": level, "station": scene.station, "altitude": level}))
                 long_way = (other.trip_nm is None or other.trip_nm >= STEP_CLIMB_TRIP_NM) and not _near(other.to_nm, STEP_CLIMB_LEFT_NM)
                 if long_way and level + 2000 <= other.ceiling_ft and rng.random() < 0.4:
                     out.append(("atc", "common.climb", {"altitude": level + 2000}))
@@ -338,7 +349,7 @@ class Chatter:
                 "approach.intercept_cleared" if kind in ("ILS", "LOC", "LDA", "SDF") else "approach.intercept_course"
             out.append(("atc", iid, {**heading, "altitude": max(floor, min(level, floor + 1000)), "approach": approach}))
             return out
-        if level >= floor + 4000:
+        if level >= floor + 4000 and (scene.station, other.callsign.ident) not in self.checked_in:
             out.append(("arrival_checkin", "approach.descend", {"altitude": lower, "approach": approach,
                                                                 "station": scene.station}))
         if lower < level:

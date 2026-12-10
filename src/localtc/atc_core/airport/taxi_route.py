@@ -81,23 +81,37 @@ class TaxiGraph:
             self.edges[a].append(_Edge(b, cost, length, path.name, runway))
             self.edges[b].append(_Edge(a, cost, length, path.name, runway))
         self._hold_short_runway = {("point", h.point.index): h.runway for h in geometry.hold_shorts}
-        self._avoid: tuple[tuple[float, float], float] | None = None
+        # What routes keep clear of meanwhile (``avoiding``): the points, how near, and what passing one costs
+        self._avoid: tuple[list[tuple[float, float]], float, float, tuple[float, float, float, float]] | None = None
 
     @contextlib.contextmanager
-    def avoiding(self, xy: tuple[float, float], radius_m: float):
-        """Routes planned meanwhile keep clear of ``xy`` (an aircraft standing in the way) where there's another way."""
-        before, self._avoid = self._avoid, (xy, radius_m)
+    def avoiding(self, xy, radius_m: float, *, penalty_m: float = AVOID_PENALTY_M):
+        """Routes planned meanwhile keep clear of ``xy`` (an aircraft standing in the way), or of each of a list of
+        points (the user's own cleared route, sampled along it), where there's another way: each stretch passing one
+        costs ``penalty_m`` more."""
+        points = [tuple(xy)] if xy and isinstance(xy[0], (int, float)) else [tuple(p) for p in xy]
+        if not points:
+            yield self
+            return
+        box = (min(p[0] for p in points) - radius_m, min(p[1] for p in points) - radius_m,
+               max(p[0] for p in points) + radius_m, max(p[1] for p in points) + radius_m)
+        before, self._avoid = self._avoid, (points, radius_m, penalty_m, box)
         try:
             yield self
         finally:
             self._avoid = before
 
     def _passes_avoided(self, a: Node, b: Node) -> bool:
-        (px, py), r = self._avoid
+        points, r, _, (x0, y0, x1, y1) = self._avoid
         (ax, ay), (bx, by) = self.positions[a], self.positions[b]
+        if max(ax, bx) < x0 or min(ax, bx) > x1 or max(ay, by) < y0 or min(ay, by) > y1:
+            return False
         dx, dy = bx - ax, by - ay
-        f = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) if dx or dy else 0.0
-        return math.dist((ax + dx * f, ay + dy * f), (px, py)) < r
+        for px, py in points:
+            f = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))) if dx or dy else 0.0
+            if math.dist((ax + dx * f, ay + dy * f), (px, py)) < r:
+                return True
+        return False
 
     def nearest_node(self, lat: float, lon: float, *, kinds: tuple[str, ...] = ("point",)) -> Node | None:
         xy = self.geometry.xy(lat, lon)
@@ -132,7 +146,7 @@ class TaxiGraph:
             for edge in self.edges.get(node, ()):
                 nd = d + edge.cost
                 if self._avoid is not None and self._passes_avoided(node, edge.to):
-                    nd += AVOID_PENALTY_M
+                    nd += self._avoid[2]
                 if heading is not None and node == start:
                     (ax, ay), (bx, by) = self.positions[node], self.positions[edge.to]
                     bearing = math.degrees(math.atan2(bx - ax, by - ay)) % 360
@@ -277,8 +291,12 @@ class TaxiGraph:
                 if edge.runway or not edge.name or self._on_runway(edge.to):
                     continue
                 vx, vy = self.positions[edge.to][0] - nx, self.positions[edge.to][1] - ny
+                cos = (vx * hx + vy * hy) / (math.hypot(vx, vy) or 1.0)
+                if cos < math.cos(math.radians(BACK_EXIT_DEG)) and not 0.0 < gs_kt < SQUARE_EXIT_KT:
+                    # Turning back against the landing (the other way's high-speed exit): Fiumicino's AF, 163 degrees
+                    # round from 16R at 90 knots, was given beside AG, the high-speed exit off the same point.
+                    continue
                 if gs_kt:
-                    cos = (vx * hx + vy * hy) / (math.hypot(vx, vy) or 1.0)
                     turn_kt = FAST_EXIT_KT if cos > math.cos(math.radians(FAST_EXIT_DEG)) else SQUARE_EXIT_KT
                     v, v_exit = gs_kt * 0.5144, turn_kt * 0.5144
                     if along < max(0.0, v * v - v_exit * v_exit) / (2 * ROLLOUT_DECEL_MS2):
@@ -318,6 +336,7 @@ class TaxiGraph:
         return self.route(start, goals, heading=heading)
 
 
+BACK_EXIT_DEG = 100.0  # an exit turning further round than this leads back the way the aircraft came
 FAST_EXIT_DEG = 45.0  # an exit leaving the runway at less than this: a high-speed one
 FAST_EXIT_KT = 55.0  # ... taken at this speed (one landing at Denver turned off M4 at 54 knots)
 SQUARE_EXIT_KT = 15.0  # a square one at this

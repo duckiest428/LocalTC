@@ -254,7 +254,7 @@ def traffic_atc(engine) -> "AtcLink":
                    destination=lambda: engine.state.flight.destination or "", call=call, hears=hears, managed=managed,
                    runway_in_use=runway_in_use, runway_for=runway_for, closed=closed,
                    user_callsign=lambda: str(engine.state.flight.callsign.ident) if engine.state.flight.callsign else "",
-                   user_arrival=user_arrival)
+                   user_arrival=user_arrival, user_taxi=engine.user_taxi_route)
 
 
 _OPS = None

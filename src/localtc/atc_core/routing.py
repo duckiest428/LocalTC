@@ -17,6 +17,7 @@ Every amendment is kept (``Amendment``) and sent with the ATC's operations to th
 
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -44,7 +45,29 @@ AVOID_KINDS = ("tfr", "restricted", "prohibited", "danger")
 CONVECTIVE = ("TS", "CONVECTIVE", "TC", "CB")
 REROUTE_MARGIN_NM = 5.0
 DEVIATION_REMIND_S = 900.0
+OFFER_ANSWER_S = 180.0  # a direct offered is answered within this
+OFFER_HOLD_S = 45.0  # ... and the next centre waits this long for the answer
+# The answers to "direct OSPOK is available, advise if you'd like it"
+OFFER_YES = re.compile(r"^\W*(?:\w+\W+){0,4}?(?:yes|yeah|yep|affirm(?:ative)?|sure|please|we'?d (?:like|love)|we'?ll take|"
+                       r"i'?ll take|sounds good|that'?d be (?:great|nice|good)|that would be (?:great|nice|good)|"
+                       r"gladly|thanks?,? we'?ll|take it)\b", re.I)
+OFFER_NO = re.compile(r"\b(?:negative|no,? thanks?|no thank you|not (?:now|today|necessary|needed)|we'?(?:ll|d)"
+                      r" (?:rather )?(?:stay|keep|remain)|stay(?:ing)? on (?:the|our) (?:route|routing|flight plan)|"
+                      r"keep (?:the|our) (?:route|routing)|unable)\b", re.I)
 CROSS_FROM_NM, CROSS_TO_NM = 30.0, 60.0
+
+
+@dataclass(frozen=True)
+class Offer:
+    """A direct the centre offered and the pilot hasn't answered: the fix, where on the route, the miles it saves."""
+
+    fix: str
+    index: int
+    saves: float
+    lat: float
+    lon: float
+    t: float
+    station: str
 
 
 @dataclass
@@ -140,6 +163,7 @@ class RoutingMixin:
     amendments: list[Amendment]
     _shortcut_t: float
     _hazards_told: set[str]
+    _shortcut_offer: Offer | None
 
     # --- the route ahead -----------------------------------------------------------------------------------------
 
@@ -264,17 +288,39 @@ class RoutingMixin:
         saves, j, ident, lat, lon = best
         self._shortcut_t = t
         self._directs_given.add(ident.upper())
+        # Offered, with the miles it saves: given only when the pilot wants it ("it should ask you first": a direct out
+        # of nowhere changed the route the pilot had planned, and one out of nowhere left them asking why).
+        n = max(5, int(round(saves / 5.0)) * 5)
+        self._shortcut_offer = Offer(ident, j, saves, lat, lon, t, facility.station)
+        self._schedule(t, "center.offer_direct", {"fix": ident, "distance": n}, facility, delay=False,
+                       expects_readback=False)
+        return True
+
+    def _offer_answer(self, text: str, interp, facility: "Facility", t: float, own: OwnshipState | None) -> bool:
+        """The pilot's answer to a direct offered (``_shortcut``): yes, it's given; no, "roger". False when the words
+        aren't an answer to it (they're read as anything else)."""
+        offer = self._shortcut_offer
+        if offer is None or offer.station != facility.station or t - offer.t > OFFER_ANSWER_S or own is None:
+            return False
+        named = str((interp.values or {}).get("fix") or "").upper()
+        asked = interp.kind == "request" and interp.intent == "request_direct" and named in ("", offer.fix.upper())
+        if not asked and not (OFFER_YES.search(text) or OFFER_NO.search(text)):
+            return False
+        self._shortcut_offer = None
+        if OFFER_NO.search(text) and not asked:
+            self._schedule(t, "common.roger", {}, facility, expects_readback=False)
+            return True
+        self._give_shortcut(offer, facility, t, own)
+        return True
+
+    def _give_shortcut(self, offer: "Offer", facility: "Facility", t: float, own: OwnshipState) -> None:
         # The fixes before it are passed by: the route's progress goes on from it (its next fix stayed the one before,
         # and SOTIV saved as many miles again a sector later)
-        self._route_reached = max(getattr(self, "_route_reached", 0), j - 1)
-        self.amendments.append(Amendment("shortcut", t, fix=ident, reason=f"saves {saves:.0f} nm",
-                                         line=[(own.lat, own.lon), (lat, lon)]))
+        self._route_reached = max(getattr(self, "_route_reached", 0), offer.index - 1)
+        self.amendments.append(Amendment("shortcut", t, fix=offer.fix, reason=f"saves {offer.saves:.0f} nm",
+                                         line=[(own.lat, own.lon), (offer.lat, offer.lon)]))
         self._ops_changed = True
-        # With the reason, as a controller gives one: a direct out of nowhere left the pilot asking why.
-        n = max(5, int(round(saves / 5.0)) * 5)
-        why = Phrase(f"that saves you about {n} miles", f"that saves you about {speech.miles(n)} miles")
-        self._schedule(t, "common.direct", {"fix": ident}, facility, delay=False, note=why)
-        return True
+        self._schedule(t, "common.direct", {"fix": offer.fix}, facility, delay=False)
 
     def _star_start_ok(self, ident: str) -> bool:
         """Not past the start of the filed STAR (its fixes are the arrival's to fly)."""

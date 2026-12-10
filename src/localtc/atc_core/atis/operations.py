@@ -101,6 +101,9 @@ class Operations:
     deicing: bool = False
     density_altitude_ft: int | None = None
     runway_change: bool = False
+    # The departures' runways worked out here, the real ATIS being the arrival one alone (Madrid's said "32R" for its
+    # landings; its departures, off 36L and 36R, are on the departure ATIS): a flight plan's runway is taken over them.
+    departing_guessed: bool = False
 
     def key(self) -> tuple:
         """What makes a new ATIS when it changes (7110.65 2-9-2: runways, approaches, notices, braking)."""

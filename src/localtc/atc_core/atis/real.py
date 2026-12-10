@@ -95,7 +95,10 @@ def parse(text: str, kind: str = "both", *, source: str = "", zulu: str = "") ->
     named = not landing  # no "LANDING RWYS ...": the approaches' runways are the ones landed on
     in_use = _runways_after(upper, r"(?:IN USE|USING|ACTIVE)")
     if not landing and not departing:
-        landing = departing = in_use or _first_runways(upper)
+        landing = in_use or _first_runways(upper)
+        # (An arrival ATIS's runway in use is the landings': Madrid's arrival "RWY IN USE 32R" had its departures off
+        # 32R too, its departure ATIS, out of date, giving 36L and 36R.)
+        departing = landing if kind != "arrival" else ()
     if named:  # "EXPC ILS, RNAV, OR VISUAL APCH, SIMUL APCHS IN USE, RWY 7, RWY 17R, EXPECT VISUAL APCH RWY 16L"
         listed = _runways_after(upper, r"(?:APCHS?|APPROACH(?:ES)?)(?:\s*,?\s*SIMUL\s+APCHS\s+IN\s+USE)?") if offered else ()
         # (Only when it names them: Gatwick's "RWY IN USE 26L. ILS APPROACH TO BE EXPECTED" lands on 26L.)

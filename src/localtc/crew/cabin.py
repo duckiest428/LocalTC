@@ -143,7 +143,10 @@ AGREED = re.compile(r"^\W*(?:yes|yeah|yep|sure|ok(?:ay)?|alright|go\s+ahead|plea
 OFFER_S = 90.0  # their word about boarding answered this soon after: the answer's to it
 # Whisper's spellings of it ("Can we get the deborings started please?").
 DEBOARDING_HEARD = re.compile(r"\bde-?\s?bor(?:d)?ings?\b|\b(?:deep|dee|d)[\s-]boarding\b"  # ("deep boarding")
-                              r"|\bdeport(?:ing|ation)\b")  # ("let's get deporting started")
+                              r"|\bdeport(?:ing|ation)\b"  # ("let's get deporting started")
+                              # typed: "debarding please" (the cabin said "debarding now" and nobody got off), and
+                              # "disembarking", "deplaning", the words for it
+                              r"|\bde-?\s?b(?:a|oa|o)rding\b|\b(?:disembark|deplan)(?:ing|ment|e)?\b", re.I)
 PLEASE_TYPED = re.compile(r"\b(?:pls|plz|plse|pleez|plez)\b")
 # A reply saying the passengers are all off (or all on) before they are: the model's, not the cabin's ("We're proceeding
 # with deboarding. All passengers are safely off the aircraft." the moment the engines were off).

@@ -114,7 +114,7 @@ class AtisBoard:
 
     def update(self, icao: str, geo: AirportGeometry, weather: Weather, zulu_s: float | None, name: str,
                t: float = 0.0, *, kind: str = "both", real=None, source: tuple = ("simulator", None, ""),
-               layout=None) -> AtisInfo | None:
+               layout=None, planned_departure: str | None = None) -> AtisInfo | None:
         """Refresh an airport's ATIS; returns it if it's new or its letter changed. ``real``: the airport's real ATIS
         (``atis.real.RealAtis``): its letter, and its runways where the wind allows them. ``layout``: an out-of-date
         real ATIS, for its runways alone (where the wind allows them). ``source``: where it's from."""
@@ -160,12 +160,23 @@ class AtisBoard:
                 if wide:
                     landing.append(min(wide, key=lambda od: od[1])[0])
                     simultaneous = True
+        guessed = False
         if real_departing and (kind != "arrival" or (real is not None and real.kind == "both")):
             departing = real_departing  # (one ATIS for both: its departures on the arrival broadcast too)
         else:
+            guessed = real is not None and real.kind == "arrival"
             # The runway in use and its parallels long enough for an airliner: departures spread over them.
             departing = [end] + [o for o, _ in parallels(geo, end, closed)
                                  if o.runway.runway.length_m >= DEPARTURE_PARALLEL_M and allowed(o)]
+            planned = geo.end(planned_departure) if guessed and planned_departure else None
+            if planned is not None and planned.ident not in closed and allowed(planned) \
+                    and planned.ident not in {e.ident for e in landing} \
+                    and abs((planned.heading_true - end.heading_true + 180.0) % 360.0 - 180.0) <= 90.0:
+                # Only the arrival ATIS out (Madrid's "32R": its departures, off 36L and 36R, are on the other one):
+                # the flight plan's runway the same way as the landings, and its parallels, are the departures'.
+                departing = [planned] + [o for o, _ in parallels(geo, planned, closed)
+                                         if o.runway.runway.length_m >= DEPARTURE_PARALLEL_M and allowed(o)
+                                         and o.ident not in {e.ident for e in landing}]
         if real_landing and set(real_landing) == set(real_departing) and not getattr(runways, "apart", False):
             # A real ATIS's "LNDG/DEPG RWYS 4/8": arrivals and departures apart, as the airport works them (one naming
             # them apart is followed as it says; the sim's own weather: mixed, departures spread over the parallels).
@@ -212,7 +223,8 @@ class AtisBoard:
             instrument=instrument,
             simultaneous=simultaneous and all(a.kind != "VISUAL" for a in approaches.values()), notices=notices,
             outages=out, closed_runways=closed, closed_taxiways=taxiways, closed_segments=segments,
-            runway_change=t - self._runway_changed.get(key, -math.inf) < RUNWAY_CHANGE_S, **extra)
+            runway_change=t - self._runway_changed.get(key, -math.inf) < RUNWAY_CHANGE_S, departing_guessed=guessed,
+            **extra)
         notes = remarks(geo, end, weather)
         slot = observation_slot(zulu_s)
         new_observation = old is not None and slot != old.observation

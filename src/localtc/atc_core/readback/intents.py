@@ -47,7 +47,7 @@ def _reported_altitudes(tokens: list[Token]) -> list[int]:
     for i, token in enumerate(tokens):
         if token.kind == "number" and token.text.isdigit() and 500 <= int(token.text) <= 60000 and int(token.text) % 100 == 0:
             found.append(int(token.text))
-        if token.text == "level" and i + 1 < len(tokens) and (num := _number(tokens, i + 1)) and num.isdigit():
+        if token.text in ("level", "fl") and i + 1 < len(tokens) and (num := _number(tokens, i + 1)) and num.isdigit():
             value = int(num) * 100 if int(num) < 1000 else int(num)  # "level 120" is flight level 120
             if value not in found:
                 found.append(value)
@@ -366,7 +366,8 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
     option = _option(tokens)
     direction = _vfr_direction(tokens)
     vfr = {"flight_following": following, "class_b": class_b, "direction": direction}
-    checkin_words = (("climbing",), ("descending",), ("level",), ("with", "you"), ("checking", "in"), ("leaving",),
+    # ("fl": "iberia 657 FL170", typed, was no reading at all and the centre asked for the altitude read back)
+    checkin_words = (("climbing",), ("descending",), ("level",), ("fl",), ("with", "you"), ("checking", "in"), ("leaving",),
                      ("passing",), ("through",), ("out", "of"), ("cruising",), ("on", "climb"), ("on", "descent"),
                      ("in", "climb"), ("in", "descent"), ("on", "way", "up"), ("on", "way", "down"))
     # "climbing 4,500, request a Class Bravo clearance": a check-in asking for Class B, not an IFR clearance

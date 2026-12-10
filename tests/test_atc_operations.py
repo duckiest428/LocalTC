@@ -332,9 +332,10 @@ def test_a_shortcut_is_never_to_the_destination_or_into_the_filed_star():
     engine.state.aircraft = own
     assert engine._shortcut(own, CENTER)
     fix = engine._scheduled[-1].slots["fix"]
-    assert fix in ("CHRLY", "DELTA") and engine._scheduled[-1].instruction_id == "common.direct"
-    # With its reason: a direct out of nowhere left the pilot asking why.
-    assert engine._scheduled[-1].note.display.startswith("that saves you about ")
+    # Offered, with the miles it saves (a direct out of nowhere left the pilot asking why), and given once it's wanted
+    assert fix in ("CHRLY", "DELTA") and engine._scheduled[-1].instruction_id == "center.offer_direct"
+    assert engine._scheduled[-1].slots["distance"] >= 5
+    assert not any(a.kind == "shortcut" for a in engine.amendments)
 
 
 def test_turned_back_in_the_cruise_no_direct_to_a_fix_behind_and_asked_for_intentions():
@@ -468,3 +469,37 @@ def test_a_go_around_on_the_final_isnt_joining_it_again():
     assert not engine._joining_final(level_soon)  # two minutes to settle
     level_later = msgspec.structs.replace(own, vs_fpm=0.0, t=700.0)
     assert engine._joining_final(level_later)
+
+
+def _offered():
+    from localtc.atc_core.route import RouteFix
+
+    engine = engine_at_kbfi()
+    engine.state.flight.destination = "KBFI"
+    engine.route = type(engine.route)((
+        RouteFix("ALPHA", 45.0, -122.0, via="DCT"), RouteFix("BRAVO", 45.6, -119.5, via="DCT"),
+        RouteFix("CHRLY", 46.2, -122.0, via="DCT"), RouteFix("DELTA", 46.8, -122.2, via="DCT"),
+        RouteFix("KBFI", 47.53, -122.3, via="DCT")))
+    engine.state.phase = "CRUISE"
+    own = _own(engine, 50.0, lat=44.8, lon=-122.0, hdg_true=10.0, on_ground=False, alt=36000.0)
+    engine.state.aircraft = own
+    assert engine._shortcut(own, CENTER)
+    return engine, own, engine._scheduled[-1].slots["fix"]
+
+
+def test_a_direct_offered_is_given_when_its_wanted():
+    """"It should ask you first for the shortcut": offered, then given on "yes please", or let be on "negative"."""
+    from localtc.atc_core.readback import Interpretation
+
+    engine, own, fix = _offered()
+    yes = Interpretation(kind="request", intent="acknowledge", text="Yes please, N172LT")
+    assert engine._offer_answer("Yes please, N172LT", yes, CENTER, 60.0, own)
+    assert engine._scheduled[-1].instruction_id == "common.direct" and engine._scheduled[-1].slots["fix"] == fix
+    assert any(a.kind == "shortcut" and a.fix == fix for a in engine.amendments)
+
+    engine, own, fix = _offered()
+    no = Interpretation(kind="request", intent="acknowledge", text="Negative, we'll stay on the route, N172LT")
+    assert engine._offer_answer(no.text, no, CENTER, 60.0, own)
+    assert engine._scheduled[-1].instruction_id == "common.roger"
+    assert not any(a.kind == "shortcut" for a in engine.amendments)
+    assert engine._shortcut_offer is None

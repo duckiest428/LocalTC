@@ -786,12 +786,24 @@ class PilotMonitoring:
             # A number heard, not typed, that nothing ATC gave backs up: read back before it's set ("Confirm heading
             # 240?"). One that matches the clearance, the code, the handoff or the ATIS is set straight away.
             question = f"Confirm {_said(cmd)}?"
-        elif sure == "medium" and risk != "low":
+        elif sure == "medium" and risk != "low" and not self._called_for(cmd):
             question = f"{_said(cmd).capitalize()}?"
         else:
             return self._do(t, cmd)
         return [self._ask(t, Intent(0, "do", (cmd,), question, t, t + CONFIRM_S, self._context((cmd,)), uid), "confirm"),
                 CrewAction(t=t, action=cmd.action, value=cmd.value, outcome="confirm", detail=question)]
+
+    def _called_for(self, cmd) -> bool:
+        """The call the moment is waiting for, heard all but surely: done, not asked back. "Gear up" just after lift-off,
+        climbing with the gear still down, got "Gear up?"; "gear down" low on the approach with it still up likewise."""
+        own = self.cockpit.own
+        if cmd.action != "gear" or own is None or own.on_ground:
+            return False
+        if cmd.value == "up":
+            return own.gear_down and own.vs_fpm > 300 and own.alt_agl_ft < 3000
+        if cmd.value == "down":
+            return not own.gear_down and own.alt_agl_ft < 3000 and own.vs_fpm < 0
+        return False
 
     def _autobrake_which(self, t: float, uid: str) -> CrewSpeech:
         """ "Turn on the autobrake": the setting asked for. Before takeoff, max (the rejected takeoff setting)."""

@@ -141,6 +141,8 @@ def split(ident: str) -> tuple[str, str, str] | None:
     if match is None:
         return None
     code, number = match.groups()
+    # A flight number as the feed pads it, "IBE0123": "Iberia 123" (it was shown "Iberia 0123 heavy")
+    number = number.lstrip("0") or number[-1:]
     telephony = TELEPHONY.get(code)
     return (code, telephony, number) if telephony else None
 

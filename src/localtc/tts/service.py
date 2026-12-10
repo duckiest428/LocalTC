@@ -156,7 +156,8 @@ class VoiceOut:
 
     async def _watch_radio(self) -> None:
         async for ev in self._radio:
-            if isinstance(ev, RadioTuned) and ev.radio == 1:
+            if isinstance(ev, RadioTuned):  # (ATC's: the radio transmitting, COM2 when that's selected; on COM1
+                # only, the station left on COM1 stayed "tuned" and every other flight's line was dropped as off it)
                 self.tuned, self._tunes_seen = ev.station, self._tunes_seen + 1
                 if hasattr(self.player, "tuned"):
                     self.player.tuned(ev.station)

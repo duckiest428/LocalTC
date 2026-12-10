@@ -901,9 +901,10 @@ class Copilot(CallWords):
             if item.tries >= 2:
                 # The frequency didn't change: the captain is told on the intercom (crew.pm), and nothing's said
                 # on a frequency nobody there is listening to.
-                self.deck.note("tune_failed", t, f"COM1 didn't change to {item.facility.station} "
+                com = f"COM{st.aircraft.tx_radio if st.aircraft is not None else 1}"
+                self.deck.note("tune_failed", t, f"{com} didn't change to {item.facility.station} "
                                                  f"{speech.frequency_display(item.facility.mhz)}", action=item.facility.station)
-                return [Note(t, f"COM1 never reached {item.facility.station} {item.facility.mhz:.3f}; skipped: {text}")]
+                return [Note(t, f"{com} never reached {item.facility.station} {item.facility.mhz:.3f}; skipped: {text}")]
             item.tries += 1
             item.due = t + 2.0
             self._queue.append(item)

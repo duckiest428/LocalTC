@@ -280,6 +280,11 @@ text = ["{callsign}, ich sehe Sie {distance} Meilen neben Ihrer Strecke, Ihre Ab
         "{callsign}, Sie scheinen vom Kurs abzuweichen, {distance} Meilen von Ihrer Strecke, prüfen Sie Ihre Navigation."]
 
 [[template]]
+id = "center.offer_direct"
+text = ["{callsign}, direkt {fix} ist möglich, spart etwa {distance} Meilen, melden Sie, wenn Sie das möchten.",
+        "{callsign}, ich kann Ihnen direkt {fix} anbieten, etwa {distance} Meilen kürzer, möchten Sie das?"]
+
+[[template]]
 id = "center.advise_direct"
 text = ["{callsign}, melden Sie, wenn Sie direkt {fix} fliegen können."]
 

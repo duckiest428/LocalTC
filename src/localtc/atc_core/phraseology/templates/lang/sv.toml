@@ -280,6 +280,11 @@ text = ["{callsign}, jag ser er {distance} mil från er rutt, vad är era avsikt
         "{callsign}, ni verkar vara ur kurs, {distance} mil från er rutt, kontrollera er navigering."]
 
 [[template]]
+id = "center.offer_direct"
+text = ["{callsign}, direkt {fix} är möjligt, sparar cirka {distance} mil, meddela om ni vill det.",
+        "{callsign}, jag kan erbjuda direkt {fix}, cirka {distance} mil kortare, vill ni det?"]
+
+[[template]]
 id = "center.advise_direct"
 text = ["{callsign}, rapportera när ni kan flyga direkt {fix}."]
 

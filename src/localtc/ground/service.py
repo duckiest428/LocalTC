@@ -88,6 +88,10 @@ class GroundService:
             self._tx_mhz = own.mhz_of(event.radio) if own is not None else None
         elif isinstance(event, PttReleased):
             self.crew.keyed = False
+            own = self.crew.own
+            if own is not None and self._tx_mhz is not None and on_ramp(own.mhz_of(event.radio), self.crew.ramp_mhz) \
+                    and not on_ramp(self._tx_mhz, self.crew.ramp_mhz):
+                self._tx_mhz = own.mhz_of(event.radio)  # on the ramp's by the end of the call (tuned as it began)
         elif isinstance(event, AtcTransmission):
             self.crew.atc_until = event.t + ATC_TALKS_S
         elif isinstance(event, Transcript):
@@ -126,7 +130,10 @@ class GroundService:
         model = self.model
         crew = self.crew
         asks = grammar.parse(crew.read(text))
-        if model is None or not model.reads or (asks and model.mode != "llm"):
+        answer = bool(asks) and all(a.action in (grammar.YES, grammar.NO) for a in asks) and crew.asked
+        if model is None or not model.reads or (asks and model.mode != "llm") or answer:
+            # (A yes or a no to the crew's own question is the answer to it: the model read "Yeah." to "push anyway?"
+            # as the push asked for again, and the crew asked its question again.)
             return crew.heard(text, t)
         read, records = await asyncio.to_thread(model.read, text, self._situation(), t)
         for record in records:

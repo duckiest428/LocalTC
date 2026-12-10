@@ -278,6 +278,11 @@ id = "center.off_course"
 text = ["{callsign}, 我看到你偏离航路{distance}海里, 请说明意图。", "{callsign}, 你似乎偏离航路{distance}海里, 请检查导航。"]
 
 [[template]]
+id = "center.offer_direct"
+text = ["{callsign}, 可以直飞{fix}, 能节省约{distance}海里, 如需要请告知。",
+        "{callsign}, 可以给你直飞{fix}, 缩短约{distance}海里, 需要吗？"]
+
+[[template]]
 id = "center.advise_direct"
 text = ["{callsign}, 可以直飞{fix}时报告。"]
 

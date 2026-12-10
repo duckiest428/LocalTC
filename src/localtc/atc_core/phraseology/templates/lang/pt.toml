@@ -280,6 +280,11 @@ text = ["{callsign}, vejo-o a {distance} milhas da sua rota, intenções?",
         "{callsign}, parece estar fora de rota, a {distance} milhas da sua rota, verifique a navegação."]
 
 [[template]]
+id = "center.offer_direct"
+text = ["{callsign}, direto {fix} disponível, poupa cerca de {distance} milhas, informe se deseja.",
+        "{callsign}, posso oferecer direto {fix}, cerca de {distance} milhas a menos, deseja?"]
+
+[[template]]
 id = "center.advise_direct"
 text = ["{callsign}, reporte quando puder prosseguir direto {fix}."]
 

@@ -4,9 +4,45 @@ Every release of LocalTC, newest first. The app shows a version's section when a
 and the website's changelog page is built from this file. Versions follow [semantic versioning](https://semver.org):
 a new minor version adds features, a patch fixes them.
 
-## [0.6.3] - Upcoming
+## [0.6.4] - Upcoming
 
-Nothing yet.
+### Added
+- **The centre offers a shortcut before giving it:** when a direct further down your route saves real miles, the
+  controller now asks ("direct OSPOK is available, it saves about 15 miles, advise if you'd like it") instead of
+  clearing you straight to it. "Yes please", "affirm" or "request direct OSPOK" gets the clearance; "negative, we'll
+  stay on the route" gets a "roger". In all ten languages.
+
+### Fixed
+- **Flying on COM2:** with the transmit switched to COM2, the copilot kept setting COM1 at every handoff and told you
+  "COM1 didn't change" each time, and the other flights on the frequency went unheard (the voices still followed what
+  was left on COM1). The copilot now tunes the radio you transmit on, and the frequency you're on is the one heard.
+- **An airport whose real ATIS out is the arrival one alone:** its runway was given for the takeoff as well (Madrid's
+  arrivals ATIS said 32R, so departures went off 32R with "radar vectors" in place of the filed SID). Your flight plan's
+  departure runway is now taken there when it points the same way as the landings, for you and LocalTC's departures,
+  and a direct after takeoff is never to a fix of a SID you weren't given.
+- **"Push anyway?" asked over and over:** with a service still running (the GPU), answering yes, or asking for the push
+  again, got the same question back each time. Either one now starts the push, and a plain yes or no to the crew's
+  question is never re-read by the language model.
+- **"Gear up" just after lift-off** heard a little unclearly was asked back ("Gear up?"); the call the moment's waiting
+  for (gear up climbing away, gear down low on the approach) is now done straight away.
+- **A level typed as "FL170"** in a check-in wasn't read at all ("read back the altitude"); it's a check-in now.
+- **The other flights treated like you:** their clearances come with the airport's own initial altitude and the
+  runway to expect, as yours do, and they read back in the words they were given ("as filed" back for "as filed").
+  A flight checks in with each controller once (one checked in with Madrid Control four times), and none is still on a
+  frequency after it's been handed on. A padded flight number is said and shown as it's spoken ("Iberia 123", not
+  "Iberia 0123").
+- **Fiumicino's AF:** tower told you to turn onto an exit pointing back the way you'd landed. An exit that turns back
+  against the landing is no longer given.
+- **A call keyed just before the radio reached the next controller** ("request taxi" with ground showing on the radio
+  three seconds in) went to the one before, who said "contact ground"; the controller the radio's on by the end of the
+  call answers it.
+- **LocalTC's traffic taxiing head-on along your route:** an arrival taxied in along the taxiways you'd been cleared on,
+  stopped nose to nose with you, and you had to go round it. LocalTC's own traffic now plans its way round your cleared
+  route where there's another way, and one stopped in your way takes another way round while you're moving too.
+- **"Debarding please"** (and "disembark", "deplaning") typed to the cabin got a reply and nobody got off; it starts the
+  deboarding now.
+- **A card that said "Barcelona"** for an aircraft LocalTC had just landed at Madrid: the route database's destination
+  was wrong, and the card now shows the airport LocalTC lands it at (and departs it from).
 
 ## [0.6.2] - 2026-12-08
 

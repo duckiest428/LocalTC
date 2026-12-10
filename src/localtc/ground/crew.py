@@ -201,6 +201,11 @@ class RampCrew:
         return self.own is not None and on_ramp(self.own.tx_mhz, self.ramp_mhz)
 
     @property
+    def asked(self) -> bool:
+        """A question of the crew's waiting on the pilot's yes or no: "push anyway?", or one of GSX's put to them."""
+        return self._offer is not None or self._asking is not None
+
+    @property
     def parked(self) -> bool:
         return self.own is not None and self.own.on_ground and self.own.gs_kt < 1.0
 
@@ -653,6 +658,11 @@ class RampCrew:
             if own.engine_running:
                 return [self._speech("engines_off_first", t)]
         running = [s for s in self.state.services.values() if s.active and s.id not in ("Departure",)]
+        if running and self._offer is not None and self._offer[0] == "push":
+            # Asked "push anyway?" and the push asked for again ("yes, I'd like to push anyway"): that's the yes. Asked
+            # again each time, the GPU kept the push waiting through five answers.
+            offer, self._offer = self._offer, None
+            return self._begin_or_arm(direction or offer[1], t)
         if running:
             self._offer = ("push", direction)
             return [self._speech("warn_push", t, list=self._names([self._name(s.id) for s in running]))]

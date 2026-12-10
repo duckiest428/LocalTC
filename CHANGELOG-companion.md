@@ -4,7 +4,7 @@ Every version of LocalTC Companion for iPhone, newest first. It carries the same
 a version's section once, the first time it opens after the update, and the website's changelog page (Companion App)
 is built from this file.
 
-## [0.6.3] - Upcoming
+## [0.6.4] - Upcoming
 
 Nothing yet.
 

@@ -60,7 +60,10 @@ def test_the_setup_carries_its_scripts_and_leaves_the_rest_to_the_app():
 
 def test_the_environment_is_made_on_the_carried_python(tmp_path):
     env = tmp_path / ".venv"
-    runtime = Path(sys.executable).resolve().parent
+    # The Python itself, not a virtual environment it's run from: a venv's python.exe makes new environments on the
+    # Python under it (as the installer's carried one has none above it). Run from the PC's .venv, "home" was
+    # Python313 and the test failed, though the environment was right.
+    runtime = Path(getattr(sys, "_base_executable", sys.executable)).resolve().parent
     if sys.platform != "win32":  # setup_env is Windows' (Scripts\python.exe); its venv logic is checked by hand here
         pytest.skip("the environment's layout is Windows'")
     python = setup_env.environment(env, runtime)

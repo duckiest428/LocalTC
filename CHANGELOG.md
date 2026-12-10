@@ -25,6 +25,26 @@ a new minor version adds features, a patch fixes them.
   empty).
 
 ### Fixed
+- **The taxi guidance's arrows were black:** the arrows and the stop bar showed in the sim, pointing the right way,
+  but drawn black, not amber and red: their models gave each corner's colour in a form the sim reads as "not a
+  number". They're coloured and glowing now (the arrows' package is version 1.2.0: LocalTC puts it in the sim's
+  Community folder when it starts, and the sim shows it from its next start).
+- **LocalTC's aircraft vanishing in front of you:** one on the gate you were given, one shown twice, or one stood on
+  a runway with no more reports was taken away wherever you were. Now one on your gate stays where you can see it
+  (ground gives you another gate, as with anyone's), a parked double waits until it's out of your sight, and one
+  lined up on a runway when its reports stopped takes off, flown by LocalTC; one stood any other way on a runway goes
+  once it's out of your sight, or after three minutes (a runway isn't kept blocked).
+- **Made on top of you:** when the traffic first comes on, a departure could be made at the holding point you were
+  standing on. Nothing's made within 90 m of you now.
+- **LocalTC's aircraft and the sim's own:** LocalTC's taxiing aircraft now line up behind the sim's own a proper gap
+  back, as behind their own, instead of driving up to them and taking a line at the holding point for something stuck
+  (going round it, pulling off, backing away). One of the sim's stood across the way is gone round after two minutes.
+- **Spaced by size:** a live aircraft standing too near another of LocalTC's wasn't made within a flat 30 m, so an
+  A380 could be made on a 747's tail and two Cessnas a stand apart weren't; it's by their two wingspans now.
+- **The same GA aircraft over and over:** the limit on one model per ramp was counted afresh each time the parked
+  aircraft were planned again, so an hour on the same TBM came back; it counts what's already standing there now.
+- **A departure sent in front of an arrival:** one held its longest at the holding point went whatever was on short
+  final if it wasn't LocalTC's own. It waits for the sim's own arrivals and the live ones too.
 - **LocalTC's aircraft nose to nose with each other (or you):** nothing decided between two of its own coming at
   each other down one taxiway, so both stopped, or drove into each other. Now one always goes first (the one further
   down the stretch, then a departure before an arrival, then the bigger), and the other waits short of the junction

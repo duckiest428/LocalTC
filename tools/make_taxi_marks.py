@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "localtc" / "simpkg" / "localtc-taxi-guidance"
+HALF_ONE = 0x3C00  # 1.0 as a half float
 LIFT_M = 0.06  # above the ground (the sim's ground is flat at the spot it's made on)
 # How hard they glow: the sim's emissive is the colour times this (its exporter's "emissive multiplier"), by day and
 # by night (ASOBO_material_emissive). Green at 1x was lost at night among the taxiway's own green centreline lights.
@@ -40,9 +41,11 @@ def gltf(name: str, colour: tuple[float, float, float], quads: list) -> tuple[di
         indices += [base, base + 1, base + 2, base, base + 2, base + 3]
     data = b""
     for x, y, z in vertices:
-        # POSITION 3 floats, TANGENT 4 bytes, NORMAL 4 bytes (up), TEXCOORD_0 and _1 2 shorts each, COLOR_0 4 ushorts
-        data += struct.pack("<3f4b4b2h2h4H", x, y, z, 127, 0, 0, 127, 0, 127, 0, 0, 0, 0, 0, 0,
-                            65535, 65535, 65535, 65535)
+        # POSITION 3 floats, TANGENT 4 bytes, NORMAL 4 bytes (up, w 127), TEXCOORD_0 and _1 2 shorts each, COLOR_0 4
+        # half floats (white: 1.0 is 0x3C00, as in the sim's own compiled models; 0xFFFF, read as "not a number",
+        # drew the marks black in the sim)
+        data += struct.pack("<3f4b4b2h2h4H", x, y, z, 127, 0, 0, 127, 0, 127, 0, 127, 0, 0, 0, 0,
+                            HALF_ONE, HALF_ONE, HALF_ONE, HALF_ONE)
     stride = len(data) // len(vertices)
     index_data = struct.pack(f"<{len(indices)}H", *indices)
     index_data += b"\0" * (-len(index_data) % 4)

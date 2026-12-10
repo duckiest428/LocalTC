@@ -84,6 +84,7 @@ M_PER_NM = 1852.0
 LEAVE = 1.15  # beyond the radius by this much: taken away (a little past, so one on the edge doesn't flicker)
 STALE_S = 40.0  # no position for this long: lost (or, standing at a gate, parked there for good)
 RUNWAY_STALE_S = 45.0  # a live one on a runway with no report this long: taken away (it was rolling or lining up)
+RUNWAY_STALE_MAX_S = 180.0  # ... where the user sees it, only after this long (the runway isn't kept blocked)
 LOST_S = 75.0  # carried on this long without a position at most
 RECKON_FT = 20000  # a cruise this high or higher, lost to the feed, is carried on along its track...
 RECKON_MAX_S = 900.0  # ...for this long at most after its last real move
@@ -132,6 +133,7 @@ SHOWN_ALREADY = 0.6  # one already in the sim counts as this much nearer, so two
 FLOWN_IN = ("approach", "landing", "go_around")
 FLOWN_OUT = ("departing", "hold", "give_way", "taxi_out")
 IN_VIEW_M = 400.0  # nothing's made on the ground this near the user once the first lot is in: seen appearing
+ON_USER_M = 90.0  # ... nor in the first lot this near them (on them, or nose to nose at their holding point)
 OWN_STAND_CLEAR_M = 1500.0  # the stand the user left is kept empty until they're this far away (or off the ground)
 LINE_UP_IN_M, LINE_UP_ON_M = 60.0, 70.0  # a held departure joins the centreline this far along, and rolls on this far
 # Parked aircraft are put at the airport the user is on the ground at (the nearest within this), never while flying:
@@ -312,6 +314,7 @@ APPROACH_TTL_S = 25 * 60.0
 APPROACH_TRIES = 2  # sent around, it comes round for another approach this many times at most
 RUNWAY_SHORT_M = 1500.0  # an airliner's airport has a runway this long at least (not the strip beside the hub)
 LINE_UP_CLEAR_NM = 4.0  # a departure doesn't line up with one of LocalTC's arrivals this close in on that runway
+FLOWN_IN_AGL_FT = 1800.0  # ... nor with one of anyone's below this on that final (the sim's own, a live one)
 HEAD_ON_NM = 15.0  # ... nor go off the other end of the user's landing runway with the user this close to it
 OCCUPIED_NM = 1.0  # an arrival this close in with another of LocalTC's on the runway: sent around
 IN_USE_ARRIVAL_NM = 2.5  # an arrival this close in: nothing taxis across its runway
@@ -333,7 +336,9 @@ JOIN_AWAY_FROM_STANDS_M, JOIN_HOLD_M = 80.0, 60.0
 # had: never heard in the air, it's on its way out
 LANDED_UNHEARD_S = 600.0
 MOVING_OFF_KT = 5.0  # first heard on the ground this fast (not the receivers' knot or two at a gate): it's taxiing
-OVERLAP_M = 30.0  # a live one standing this close to another of LocalTC's isn't made (two on one stand)
+OVERLAP_M = 30.0  # two of one flight this far apart are on one place (shown twice: one taken away at once)
+OVERLAP_SHARE = 0.8  # a live one standing nearer another of LocalTC's than this share of half their two spans isn't made
+OVERLAP_MIN_M = 12.0  # ... nor nearer than this, however small (two on one stand)
 TAXI_TTL_S = 20 * 60.0  # one LocalTC taxies in itself, this long at most
 TYPES_BY_SIZE = {"heavy": ("B789", "B77W", "A359", "A333", "B763", "B788", "B772"),
                  "medium": ("A320", "B738", "A321", "A20N", "B739", "A319", "B38M", "A21N", "BCS3", "E190"),
@@ -591,7 +596,10 @@ class TrafficManager:
         self._pair_loser: dict[tuple[int, int], int] = {}  # two of LocalTC's in each other's way: the one waiting
         self._standoff_t: dict[tuple[str, str], float] = {}  # two nose to nose, both stopped: since when
         self._junction_xy: dict[str, list[tuple[float, float]]] = {}  # by airport: where three or more taxiways meet
-        self._native_ground: list[tuple[float, float, float, float]] = []  # the sim's own on the ground: lat, lon, hdg, gs
+        # The sim's own on the ground: lat, lon, hdg, gs, object id; and since when each has stood still
+        self._native_ground: list[tuple[float, float, float, float, int]] = []
+        self._native_still: dict[int, float] = {}
+        self._native_air: list[tuple[float, float, float, float]] = []  # the sim's own flying: lat, lon, alt, hdg
 
     # --- what happens ------------------------------------------------------------------------------------------
 
@@ -744,7 +752,8 @@ class TrafficManager:
         self.native = sum(1 for t in others if t.gs_kt > 1.0 or not t.on_ground)
         self.native_spots = [(t.lat, t.lon) for t in others if t.on_ground]
         # (where the sim's own are on the ground, moving or not: LocalTC's never taxi into them)
-        self._native_ground = [(t.lat, t.lon, t.hdg_true, t.gs_kt) for t in others if t.on_ground]
+        self._native_ground = [(t.lat, t.lon, t.hdg_true, t.gs_kt, t.object_id) for t in others if t.on_ground]
+        self._native_air = [(t.lat, t.lon, t.alt_ft, t.hdg_true) for t in others if not t.on_ground]
 
     def set_on(self, on: bool) -> list[Any]:
         """Switched on or off from the app: off takes every aircraft of LocalTC's away at once."""
@@ -785,6 +794,7 @@ class TrafficManager:
             out += self._parked(now)
         out += self._dedupe()
         out += self._clear_reserved()
+        self._native_watch(now)
         self.atc.managed({p.object_id for p in self.planes.values() if p.object_id is not None})
         if self.s.atc_control:
             out += self._atc(now)
@@ -937,10 +947,11 @@ class TrafficManager:
                     and (near := self._near_airport(f.lat, f.lon, 3.0)) is not None \
                     and (geo := self._geo(near)) is not None and geo.runway_at(f.lat, f.lon) is not None:
                 # Stood on a runway with no word from it for a while (the feed lost it lining up): Kennedy's sat half on
-                # 04L at an angle and LocalTC's arrivals went round for it, one after another.
-                self._did(f"{plane.callsign or 'An aircraft'} stood on the runway with no reports: taken away")
-                out += self._remove(plane)
-                continue
+                # 04L at an angle and LocalTC's arrivals went round for it, one after another. Lined up on it, LocalTC
+                # flies its takeoff; else it's taken away where the user can't see it go (or after a while whatever).
+                if (gone := self._stale_on_runway(plane, f, geo, now)) is not None:
+                    out += gone
+                    continue
             if f is not None and plane.mode == "live" and self._frozen(plane, f, self._reported_t.get(key[5:], f.t)):
                 # Hanging in the air, its reports flying but never moving: a departure stood at 4,100 ft south of
                 # Seattle for eight minutes. (Judged by what was sent, the arrivals the bridge was carrying on between
@@ -991,7 +1002,7 @@ class TrafficManager:
                 continue
             age = now - f.t if f is not None else 1e9
             far = f is not None and self._dist_nm(f.lat, f.lon) > self.s.radius_nm * LEAVE
-            if f is not None and age > STALE_S and f.on_ground and f.gs_kt < 3:
+            if f is not None and age > STALE_S and f.on_ground and f.gs_kt < 3 and not self._on_runway(f.lat, f.lon):
                 plane.mode, plane.parked_t = "parked", now  # its transponder off at the gate: parked there
                 out += self._track(plane, now)
                 continue
@@ -1037,7 +1048,8 @@ class TrafficManager:
             spot = self._spot_for(f) if f.on_ground and f.gs_kt < 3 else None
             if spot is not None and (self._reserved_at(*self._spot_latlon(spot)) or self._pops_in(*self._spot_latlon(spot), now)):
                 continue  # the user's gate: not loaded there (nor beside the user, seen appearing)
-            if f.on_ground and f.gs_kt < 3 and spot is None and self._overlaps(f.lat, f.lon):
+            if f.on_ground and f.gs_kt < 3 and spot is None \
+                    and self._overlaps(f.lat, f.lon, wingspan_m(f.type or self.types(f.hex)) or 36.0):
                 continue  # standing where another of LocalTC's is (two BAWs on one stand): not made on top of it
             made += 1
             out += self._create_live(f, spot, now)
@@ -1637,11 +1649,13 @@ class TrafficManager:
     def _pops_in(self, lat: float, lon: float, now: float) -> bool:
         """Too near the user on the ground to be made now without being seen to appear: an A321 was made on the stand
         beside the one the user had just pushed back from, 41 m away. (The first lot, when the traffic comes on, is
-        made wherever it is.) It's made later, once the user has gone on."""
+        made wherever it is, but never on the user or just beside them: a departure joined at the holding point they
+        were standing on.) It's made later, once the user has gone on."""
         own = self.own
-        if own is None or not own.on_ground or self._first_t is None or now - self._first_t <= FIRST_LOT_S:
+        if own is None or not own.on_ground or self._first_t is None:
             return False
-        return haversine_nm(lat, lon, own.lat, own.lon) * M_PER_NM < IN_VIEW_M
+        d = haversine_nm(lat, lon, own.lat, own.lon) * M_PER_NM
+        return d < (ON_USER_M if now - self._first_t <= FIRST_LOT_S else IN_VIEW_M)
 
     def _reserved_at(self, lat: float, lon: float) -> bool:
         if self._own_stand is not None and haversine_nm(lat, lon, *self._own_stand) * M_PER_NM < RESERVED_M:
@@ -1693,9 +1707,44 @@ class TrafficManager:
                 continue
             lat, lon = self._spot_latlon(plane.spot)
             if any(haversine_nm(lat, lon, a, b) * M_PER_NM < RESERVED_M for a, b in reserved):
+                if self._in_sight_off_it(lat, lon):
+                    continue  # in the user's sight: it stays, and ATC gives them another gate (as with anyone's)
                 self._did(f"{plane.callsign or 'An aircraft'} moved off the gate you were given")
                 out += self._remove(plane)
         return out
+
+    def _on_runway(self, lat: float, lon: float) -> bool:
+        near = self._near_airport(lat, lon, 3.0)
+        geo = self._geo(near) if near else None
+        return geo is not None and geo.runway_at(lat, lon) is not None
+
+    def _stale_on_runway(self, plane: Plane, f: Flight, geo: AirportGeometry, now: float) -> list[Any] | None:
+        """A live one stood on a runway with no reports: lined up along it (the feed lost it there), LocalTC takes off
+        with it; anything else is taken away out of the user's sight, or ``RUNWAY_STALE_MAX_S`` on whatever (a runway
+        isn't kept blocked). None: it stays for now."""
+        runway = geo.runway_at(f.lat, f.lon)
+        end = runway.end_for_heading(f.track, 30) if runway is not None else None
+        if end is not None and f.gs_kt < 60 and plane.object_id is not None \
+                and not self._users_runway_at(geo, f.lat, f.lon, now) and not self._arrival_close(geo, end):
+            plane.local = Local(f.lat, f.lon, geo.airport.elev_ft, f.track, 0.0, 0.0, True, started=now,
+                                runway=(geo.icao, end.ident), owned=True, stage="line_up", stage_t=now)
+            plane.runway = (geo.icao, end.ident)
+            self._kept_off[plane.key] = now + EARLY_KEPT_OFF_S  # (heard again later: not made a second time)
+            self._did(f"{plane.callsign or 'An aircraft'} lined up on {end.ident} with no reports: LocalTC flies its takeoff")
+            return self._release(plane, now)
+        lat, lon = f.lat, f.lon
+        if self._out_of_view(lat, lon) or now - f.t > RUNWAY_STALE_MAX_S:
+            self._did(f"{plane.callsign or 'An aircraft'} stood on the runway with no reports: taken away")
+            return self._remove(plane)
+        return None
+
+    def _in_sight_off_it(self, lat: float, lon: float) -> bool:
+        """Where the user would see it vanish, and not so near them that it's in their way (on the stand they're pulling
+        into): it isn't taken away there."""
+        own = self.own
+        if own is None or self._out_of_view(lat, lon):
+            return False
+        return haversine_nm(lat, lon, own.lat, own.lon) * M_PER_NM > ON_USER_M
 
     # --- parked aircraft ---------------------------------------------------------------------------------------
 
@@ -1793,7 +1842,12 @@ class TrafficManager:
             # Airliners come and go here (the live ones), on a runway they need: never a small field's ramps of Cessnas,
             # however few spots the scenery calls gates
             self._gates_here = max(self._gates_here, REGIONAL_GATES)
-        self._ga_standing = Counter()
+        # The GA ramps' models already there from this visit's earlier plans count (it was counted afresh each plan:
+        # one re-planned an hour on had the cap over again, and the one TBM came back)
+        self._ga_standing = Counter(
+            (p.title, p.livery) for p in self.planes.values()
+            if p.spot is not None and p.spot[0] == icao and p.mode == "parked" and p.spot[1] < len(airport.parking)
+            and airport.parking[p.spot[1]].kind.startswith("ramp_ga") and p.spot[1] not in gate_like)
         radii = geo.stand_radii if (geo := self._geo(icao)) is not None else ()
         ga_spots = sum(1 for i, p in enumerate(airport.parking) if p.kind.startswith("ramp_ga") and i not in gate_like
                        and not (self._gates_here >= REGIONAL_GATES
@@ -2139,37 +2193,62 @@ class TrafficManager:
         return out
 
     def _queued(self, plane: Plane, now: float) -> float | None:
-        """Another of LocalTC's on the ground just ahead of ``plane``, going the same way: how far ahead (metres), to
-        stop behind it; None with nobody there (or only one stood there ``QUEUE_STUCK_S``: gone round)."""
+        """Another on the ground just ahead of ``plane``, going the same way, LocalTC's or the sim's own: how far ahead
+        (metres), to stop behind it; None with nobody there (or only one stood there ``QUEUE_STUCK_S``: gone round).
+        (The sim's own were only the safety net's: LocalTC's queued up to them as to a wall, then took them for
+        something stuck and went round the line at the holding point.)"""
         loc = plane.local
         nearest, leader, stuck = None, None, False
+        for key, lat, lon, hdg, waiting in self._ahead_candidates(plane, now):
+            if abs(((hdg - loc.hdg + 540) % 360) - 180) > QUEUE_SAME_WAY_DEG:
+                continue
+            d = haversine_nm(loc.lat, loc.lon, lat, lon) * M_PER_NM
+            if d > QUEUE_M:
+                continue
+            bearing = bearing_deg(loc.lat, loc.lon, lat, lon)
+            if abs(((bearing - loc.hdg + 540) % 360) - 180) <= QUEUE_CONE_DEG:
+                w = loc.behind
+                # Waiting its turn (at the holding point, in the line itself, for its clearance) is a queue however long
+                # it lasts: gone round, the 787 drove into the A330 ahead of it and two stood on one holding point.
+                if w is not None and w[0] == key and now - w[1] > (QUEUE_WAITING_STUCK_S if waiting else QUEUE_STUCK_S) \
+                        and haversine_nm(w[2], w[3], lat, lon) * M_PER_NM < 5:
+                    stuck = True
+                    continue  # stood there all this time: not a queue, an obstacle (in the sim they pass through)
+                if nearest is None or d < nearest:
+                    nearest, leader = d, (key, lat, lon)
+        if leader is None:
+            loc.behind = loc.behind if stuck else None
+        elif loc.behind is None or loc.behind[0] != leader[0] or haversine_nm(
+                loc.behind[2], loc.behind[3], leader[1], leader[2]) * M_PER_NM >= 5:
+            loc.behind = (leader[0], now, leader[1], leader[2])  # a new one ahead, or it moved
+        if leader is not None and leader[0].startswith("sim:") and nearest is not None \
+                and nearest - QUEUE_GAP_M < 10 and not loc.waiting_for:
+            loc.waiting_for = leader[0]  # (in line behind the sim's own: the standoff check knows what it waits for)
+        return nearest
+
+    def _ahead_candidates(self, plane: Plane, now: float) -> list[tuple[str, float, float, float, bool]]:
+        """Who ``plane`` might be in line behind: (key, lat, lon, heading, waiting its turn) for LocalTC's on the
+        ground and the sim's own (a stopped one of the sim's going the same way is taken as waiting its turn)."""
+        out = []
         for other in self.planes.values():
             there = other.local
             if other is plane or there is None or not there.on_ground or other.object_id is None:
                 continue
-            if abs(((there.hdg - loc.hdg + 540) % 360) - 180) > QUEUE_SAME_WAY_DEG:
-                continue
-            if haversine_nm(loc.lat, loc.lon, there.lat, there.lon) * M_PER_NM > QUEUE_M:
-                continue
-            bearing = bearing_deg(loc.lat, loc.lon, there.lat, there.lon)
-            if abs(((bearing - loc.hdg + 540) % 360) - 180) <= QUEUE_CONE_DEG:
-                d = haversine_nm(loc.lat, loc.lon, there.lat, there.lon) * M_PER_NM
-                w = loc.behind
-                # Waiting its turn (at the holding point, in the line itself, for its clearance) is a queue however long
-                # it lasts: gone round, the 787 drove into the A330 ahead of it and two stood on one holding point.
-                waiting = there.stage in ("hold_short", "line_up", "start") or there.behind is not None or now < there.go_t
-                if w is not None and w[0] == other.key and now - w[1] > (QUEUE_WAITING_STUCK_S if waiting else QUEUE_STUCK_S) \
-                        and haversine_nm(w[2], w[3], there.lat, there.lon) * M_PER_NM < 5:
-                    stuck = True
-                    continue  # stood there all this time: not a queue, an obstacle (in the sim they pass through)
-                if nearest is None or d < nearest:
-                    nearest, leader = d, other
-        if leader is None:
-            loc.behind = loc.behind if stuck else None
-        elif loc.behind is None or loc.behind[0] != leader.key or haversine_nm(
-                loc.behind[2], loc.behind[3], leader.local.lat, leader.local.lon) * M_PER_NM >= 5:
-            loc.behind = (leader.key, now, leader.local.lat, leader.local.lon)  # a new one ahead, or it moved
-        return nearest
+            waiting = there.stage in ("hold_short", "line_up", "start") or there.behind is not None or now < there.go_t
+            out.append((other.key, there.lat, there.lon, there.hdg, waiting))
+        loc = plane.local
+        for lat, lon, hdg, gs, oid in self._native_ground:
+            if abs(lat - loc.lat) < 0.002 and abs(lon - loc.lon) < 0.003:
+                out.append((f"sim:{oid}", lat, lon, hdg, gs < 1.0))
+        return out
+
+    def _native_watch(self, now: float) -> None:
+        """Since when each of the sim's own on the ground has stood still (a queue's wait, or something stuck)."""
+        still = {}
+        for _, _, _, gs, oid in self._native_ground:
+            if gs < 1.0:
+                still[oid] = self._native_still.get(oid, now)
+        self._native_still = still
 
     @staticmethod
     def _closing(lat: float, lon: float, hdg: float, own: OwnshipState, gs_kt: float = 15.0) -> float | None:
@@ -2554,7 +2633,11 @@ class TrafficManager:
         return ""
 
     def _arrival_close(self, geo: AirportGeometry, end) -> bool:
-        """One of LocalTC's arrivals close in on ``end``'s runway (or still rolling out on it): a departure waits."""
+        """An arrival close in on ``end``'s runway (or one of LocalTC's still rolling out on it): a departure waits.
+        LocalTC's own, a live one shown as the real one flies, and the sim's own: a departure held its longest at the
+        holding point went whatever was on short final, if it wasn't LocalTC's."""
+        if self._flown_in_close(geo, end):
+            return True
         for p in self.planes.values():
             loc = p.local
             if p.mode not in ("approach", "landing") or loc is None or loc.runway is None or loc.runway[0] != geo.icao \
@@ -2568,6 +2651,19 @@ class TrafficManager:
                     return True
                 continue
             if self._togo_nm(geo, theirs, loc) <= LINE_UP_CLEAR_NM:
+                return True
+        return False
+
+    def _flown_in_close(self, geo: AirportGeometry, end) -> bool:
+        """One not flown by LocalTC (a live one shown as the real one flies, or the sim's own) on short final to
+        ``end``'s runway, either way, low."""
+        flying = [(p.flight.lat, p.flight.lon, p.flight.alt_ft, p.flight.track) for p in self.planes.values()
+                  if p.mode == "live" and p.flight is not None and not p.flight.on_ground and p.flight.alt_ft is not None]
+        for lat, lon, alt, hdg in flying + self._native_air:
+            if alt - geo.airport.elev_ft > FLOWN_IN_AGL_FT:
+                continue
+            final = geo.final_approach(lat, lon, hdg, max_distance_nm=LINE_UP_CLEAR_NM)
+            if final is not None and final.end.runway is end.runway:
                 return True
         return False
 
@@ -3233,6 +3329,14 @@ class TrafficManager:
             who = plane.local.waiting_for
             if not who or who in stopped or who == "user":
                 continue
+            if who.startswith("sim:"):
+                # The sim's own: moving on, nothing stuck; stood in line ahead (the holding point), a queue's wait;
+                # stood across the way, a while (the sim's own get going again by themselves)
+                since = self._native_still.get(int(who[4:]))
+                queue = plane.local.behind is not None and plane.local.behind[0] == who
+                if since is not None and now - since >= (QUEUE_WAITING_STUCK_S if queue else QUEUE_STUCK_S):
+                    found[(key, who)] = key
+                continue
             ahead = self.planes.get(who)
             moving_one = ahead is not None and self._mover(ahead) is not None
             if not moving_one or now - (plane.local.stopped_t or now) >= QUEUE_WAITING_STUCK_S:
@@ -3633,9 +3737,9 @@ class TrafficManager:
                 continue
             if abs(lat - loc.lat) < 0.003 and abs(lon - loc.lon) < 0.004:
                 out.append((lat, lon, self._span(other), hdg, gs, other.key))
-        for lat, lon, hdg, gs in self._native_ground:
+        for lat, lon, hdg, gs, oid in self._native_ground:
             if abs(lat - loc.lat) < 0.003 and abs(lon - loc.lon) < 0.004:
-                out.append((lat, lon, 36.0, hdg, gs, "sim"))
+                out.append((lat, lon, 36.0, hdg, gs, f"sim:{oid}"))
         return out
 
     def _safety_kt(self, plane: Plane, loc: Local) -> float | None:
@@ -4006,7 +4110,10 @@ class TrafficManager:
         plane.spot, plane.left_stand = None, True  # pushed back: off its stand for good
         return False
 
-    def _overlaps(self, lat: float, lon: float) -> bool:
+    def _overlaps(self, lat: float, lon: float, span_m: float = 36.0) -> bool:
+        """One of ``span_m`` standing at ``lat, lon`` would be on top of another of LocalTC's: nearer than half their
+        two wingspans (most of them: parked wing tips pass over each other) and never nearer than ``OVERLAP_MIN_M``.
+        It was a flat 30 m, an A380 made on a 747's tail and two Cessnas kept a stand apart."""
         for p in self.planes.values():
             if p.spot is not None:
                 a, b = self._spot_latlon(p.spot)
@@ -4014,7 +4121,8 @@ class TrafficManager:
                 a, b = p.sent[0], p.sent[1]
             else:
                 continue
-            if haversine_nm(lat, lon, a, b) * M_PER_NM < OVERLAP_M:
+            need = max(OVERLAP_MIN_M, (span_m + self._span(p)) / 2 * OVERLAP_SHARE)
+            if haversine_nm(lat, lon, a, b) * M_PER_NM < need:
                 return True
         return False
 
@@ -4110,11 +4218,21 @@ class TrafficManager:
                 continue
             keep = max(planes, key=_keep_first)
             for plane in planes:
+                if plane is not keep and self._dupe_waits(plane, keep):
+                    continue  # a stand-in parked in the user's sight: taken away once out of it
                 if plane is not keep:
                     self._did(f"{plane.callsign or 'An aircraft'} shown twice: the one "
                               f"{'flying' if _flying(keep) else 'from the live data' if keep.live else 'there first'} kept")
                     out += self._remove(plane)
         return out
+
+    def _dupe_waits(self, plane: Plane, keep: Plane) -> bool:
+        """One of two of the same flight, standing parked where the user would see it vanish and not on the other's
+        place: it stays till it's out of their sight (two of one flight for a while is less odd than one vanishing)."""
+        if plane.mode != "parked" or (where := self._ground_at(plane, None)) is None or not self._in_sight_off_it(*where):
+            return False
+        other = self._ground_at(keep, None)
+        return other is None or haversine_nm(*where, *other) * M_PER_NM > OVERLAP_M
 
     def _remove(self, plane: Plane) -> list[Any]:
         self.planes.pop(plane.key, None)

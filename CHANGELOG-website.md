@@ -5,7 +5,11 @@ Every version of localtc.tech, newest first. It carries the same version as Loca
 
 ## [0.6.4] - Upcoming
 
-Nothing yet.
+### Changed
+- **X-Plane 12 beside MSFS 2020 and 2024 everywhere:** the headline ("Free AI ATC for MSFS and X-Plane, completely
+  locally."), the page titles and descriptions, the install requirements, the status list (what works in X-Plane, and
+  what's still MSFS's only: LocalTC's own traffic, the ground crew, the taxi arrows and the toolbar panel), the account
+  page, the terms (X-Plane is Laminar Research's trademark) and llms.txt.
 
 ## [0.6.2] - 2026-12-08
 

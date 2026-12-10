@@ -2,13 +2,14 @@
 # LocalTC
 
 <p align="center">
-  <img src="docs/images/banner.svg" alt="LocalTC: air traffic control and a copilot for Microsoft Flight Simulator 2020 and 2024" width="100%">
+  <img src="docs/images/banner.svg" alt="LocalTC: air traffic control and a copilot for Microsoft Flight Simulator 2020 and 2024, and X-Plane 12" width="100%">
 </p>
 
 <p align="center">
   <a href="https://github.com/duckiest428/LocalTC/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/duckiest428/LocalTC?style=for-the-badge&color=2fbf71&label=release"></a>
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white">
   <img alt="MSFS 2020 and 2024" src="https://img.shields.io/badge/MSFS-2020%20%7C%202024-1f6feb?style=for-the-badge">
+  <img alt="X-Plane 12" src="https://img.shields.io/badge/X--Plane-12-1f6feb?style=for-the-badge">
   <img alt="Free forever" src="https://img.shields.io/badge/price-free%20forever-2fbf71?style=for-the-badge">
   <a href="LICENSE"><img alt="AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-555?style=for-the-badge"></a>
 </p>
@@ -29,7 +30,7 @@
 
 # For pilots
 
-**LocalTC gives Microsoft Flight Simulator 2020 and 2024 air traffic control you can actually talk to.** Press the push-to-talk key, make your call, and a controller answers—from clearance delivery all the way to the gate. Every station has a distinct voice, and a first officer accompanies you on the intercom.
+**LocalTC gives Microsoft Flight Simulator 2020 and 2024, and X-Plane 12, air traffic control you can actually talk to.** Press the push-to-talk key, make your call, and a controller answers—from clearance delivery all the way to the gate. Every station has a distinct voice, and a first officer accompanies you on the intercom.
 
 It runs on your own PC, works offline, and is free. There is no subscription.
 
@@ -131,7 +132,7 @@ Controller decisions come from a rules engine that follows real procedures, not 
 
 1. **[Download LocalTC-Setup.exe](https://github.com/duckiest428/LocalTC/releases/latest/download/LocalTC-Setup.exe)** and run it. Administrator rights are not required. Windows may warn about an unknown publisher because the installer is not code-signed: choose **More info → Run anyway**.
 2. **Complete setup.** The setup installs LocalTC without downloading the runtime components it carries with it. When LocalTC opens, the setup guide selects suitable speech and language models for the PC and downloads them once.
-3. **Open LocalTC** from the desktop, select **New Flight** to import a SimBrief plan or enter one manually, load in MSFS 2020 or 2024, and select **Start**. Hold **Right Ctrl** and call clearance delivery.
+3. **Open LocalTC** from the desktop, select **New Flight** to import a SimBrief plan or enter one manually, load in MSFS 2020, MSFS 2024 or X-Plane 12, and select **Start**. Hold **Right Ctrl** and call clearance delivery.
 
 > [!TIP]
 > **Getting Started**, at the bottom of the app, explains a first flight call by call.
@@ -140,10 +141,10 @@ Controller decisions come from a rules engine that follows real procedures, not 
 
 | | |
 |---|---|
-| **System** | Windows 10 or 11, with Microsoft Flight Simulator 2020 or 2024 |
+| **System** | Windows 10 or 11, with Microsoft Flight Simulator 2020 or 2024, or X-Plane 12 (12.1.4 or later) |
 | **Audio** | Microphone and speakers or headset |
 | **Disk** | Approximately 3 GB for speech and language models, downloaded once |
-| **Hardware** | Any PC that runs MSFS. NVIDIA graphics improve speech recognition speed and accuracy. |
+| **Hardware** | Any PC that runs MSFS or X-Plane. NVIDIA graphics improve speech recognition speed and accuracy. |
 
 Updates are checked once a day. They install with one click from Settings → Updates and are never applied during a flight.
 
@@ -208,9 +209,9 @@ Yes. After initial setup, all core features run on the PC. Cloud options are opt
 </details>
 
 <details>
-<summary><b>Does it replace MSFS's ATC or VATSIM?</b></summary>
+<summary><b>Does it replace MSFS's or X-Plane's ATC, or VATSIM?</b></summary>
 
-It is an alternative to MSFS's built-in ATC for solo flying. It is not intended for shared networks such as VATSIM.
+It is an alternative to the sim's built-in ATC for solo flying. It is not intended for shared networks such as VATSIM.
 </details>
 
 <details>
@@ -301,7 +302,7 @@ Use `--no-open` to print the address and wait without opening a browser. The ser
 
 **New Flight** imports a latest SimBrief plan or accepts a manually entered plan.
 
-**Start / Stop** connects to MSFS 2020 or 2024 and begins or ends ATC.
+**Start / Stop** connects to MSFS 2020, MSFS 2024 or X-Plane 12 and begins or ends ATC.
 
 **Talk** uses push-to-talk or typed radio calls.
 
@@ -339,7 +340,7 @@ Settings are written as changes to `%LOCALAPPDATA%\LocalTC\settings.toml`, with 
 ```text
 src/localtc/
   sim_api/     Event types, SimSource interface, session clock, unit decoding
-  sim_bridge/  Live MSFS 2020 / 2024 bridge
+  sim_bridge/  Live MSFS 2020 / 2024 bridge (SimConnect) and X-Plane 12 bridge (xplane/)
   bus/         In-process asynchronous event bus
   recorder/    JSONL and WAV flight recording
   replay/      ReplaySource implementation
@@ -578,6 +579,14 @@ If the connection fails:
 To avoid duplicate ATC voice, mute Microsoft Flight Simulator's character voices and disable ATC subtitles or assistance.
 
 LocalTC identifies MSFS 2024 as major version 12 and MSFS 2020 as major version 11.
+
+## X-Plane 12
+
+Nothing to install or switch on: LocalTC talks to X-Plane's own web API on this PC (X-Plane 12.1.4 or later) and finds
+whichever simulator is running (Settings, Sim: *Simulator*, to pick one). While it's connected, X-Plane's own ATC can't
+retune your radios. LocalTC's own traffic, the ground crew and the taxi arrows are MSFS's only for now; ATC works with
+X-Plane's traffic and a plugin's such as LiveTraffic. If X-Plane's Settings, Network refuses incoming connections,
+LocalTC says so. More in [docs/xplane.md](docs/xplane.md).
 
 ## ATC phases
 

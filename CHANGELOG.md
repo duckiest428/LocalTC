@@ -7,6 +7,8 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **X-Plane 12 named beside MSFS 2020 and 2024:** in the installer's welcome page, the setup guide's "Load the aircraft"
+  step (in all ten languages), the README (a badge, the requirements, and how X-Plane connects) and the banner.
 - **The centre offers a shortcut before giving it:** when a direct further down your route saves real miles, the
   controller now asks ("direct OSPOK is available, it saves about 15 miles, advise if you'd like it") instead of
   clearing you straight to it. "Yes please", "affirm" or "request direct OSPOK" gets the clearance; "negative, we'll

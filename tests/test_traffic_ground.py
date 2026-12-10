@@ -395,11 +395,12 @@ def test_taxiing_out_it_lines_up_behind_the_one_ahead():
     assert loc.follow.gs_kt == 0.0 and QUEUE_GAP_M - 10 <= gap < QUEUE_M  # stopped in line, a gap behind it
     before = (loc.lat, loc.lon)
     t += 20
-    ahead.local.hdg = (loc.hdg + 180) % 360  # one coming the other way isn't one to queue behind
+    ahead.local.hdg = (loc.hdg + 180) % 360  # one coming the other way isn't one to queue behind ...
     for k in range(2):
         m.on_feed([real("07", "ANA7", gate.lat, gate.lon, gs=4.0, t=t + k)], "test", t + k)
         m.tick(t + k)
-    assert (loc.lat, loc.lon) != before
+    # ... nor one to drive into: it stays where it is (the standoff is then got out of: test_traffic_standoffs.py)
+    assert haversine_nm(loc.lat, loc.lon, lat, lon) * 1852 >= haversine_nm(*before, lat, lon) * 1852 - 1
 
 
 def _parked_at_gate(hex_: str, callsign: str, route: Route):

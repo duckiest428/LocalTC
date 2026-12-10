@@ -829,6 +829,18 @@ text = ["{callsign}, gewijzigde route, taxi via {taxi_route}."]
 pilot_readback = "Taxi via {taxi_route}, {callsign_short}."
 
 [[template]]
+id = "ground.traffic_pulling_in"
+text = ["{callsign}, houd positie, {message} draait een opstelplaats in om u te laten passeren, vervolg daarna taxiën."]
+
+[[template]]
+id = "ground.traffic_pushing_back"
+text = ["{callsign}, houd positie, {message} wordt uit uw weg teruggeduwd, vervolg daarna taxiën."]
+
+[[template]]
+id = "ground.traffic_rerouting"
+text = ["{callsign}, vervolg taxiën, {message} neemt een andere route."]
+
+[[template]]
 id = "ground.traffic_give_way"
 text = ["{callsign}, houd positie, kruisend verkeer voor u."]
 pilot_readback = "Houden positie, {callsign_short}."

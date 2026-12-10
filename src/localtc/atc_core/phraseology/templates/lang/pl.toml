@@ -829,6 +829,18 @@ text = ["{callsign}, zmiana trasy, kołuj przez {taxi_route}."]
 pilot_readback = "Kołuję przez {taxi_route}, {callsign_short}."
 
 [[template]]
+id = "ground.traffic_pulling_in"
+text = ["{callsign}, utrzymaj pozycję, {message} wjeżdża na stanowisko, żeby cię przepuścić, potem kontynuuj kołowanie."]
+
+[[template]]
+id = "ground.traffic_pushing_back"
+text = ["{callsign}, utrzymaj pozycję, {message} jest wypychany z twojej drogi, potem kontynuuj kołowanie."]
+
+[[template]]
+id = "ground.traffic_rerouting"
+text = ["{callsign}, kontynuuj kołowanie, {message} jedzie inną drogą."]
+
+[[template]]
 id = "ground.traffic_give_way"
 text = ["{callsign}, utrzymaj pozycję, ruch przecina przed tobą."]
 pilot_readback = "Utrzymuję pozycję, {callsign_short}."

@@ -39,6 +39,7 @@ REPLAN_EVERY_S = 30.0  # the traffic waiting for the pilot: another way round lo
 SAME_WAY_DEG = 50.0
 HEAD_ON_DEG = 130.0
 STOP_BEFORE_M = 20.0  # stopping short of a crossing: this far short of the other's wing tip
+INTO_BY_M = 10.0  # further into a stretch than the other by this much: it's the one going on
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,9 @@ class Mover:
     span_m: float = 36.0
     holding: bool = False
     no_way_round: bool = False
+    departing: bool = False  # taxiing out (it goes before one taxiing in, the rest equal)
+    into_m: float = 0.0  # how far it is past the last junction behind it: into the stretch it's on
+    resolving: str = ""  # getting out of a standoff: "reroute", "stand" (pulling into one), "push" (pushed back clear)
 
 
 @dataclass(frozen=True)
@@ -82,6 +86,7 @@ class Decision:
     replan: bool = False  # the traffic looks for another way round the pilot now
     callsign: str = ""
     aircraft: str = ""  # its type
+    resolving: str = ""  # the traffic getting out of the pilot's way: "reroute", "stand", "push" (``Mover.resolving``)
 
 
 @dataclass
@@ -156,16 +161,20 @@ def _side(pilot_hdg: float, mover_hdg: float) -> str:
     return ""
 
 
-def assess(pilot: Pilot, mover: Mover) -> tuple[str, str, int | None, float | None, str] | None:
+def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float = GAP_M,
+           pilot_into_m: float | None = None) -> tuple[str, str, int | None, float | None, str] | None:
     """What the geometry says right now, before anything's kept: (kind, reason, the meeting point's index along the
-    traffic's way, where it stops along its way, the side), or None with nothing between them."""
+    traffic's way, where it stops along its way, the side), or None with nothing between them. ``pilot_first``: head
+    on, the traffic always gives way to the pilot; without it, one further into the stretch than the pilot (who hasn't
+    started down it) goes first, as long as its way leaves the stretch before it reaches them. ``gap_m``: nose to tail
+    in a line. ``pilot_into_m``: the "pilot" is another of LocalTC's (``between``), this far into its stretch."""
     frame = _Frame(pilot.lat, pilot.lon)
     p0 = (0.0, 0.0)
     m0 = frame.xy(mover.lat, mover.lon)
     if math.dist(p0, m0) > NEAR_M:
         return None
     clear = (pilot.span_m + mover.span_m) / 2 + MARGIN_M
-    nose_to_tail = (pilot.span_m + mover.span_m) / 2 * 1.1 + GAP_M  # (an airliner's length is about its span)
+    nose_to_tail = (pilot.span_m + mover.span_m) / 2 * 1.1 + gap_m  # (an airliner's length is about its span)
     mway = _way(m0, [frame.xy(*p) for p in mover.path], AHEAD_M)
     if pilot.path:
         pway = _way(p0, [frame.xy(*p) for p in pilot.path], AHEAD_M)
@@ -219,6 +228,11 @@ def assess(pilot: Pilot, mover: Mover) -> tuple[str, str, int | None, float | No
         if min(tm, tp) > SOON_S:
             return None
         if turned >= HEAD_ON_DEG:
+            if not pilot_first and moving_m and mover.into_m > (pilot_into_m or 0.0) + INTO_BY_M \
+                    and pway[j][2] > clear and (pilot_into_m is not None or pilot.gs_kt < 2):
+                # Further down the stretch than the pilot, who hasn't started down it: it comes on through, the pilot
+                # holds short of the stretch (its way leaves it before them: ``pilot on its way`` above otherwise)
+                return "pilot_gives_way", "head_on", i, None, ""
             return "traffic_gives_way", "head_on", i, max(0.0, mway[i][2] - clear - STOP_BEFORE_M), ""
         if turned <= SAME_WAY_DEG:  # joining one taxiway: the one there first leads
             if tm <= tp + FIRST_BY_S:
@@ -235,7 +249,9 @@ class Arbiter:
     who goes first isn't decided again while they're still in each other's way (two near-equal times would swap it
     back and forth), only where the waiting one stops, as both move."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, yield_to_me: bool = True, gap_m: float = GAP_M) -> None:
+        self.yield_to_me = yield_to_me  # (Settings: "Traffic gives way to me")
+        self.gap_m = gap_m
         self.decisions: dict[int, Decision] = {}
         self._replanned: dict[int, float] = {}  # when each was last told to look for another way round
         self._swapped: set[int] = set()  # the pilot waited its longest for these: the traffic gives way from now
@@ -247,7 +263,9 @@ class Arbiter:
         out: dict[int, Decision] = {}
         frame = _Frame(pilot.lat, pilot.lon)
         for mover in movers:
-            got = assess(pilot, mover)
+            got = assess(pilot, mover, pilot_first=self.yield_to_me, gap_m=self.gap_m)
+            if mover.resolving and got is not None and got[0] not in ("traffic_gives_way", "traffic_follows"):
+                got = ("traffic_gives_way", "head_on", got[2], 0.0, got[4])  # (getting out of their way: theirs to wait)
             prev = self.decisions.get(mover.object_id)
             if got is None:
                 self._swapped.discard(mover.object_id)
@@ -286,9 +304,54 @@ class Arbiter:
                 if last is None or now - last >= REPLAN_EVERY_S:
                     replan, self._replanned[mover.object_id] = True, now
             out[mover.object_id] = Decision(kind, mover.object_id, since, reason, meet, stop_m, side, replan,
-                                            mover.callsign, mover.kind)
+                                            mover.callsign, mover.kind, mover.resolving)
         self.decisions = out
         return dict(out)
+
+
+def _as_pilot(m: Mover) -> Pilot:
+    return Pilot(m.lat, m.lon, m.hdg, m.gs_kt, m.path, span_m=m.span_m)
+
+
+def goes_first(a: Mover, b: Mover) -> bool:
+    """Between two of LocalTC's, which one goes on (the other gives way), always one: (b) the one further into the
+    stretch they're on; (c) one taxiing out before one taxiing in, then the bigger; (d) the callsign earlier in the
+    alphabet, then the lower object id. Never both, never neither."""
+    if abs(a.into_m - b.into_m) > INTO_BY_M:
+        return a.into_m > b.into_m
+    if a.departing != b.departing:
+        return a.departing
+    if abs(a.span_m - b.span_m) > 3.0:
+        return a.span_m > b.span_m
+    return (a.callsign or "~", a.object_id) < (b.callsign or "~", b.object_id)
+
+
+def between(a: Mover, b: Mover, *, gap_m: float = GAP_M) -> tuple[int, str, str, float] | None:
+    """Two of LocalTC's own on the ground: (which one waits, "follows" or "gives_way", why, where it stops along its
+    way), or None with nothing between them. In a line, the one behind follows; head on or crossing, the one that
+    doesn't go first (``goes_first``, or there later) gives way short of the other's way."""
+    ra = assess(_as_pilot(b), a, pilot_first=False, gap_m=gap_m, pilot_into_m=b.into_m)
+    rb = assess(_as_pilot(a), b, pilot_first=False, gap_m=gap_m, pilot_into_m=a.into_m)
+    for r, m in ((ra, a), (rb, b)):
+        if r is not None and r[0] == "traffic_follows":
+            return m.object_id, "follows", r[1], r[3] if r[3] is not None else 0.0
+    # Who each view says waits: "traffic_*" the one looked at, "pilot_*" the other.
+    waits = set()
+    for r, me, other in ((ra, a, b), (rb, b, a)):
+        if r is not None:
+            waits.add(me.object_id if r[0].startswith("traffic") else other.object_id)
+    if not waits:
+        return None
+    head_on = any(r is not None and r[1] == "head_on" for r in (ra, rb))
+    if len(waits) == 2 or head_on:
+        loser = b if goes_first(a, b) else a
+    else:
+        loser = a if a.object_id in waits else b
+    mine = ra if loser is a else rb
+    if mine is not None and mine[0] == "pilot_follows" or mine is not None and mine[0].startswith("pilot"):
+        mine = None
+    stop = mine[3] if mine is not None and mine[3] is not None else 0.0
+    return loser.object_id, "gives_way", "head_on" if head_on else (mine[1] if mine else "crossing"), stop
 
 
 def stop_speed_kt(stop_m: float | None, decel_ms2: float) -> float | None:
@@ -302,4 +365,4 @@ def distance_m(a: tuple[float, float], b: tuple[float, float]) -> float:
     return haversine_nm(a[0], a[1], b[0], b[1]) * M_PER_NM
 
 
-__all__ = ["Arbiter", "Decision", "Mover", "Pilot", "assess", "stop_speed_kt"]
+__all__ = ["Arbiter", "Decision", "Mover", "Pilot", "assess", "between", "goes_first", "stop_speed_kt"]

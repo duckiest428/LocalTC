@@ -346,6 +346,11 @@ class TrafficConfig(_Section):
     # pushed, taxied and flown out like the live ones (traffic/replayed.py). "auto" there, "on" at every airport, "off".
     replay_departures: Literal["auto", "on", "off"] = "auto"
     atc_control: bool = True  # real flights sent around, held short or stopped to give way for the user
+    # On the ground (fixed, not the pilot's): LocalTC's traffic always gives way to you; a standoff got out of within
+    # this long at each step (held, round another way, into a stand, pushed back, taken away); nose to tail this far
+    yield_to_me: bool = True
+    standoff_s: float = 30.0
+    gap_m: float = 20.0
     control: str = ""
     max_reinjected: int = 0
 
@@ -701,7 +706,8 @@ FIXED = (("atc", "radio_range"), ("atc", "personalities"), ("atc", "humanize"), 
          ("atc", "unscripted"), ("atc", "callsign_check"), ("session", "auto_stop_at_gate"), ("atc", "phraseology"),
          ("atc", "language"), ("atc", "chatter"), ("traffic", "atc_control"), ("atc", "traffic_runways"),
          ("crew", "repeat_atc"), ("cabin", "show_log"), ("turnaround", "profile"), ("tts", "radio_effect"), ("tts", "atis"),
-         ("tts", "copilot"), ("live", "connection"), ("mixer", "sidetone"), ("tts", "rate"))
+         ("tts", "copilot"), ("live", "connection"), ("mixer", "sidetone"), ("tts", "rate"),
+         ("traffic", "yield_to_me"), ("traffic", "standoff_s"), ("traffic", "gap_m"))
 
 
 def _managed(data: dict) -> dict:

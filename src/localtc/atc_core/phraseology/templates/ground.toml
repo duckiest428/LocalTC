@@ -217,6 +217,26 @@ text = ["{callsign}, amended routing, taxi via {taxi_route}.", "{callsign}, new 
 # (Read back, not checked word by word: a route said with a callsign of letters after it runs on into them)
 pilot_readback = "Taxi via {taxi_route}, {callsign_short}."
 
+# Nose to nose with one of LocalTC's own: it gets out of the way (ground_priority.py, traffic/manager.py ``_standoffs``),
+# and the pilot is told what it's doing and what to do meanwhile; "continue taxi" once it's done.
+[[template]]
+id = "ground.traffic_pulling_in"
+controller = "ground"
+text = ["{callsign}, hold position, the {message} is pulling into a stand to let you by, then continue taxi.",
+        "{callsign}, hold position for the {message} pulling into a stand, then continue taxi."]
+
+[[template]]
+id = "ground.traffic_pushing_back"
+controller = "ground"
+text = ["{callsign}, hold position, the {message} is being pushed back clear of you, then continue taxi.",
+        "{callsign}, hold position, the {message} will be pushed back out of your way, then continue taxi."]
+
+[[template]]
+id = "ground.traffic_rerouting"
+controller = "ground"
+text = ["{callsign}, continue taxi, the {message} is taking another way round.",
+        "{callsign}, the {message} will go round another way, continue taxi."]
+
 # Ground holding one of LocalTC's own for this aircraft crossing ahead of it (heard on the frequency).
 [[template]]
 id = "ground.traffic_give_way"

@@ -825,6 +825,18 @@ text = ["{callsign}, 滑行路线更改, 经{taxi_route}滑行。"]
 pilot_readback = "经{taxi_route}滑行, {callsign_short}。"
 
 [[template]]
+id = "ground.traffic_pulling_in"
+text = ["{callsign}, 原地等待, {message}正在滑入机位为你让路, 然后继续滑行。"]
+
+[[template]]
+id = "ground.traffic_pushing_back"
+text = ["{callsign}, 原地等待, {message}正被推出你的路线, 然后继续滑行。"]
+
+[[template]]
+id = "ground.traffic_rerouting"
+text = ["{callsign}, 继续滑行, {message}改走其他路线。"]
+
+[[template]]
 id = "ground.traffic_give_way"
 text = ["{callsign}, 原地等待, 前方有交叉活动。"]
 pilot_readback = "原地等待, {callsign_short}。"

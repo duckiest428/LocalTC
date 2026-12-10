@@ -304,7 +304,9 @@ RUNWAY_LOAD_S = 1200.0  # the flights given a runway in the last 20 minutes coun
 MOVING_KT = 2.0  # traffic seen going this fast has somebody flying it
 AIRLINE_CALLSIGN = re.compile(r"[A-Z]{3}\d{1,4}[A-Z]{0,2}")  # "SKW5775": an AI flight, even before it moves
 REGISTRATION = re.compile(r"N\d[0-9A-Z]{1,4}|[A-Z]{1,2}-?[A-Z]{3,4}|C-?[FG][A-Z]{3}")  # N172LT, G-ABCD, C-FABC
-PRIORITY_RELEASE_S = 300.0  # "continue taxi" said for a give way at most this long after it
+PRIORITY_RELEASE_S = 300.0
+RESOLVING_SAID = {"stand": "ground.traffic_pulling_in", "push": "ground.traffic_pushing_back",
+                  "reroute": "ground.traffic_rerouting"}  # "continue taxi" said for a give way at most this long after it
 HOLDING_SAID_AFTER_S = 3.0
 DETOUR_GRACE_S = 60.0  # going round LocalTC's traffic (or giving way to it): no "off the route" for this long after
 AMEND_OFF_M = 45.0  # off the cleared taxi route this far, going round the traffic ...
@@ -3845,12 +3847,16 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         ("hold position, give way to the Delta Airbus A321 crossing left to right") and let go once it's past
         ("continue taxi"); told to follow one ahead; told one coming the other way is holding for them."""
         decisions = self.ground_decisions
+
+        def said_as(d: Decision) -> str:
+            return f"resolve:{d.resolving}" if d.resolving and d.kind == "traffic_gives_way" else d.kind
+
         for oid, (kind, said_t) in list(self._priority_said.items()):
             d = decisions.get(oid)
-            if d is not None and d.kind == kind:
+            if d is not None and said_as(d) == kind:
                 continue
             del self._priority_said[oid]
-            if kind == "pilot_gives_way" and t - said_t < PRIORITY_RELEASE_S:
+            if kind in ("pilot_gives_way", "resolve:stand", "resolve:push") and t - said_t < PRIORITY_RELEASE_S:
                 # Past (or the pilot waited long enough, and it waits instead): on you go.
                 self._schedule(t, "ground.continue_taxi", {}, tuned, delay=False, expects_readback=False)
                 self._gave_way_t = t
@@ -3860,6 +3866,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             d = decisions[oid]
             if oid in self._priority_said:
                 continue
+            if d.kind == "traffic_gives_way" and d.resolving in RESOLVING_SAID:
+                # Out of a standoff with this aircraft: what the traffic's doing about it, and the pilot's part (hold
+                # while it pulls in or is pushed back; carry on while it goes round). "Continue taxi" once it's done.
+                self._schedule(t, RESOLVING_SAID[d.resolving], {"message": self._priority_what(oid, d)}, tuned,
+                               delay=False, expects_readback=False)
+                self._priority_said[oid] = (said_as(d), t)
+                self._gave_way_t = t
+                return True
             if d.kind == "pilot_gives_way" and moving:
                 what = self._priority_what(oid, d)
                 if d.side:

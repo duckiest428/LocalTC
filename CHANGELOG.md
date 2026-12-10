@@ -25,6 +25,17 @@ a new minor version adds features, a patch fixes them.
   empty).
 
 ### Fixed
+- **LocalTC's aircraft nose to nose with each other (or you):** nothing decided between two of its own coming at
+  each other down one taxiway, so both stopped, or drove into each other. Now one always goes first (the one further
+  down the stretch, then a departure before an arrival, then the bigger), and the other waits short of the junction
+  before the stretch. One that's formed anyway is got out of within half a minute a step: another way round, into a
+  free stand nearby until the other's past, pushed back clear, and at the very last taken away, so nobody waits for
+  good. A ring of three waiting on each other is broken the same way. With you, it's always the traffic that moves:
+  ground tells you ("hold position, the Airbus A321 is pulling into a stand to let you by, then continue taxi", "... is
+  being pushed back clear of you", "... is taking another way round"), then "continue taxi". In all ten languages.
+- **Never into another aircraft:** a last safety net stops any of LocalTC's taxiing aircraft short of every other
+  aircraft on its way, its own, the sim's or yours, looking as far ahead as it needs to stop, and LocalTC's traffic
+  plans its taxi routes for its own wingspan, keeping off taxiways too narrow for it where there's another way.
 - **LocalTC's traffic stopped in your way and stayed there:** it stopped for you the moment it saw you coming, ground
   then only said "caution, an aircraft stopped ahead", and you were left nose to nose. It now goes by ground's word on
   who gives way (above), and stops short of you or behind you, never in your path.

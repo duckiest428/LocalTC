@@ -318,7 +318,8 @@ def start_traffic(cfg: Config, engine, source: SimSource, bus):
                                parked_fill=t.parked_fill,
                                atc_control=t.atc_control and engine is not None, gates=t.gates, max_gates=t.max_gates,
                                ground_vehicles=t.ground_vehicles, replay_departures=t.replay_departures,
-                               live_delay_s=t.live_delay_s)
+                               live_delay_s=t.live_delay_s, yield_to_me=t.yield_to_me, standoff_s=t.standoff_s,
+                               gap_m=t.gap_m)
     manager = TrafficManager(settings, traffic_atc(engine) if engine is not None else AtcLink(), seed=cfg.atc.seed)
     manager.replays.remember(data_dir() / "traffic" / "replayed_airports.json")
     log.info("Traffic: LocalTC's own (live flights within %.0f nm, parked aircraft %s, ATC %s)",
@@ -328,6 +329,7 @@ def start_traffic(cfg: Config, engine, source: SimSource, bus):
     if engine is not None:
         engine.route_of = service.book.route  # the other flights' routes: the levels they're given on the radio
         engine.planned_stands = manager.planned_spots  # (no gate given that LocalTC's about to fill)
+        engine.ground_arbiter.yield_to_me, engine.ground_arbiter.gap_m = t.yield_to_me, t.gap_m
     return service
 
 

@@ -829,6 +829,18 @@ text = ["{callsign}, ändrad färdväg, taxa via {taxi_route}."]
 pilot_readback = "Taxar via {taxi_route}, {callsign_short}."
 
 [[template]]
+id = "ground.traffic_pulling_in"
+text = ["{callsign}, håll position, {message} svänger in på en uppställningsplats för att låta er passera, fortsätt sedan taxning."]
+
+[[template]]
+id = "ground.traffic_pushing_back"
+text = ["{callsign}, håll position, {message} trycks tillbaka ur er väg, fortsätt sedan taxning."]
+
+[[template]]
+id = "ground.traffic_rerouting"
+text = ["{callsign}, fortsätt taxning, {message} tar en annan väg."]
+
+[[template]]
 id = "ground.traffic_give_way"
 text = ["{callsign}, håll position, korsande trafik framför er."]
 pilot_readback = "Håller position, {callsign_short}."

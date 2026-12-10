@@ -812,6 +812,24 @@ id = "ground.follow"
 text = ["{callsign}, 避让{message}, 然后跟随它。", "{callsign}, 跟随{message}。"]
 
 [[template]]
+id = "ground.continue_taxi"
+text = ["{callsign}, 继续滑行。"]
+
+[[template]]
+id = "ground.traffic_holding"
+text = ["{callsign}, 继续滑行, {message}在等你。"]
+
+[[template]]
+id = "ground.taxi_amended"
+text = ["{callsign}, 滑行路线更改, 经{taxi_route}滑行。"]
+pilot_readback = "经{taxi_route}滑行, {callsign_short}。"
+
+[[template]]
+id = "ground.traffic_give_way"
+text = ["{callsign}, 原地等待, 前方有交叉活动。"]
+pilot_readback = "原地等待, {callsign_short}。"
+
+[[template]]
 id = "ground.cross_behind"
 text = ["{callsign}, 在{message}后面, 穿越跑道{runway}。"]
 pilot_readback = "在落地飞机后面, 穿越跑道{runway}, {callsign_short}。"

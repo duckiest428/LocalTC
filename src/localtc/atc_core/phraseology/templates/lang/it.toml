@@ -816,6 +816,24 @@ id = "ground.follow"
 text = ["{callsign}, dia precedenza al {message}, poi lo segua.", "{callsign}, segua il {message}."]
 
 [[template]]
+id = "ground.continue_taxi"
+text = ["{callsign}, continui il rullaggio."]
+
+[[template]]
+id = "ground.traffic_holding"
+text = ["{callsign}, continui il rullaggio, {message} la sta aspettando."]
+
+[[template]]
+id = "ground.taxi_amended"
+text = ["{callsign}, percorso modificato, rulli via {taxi_route}."]
+pilot_readback = "Rulliamo via {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.traffic_give_way"
+text = ["{callsign}, mantenga la posizione, traffico in attraversamento davanti."]
+pilot_readback = "Manteniamo la posizione, {callsign_short}."
+
+[[template]]
 id = "ground.cross_behind"
 text = ["{callsign}, dietro al {message}, attraversi la pista {runway} dietro."]
 pilot_readback = "Dietro al traffico in atterraggio, attraversiamo la pista {runway} dietro, {callsign_short}."

@@ -1045,6 +1045,7 @@
 "new airports": "aeropuertos nuevos",
 "next: {0} {1}": "siguiente: {0} {1}",
 "no NVIDIA graphics card": "sin tarjeta gráfica NVIDIA",
+"no light aircraft or business jet models installed, so the GA ramps stay empty": "no hay modelos de avionetas ni de reactores ejecutivos instalados, así que las plataformas de aviación general quedan vacías",
 "no recording": "sin grabación",
 "not downloaded": "no descargado",
 "now and then an aircraft stops somewhere odd, turns late or holds the others up. Each report you send in helps it along.": "de vez en cuando un avión se detiene en un sitio raro, gira tarde o retiene a los demás. Cada informe que envías lo ayuda a mejorar.",

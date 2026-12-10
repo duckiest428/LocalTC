@@ -572,6 +572,11 @@ class WatchMixin:
         points = path[1]
         if geo is None or len(points) < 2:
             return
+        if getattr(self.engine, "traffic_detour_until", -math.inf) > t:
+            # Going round LocalTC's traffic, or giving way to it: not off the route by choice (ground gives a new one
+            # from where the aircraft is, if it's needed). "We're off the taxi route" round a stopped aircraft.
+            self.taxi_off_since = None
+            return
         if self.taxi_joined is not None and self.taxi_joined is not points:
             self.taxi_joined = None  # a new route
         xy = geo.xy(own.lat, own.lon)

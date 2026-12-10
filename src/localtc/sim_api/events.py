@@ -839,6 +839,9 @@ class TrafficControlStatus(Event, tag="traffic_control_status"):
     parked: int = 0
     native: int = 0
     fsltl: bool = False
+    # How many light aircraft, turboprop and business jet types anything installed draws: 0, the GA ramps stay empty
+    # (said in Settings); -1 not known yet
+    light_models: int = -1
     note: str = ""  # a problem, said plainly ("MSFS's own traffic is on: ...")
     recent: tuple[str, ...] = ()  # what it did last, newest first: "Delta 123 told to go around: you're on 28C"
     # The ground vehicles driving about the user's airport, for the Live Map: (name, lat, lon, heading) ("Ops 2")

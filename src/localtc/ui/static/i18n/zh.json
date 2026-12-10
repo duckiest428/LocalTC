@@ -1045,6 +1045,7 @@
 "new airports": "新机场",
 "next: {0} {1}": "下一个：{0} {1}",
 "no NVIDIA graphics card": "无 NVIDIA 显卡",
+"no light aircraft or business jet models installed, so the GA ramps stay empty": "未安装轻型飞机或公务机模型，因此通用航空停机坪保持空置",
 "no recording": "无录像",
 "not downloaded": "未下载",
 "now and then an aircraft stops somewhere odd, turns late or holds the others up. Each report you send in helps it along.": "偶尔会有飞机停在奇怪的地方、转弯太晚或挡住其他飞机。你提交的每份报告都会帮助它改进。",

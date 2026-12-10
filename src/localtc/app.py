@@ -250,11 +250,20 @@ def traffic_atc(engine) -> "AtcLink":
     def closed(icao: str) -> tuple[frozenset[str], frozenset[int]]:
         return engine.closed_taxiways(icao)
 
+    def user_departure() -> tuple[str, str] | None:
+        """Taxiing out to a runway given: (airport, runway end)."""
+        st = engine.state
+        own, runway = st.aircraft, st.assignments.departure_runway
+        if own is None or not own.on_ground or not runway or not st.flight.origin:
+            return None
+        return st.flight.origin, runway
+
     return AtcLink(user_runway=user_runway, reserved=reserved, say=say,
                    destination=lambda: engine.state.flight.destination or "", call=call, hears=hears, managed=managed,
                    runway_in_use=runway_in_use, runway_for=runway_for, closed=closed,
                    user_callsign=lambda: str(engine.state.flight.callsign.ident) if engine.state.flight.callsign else "",
-                   user_arrival=user_arrival, user_taxi=engine.user_taxi_route)
+                   user_arrival=user_arrival, user_taxi=engine.user_taxi_route,
+                   ground_priority=engine.ground_priority, user_departure=user_departure, user_span=engine.user_span)
 
 
 _OPS = None
@@ -318,6 +327,7 @@ def start_traffic(cfg: Config, engine, source: SimSource, bus):
     service = TrafficService(manager, bus, source, book_path=data_dir() / "traffic" / "flights.json")
     if engine is not None:
         engine.route_of = service.book.route  # the other flights' routes: the levels they're given on the radio
+        engine.planned_stands = manager.planned_spots  # (no gate given that LocalTC's about to fill)
     return service
 
 

@@ -889,24 +889,17 @@ def test_gear_that_should_be_down_and_isnt_is_told_again():
 
 def test_taxiing_out_past_a_parked_user_it_doesnt_wait_forever():
     """A Horizon jet stood 25 minutes beside the user's gate, holding up the line: a user standing at a stand beside
-    its way isn't in it, and one standing on it is waited for three minutes at most."""
-    from types import SimpleNamespace
-
+    its way isn't in it; one standing on it is (it waits behind them, ATC's decision, never driven through them)."""
+    from localtc.atc_core.ground_priority import Mover, Pilot, assess
     from localtc.sim_api.geo import advance
-    from localtc.traffic.ground import Follower
-    from localtc.traffic.manager import GIVE_WAY_MAX_S, Local, TrafficManager
 
     start = (32.7330, -117.1900)
     ahead = [advance(*start, 270.0, 100.0 / 1852 * 3600, 0.0, 1.0)[:2], advance(*start, 270.0, 200.0 / 1852 * 3600, 0.0, 1.0)[:2]]
-    loc = Local(*start, 0.0, 270.0, 0.0, 0.0, True)
-    loc.follow = Follower([start, *ahead], gs_kt=0.0, exit_index=-1)
-    manager = SimpleNamespace(_closing=TrafficManager._closing, _route_passes=TrafficManager._route_passes)
-    beside = SimpleNamespace(gs_kt=0.0, lat=start[0] + 80 / 111_320, lon=start[1] - 0.0005, hdg_true=90.0)
-    assert not TrafficManager._user_in_way(manager, loc, beside, 0.0)
-    on_it = SimpleNamespace(gs_kt=0.0, lat=ahead[0][0], lon=ahead[0][1], hdg_true=90.0)
-    assert TrafficManager._user_in_way(manager, loc, on_it, 0.0)
-    assert TrafficManager._user_in_way(manager, loc, on_it, GIVE_WAY_MAX_S - 1)
-    assert not TrafficManager._user_in_way(manager, loc, on_it, GIVE_WAY_MAX_S + 1)
+    mover = Mover(1, "QXE1", "E75L", *start, 270.0, 15.0, tuple(ahead), span_m=26.0)
+    beside = Pilot(start[0] + 80 / 111_320, start[1] - 0.0005, 90.0, 0.0)
+    assert assess(beside, mover) is None
+    on_it = Pilot(ahead[0][0], ahead[0][1], 270.0, 0.0)
+    assert assess(on_it, mover)[0] == "traffic_follows"
 
 
 def test_an_urgent_call_straight_after_the_users_is_break_break_and_waits_for_no_readback():

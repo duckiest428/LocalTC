@@ -196,6 +196,34 @@ id = "ground.follow"
 controller = "ground"
 text = ["{callsign}, give way to the {message}, then follow it.", "{callsign}, follow the {message}."]
 
+# LocalTC's own traffic on the ground (ground_priority.py): the one ground held this aircraft for is past.
+[[template]]
+id = "ground.continue_taxi"
+controller = "ground"
+text = ["{callsign}, continue taxi.", "{callsign}, traffic's passed, continue taxi."]
+
+# ... one coming the other way, told to hold for this aircraft (it pulls off or waits): on you go.
+[[template]]
+id = "ground.traffic_holding"
+controller = "ground"
+text = ["{callsign}, continue taxi, the {message} is holding position for you.",
+        "{callsign}, the {message} is holding for you, continue taxi."]
+
+# Gone round the traffic, off the route given: a new one from where the aircraft is, never "you're off the route".
+[[template]]
+id = "ground.taxi_amended"
+controller = "ground"
+text = ["{callsign}, amended routing, taxi via {taxi_route}.", "{callsign}, new route, taxi via {taxi_route}."]
+# (Read back, not checked word by word: a route said with a callsign of letters after it runs on into them)
+pilot_readback = "Taxi via {taxi_route}, {callsign_short}."
+
+# Ground holding one of LocalTC's own for this aircraft crossing ahead of it (heard on the frequency).
+[[template]]
+id = "ground.traffic_give_way"
+controller = "ground"
+text = ["{callsign}, hold position, traffic crossing ahead.", "{callsign}, hold position, give way to the traffic crossing ahead."]
+pilot_readback = "Holding position, {callsign_short}."
+
 # --- runway crossings with landing traffic (atc_core/conditions.py) --------------------------------------------
 
 # ICAO: across behind the landing traffic, read back with the condition.

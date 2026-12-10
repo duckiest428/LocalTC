@@ -1836,6 +1836,7 @@ function trafficStatus(s) {
   const parts = [`${s.live} real flights`, `${s.parked} parked`];
   if (s.source) parts.push(`positions from ${s.source}`);
   parts.push(s.fsltl ? "FSLTL models" : "the sim's models (FSLTL isn't installed)");
+  if (s.light_models === 0) parts.push("no light aircraft or business jet models installed, so the GA ramps stay empty");
   const recent = (s.recent || []).slice(0, 4);
   return `<br><b>Now:</b> ${esc(parts.join(", "))}.${s.note ? `<br><b style="color:var(--amber)">${esc(s.note)}</b>` : ""}` +
     `${recent.length ? `<br><span class="muted">${recent.map(esc).join("<br>")}</span>` : ""}`;

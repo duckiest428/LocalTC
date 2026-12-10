@@ -1045,6 +1045,7 @@
 "new airports": "новые аэропорты",
 "next: {0} {1}": "следующий: {0} {1}",
 "no NVIDIA graphics card": "нет видеокарты NVIDIA",
+"no light aircraft or business jet models installed, so the GA ramps stay empty": "не установлены модели лёгких самолётов и бизнес-джетов, поэтому стоянки авиации общего назначения остаются пустыми",
 "no recording": "нет записи",
 "not downloaded": "не загружено",
 "now and then an aircraft stops somewhere odd, turns late or holds the others up. Each report you send in helps it along.": "время от времени самолёт останавливается в странном месте, поворачивает поздно или задерживает остальных. Каждый ваш отчёт помогает его улучшить.",

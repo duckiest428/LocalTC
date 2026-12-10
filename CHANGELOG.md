@@ -13,8 +13,35 @@ a new minor version adds features, a patch fixes them.
   controller now asks ("direct OSPOK is available, it saves about 15 miles, advise if you'd like it") instead of
   clearing you straight to it. "Yes please", "affirm" or "request direct OSPOK" gets the clearance; "negative, we'll
   stay on the route" gets a "roger". In all ten languages.
+- **Ground sorts out who goes first with LocalTC's traffic:** one of LocalTC's aircraft crossing ahead of you gets you
+  "hold position, give way to the Delta Airbus A321 crossing left to right", then "continue taxi" once it's past; if
+  you'll be there first, it's the one held ("hold position, traffic crossing ahead"), short of your taxiway. One
+  coming the other way along your taxiway finds another way round at once, or pulls off and waits ("continue taxi, the
+  Airbus A321 is holding for you"); if neither works, ground gives you an amended route round it from where you are.
+  You never wait more than a minute and a half: after that, the traffic waits instead. In all ten languages.
+- **The sim's own AI aircraft for business jets and light aircraft:** MSFS 2024's Citations, Phenoms, King Airs, PC-12s,
+  TBMs and others, in their liveries, fill the GA ramps alongside FSLTL's few, a mix of types with no one model taking
+  over a ramp. Settings says when no light aircraft or business jet models are installed (the GA ramps then stay
+  empty).
 
 ### Fixed
+- **LocalTC's traffic stopped in your way and stayed there:** it stopped for you the moment it saw you coming, ground
+  then only said "caution, an aircraft stopped ahead", and you were left nose to nose. It now goes by ground's word on
+  who gives way (above), and stops short of you or behind you, never in your path.
+- **A line of LocalTC's traffic taxiing through you at the holding point:** each one waited three minutes behind you,
+  then was taken away in plain sight or drove on through your aircraft. They now line up behind you, a gap back, for as
+  long as you're there, and go after your takeoff; none is ever moved through you or taken away where you can see it.
+- **"We're off the taxi route" going round traffic:** the copilot no longer says it while you go round an aircraft
+  in the way, or give way to one, and ground gives you a new route from where you are if you've had to leave yours.
+- **The same black and red TBM on every GA ramp, even at jetways:** every turboprop spot drew the one TBM installed in
+  its one livery. Now a mix (above); a stand the scenery calls a GA ramp but names a gate, or puts among the gates
+  (Kennedy's Gates 31 to 33), gets an airliner, a real business jet or light aircraft is parked on a GA ramp, never at a
+  jetway, and a spot with nothing installed that fits stays empty.
+- **"Your gate's no longer available" while taxiing in:** LocalTC filled the gates around you only once you'd landed,
+  one every 3 seconds through your taxi in, and one could land on the gate ground had just given you. The destination's
+  gates are now filled from 40 nm out, long before they're in sight; ground never gives you a stand LocalTC is about to
+  fill, nothing's made on your gate or beside your way in, and a gate swapped before you were told it isn't apologised
+  for.
 - **Flying on COM2:** with the transmit switched to COM2, the copilot kept setting COM1 at every handoff and told you
   "COM1 didn't change" each time, and the other flights on the frequency went unheard (the voices still followed what
   was left on COM1). The copilot now tunes the radio you transmit on, and the frequency you're on is the one heard.

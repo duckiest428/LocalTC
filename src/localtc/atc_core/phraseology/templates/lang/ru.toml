@@ -816,6 +816,24 @@ id = "ground.follow"
 text = ["{callsign}, пропустите {message}, затем следуйте за ним.", "{callsign}, следуйте за {message}."]
 
 [[template]]
+id = "ground.continue_taxi"
+text = ["{callsign}, продолжайте руление."]
+
+[[template]]
+id = "ground.traffic_holding"
+text = ["{callsign}, продолжайте руление, {message} вас пропускает."]
+
+[[template]]
+id = "ground.taxi_amended"
+text = ["{callsign}, изменённый маршрут, рулите через {taxi_route}."]
+pilot_readback = "Рулим через {taxi_route}, {callsign_short}."
+
+[[template]]
+id = "ground.traffic_give_way"
+text = ["{callsign}, ждите на месте, впереди пересекающее движение."]
+pilot_readback = "Ждём на месте, {callsign_short}."
+
+[[template]]
 id = "ground.cross_behind"
 text = ["{callsign}, за {message}, пересекайте полосу {runway} за ним."]
 pilot_readback = "За садящимся бортом, пересекаем полосу {runway} за ним, {callsign_short}."

@@ -1818,11 +1818,17 @@ class TrafficManager:
             if icao not in self.parked_at:
                 self.parked_at.add(icao)
                 self._plan_parked(icao, now)
+            # Flying in: the gates' aircraft only (so ground's gate for the pilot is never one about to be filled); the
+            # ramps' (remote stands, cargo, GA) once the pilot's down ("static aircraft should load in after we land,
+            # but static and live aircraft at gates before")
+            gates = self._gates_at(icao) if not self.own.on_ground else None
             for plane in mine:
                 if plane.object_id is None and plane.request_id not in self.by_request \
                         and self._spot_wanted_now(plane.spot):
                     # The gate ATC has given the user since it was planned, or on the user's way in: not made there
                     del self.planes[plane.key]
+                    continue
+                if gates is not None and plane.spot[1] not in gates:
                     continue
                 if plane.object_id is None and plane.request_id not in self.by_request and made < PARKED_PER_TICK \
                         and now >= self._parked_next and not self._pops_in(*self._spot_latlon(plane.spot), now):
@@ -1830,6 +1836,13 @@ class TrafficManager:
                     self._parked_next = now + PARKED_EVERY_S
                     out += self._create_parked(plane, airport, now)
         return out
+
+    def _gates_at(self, icao: str) -> set[int]:
+        """The parking spots at ``icao`` that are gates (by the scenery's word, or among them: ``_gate_like``)."""
+        airport = self.airports.get(icao)
+        if airport is None:
+            return set()
+        return set(self._gate_like(icao)) | {i for i, p in enumerate(airport.parking) if p.kind.startswith("gate")}
 
     def _plan_parked(self, icao: str, now: float) -> None:
         """Which spots get an aircraft (and which), worked out once per visit: the same every time for the same hour."""
@@ -4018,6 +4031,11 @@ class TrafficManager:
             loc.no_way_round = True
             return False
         old = loc.follow
+        if not force and self._turns_back(loc, points):
+            # In line behind the user (it's waited for them a while): never round them by turning back the way it came.
+            # Paris's DHL, behind the user stopped on Z3, turned round and drove off the other way; it waits on.
+            loc.no_way_round = True
+            return False
         loc.follow = Follower(points, gs_kt=0.0, exit_index=0, spot=old.spot, index=1, last_hdg=loc.hdg,
                               wheelbase_m=old.wheelbase_m)
         if self._route_passes(loc, own.lat, own.lon):
@@ -4027,6 +4045,15 @@ class TrafficManager:
         loc.user_wait_t, loc.no_way_round = None, False
         self._did(f"{plane.callsign or 'An aircraft'} taxiing round you, another way")
         return True
+
+    @staticmethod
+    def _turns_back(loc: Local, points: list[tuple[float, float]]) -> bool:
+        """A route that starts by turning round: its first stretch of any length more than 110° off the nose."""
+        here = points[0]
+        for point in points[1:]:
+            if haversine_nm(*here, *point) * M_PER_NM >= 15:
+                return abs((bearing_deg(*here, *point) - loc.hdg + 540) % 360 - 180) > 110
+        return False
 
     @staticmethod
     def _route_passes(loc: Local, lat: float, lon: float, ahead_m: float = 150.0, within_m: float = 0.0) -> bool:

@@ -122,3 +122,24 @@ def test_a_planned_one_on_the_gate_atc_has_since_given_is_never_made():
     spot = KJFK.parking[waiting.spot[1]]
     assert all((c.lat, c.lon) != (spot.lat, spot.lon) for c in made)
     assert waiting.key not in m.planes
+
+
+def test_flying_in_only_the_gates_are_filled_the_ramps_once_down():
+    """ "Static aircraft should load in after we land, but static and live aircraft at gates should be before we land":
+    flying in, only the gates' parked aircraft are made; the ramps' (remote, cargo, GA) once the pilot's down."""
+    dest = AtcLink(destination=lambda: "KJFK")
+    m = jfk(atc=dest)
+    out = advance(KJFK.lat, KJFK.lon, 270.0, 250.0, 0.0, (PRELOAD_NM - 10) / 250 * 3600)
+    m.on_own(own(out[0], out[1], ground=False, gs=250.0, alt=6000.0))
+    gates = m._gates_at("KJFK")
+    made = []
+    for k in range(200):
+        made += [c for c in m.tick(NOW + k * 3) if isinstance(c, SpawnAiAircraft)]
+    spots = {p.spot[1] for p in m.planes.values() if p.spot is not None and p.request_id in {c.request_id for c in made}}
+    assert spots and spots <= gates
+    m.on_own(own(KJFK.lat + 0.02, KJFK.lon + 0.02, ground=True, gs=0.0))
+    later = []
+    for k in range(200, 400):
+        later += [c for c in m.tick(NOW + k * 3) if isinstance(c, SpawnAiAircraft)]
+    spots = {p.spot[1] for p in m.planes.values() if p.spot is not None and p.request_id in {c.request_id for c in later}}
+    assert spots - gates  # down: the ramps' now

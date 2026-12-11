@@ -2393,7 +2393,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             to = at(dest, "ground") or at(dest, "tower")
         elif phase in (P.APPROACH, P.LANDING) and near(dest, JOIN_TOWER_NM):
             to = at(dest, "tower") or at(dest, "approach")
-        elif phase in (P.ARRIVAL, P.APPROACH) and near(dest, JOIN_TERMINAL_NM) and low:
+        elif phase in (P.ARRIVAL, P.APPROACH, P.CRUISE) and near(dest, JOIN_TERMINAL_NM) and low \
+                and not (phase is P.CRUISE and near(origin, JOIN_TERMINAL_NM)):
+            # (Low and near the destination is its approach whatever the phase says yet: rejoined at 5,000 ft 30 miles
+            # out of Paris, "cruise" for the first seconds, the flight was sent to Reims Control, which then cleared
+            # it to "descend" to FL150)
             to = at(dest, "approach")
         elif phase is P.DEPARTURE and near(origin, JOIN_TERMINAL_NM) and low:
             to = at(origin, "departure")
@@ -2536,6 +2540,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             hold = self.tracker.context.hold_short
             side = hold.end.ident if hold is not None and hold.runway.name == crossing else crossing.split("/")[0]
             self._cross(t, own, crossing, side)
+        elif phase is P.TAXI_IN and tuned == "ground" and st.pending is None and "taxi_in" not in st.clearances \
+                and not spoke_here and t - self._tuned_since >= MISSED_CHECKIN_S and own.gs_kt < 3 \
+                and not st.comms.tuned.apron and not self._at_stand(own) and once("ground_calls_first"):
+            # Off the runway, on ground's frequency and quiet: ground calls first with the way in, as a controller
+            # does with an aircraft sitting on its taxiway (Paris: four minutes stopped on Z3, LocalTC's DHL waiting
+            # behind, nothing said). "Request taxi" later still gets it again.
+            self._taxi_in(t, st.comms.tuned, own)
         elif phase is P.TAXI_IN and tuned == "ground" and st.pending is None and self._gate_changed:
             # A gate asked for (and approved by Airport Ops) after ground gave the way in: the route to the new one.
             self._gate_changed = False
@@ -8259,6 +8270,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._schedule(t, landing, {"runway": runway, "wind": self._surface_wind(own, st.flight.destination)}, facility,
                        delay=delay, clearance="landing", on_issue=lambda: self._assign(arrival_runway=runway), note=note)
 
+    def _at_stand(self, own: OwnshipState) -> bool:
+        """On a gate or parking spot of the airport it's at (so not sitting on a taxiway)."""
+        geo = self.tracker.context.airport
+        if geo is None:
+            return True
+        return any(haversine_nm(own.lat, own.lon, p.lat, p.lon) * NM_M <= max(p.radius_m, 15.0) + 10.0
+                   for p in geo.airport.parking)
+
     def _gate_now_taken(self, own: OwnshipState) -> "stands.Gate | None":
         """The gate ground gave, with an aircraft parked on it now (it wasn't when it was given), while there's still
         taxiing to do to it."""
@@ -8679,7 +8698,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # The model's words for it (checked to say the same). What's read back is still the template's.
             rendered = replace(rendered, text=f"{speech.callsign_display(callsign)}, {item.worded.display}.",
                                spoken=f"{speech.callsign(callsign)}, {item.worded.spoken}.")
-        if item.note is not None:
+        if item.note is not None and not _says_already(rendered.text, item.note.display):
+            # (Not what it says already: "can we get a runway 27R ILS?" had "expect ILS runway 27R approach" twice,
+            # the request's reply and the answer to it riding along)
             rendered = replace(rendered, text=f"{rendered.text.rstrip('.')}, {item.note.display}.",
                                spoken=f"{rendered.spoken.rstrip('.')}, {item.note.spoken}.")
         if item.lead is not None:
@@ -9534,6 +9555,12 @@ def _segment_distance(p: tuple[float, float], a: tuple[float, float], b: tuple[f
 def _article(kind: str) -> str:
     """"a Boeing 777", "an Airbus A320", "an Embraer 170" ("there's Boeing 777 stopped ahead")."""
     return f"{'an' if kind[:1].upper() in 'AEIOU' else 'a'} {kind}" if kind else kind
+
+
+def _says_already(text: str, note: str) -> bool:
+    """``note`` (an answer riding along with a reply) is in ``text`` already, near enough word for word."""
+    words = re.findall(r"[a-z0-9]+", note.lower())
+    return bool(words) and " ".join(words) in " ".join(re.findall(r"[a-z0-9]+", text.lower()))
 
 
 def _read_back_as_said(readback: str, said: str) -> str:

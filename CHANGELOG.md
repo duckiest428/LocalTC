@@ -25,6 +25,9 @@ a new minor version adds features, a patch fixes them.
   empty).
 
 ### Fixed
+- **ATC went silent on the way in:** an approach transition in the sim's navdata with a leg that has no position (a
+  course or an altitude to fly, not a fix) made ATC fail on every position from there on, on a restart too. Such legs
+  are skipped when ATC measures the transition.
 - **The taxi guidance's arrows were black:** the arrows and the stop bar showed in the sim, pointing the right way,
   but drawn black, not amber and red: their models gave each corner's colour in a form the sim reads as "not a
   number". They're coloured and glowing now (the arrows' package is version 1.2.0: LocalTC puts it in the sim's

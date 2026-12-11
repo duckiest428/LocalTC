@@ -102,6 +102,16 @@ def test_a_long_transition_from_the_arrivals_end_is_flown_by_vectors():
     assert "approach.cleared_star_descend_tower" in WHEN_ESTABLISHED
 
 
+def test_a_transition_leg_with_no_place_is_skipped_not_fatal():
+    """Into Paris on the KEPE9W: a leg of the approach's transition with no position in the sim's navdata (a course or
+    an altitude to fly) made every position fail in ATC, silent for the rest of the flight."""
+    from localtc.sim_api.events import ApproachFix
+
+    way = (ApproachFix(ident="KEPER", lat=49.2, lon=2.9), ApproachFix(ident="", lat=None, lon=None),
+           ApproachFix(ident="MOPAR", lat=49.1, lon=2.8))
+    assert 0 < _path_nm(way) < 10
+
+
 # --- the cabin's goodbyes, the voices -------------------------------------------------------------------------------
 
 

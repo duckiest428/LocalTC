@@ -709,8 +709,10 @@ def t_told(told: dict[str, float], key: str, t: float) -> bool:
 
 
 def _path_nm(fixes) -> float:
-    """A path's length, fix to fix."""
-    return sum(haversine_nm(a.lat, a.lon, b.lat, b.lon) for a, b in zip(fixes, fixes[1:]))
+    """A path's length, fix to fix: the ones with a place (an approach transition's leg from the sim's navdata can have
+    none, a course or an altitude to fly: it failed on every position, ATC silent for the rest of the flight)."""
+    placed = [f for f in fixes if f.lat is not None and f.lon is not None]
+    return sum(haversine_nm(a.lat, a.lon, b.lat, b.lon) for a, b in zip(placed, placed[1:]))
 
 
 class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMixin, FlowMixin, SequenceMixin, RideMixin, GateRequestsMixin):

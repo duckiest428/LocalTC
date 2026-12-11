@@ -428,6 +428,7 @@ ROLLING_ONTO_S = 30.0  # rolling onto the departure runway within this long: it 
 OWED_READBACK_S = 60.0  # the pilot's readback waited for this long before ATC talks to the other flights
 # The calls to LocalTC's traffic that can't wait for the pilot's readback (a go-around, a hold short for this flight).
 URGENT_TRAFFIC_CALLS = ("go_around", "hold_short")
+CLEARANCE_STANDBY_S = (6.0, 14.0)  # another flight's "stand by for your clearance", then its clearance this much later
 def _vehicle_callsign(ident: str) -> Callsign:
     """A ground vehicle's callsign from the traffic's "VEH:Ops:2": "Ops 2" on the radio."""
     _, telephony, number = (ident.split(":") + ["", ""])[:3]
@@ -2959,6 +2960,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                                     locale=self._locale(facility) if vehicle else
                                     self._voice_locale(facility, "pilot", callsign.ident), ident=callsign.ident))
             at += self._speech_s(spoken) + CHATTER_TURN_S
+            if kind == "clearance":
+                # As the pilot's own goes: "stand by for your clearance", then the clearance a little later
+                wait = self.library.render("clearance.standby", {"callsign": callsign}, rng=rng)
+                out.append(RadioChatter(t=round(at, 1), station=facility.station, frequency_mhz=facility.mhz,
+                                        speaker="atc", callsign=shown, text=wait.text, spoken=wait.spoken,
+                                        controller=facility.controller, locale=self._locale(facility),
+                                        ident=callsign.ident))
+                at += self._speech_s(wait.spoken) + CHATTER_TURN_S + rng.uniform(*CLEARANCE_STANDBY_S)
         out.append(RadioChatter(t=round(at, 1), station=facility.station, frequency_mhz=facility.mhz,
                                 speaker="atc", callsign=shown, text=atc.text, spoken=atc.spoken,
                                 controller=facility.controller, locale=self._locale(facility),
@@ -2972,12 +2981,27 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             at += self._speech_s(spoken) + CHATTER_TURN_S
         elif self.library.get(iid).pilot_readback:
             spoken = _read_back_as_said(self.library.pilot_readback(iid, slots), atc.text)
+            # Shown in figures, as everything else on the radio is ("runway 14R", not "one four right")
+            text = _read_back_as_said(self.library.pilot_readback_written(iid, slots), atc.text)
             out.append(RadioChatter(t=round(at, 1), station=facility.station, frequency_mhz=facility.mhz, speaker="pilot",
-                                    callsign=shown, text=spoken[:1].upper() + spoken[1:], spoken=spoken,
+                                    callsign=shown, text=text[:1].upper() + text[1:], spoken=spoken,
                                     controller=facility.controller,
                                     locale=self._locale(facility) if vehicle else
                                     self._voice_locale(facility, "pilot", callsign.ident), ident=callsign.ident))
             at += self._speech_s(spoken) + CHATTER_TURN_S
+            if kind == "clearance":
+                # ... and delivery's "readback correct", sending it on to ground, as the pilot's own gets it
+                ground = next((f for f in self.facilities if f.controller == "ground" and f.airport == facility.airport
+                               and f.mhz != facility.mhz), None)
+                done = self.library.render(
+                    "clearance.readback_correct_ground" if ground is not None else "common.readback_correct",
+                    {"callsign": callsign, **({"station": ground.station, "frequency": ground.mhz} if ground else {})},
+                    rng=rng)
+                out.append(RadioChatter(t=round(at, 1), station=facility.station, frequency_mhz=facility.mhz,
+                                        speaker="atc", callsign=shown, text=done.text, spoken=done.spoken,
+                                        controller=facility.controller, locale=self._locale(facility),
+                                        ident=callsign.ident))
+                at += self._speech_s(done.spoken) + CHATTER_TURN_S
         self._radio_busy_until = max(self._radio_busy_until, at)
         if kind == "clearance":
             self._delivery.setdefault(icao.upper(), []).append(at)

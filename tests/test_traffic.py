@@ -1011,3 +1011,39 @@ def test_the_old_jetways_switch_is_dropped_from_a_saved_file():
     from localtc.config import _migrate
 
     assert _migrate({"traffic": {"ai_jetways": True, "gates": "auto"}}) == {"traffic": {"gates": "auto"}}
+
+
+def test_another_flights_clearance_goes_as_the_pilots_does():
+    """Madrid: Air China asked delivery and was cleared at once, its readback never answered, and its readback shown
+    as said ("one four right"). As the pilot's own: stand by, the clearance, the readback (in figures), then "readback
+    correct" and on to ground."""
+    from localtc.airports import load_airport_dir
+    from localtc.atc_core.engine import AtcEngine, EngineConfig
+    from pathlib import Path
+
+    import msgspec
+
+    from localtc.replay import Recording
+    from localtc.sim_api import AirportData, OwnshipState
+
+    fixtures = Path(__file__).parent / "fixtures"
+    engine = AtcEngine(EngineConfig(destination="KBFI", cruise_ft=5000, callsign="N172LT", seed=7, unscripted=False))
+    for airport in load_airport_dir(fixtures / "airports"):
+        engine.handle(AirportData(t=0.0, airport=airport))
+    own_ = next(e for e in Recording(fixtures / "ifr_kpae_kbfi").events() if isinstance(e, OwnshipState))
+    from dataclasses import replace as changed
+
+    # (Boeing Field's ground gives clearances on its own frequency: a delivery of its own here, as Madrid has)
+    engine.facilities = [changed(f, station="Boeing Delivery", mhz=121.75) if f.controller == "clearance" else f
+                         for f in engine.facilities]
+    delivery = engine.facility("clearance")
+    engine.handle(msgspec.structs.replace(own_, com1_mhz=delivery.mhz))
+    engine.state.comms.tuned = delivery
+    lines = engine.traffic_call("UAL531", "clearance", delivery.airport, "16R", own_.t + 1, destination="Denver")
+    exchange = lines + engine._later
+    assert [c.speaker for c in exchange] == ["pilot", "atc", "atc", "pilot", "atc"], [c.text for c in exchange]
+    assert "stand by" in exchange[1].text.lower() and "cleared to Denver" in exchange[2].text
+    assert "readback correct" in exchange[4].text.lower() or "that's correct" in exchange[4].text.lower()
+    readback = exchange[3]
+    assert "8,000" in readback.text and "125.1" in readback.text and "eight thousand" in readback.spoken
+    assert all(b.t > a.t for a, b in zip(exchange, exchange[1:]))

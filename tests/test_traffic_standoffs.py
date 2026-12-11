@@ -147,3 +147,58 @@ def test_every_pair_is_decided_one_way_only():
         waiting = [x for x in (a, b) if x.object_id in m._traffic_yield
                    and m._traffic_yield[x.object_id][1] in (a.key, b.key)]
         assert len(waiting) <= 1
+
+
+def _head_on_far(apart_m: float, kt: float):
+    """As ``_head_on_pair``, the other ``apart_m`` down the taxiway and both taxiing at ``kt``."""
+    m, plane, t = _taxiing_out()
+    loc = plane.local
+    loc.follow.gs_kt = kt
+    ahead = loc.follow.points[loc.follow.index:]
+    gone, here, cut = 0.0, (loc.lat, loc.lon), len(ahead) - 1
+    for i, p in enumerate(ahead):
+        gone += haversine_nm(*here, *p) * 1852
+        here = p
+        if gone > apart_m:
+            cut = i
+            break
+    back = list(reversed([(loc.lat, loc.lon)] + ahead[:cut + 1]))
+    other = Local(*back[0], 20.0, (loc.hdg + 180) % 360, 0.0, 0.0, True, started=t, runway=("RJTT", "34R"),
+                  owned=True, stage="taxi", push_to=back[0])
+    other.follow = Follower(back, gs_kt=kt, exit_index=-1, wheelbase_m=14.0)
+    b = Plane("live:98", 98, "FSLTL_A320_ZZZZ", "", callsign="WMT56W", object_id=798, mode="taxi_out", local=other)
+    b.runway = ("RJTT", "34R")
+    m.planes[b.key] = b
+    m.by_object[798] = b
+    m.on_own(own_at(35.60, 139.82))
+    return m, plane, b, t
+
+
+def test_fast_and_far_apart_head_on_one_waits_before_they_meet():
+    """Madrid: WMT56W and CCA898 at 24 knots down one taxiway; who waits was decided 500 m apart and they met nose to
+    nose, 41 m apart. Decided from further off, one waits short of the other's stretch and they never stand there."""
+    for apart, kt in ((1000.0, 24.0), (600.0, 24.0), (400.0, 15.0), (250.0, 10.0)):
+        m, a, b, t = _head_on_far(apart, kt)
+        closest = math.inf
+        for k in range(1, 300):
+            m.tick(t + k)
+            assert a.key in m.planes and b.key in m.planes, list(m.recent)  # nobody taken away
+            closest = min(closest, m_between(a, b))
+        assert closest > 40, (apart, closest)  # wing tips apart: passed, one aside or gone round
+        assert not any("nose to nose" in x for x in m.recent), list(m.recent)
+        assert not b.local.aside and m._speed(b.local) > 1 or b.local.stage != "taxi"  # and on its way again
+
+
+def test_pushed_back_clear_the_other_holds_and_the_push_goes_off_its_way():
+    m, a, b, t = _head_on_far(300.0, 10.0)
+    for k in range(1, 400):
+        m.tick(t + k)
+        pushing = next((p for p in (a, b) if p.key in m.planes and p.local is not None and p.local.clear_path), None)
+        if pushing is None:
+            continue
+        other = b if pushing is a else a
+        before = (other.local.lat, other.local.lon)
+        m.tick(t + k + 1)
+        if pushing.local is not None and pushing.local.clear_path:
+            assert haversine_nm(*before, other.local.lat, other.local.lon) * 1852 < 1.0  # it holds meanwhile
+        break

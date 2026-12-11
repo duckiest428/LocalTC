@@ -185,11 +185,12 @@ function thinking(t) {
   if (stick) log.scrollTop = log.scrollHeight;
 }
 
-// The model's words turned away, the script's said instead (the same instruction): for the developer, not every pilot.
-const DEV_ONLY_ALERTS = new Set(["llm_rejected"]);
+// The model's words turned away, the script's said instead (the same instruction): never on screen, the pilot found
+// them a nuisance. They're in the flight's recording and its report.
+const QUIET_ALERTS = new Set(["llm_rejected"]);
 
 function addLine(l) {
-  if (l.kind === "alert" && DEV_ONLY_ALERTS.has(l.code) && !S.state?.dev_mode) return;
+  if (l.kind === "alert" && QUIET_ALERTS.has(l.code)) return;
   const log = $("#log");
   if (l.kind === "readback" && l.heard) {  // your last call, its frequency written as ATC took it ("Tower on 118.775")
     const yours = [...log.querySelectorAll(".line.pilot .body")].pop();
@@ -244,7 +245,6 @@ function addLine(l) {
   if (stick) log.scrollTop = log.scrollHeight;
   if (l.kind === "alert") { S.alerts.push(l); updateAlerts(); }
   // The model running out of time changes what ATC said: always shown, with where to give it longer.
-  if (l.kind === "alert" && l.code === "llm_rejected") toast(l.text, false, 8000);  // (dev mode only: above)
   if (l.kind === "alert" && l.code === "llm_timeout") toast(`${l.text}. ATC waits longer for it as it learns how quick it is on this PC.`, true, 12000);
 }
 

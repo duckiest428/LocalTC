@@ -29,6 +29,7 @@ M_PER_NM = 1852.0
 KT_MPS = 0.5144
 NEAR_M = 400.0  # one this close to the pilot is looked at
 AHEAD_M = 400.0  # each one's way this far ahead
+TRAFFIC_NEAR_M = 1300.0  # ... two of LocalTC's own: this far (taxiing fast, the one to wait has to know in time)
 STEP_M = 5.0
 MARGIN_M = 7.5  # wing tip to wing tip, besides half of each span
 GAP_M = 20.0  # in line: this far behind the one ahead's tail, nose to tail
@@ -162,7 +163,8 @@ def _side(pilot_hdg: float, mover_hdg: float) -> str:
 
 
 def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float = GAP_M,
-           pilot_into_m: float | None = None) -> tuple[str, str, int | None, float | None, str] | None:
+           pilot_into_m: float | None = None, near_m: float = NEAR_M,
+           ahead_m: float = AHEAD_M) -> tuple[str, str, int | None, float | None, str] | None:
     """What the geometry says right now, before anything's kept: (kind, reason, the meeting point's index along the
     traffic's way, where it stops along its way, the side), or None with nothing between them. ``pilot_first``: head
     on, the traffic always gives way to the pilot; without it, one further into the stretch than the pilot (who hasn't
@@ -171,13 +173,13 @@ def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float
     frame = _Frame(pilot.lat, pilot.lon)
     p0 = (0.0, 0.0)
     m0 = frame.xy(mover.lat, mover.lon)
-    if math.dist(p0, m0) > NEAR_M:
+    if math.dist(p0, m0) > near_m:
         return None
     clear = (pilot.span_m + mover.span_m) / 2 + MARGIN_M
     nose_to_tail = (pilot.span_m + mover.span_m) / 2 * 1.1 + gap_m  # (an airliner's length is about its span)
-    mway = _way(m0, [frame.xy(*p) for p in mover.path], AHEAD_M)
+    mway = _way(m0, [frame.xy(*p) for p in mover.path], ahead_m)
     if pilot.path:
-        pway = _way(p0, [frame.xy(*p) for p in pilot.path], AHEAD_M)
+        pway = _way(p0, [frame.xy(*p) for p in pilot.path], ahead_m)
     elif pilot.gs_kt >= 2:
         reach = max(60.0, pilot.gs_kt * KT_MPS * 30)
         h = math.radians(pilot.hdg)
@@ -326,12 +328,14 @@ def goes_first(a: Mover, b: Mover) -> bool:
     return (a.callsign or "~", a.object_id) < (b.callsign or "~", b.object_id)
 
 
-def between(a: Mover, b: Mover, *, gap_m: float = GAP_M) -> tuple[int, str, str, float] | None:
+def between(a: Mover, b: Mover, *, gap_m: float = GAP_M, near_m: float = TRAFFIC_NEAR_M) -> tuple[int, str, str, float] | None:
     """Two of LocalTC's own on the ground: (which one waits, "follows" or "gives_way", why, where it stops along its
     way), or None with nothing between them. In a line, the one behind follows; head on or crossing, the one that
     doesn't go first (``goes_first``, or there later) gives way short of the other's way."""
-    ra = assess(_as_pilot(b), a, pilot_first=False, gap_m=gap_m, pilot_into_m=b.into_m)
-    rb = assess(_as_pilot(a), b, pilot_first=False, gap_m=gap_m, pilot_into_m=a.into_m)
+    # (Looked at from further off than the pilot is: two of them at 24 knots each, head on, met nose to nose at
+    # Madrid, the one to wait decided 500 m apart, too late to stop short of the stretch the other was on)
+    ra = assess(_as_pilot(b), a, pilot_first=False, gap_m=gap_m, pilot_into_m=b.into_m, near_m=near_m, ahead_m=near_m)
+    rb = assess(_as_pilot(a), b, pilot_first=False, gap_m=gap_m, pilot_into_m=a.into_m, near_m=near_m, ahead_m=near_m)
     for r, m in ((ra, a), (rb, b)):
         if r is not None and r[0] == "traffic_follows":
             return m.object_id, "follows", r[1], r[3] if r[3] is not None else 0.0

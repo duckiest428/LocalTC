@@ -847,7 +847,8 @@ async def run_session(
             if cfg.atc.taxi_guide and not is_xplane(session):  # (the arrows are an MSFS package)
                 from localtc import simpkg
 
-                await asyncio.to_thread(simpkg.install)
+                # (connected: the sim's running. Put in where it's missing; an update waits for the sim closed)
+                await asyncio.to_thread(simpkg.install, sim_running=True)
         if session.source_kind == "live" and (cfg.ops.terrain or cfg.ops.restrictions or cfg.ops.weather):
             consumers.append(asyncio.create_task(start_ops(cfg, engine if cfg.atc.enabled else None, bus).run()))
         speaker = await start_tts(cfg, bus) if cfg.tts.enabled and cfg.atc.enabled else None

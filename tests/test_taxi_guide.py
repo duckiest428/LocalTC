@@ -123,6 +123,12 @@ def test_the_package_goes_in_each_community_folder_once(tmp_path):
     assert "SimObjects/Misc/localtc-taxi-stop/model/localtc_taxi_stop.gltf" in paths
     assert all(c["size"] > 0 and c["date"] > 130_000_000_000_000_000 for c in layout["content"])
     assert simpkg.install([root]) == []  # the same version there already
+    # An older one there with the sim running: left as it is (replaced under the sim, it showed no arrows at all)
+    manifest = target / "manifest.json"
+    manifest.write_text(manifest.read_text(encoding="utf-8").replace(simpkg._version(simpkg.PACKAGE), "1.0.0"),
+                        encoding="utf-8")
+    assert simpkg.install([root], sim_running=True) == [] and simpkg._version(target) == "1.0.0"
+    assert simpkg.install([root]) == [target]  # the sim closed: updated
     sim_cfg = (target / "SimObjects/Misc/localtc-taxi-arrow/sim.cfg").read_text(encoding="utf-8")
     assert "title=LocalTC Taxi Arrow" in sim_cfg and "category=StaticObject" in sim_cfg
 

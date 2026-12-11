@@ -41,15 +41,22 @@ def _layout(package: Path) -> None:
     (package / "layout.json").write_text(json.dumps({"content": content}, indent=2), encoding="utf-8")
 
 
-def install(roots: list[Path] | None = None, package: Path = PACKAGE, what: str = "Taxi guidance") -> list[Path]:
+def install(roots: list[Path] | None = None, package: Path = PACKAGE, what: str = "Taxi guidance", *,
+            sim_running: bool = False) -> list[Path]:
     """The package in each Community folder that hasn't this version of it; the folders it was put in (the sim needs
-    a restart to see it there)."""
+    a restart to see it there). ``sim_running``: an older version already there is left as it is (the sim has it
+    loaded: its files replaced under it, it showed no arrows at all until restarted); updated at a start with the sim
+    closed."""
     put = []
     if not (package / "manifest.json").exists():
         return put  # (not built: the toolbar panel, before tools/build_sim_panel.py has made it)
     for community in community_folders(roots):
         target = community / package.name
         if target.is_dir() and _version(target) == _version(package) and (target / "layout.json").exists():
+            continue
+        if target.is_dir() and sim_running:
+            log.info("%s: version %s waits for a start with the sim closed (it has %s loaded)", what,
+                     _version(package), _version(target) or "an older one")
             continue
         try:
             if target.exists():

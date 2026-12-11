@@ -25,6 +25,29 @@ a new minor version adds features, a patch fixes them.
   empty).
 
 ### Fixed
+- **The filed SID given:** where the sim's navdata has another cycle's revision of the SID you filed (RBO4N for your
+  RBO3N), you're cleared via the one you filed, not some other departure that passes the same fix.
+- **Your readbacks heard right:** a SID read back as speech-to-text mangles it ("Be not for November" for PINA4N) is
+  the SID when it's the flight's only one with that number and letter, or spelled out ("R B O three November"); "flip
+  by route" is "flight planned route"; in a taxi readback "Mic" is Mike, "I9" is taxiway I9 and "Alpha Zulu" is AZ (it
+  was "negative" for a readback that was right); a frequency's last decimal written apart ("118 decimal 0A") is read.
+- **Other flights on the radio as you are:** another aircraft's clearance now goes as yours does: "stand by for your
+  clearance", the clearance, its readback, then "readback correct, contact ground". Their readbacks are shown in
+  figures ("runway 14R"), not as they're said.
+- **The push with GSX:** "release parking brake" waits until GSX has asked which way and been told (it was said as GSX
+  raised the nose gear), and LocalTC opens GSX's menu for that question itself (you had to open it). In icing, where
+  GSX asks about de-icing, "cleared to start engines" comes after the push, as GSX says. "Pin's out, safe trip" waits
+  until GSX has finished, not as the tug starts coming off.
+- **No more cloud model warnings:** a cloud model that's out or resting, or a reply put in the script's words, isn't
+  shown on screen any more: the next model or service answers. They're still in the flight's recording and report.
+- **No taxi arrows warning:** LocalTC updates its arrows only while the sim is closed (put in under a running sim,
+  they showed none until a restart), so there's nothing to warn about.
+- **LocalTC's aircraft head on, again:** two coming down one taxiway at speed met nose to nose, the one to wait decided
+  too late, then pushed back down the very taxiway the other was coming along with the other creeping after it. Now
+  it's decided from over a kilometre off: the one to wait takes another way round, or pulls aside into the nearest
+  taxiway off the other's way and goes on once it's by. One pushed back clear goes into a side taxiway, the other
+  holding meanwhile. And LocalTC's traffic no longer taxis along a runway when there's another way (an Air China rolled
+  2 km down 14R after "cross runway 14R").
 - **ATC went silent on the way in:** an approach transition in the sim's navdata with a leg that has no position (a
   course or an altitude to fly, not a fix) made ATC fail on every position from there on, on a restart too. Such legs
   are skipped when ATC measures the transition.

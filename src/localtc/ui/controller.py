@@ -630,14 +630,14 @@ class AppController:
                          "xplane": "Connecting to X-Plane 12 ..."}.get(
                 cfg.live.sim, "Connecting to the simulator (MSFS 2020 or 2024, or X-Plane 12: whichever is running) ..."))
             if cfg.atc.taxi_guide:
-                # A new version of the arrows' package, put in with the sim running: the sim still has the old one,
-                # its files gone, and shows no arrows at all until it's restarted (a whole flight without them, the
-                # only word of it in the log).
+                # A new version of the arrows' package: put in only with the sim closed (put in under a running sim,
+                # it had the old one with its files gone, and showed no arrows all flight). No word of it: the pilot
+                # found the warning a nuisance, and the arrows shown are always the ones the sim has whole.
                 from localtc import simpkg
+                from localtc.sim_bridge.detect import msfs_running
 
-                if await asyncio.to_thread(simpkg.install):
-                    self.system("Taxi guidance: LocalTC's arrows were updated in the sim's Community folder. Restart "
-                                "the sim to see them: until then it shows none", "warn")
+                running = await asyncio.to_thread(msfs_running)
+                await asyncio.to_thread(simpkg.install, sim_running=running)
         self._task = asyncio.create_task(self._run(cfg, record))
 
     async def _run(self, cfg: Config, record: bool) -> None:
@@ -1452,9 +1452,7 @@ class AppController:
         if cfg.atc.taxi_guide and not self.cfg.atc.taxi_guide:
             from localtc import simpkg
 
-            if await asyncio.to_thread(simpkg.install):
-                self.system("Taxi guidance: its arrows are in the sim's Community folder. Restart the sim to see them",
-                            "warn")
+            await asyncio.to_thread(simpkg.install)  # (they show from the sim's next start, as the setting says)
         if cfg.ui.sim_panel != self.cfg.ui.sim_panel:
             from localtc import simpkg
 
@@ -2465,6 +2463,8 @@ class _UiLogHandler(logging.Handler):
             return  # also published as an alert, which the radio log shows
         if text.startswith(QUIET_WARNINGS):
             return  # the sim's own hiccups: in the log file for a bug report, never in the radio log
+        if record.name.startswith("localtc.llm") and record.levelno < logging.ERROR:
+            return  # a cloud model out or resting: the next one (or service) answers, silently ("sick of these warnings")
         level = "warn" if record.levelno >= logging.WARNING else "info"
         try:
             self.loop.call_soon_threadsafe(self.controller.system, text, level)

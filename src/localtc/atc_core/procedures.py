@@ -190,6 +190,15 @@ def _same_sid(sim: str, plan: str) -> bool:
     return plan[:-1].startswith(sim[:-1]) or sim[:-1].startswith(plan[:-1])
 
 
+def _revision(sim: str, plan: str) -> bool:
+    """The same departure in another AIRAC cycle: its waypoint and letter the same, only the number changed ("RBO4N" in
+    the sim's navdata, "RBO3N" filed)."""
+    sim, plan = sim.upper(), plan.upper()
+    a, b = _stem(sim), _stem(plan)
+    return bool(a) and a == b and sim[-1:] == plan[-1:] and sim[-1:].isalpha() and sim[len(a):-1].isdigit() \
+        and plan[len(b):-1].isdigit()
+
+
 def _stem(name: str) -> str:
     """The name's waypoint: "UNGA" of UNGA1M, "DTY" of DTY2Y."""
     head = ""
@@ -270,10 +279,15 @@ def sid_for_runway(departures, runway: str, filed: str | None, *, joins: tuple[s
     if filed and (found := [p for p in departures if _same_sid(p.name, filed)]) and any(from_here(p) for p in found):
         return filed
     candidates = sorted((p for p in departures if p.runways and from_here(p)), key=lambda p: p.name)
-    wanted = {j.upper() for j in joins}
-    if wanted and (hit := next((p for p in candidates if wanted & {*p.fixes, *p.enroute}), None)) is not None:
-        return hit.name
     stem = _stem(filed or "")
+    if filed and len(stem) >= 3 and any(_revision(p.name, filed) for p in candidates):
+        # Another revision of the one filed from this runway (the sim's navdata has RBO4N, the plan's newer charts
+        # RBO3N): the same departure, cleared by the name the pilot's charts and FMS have. Madrid gave PINA4N instead.
+        return filed
+    wanted = {j.upper() for j in joins}
+    hits = [p for p in candidates if wanted & {*p.fixes, *p.enroute}] if wanted else []
+    if hits:
+        return next((p.name for p in hits if _stem(p.name) == stem), hits[0].name)
     if len(stem) >= 3 and (hit := next((p for p in candidates if _stem(p.name) == stem), None)) is not None:
         return hit.name
     # The sim's navdata cuts the waypoint shorter: Paris's OPA7HL for the OPAL6E filed (OPALE, the same way out).

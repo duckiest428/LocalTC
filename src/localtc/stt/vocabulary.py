@@ -134,6 +134,7 @@ FIXUPS: list[tuple[str, str]] = [
     (r"\bmay day\b", "mayday"),
     (r"\bpan pan\b", "pan-pan"),
     (r"\brun way\b|\brunaway\b", "runway"),
+    (r"\b(?:flip|flick|flit|flight) (?:by|buy|bye|plan|planned|plan to) route\b", "flight planned route"),
     (r"\btake-off\b", "takeoff"),
     (r"\bfl ?(\d{2,3})\b", r"flight level \1"),
     # "expect 37022 minutes after departure": the level and the minutes run together into one number.
@@ -272,6 +273,7 @@ _WORD = r"[A-Za-z]+(?:'[A-Za-z]+)?"
 PROCEDURE_PIECES = re.compile(
     rf"\b((?:{_WORD}[ -]+){{0,3}}{_WORD})[ -]+(\d|one|two|three|tree|four|five|fife|six|seven|eight|nine|niner)\b(?![.,]?\d)"
     rf"((?:,?[ -]+(?:{_LETTER})\b)?)", re.I)
+UNIQUE_SOUNDS_LIKE = 0.5  # the only procedure with that number and letter: a name heard that sounds at least this like it
 MIN_PIECES_SOUND = 3  # a name put together from pieces sounds like this many consonants at least
 # A procedure's number heard as the word it sounds like, where only a procedure can follow: "the Angel for arrival" (ANJLL4),
 # "the Raider to departure", "Lazy won alpha departure".
@@ -398,6 +400,19 @@ def _pieces(m: re.Match, procedures: tuple[str, ...], digit: str = "", suffix: s
         if len(said) >= 3 and (named := _sounds_most_like(said, wanted, full)) is not None:
             kept = " ".join(words[:-n])
             return (kept + " " if kept else "") + f"{named}{end}"
+    if suffix and len(wanted) == 1:
+        # Its number and letter are the flight's one procedure's ("four November": only PINA4N ends so), and a name's
+        # heard before them: that one, if it sounds anything like it ("Be not for November" for PINA4N), or spelled
+        # out a letter at a time ("R B O three November": RBO3N).
+        for n in (3, 2, 1):
+            if len(words) < n or any(w.lower() in NEVER_A_NAME or w.lower() in DIGIT_WORDS or w.lower() in NOT_IN_A_NAME
+                                     for w in words[-n:]):
+                continue
+            said = "".join(words[-n:])
+            spelled = all(len(w) == 1 for w in words[-n:]) and said.upper() == wanted[0]
+            if spelled or (n <= 2 and len(said) >= 3 and sounds_like(said, wanted[0]) >= UNIQUE_SOUNDS_LIKE):
+                kept = " ".join(words[:-n])
+                return (kept + " " if kept else "") + f"{wanted[0]}{end}"
     return m.group(0)
 
 

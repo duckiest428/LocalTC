@@ -8,7 +8,7 @@ incorrect, and no candidates means missing.
 import difflib
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from localtc.atc_core.readback.normalize import FILLERS, Token, normalize
@@ -311,6 +311,7 @@ def _with_to(text: str, expected: Any) -> bool:
 
 
 def frequencies(tokens: list[Token], expected: Any = None) -> list[float]:
+    tokens = _last_decimal_apart(tokens)
     found = []
     for i, token in enumerate(tokens):
         if token.kind != "number":
@@ -332,6 +333,28 @@ def frequencies(tokens: list[Token], expected: Any = None) -> list[float]:
             # ("confirm 120.42" went round and round). Taken as said.
             found.append(float(expected))
     return found
+
+
+EIGHT_HEARD = {"a", "ate", "eight", "hate"}  # "decimal zero eight" written down "0A"
+
+
+def _last_decimal_apart(tokens: list[Token]) -> list[Token]:
+    """A frequency's last decimal written down on its own: "118.0, 8" and "118 decimal 0A" (its "eight" heard as "A")
+    are 118.08. (Barajas's tower handoff, read back right twice, was "read back the frequency", then "negative".)"""
+    out: list[Token] = []
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+        if token.kind == "number" and re.fullmatch(r"1\d\d\.0", token.text) and nxt is not None \
+                and ((nxt.kind == "number" and re.fullmatch(r"\d", nxt.text)) or (nxt.kind == "word" and nxt.text in EIGHT_HEARD)):
+            digit = nxt.text if nxt.kind == "number" else "8"
+            out.append(replace(token, text=token.text + digit))
+            i += 2
+            continue
+        out.append(token)
+        i += 1
+    return out
 
 
 def squawks(tokens: list[Token], expected: Any = None) -> list[str]:
@@ -416,7 +439,10 @@ def taxi_routes(tokens: list[Token], expected: Any = None) -> list[tuple[str, ..
         route: list[str] = []
         i = 0
         while i < len(tokens):
-            article = tokens[i].kind == "word" and tokens[i].text in ("a", "i")  # "a gate": taxiway A is "alpha"
+            article = tokens[i].kind == "word" and tokens[i].text in ("a", "i") \
+                and not (i + 1 < len(tokens) and tokens[i + 1].kind == "number"
+                         and f"{tokens[i].text}{tokens[i + 1].text}" in names)  # "a gate": taxiway A is "alpha";
+            # (but "I9" written by speech-to-text is the route's I9: Barajas's readback lost it and was "negative")
             if i not in skip and not article and _is_route_token(tokens[i], names) and not _callsign_letter(tokens, i):
                 taken, end = _route_at(tokens, i, names, filler=False)
                 if taken:

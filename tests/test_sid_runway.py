@@ -39,3 +39,13 @@ def test_navdata_cuts_a_name_short_and_some_are_for_every_runway():
 
 def test_runway_zero_padding_doesnt_matter():
     assert sid_for_runway((D(name="AAA1A", runways=("06L",)),), "6L", "AAA1A") == "AAA1A"
+
+
+def test_another_revision_in_the_sims_navdata_is_the_one_filed():
+    """Madrid, filed RBO3N off 36L; the sim's navdata has RBO4N off 36L (another AIRAC cycle), and PINA4N, which also
+    passes RBO: cleared via RBO3N, the name on the pilot's charts, not PINA4N."""
+    madrid = (D(name="PINA4N", runways=("36L",), fixes=("SSY", "MD901", "MD902", "RBO", "PINAR")),
+              D(name="RBO4N", runways=("36L",), fixes=("SSY", "MD901", "MD902", "RBO")),
+              D(name="RBO4R", runways=("36R",), fixes=("RW36R", "DE36R", "MD047", "RBO")))
+    assert sid_for_runway(madrid, "36L", "RBO3N", joins=("RBO",)) == "RBO3N"
+    assert sid_for_runway(madrid, "36R", "RBO3N", joins=("RBO",)) == "RBO4R"  # another runway: its own

@@ -69,6 +69,11 @@ GOOD_START_ROW = ("good engine start", "good start", "confirm")
 # moved until the pilot set it and let it go once more.
 TUG_ON = ("raising nose gear", "nose gear raised", "pushing back", "release parking brake", "release brake")
 TUG_OFF = ("lowering nose gear", "tug backing away", "removing bypass pin", "disconnect")
+PUSH_DONE = ("signaling clear", "signalling clear", "leaving")  # GSX's push done: the crew clear, its "safe trip"
+NOSE_UP = ("raising nose gear", "nose gear raised")  # GSX's tug on: it asks which way now, in its menu
+WAY_OPEN_AGAIN_S = 15.0  # GSX waiting on which way with its menu shut: opened again after this long
+WAY_OPENS_MAX = 3
+WAY_WAIT_MAX_S = 45.0  # nothing asked this long with the nose gear up: this GSX doesn't ask, the brake's let go
 ENGINE_WAIT = ("engine-start confirmation", "engine start confirmation")
 PUSH_END_WAIT = ("set parking brake",)  # GSX's push at its end: "waiting for you to set parking brakes"
 COMPLETE_PUSH_ROW = ("stop here and complete", "complete pushback", "complete the pushback")
@@ -132,6 +137,7 @@ class Push:
     release_t: float = 0.0  # when the pilot was told to release the brake
     start: tuple[float, float] | None = None  # where the aircraft stood as the push began
     still_since: float | None = None  # stopped since (a pause in the push isn't its end)
+    t_nose: float | None = None  # when GSX had the nose gear up (it asks which way then)
 
 
 class RampCrew:
@@ -179,6 +185,9 @@ class RampCrew:
         self._gate_sent: dict[str, float] = {}  # stands GSX has been told of, and when
         self._pad: PadDeice | None = None  # de-icing at the spot the pilot pinned
         self._deiced_t: float | None = None  # GSX's de-icing last done (one done at the pad isn't called again there)
+        self._icing = False  # GSX asked about de-icing at the push: icing conditions, the engines started after it
+        self._way_open_t = -1e9  # when GSX's menu was last opened for its "which way" question
+        self._way_opens = 0
         self._cancelled: set[str] = set()
         self._calls: list[tuple[float, int, str, dict]] = []
         self._call_t = -1e9
@@ -709,6 +718,24 @@ class RampCrew:
                 return [self._speech("ok", t)]
         return []  # (what was waiting on it goes by itself; the headset's calls follow the aircraft)
 
+    def _way_first(self, push: Push, status: str, t: float) -> list[Any] | None:
+        """The tug on and the nose gear up (a GSX that says so): which way is asked in GSX's menu now, and only shows with
+        the menu open. Opened for it (the pilot had to open it themselves at Madrid, the brake already called for);
+        None once the way's picked, or this GSX never asks (it's let go then, as before)."""
+        if "way" in push.told or not any(w in status for w in NOSE_UP):
+            return None
+        if push.t_nose is None:
+            push.t_nose = t
+        if t - push.t_nose >= WAY_WAIT_MAX_S:
+            push.told.add("way")
+            return None
+        if self.state.menu is None and self._run is None and self._way_opens < WAY_OPENS_MAX \
+                and t - self._way_open_t >= WAY_OPEN_AGAIN_S:
+            self._way_opens += 1
+            self._way_open_t = t
+            return [Open()]
+        return []
+
     def _start_after_push(self) -> bool:
         """De-iced (or being de-iced): GSX has the engines started once the push is done, not on it (Calgary at -8 °C:
         "cleared to start" came as the push began, and GSX said to start after it)."""
@@ -719,7 +746,13 @@ class RampCrew:
         # start engines" as the push began), or GSX's own words through the push say to wait.
         if self._deiced_t is not None:
             return True
-        return bool(re.search(r"\b(?:do not|don t|dont|not to)\s+start", norm(self.state.message)))
+        # GSX asked about de-icing (icing conditions): whatever the answer, it has the engines started after the push
+        # ("stand by for engine start due to icing", with "cleared to start engines" said as the push began)
+        if self._icing:
+            return True
+        message = norm(self.state.message)
+        return bool(re.search(r"\b(?:do not|don t|dont|not to)\s+start", message)
+                    or re.search(r"\bstand ?by for (?:the )?engine start", message))
 
     def _push_moves(self, t: float) -> list[Any]:
         """The push as it goes: what the aircraft and GSX are doing, the standard words at each point."""
@@ -746,6 +779,9 @@ class RampCrew:
             push.stage = "connecting"
         # The tug on: GSX says so (its status), or an older GSX that says nothing but "performing".
         tug_on = any(w in status for w in TUG_ON) or (svc.state == "performing" and not status)
+        if push.stage == "connecting" and "release" not in push.told and tug_on and "release" not in message \
+                and (way := self._way_first(push, status, t)) is not None:
+            return out + way  # GSX asks which way first, with the nose gear up: "release" waits for the way picked
         if push.stage == "connecting" and "release" not in push.told and ("release" in message or tug_on):
             push.told.add("release")
             push.release_t = t
@@ -806,7 +842,10 @@ class RampCrew:
                 if after and "start" not in push.told:  # de-iced: the engines once the push is done
                     push.told.add("start")
                     out.append(self._speech("cleared_start", t))
-        if push.stage == "start" and (not svc.active or any(w in status for w in TUG_OFF)):
+        if push.stage == "start" and (not svc.active or svc.state == "completed" or any(w in status for w in PUSH_DONE)
+                                      or "safe trip" in message):
+            # (Not as the tug starts coming off: "pin's out, safe trip" was said a minute and more before GSX had the
+            # tug off, the pin out and the crew clear)
             side = SIDE.get(push.direction)
             out.append(self._speech("disconnecting" if side else "disconnecting_no_side", t, side=side or ""))
             # The tug off and the pin out: the crew's goodbye, the push done ("have a nice trip to Sint Maarten")
@@ -855,6 +894,11 @@ class RampCrew:
             # ten seconds, read out each time, and "yes" would have stopped the push. Never read out. Put away only when the
             # crew opened the menu itself (for the good start); one the pilot opened is theirs: closing it every few
             # seconds kept the pilot from GSX's good-start page at Miami and Fort Lauderdale.
+            if t - self._way_open_t <= OURS_OPEN_S:
+                if self._push is not None:
+                    self._push.told.add("way")  # (GSX isn't asking which way: it's already under way)
+                log.info("Ground crew: closing GSX's %r page (opened for which way)", menu.title)
+                return [Close()]
             if t - self._engine_open_t <= OURS_OPEN_S:
                 self._engine_opens_wasted += 1
                 log.info("Ground crew: closing GSX's %r page (opened for the good start)", menu.title)
@@ -872,6 +916,7 @@ class RampCrew:
             return []
         self._read_out[menu.title] = t
         if has_words(menu.title, "de-icing") or has_words(menu.title, "ice warning"):
+            self._icing = True
             # GSX's "Ice warning: do you request the de-icing treatment?" at the push is the pilot's call: answered
             # "No" for them (GSX's own choice) at Calgary at -8 °C, and the pilot had to call de-icing up themselves.
             # Asked, unless it's been done (or is under way) already: then no, a second treatment isn't wanted.
@@ -1006,6 +1051,8 @@ class RampCrew:
         push = self._push
         wanted = (push.direction if push is not None else "") or self.link.cleared_push_way()  # "tail left" from ground, and nobody's said otherwise
         if wanted and rows[wanted].index is not None:
+            if push is not None:
+                push.told.add("way")
             return [Pick(rows[wanted].index, menu.entries[rows[wanted].index])]
         available = [self._said_direction(d).replace("，", ",").split(",")[0] for d, f in rows.items() if f.index is not None]
         self._asking = menu
@@ -1022,6 +1069,8 @@ class RampCrew:
         if self._push is not None:
             self._push.direction = direction
         if menu is not None and (found := find(menu, DIRECTIONS[direction])).index is not None:
+            if self._push is not None:
+                self._push.told.add("way")
             self._asking = None
             self._seen_question = None
             return [Pick(found.index, menu.entries[found.index]), self._speech("direction", t, direction=self._said_direction(direction))]

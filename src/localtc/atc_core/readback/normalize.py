@@ -25,7 +25,7 @@ _DIGIT_ALT = "|".join([*DIGIT_WORDS, r"\d"])
 POINT_WORDS = {"point", "decimal", "."}
 PHONETIC = {
     "alpha": "a", "alfa": "a", "bravo": "b", "charlie": "c", "charley": "c", "delta": "d", "echo": "e", "foxtrot": "f", "foxtrott": "f", "fuxtrot": "f", "fuxetrop": "f", "foxtrop": "f", "fuxtrop": "f", "foxtra": "f", "foxtrod": "f", "foxtrap": "f", "golf": "g",
-    "hotel": "h", "india": "i", "juliet": "j", "juliett": "j", "kilo": "k", "lima": "l", "mike": "m",
+    "hotel": "h", "india": "i", "juliet": "j", "juliett": "j", "kilo": "k", "lima": "l", "mike": "m", "mic": "m", "mick": "m",
     "november": "n", "oscar": "o", "papa": "p", "quebec": "q", "romeo": "r", "sierra": "s", "tango": "t",
     "uniform": "u", "victor": "v", "whiskey": "w", "whisky": "w", "xray": "x", "x-ray": "x", "yankee": "y", "zulu": "z",
 }

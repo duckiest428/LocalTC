@@ -51,9 +51,11 @@ AVOID_PENALTY_M = 3000.0  # a stretch passing the place to keep clear of (``avoi
 
 class TaxiGraph:
     def __init__(self, geometry: AirportGeometry, *, closed: frozenset[str] = frozenset(), wingspan_m: float = 0.0,
-                 closed_paths: frozenset[int] = frozenset(), vehicles: bool = False) -> None:
+                 closed_paths: frozenset[int] = frozenset(), vehicles: bool = False,
+                 runway_penalty: float = RUNWAY_EDGE_PENALTY) -> None:
         """``closed``: taxiways closed along their length; ``closed_paths``: the pieces of one closed between two
-        points (``closures.closed_paths``)."""
+        points (``closures.closed_paths``); ``runway_penalty``: what rolling along a runway costs, a taxiway's times this
+        (LocalTC's own traffic: as good as never, an Air China rolled 2 km down Madrid's 14R going round another)."""
         self.geometry = geometry
         airport = geometry.airport
         self.positions: dict[Node, tuple[float, float]] = {
@@ -73,7 +75,7 @@ class TaxiGraph:
             # (An unnamed lane costs more than a named taxiway: Montreal's route to 06R was 99 unnamed scenery lanes, and
             # ground could only say "taxi to the runway".)
             unnamed = UNNAMED_PENALTY if path.kind == "path" and not path.name else 1.0
-            cost = length * unnamed * (RUNWAY_EDGE_PENALTY if path.kind == "runway" else 1.0) * (
+            cost = length * unnamed * (runway_penalty if path.kind == "runway" else 1.0) * (
                 CLOSED_PENALTY if path.name and path.name in closed or index in closed_paths else 1.0) * _narrow(path, need_m)
             if vehicles and path.kind in ("taxi", "path", "runway"):
                 cost *= VEHICLE_ON_TAXIWAY  # (a vehicle on the aircraft's taxiways only where its roads don't go)

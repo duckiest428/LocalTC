@@ -634,7 +634,7 @@ class AppController:
                 # it had the old one with its files gone, and showed no arrows all flight). No word of it: the pilot
                 # found the warning a nuisance, and the arrows shown are always the ones the sim has whole.
                 from localtc import simpkg
-                from localtc.sim_bridge.detect import msfs_running
+                from localtc.app import msfs_running
 
                 running = await asyncio.to_thread(msfs_running)
                 await asyncio.to_thread(simpkg.install, sim_running=running)

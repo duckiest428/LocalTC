@@ -54,6 +54,13 @@ from localtc.sim_api import (
 log = logging.getLogger(__name__)
 
 
+def msfs_running() -> bool:
+    """MSFS 2020 or 2024 running on this PC (``sim_bridge.detect``: the app's to ask, the UI asks it here)."""
+    from localtc.sim_bridge.detect import msfs_running as running
+
+    return running()
+
+
 def engine_config(flight: FlightConfig, atc: AtcConfig, *, own_traffic: bool = True):
     """Map ``[flight]`` and ``[atc]`` config to the ATC engine's settings."""
     from localtc.atc_core.engine import EngineConfig

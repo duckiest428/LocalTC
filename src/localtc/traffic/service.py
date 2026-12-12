@@ -97,7 +97,7 @@ class TrafficService:
             own = self.manager.own
             wait = FEED_EVERY_S
             if own is not None and self.manager.on:
-                radius = self.manager.s.radius_nm + 10
+                radius = self.manager.reach_nm() + 10
                 flights = await asyncio.to_thread(self.feed.around, own.lat, own.lon, radius)
                 self.manager.on_feed(flights, self.feed.source, time.time())
                 if flights:

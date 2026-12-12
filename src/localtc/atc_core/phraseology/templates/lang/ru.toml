@@ -162,7 +162,7 @@ pilot_readback = "{speed} узлов до 5 миль на посадочной �
 
 [[template]]
 id = "approach.sequence"
-text = ["{callsign}, вы {message}.", "{callsign}, {message}, векторение для очерёдности."]
+text = ["{callsign}, вы {message}."]
 
 [[template]]
 id = "approach.sequence_again"

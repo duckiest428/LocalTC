@@ -1718,7 +1718,7 @@ def test_madrids_push_which_way_first_then_the_brake_and_goodbye_once_gsx_is_don
     assert any("Release parking brake" in s for s in said(out))  # now
     crew.observe(_own(brake=False, gs=3.0))
     out = crew.update(_gsx_status("pushing back"), 4.0)
-    assert not any("start" in s.lower() for s in said(out))  # icing: the engines after the push
+    assert not any("cleared to start" in s.lower() for s in said(out))  # icing: the engines after the push
     crew.observe(_own(brake=False, gs=0.0))
     crew.update(_gsx_status("waiting for you to set parking brakes"), 30.0)
     crew.observe(_own(brake=True, gs=0.0))
@@ -1736,3 +1736,39 @@ def test_a_gsx_that_never_asks_which_way_still_gets_the_brake_let_go():
     crew.update(_gsx_status("raising nose gear"), 1.0)
     out = crew.update(_gsx_status("raising nose gear"), 60.0)
     assert any("Release parking brake" in s for s in said(out))
+
+
+def test_zurichs_push_the_engines_after_it_and_the_push_completed_for_the_pilot():
+    """Zurich, icing: nothing said of the engines as the push began; then GSX waited 140 s on the good start, the A380
+    creeping at 0.7 knots taken as still being pushed. "Start engines after the pushback" as it begins; GSX's menu
+    opened at once, and "Stop here and complete pushback" picked."""
+    from localtc.ground.api import Menu
+    from localtc.ground.crew import Open, Pick
+
+    crew = _push_crew()
+    crew._icing = True
+    crew._push.stage, crew._push.told = "pushing", {"release", "way", "pushing"}
+    crew.observe(_own(brake=False, gs=3.0))
+    out = crew.update(_gsx_status("pushing back"), 10.0)
+    assert any("after the push" in s.lower() or "once the push" in s.lower() for s in said(out)), said(out)
+    assert not any("cleared to start" in s.lower() for s in said(crew.update(_gsx_status("pushing back"), 11.0)))
+    crew.observe(_own(brake=False, gs=0.7))
+    out = crew.update(_gsx_status("waiting for engine-start confirmation"), 100.0)
+    assert Open() in out, out
+    menu = Menu("Interrupt pushback?", ("Stop here and complete pushback procedure", "Abort", "Resume"), (False,) * 3)
+    out = crew.update(_gsx_status("waiting for engine-start confirmation", menu=menu), 101.0)
+    assert Pick(0, "Stop here and complete pushback procedure") in out, out
+
+
+def test_the_model_never_makes_up_a_gate():
+    from types import SimpleNamespace
+
+    from localtc.ground.model import RampModel
+
+    def word(reply):
+        backend = SimpleNamespace(model="m", complete=lambda request, timeout_s: SimpleNamespace(
+            text='{"reply": "%s"}' % reply, error="", latency_ms=1.0))
+        return RampModel(backend, mode="llm").word("Let's get catering please.", "No problem: catering. On the way.", 0.0)[0]
+
+    assert word("Catering truck rolling now, you'll see them at Gate B7.") == "No problem: catering. On the way."
+    assert word("Sure thing, catering's on its way.") == "Sure thing, catering's on its way."

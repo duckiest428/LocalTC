@@ -7,6 +7,8 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **A quiet cruise looks further for traffic:** with five real flights or fewer around you up there, they're taken from
+  80, then 105 nautical miles out instead of 60, and back as it fills up or you start down.
 - **X-Plane 12 named beside MSFS 2020 and 2024:** in the installer's welcome page, the setup guide's "Load the aircraft"
   step (in all ten languages), the README (a badge, the requirements, and how X-Plane connects) and the banner.
 - **The centre offers a shortcut before giving it:** when a direct further down your route saves real miles, the
@@ -25,16 +27,35 @@ a new minor version adds features, a patch fixes them.
   empty).
 
 ### Fixed
+- **The filed STAR flown:** where the sim's navdata has another cycle's revision of your STAR (VUTE4D for your VUTE3D),
+  ATC clears the one you filed and follows it, not another that goes round the other side of the airport: the live map
+  showed the wrong waypoints, and approach vectored you with the arrival's waypoints still ahead.
+- **Down the arrival without asking:** with nothing published holding you up any more, approach steps you down before you
+  level off, instead of leaving you at the arrival's last altitude until you ask.
+- **One speed on the approach:** "maintain 180 until five mile final" isn't followed by 160 sixteen seconds later, then
+  "slow to 160" while you're already slowing.
+- **Other flights get what you get on the radio:** traffic is called to them, their place in the landing order, the last
+  speed until five miles, the next centre as they leave one's airspace, and the taxiway to vacate onto. A flight
+  checks in with a centre only as it comes into its airspace, and with approach only before it's been spoken to; each
+  is sent on to the next controller once; and their readbacks are in figures on every frequency.
+- **"170" for FL170** is the readback ("read back the altitude"). A SID or STAR is shown in your readback as ATC gave it,
+  however speech-to-text heard it ("the DG1 pop-up departure" for DEGE1P), and "expect runway 32, climb 9,000" isn't
+  shown as the level to expect. A controller greets you once ("good morning, good day").
+- **The push with GSX, icing:** "start engines after the pushback is complete" as it begins. Once GSX only waits for the
+  good engine start, LocalTC picks "Stop here and complete pushback" at once; an aircraft creeping at half a knot was
+  taken as still being pushed, for over two minutes.
+- **The ground crew's gate:** the language model can't put in a gate, door or number of its own ("you'll see 'em at Gate
+  B7", parked at E67).
+- **The FlyByWire A380X's seat belt sign** is set by its own switch.
 - **Rejoining close in:** LocalTC restarted low near the destination (5,000 ft, 30 miles out) sends you to its
   approach, not the centre (Reims Control then cleared a flight at 5,000 ft to "descend" to FL150).
 - **An answer said twice:** "can we get a runway 27R ILS?" was answered "expect ILS runway 27R approach, expect ILS
   runway 27R approach"; an answer riding along with a reply isn't said again when the reply says it.
-- **Ground calls you:** off the runway, on ground's frequency and quiet for 45 seconds, ground gives you the way in
-  without waiting to be asked, as a controller does with an aircraft sitting on its taxiway.
 - **Traffic behind you never turns back:** one of LocalTC's waiting in line behind you no longer goes "round" you by
   turning round and driving off the way it came; it waits.
-- **The destination's parked aircraft:** flying in, only the gates are filled (so the gate ground gives you is never
-  about to be taken); the ramps, cargo stands and GA parking once you're down.
+- **The destination's parked aircraft:** none is made while you're flying in, only once you've landed; where they'll
+  stand is worked out 40 miles out, so ground never gives you a gate one is about to fill. The real flights on the
+  ground there (at the gates, taxiing out) are there before you land.
 - **The filed SID given:** where the sim's navdata has another cycle's revision of the SID you filed (RBO4N for your
   RBO3N), you're cleared via the one you filed, not some other departure that passes the same fix.
 - **Your readbacks heard right:** a SID read back as speech-to-text mangles it ("Be not for November" for PINA4N) is

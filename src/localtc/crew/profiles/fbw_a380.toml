@@ -29,6 +29,12 @@ cannot = ["spoilers", "com_standby"]
 
 [reads]
 parking_brake = "L:A32NX_PARK_BRAKE_LEVER_POS >= 0.5"   # (BRAKE PARKING POSITION reads 0 with it set)
+seatbelt = "L:XMLVAR_SWITCH_OVHD_INTLT_SEATBELT_Position == 0"  # (0 on, 1 auto, 2 off: the package's own procedures)
+
+[actions.seatbelt]
+lvar = "L:XMLVAR_SWITCH_OVHD_INTLT_SEATBELT_Position"
+on = 0
+off = 2
 
 [actions.heading]
 event = "A32NX.FCU_HDG_SET"

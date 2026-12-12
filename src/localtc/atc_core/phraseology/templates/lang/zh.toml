@@ -162,7 +162,7 @@ pilot_readback = "{speed}节到五边5海里, {callsign_short}。"
 
 [[template]]
 id = "approach.sequence"
-text = ["{callsign}, 你是{message}。", "{callsign}, {message}, 雷达引导是为了排序。"]
+text = ["{callsign}, 你是{message}。"]
 
 [[template]]
 id = "approach.sequence_again"

@@ -20,6 +20,7 @@ own. Only the words around the instruction change: what's read back, the numbers
 do. The engine's checks see the result the same as any other.
 """
 
+import re
 import zlib
 from dataclasses import dataclass
 
@@ -184,12 +185,15 @@ def part_of_day(zulu_s: float | None, lon: float) -> str | None:
     return "evening"
 
 
+GREETED = re.compile(r"\b(?:good (?:morning|afternoon|evening|day)|hello|hi|welcome|greetings|morning|evening|afternoon)\b", re.I)
+
+
 def greet(text: str, callsign: str, station: str, words: str) -> str:
     """ "Delta 2543, Denver Departure, radar contact" -> "Delta 2543, Denver Departure, good afternoon, radar
     contact"; without the station named, the greeting follows the callsign."""
     head = f"{callsign}, "
-    if not text.startswith(head):
-        return text
+    if not text.startswith(head) or GREETED.search(text):
+        return text  # (the model's words greet already: "Doha Control, good morning, good day")
     rest = text[len(head):]
     if rest.startswith(f"{station}, "):
         head, rest = f"{head}{station}, ", rest[len(station) + 2:]

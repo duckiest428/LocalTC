@@ -31,6 +31,11 @@ GAP_S: dict[str, tuple[float, float]] = {
 }
 
 
+# Sent on to the next controller by these: nothing more from this one.
+SENDS_ON = ("common.contact", "approach.handoff_tower", "ground.handoff_tower", "tower.handoff_departure",
+            "vfr.service_terminated")
+SAID_ONCE = ("common.traffic", "approach.sequence", "approach.speed_until")
+ARRIVAL_CHECKIN_NM = 18.0  # an arrival nearer the airport than this has been with approach a while: no check-in
 TERMINAL_NM = 80.0  # departure's flights come from within this, approach's are going to within it
 DESCENT_FROM_NM = 220.0  # a centre brings a flight down only this close to where it's going (FL390 is ~120 miles of it)
 STEP_CLIMB_TRIP_NM = 1500.0  # a step climb only on a flight this long ...
@@ -107,6 +112,11 @@ class Other:
     ceiling_ft: int = 41000  # its type's usual highest level
     gs_kt: float = 0.0  # its speed over the ground (an arrival going faster than its leg's is slowed)
     out_nm: float | None = None  # from approach's airport (an arrival still well out is held when the pilot's is)
+    new: bool = True  # just come into this controller's airspace: it checks in (one already well inside has long done so)
+    onward: tuple[str, float] | None = None  # about to leave a centre's airspace: the next one, (station, MHz)
+    traffic: Phrase | None = None  # another aircraft close to it ("2 o'clock, 4 miles, opposite direction, ...")
+    track_nm: float | None = None  # an arrival's miles still to fly to the runway, round the pattern
+    number: int = 0  # its place in the landing order, on approach (1: first)
     gate: str = ""  # taxiing in: the stand the sim's AI was given ("Gate 22E"), its route the way there
 
 
@@ -143,6 +153,7 @@ class Chatter:
         # handed on it's gone from that frequency (Air Crete 923 checked in with Madrid Control four times).
         self.checked_in: set[tuple[str, str]] = set()
         self.sent_on: set[tuple[str, str]] = set()
+        self.said: set[tuple[str, str, str]] = set()  # (station, ident, what): told once each (its number, its speed ...)
 
     def gap(self, controller: str) -> float:
         low, high = GAP_S.get(controller, (60.0, 150.0))
@@ -158,10 +169,12 @@ class Chatter:
             return []
         other, (kind, iid, slots) = self.rng.choice(choices)
         self.last = other
-        if kind in ("checkin", "arrival_checkin"):
-            self.checked_in.add((scene.station, other.callsign.ident))
-        if iid == "common.contact":
+        # Spoken to at all, it's checked in: "fly heading 119" to Dilmun 269 twice, then "Dubai Approach, Dilmun 269"
+        self.checked_in.add((scene.station, other.callsign.ident))
+        if iid in SENDS_ON:  # on the next one's frequency from now ("contact Dubai Tower" was said twice to three of them)
             self.sent_on.add((scene.station, other.callsign.ident))
+        if iid in SAID_ONCE:
+            self.said.add((scene.station, other.callsign.ident, iid))
         if iid == "common.hold":
             self.held[other.callsign.ident] = (slots["place"], slots["number"], slots["efc"])
         elif iid == "common.hold_update":
@@ -189,8 +202,7 @@ class Chatter:
             lines.append(Line("pilot", shown, text, spoken))
             lines.append(Line("atc", shown, atc.text, atc.spoken))
             if self.library.get(iid).pilot_readback:
-                said = self.library.pilot_readback(iid, slots)
-                lines.append(Line("pilot", shown, _sentence(said), said))
+                lines.append(self._read_back(iid, slots, shown))
             return [replace(line, ident=cs.ident) for line in lines]
         if kind == "request":  # the pilot asks first: "Phoenix Ground, United 709, gate B22, request pushback"
             text, spoken = self._request(scene, other, iid, slots, shown)
@@ -199,9 +211,13 @@ class Chatter:
         if (said := readback_words(iid, slots, cs, shown, self._habit(cs))) is not None:
             lines.append(Line("pilot", shown, *said))
         elif self.library.get(iid).pilot_readback:
-            spoken = self.library.pilot_readback(iid, slots)
-            lines.append(Line("pilot", shown, _sentence(spoken), spoken))
+            lines.append(self._read_back(iid, slots, shown))
         return [replace(line, ident=cs.ident) for line in lines]
+
+    def _read_back(self, iid: str, slots: dict[str, Any], shown: str) -> Line:
+        """The template's readback: in figures on the screen ("heading 119"), in words for the voice."""
+        return Line("pilot", shown, _sentence(self.library.pilot_readback_written(iid, slots)),
+                    self.library.pilot_readback(iid, slots))
 
     def _habit(self, cs: Callsign) -> random.Random:
         """How this crew reads back: each its own way of putting it most of the time (seeded by its callsign), and now
@@ -264,10 +280,12 @@ class Chatter:
             out.append(("atc", "vfr.option", {"runway": runway, "wind": wind}))
             out.append(("atc", "vfr.closed_traffic", {"turn": rng.choice(("left", "left", "right")), "runway": runway}))
         elif c in ("departure", "approach", "center") and doing == "vfr":
-            # Flight following on a cross-country: picked up, or let go at the edge of the airspace.
-            out.append(("atc", "vfr.radar_contact", {"station": scene.station,
-                                                     "message": Phrase("maintain VFR", "maintain VFR")}))
-            if scene.handoff is not None:
+            # Flight following on a cross-country: picked up once, and let go once at the edge of the airspace (Dubai's
+            # helicopters were "identified" and "identification terminated" over and over).
+            if (scene.station, other.callsign.ident) not in self.checked_in:
+                out.append(("atc", "vfr.radar_contact", {"station": scene.station,
+                                                         "message": Phrase("maintain VFR", "maintain VFR")}))
+            elif scene.handoff is not None:
                 station, mhz = scene.handoff
                 out.append(("atc", "vfr.service_terminated", {"station": station, "frequency": mhz}))
         elif c == "tower" and runway:
@@ -301,8 +319,8 @@ class Chatter:
                 # controller), now and then "maintain FL350", and now and then a step climb (only a long flight's, still
                 # far from where it's going, and never past what its type flies).
                 checkin = "center.checkin_level" if rng.random() < 0.25 else "center.checkin_ack"
-                if (scene.station, other.callsign.ident) not in self.checked_in:
-                    out.append(("checkin", checkin, {"level": level, "station": scene.station, "altitude": level}))
+                if other.new and (scene.station, other.callsign.ident) not in self.checked_in:
+                    return [("checkin", checkin, {"level": level, "station": scene.station, "altitude": level})]
                 long_way = (other.trip_nm is None or other.trip_nm >= STEP_CLIMB_TRIP_NM) and not _near(other.to_nm, STEP_CLIMB_LEFT_NM)
                 if long_way and level + 2000 <= other.ceiling_ft and rng.random() < 0.4:
                     out.append(("atc", "common.climb", {"altitude": level + 2000}))
@@ -311,9 +329,14 @@ class Chatter:
             elif not _far(other.to_nm, DESCENT_FROM_NM):
                 lowest = max(11000, descent_floor(other))
                 out.append(("atc", "common.descend", {"altitude": max(lowest, level - rng.choice((2000, 4000, 6000)))}))
-            if scene.handoff is not None:
-                station, mhz = scene.handoff
+            onward = other.onward or scene.handoff
+            if onward is not None:
+                station, mhz = onward
                 out.append(("atc", "common.contact", {"station": station, "frequency": mhz}))
+        if c in ("departure", "approach", "center") and other.traffic is not None \
+                and (scene.station, other.callsign.ident, "common.traffic") not in self.said:
+            # Traffic called to them as it is to the pilot's own flight ("I don't want it to be special treatment")
+            out.append(("atc", "common.traffic", {"message": other.traffic}))
         # Never "climb" to where it is or below, nor "descend" to where it is or above
         def sensible(iid: str, slots: dict[str, Any]) -> bool:
             if slots.get("station") and slots["station"] == scene.station and iid in ("common.contact",):
@@ -349,9 +372,11 @@ class Chatter:
                 "approach.intercept_cleared" if kind in ("ILS", "LOC", "LDA", "SDF") else "approach.intercept_course"
             out.append(("atc", iid, {**heading, "altitude": max(floor, min(level, floor + 1000)), "approach": approach}))
             return out
-        if level >= floor + 4000 and (scene.station, other.callsign.ident) not in self.checked_in:
-            out.append(("arrival_checkin", "approach.descend", {"altitude": lower, "approach": approach,
-                                                                "station": scene.station}))
+        if level >= floor + 4000 and (scene.station, other.callsign.ident) not in self.checked_in \
+                and (other.out_nm is None or other.out_nm >= ARRIVAL_CHECKIN_NM):
+            # Its check-in is the first of it: nobody's vectored before they've called
+            return [("arrival_checkin", "approach.descend", {"altitude": lower, "approach": approach,
+                                                             "station": scene.station})]
         if lower < level:
             out.append(("atc", "approach.turn_descend", {**heading, "altitude": lower}))
         out.append(("atc", "approach.heading" if other.leg in ("base", "downwind") else "approach.turn",
@@ -359,7 +384,14 @@ class Chatter:
         # Slowed for the sequence as it comes in, as the pilot's own flight is: 210 on the downwind, 180 on the base.
         speed = {"downwind": 210, "base": 180}.get(other.leg, 250 if level > 10000 else 220)
         if other.gs_kt > speed + 20 and level <= 12000:
-            out.append(("atc", "approach.speed", {"speed": speed}))
+            # (Close in, the last speed "until five mile final", as the pilot's own is given)
+            out.append(("atc", "approach.speed_until" if speed == 180 else "approach.speed", {"speed": speed}))
+        said = (scene.station, other.callsign.ident, "approach.sequence")
+        if 2 <= other.number <= 6 and said not in self.said and (runway := getattr(approach, "runway", "")):
+            # Its place in the landing order, as the pilot's own flight is told
+            out.append(("atc", "approach.sequence", {"message": Phrase(
+                f"number {other.number} for runway {runway}",
+                f"number {speech.number_words(other.number)} for runway {speech.runway(runway)}")}))
         return out
 
     def _held(self, scene: Scene, other: Other) -> list[tuple[str, str, dict[str, Any]]] | None:
@@ -462,6 +494,12 @@ def readback_words(iid: str, slots: dict[str, Any], cs: Callsign, shown: str, rn
             both(f"{turn.capitalize()} {hd}, {{cs}}", f"{turn.capitalize()} {hs}, {{cs}}")
             both(f"Turn {turn} heading {hd}, {{cs}}", f"Turn {turn} heading {hs}, {{cs}}")
             both(f"{turn.capitalize()} heading {hd}, {{cs}}", f"{turn.capitalize()} heading {hs}, {{cs}}")
+    elif iid == "common.traffic":
+        for text in ("Looking, {cs}", "Looking for traffic, {cs}", "Traffic in sight, {cs}", "{cs}, looking"):
+            both(text, text)
+    elif iid == "approach.sequence":
+        for text in ("Roger, {cs}", "{cs}", "Copied, {cs}"):
+            both(text, text)
     elif iid == "tower.takeoff" and "runway" in slots:
         r = slots["runway"]
         rs = speech.runway(r)

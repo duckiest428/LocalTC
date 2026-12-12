@@ -107,6 +107,25 @@ def with_taxiways(text: str, route) -> str:
     return _SPOKEN_TAXIWAY.sub(one, text)
 
 
+# What's said where a SID's or STAR's name goes: "via the DG1 pop-up departure", "Be not for November departure" (never
+# "departure frequency", nor what's after an "expect")
+_PROCEDURE = re.compile(r"(?:(?<=\bvia )|(?<=\bvia the )|(?:(?<=^)|(?<=[.,] )))(?!via\b|the\b|expect|climb|runway|squawk)"
+                        r"([A-Za-z0-9' -]{3,32}?)(?= (?:departure|arrival)\b(?! (?:frequency|on|is)\b))", re.IGNORECASE)
+
+
+def with_procedure(text: str, name: str) -> str:
+    """``text`` with the SID or STAR written as ATC gave it, whatever speech-to-text made of it, once the readback
+    was taken as right ("the sid bro": DEGE1P was shown as "the DG1 pop-up departure")."""
+    if not name or re.search(rf"\b{re.escape(name)}\b", text, re.IGNORECASE):
+        return text
+
+    def named(m: re.Match) -> str:
+        kept = re.match(r"(?:(?:cleared?|cleared to|via|the|on|for|and|then)\s+)+", m.group(1), re.IGNORECASE)
+        return (kept.group(0) if kept is not None else "") + name
+
+    return _PROCEDURE.sub(named, text, count=1)
+
+
 _EXPECT = re.compile(r"\bexpect(?:ing)?\b(?P<said>.{1,60}?)\b(?:after\s+)?departure\b", re.IGNORECASE)
 
 
@@ -114,8 +133,8 @@ def with_expected(text: str, level: str, minutes: int | None) -> str:
     """``text`` with its "expect ... departure" written as ATC gave it ("Expect 5L, 3300, 23M, departure" is "Expect
     FL330 23 minutes after departure"), once the cruise in it was taken; ``text`` as it was without one."""
     m = _EXPECT.search(text)
-    if m is None or not re.search(r"\d", m.group("said")):
-        return text
+    if m is None or not re.search(r"\d", m.group("said")) or re.search(r"\b(?:runway|climb|squawk)", m.group("said"), re.I):
+        return text  # ("Expect runway 32. Climb maintain 9,000. Departure frequency ...": the runway, not the level)
     word = m.group(0).split()[0]
     after = f" {minutes} minutes after departure" if minutes else " after departure"
     return text[:m.start()] + f"{word} {level}{after}" + text[m.end():]

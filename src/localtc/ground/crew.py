@@ -79,6 +79,7 @@ PUSH_END_WAIT = ("set parking brake",)  # GSX's push at its end: "waiting for yo
 COMPLETE_PUSH_ROW = ("stop here and complete", "complete pushback", "complete the pushback")
 TAXI_NOT_PUSH_KT = 8.0  # faster than a tug pushes, on its own engines: taxiing
 RELEASE_AGAIN_S = 25.0  # released before the tug was on, and still nothing: the pilot is told to set it and let it go
+CREEPING_KT = 1.5  # GSX's status saying the push is over, this slow is stopped (an A380 crept at 0.7 the whole wait)
 ENGINE_OPEN_AGAIN_S = 20.0  # GSX waiting on the good start with its menu shut: opened again after this long
 OURS_OPEN_S = 5.0  # a menu page this soon after the crew opened GSX's menu is the crew's
 ENGINE_OPENS_MAX = 2  # opened this often for the good start and shown "Interrupt pushback?": left to the pilot
@@ -812,6 +813,9 @@ class RampCrew:
             if "start" not in push.told and own.gs_kt > 0.5 and not after:
                 push.told.add("start")
                 out.append(self._speech("cleared_start", t))
+            elif after and "start" not in push.told and "start_later" not in push.told and own.gs_kt > 0.5:
+                push.told.add("start_later")  # (the push began and nothing was said of the engines at all)
+                out.append(self._speech("start_later", t))
             moved = "moved" in push.told
             # ("Release parking brake" is GSX's too: it had "Pushback complete" called before the aircraft moved. So had the
             # service showing "available" while GSX waits on which way to go.)
@@ -1017,8 +1021,8 @@ class RampCrew:
     def _push_over(self) -> bool:
         """Pushed back and stopped, GSX only waiting for the brakes or the good start (its push still "performing")."""
         svc = self._service("Departure")
-        if svc is None or self.own is None or self.own.gs_kt > 0.5:
-            return False
+        if svc is None or self.own is None or self.own.gs_kt > CREEPING_KT:
+            return False  # (GSX's own status says it's over: one creeping at 0.7 knots, an A380's, is stopped)
         status = norm(svc.status)
         return any(w in status for w in ENGINE_WAIT + PUSH_END_WAIT)
 
@@ -1033,8 +1037,9 @@ class RampCrew:
             self._seen_question = None
             return [Pick(found.index, menu.entries[found.index]), self._speech("good_start", t)]
         svc = self._service("Departure")
-        if self._push is not None and self._push.stage in ("connecting", "pushing", "set_brake") \
-                or (self.own is not None and self.own.gs_kt > 0.5):
+        waits = svc is not None and any(w in norm(svc.status) for w in ENGINE_WAIT)
+        if not waits and self._push is not None and self._push.stage in ("connecting", "pushing", "set_brake") \
+                or (self.own is not None and self.own.gs_kt > (CREEPING_KT if waits else 0.5)):
             return []  # still being pushed: GSX's menu then is "Interrupt pushback?" (opened twice at Montreal)
         if svc is None or self.state.menu is not None or not any(w in norm(svc.status) for w in ENGINE_WAIT) \
                 or t - self._engine_open_t < ENGINE_OPEN_AGAIN_S or self._run is not None:

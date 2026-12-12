@@ -51,7 +51,7 @@ TELEPHONY: dict[str, str] = {
     "GEC": "Lufthansa Cargo", "DHK": "World Express", "BCI": "Blue Islands", "LOF": "Trans States",
     "AHY": "Azal", "KZR": "Astanaline", "BRU": "Belarus Avia", "EZS": "Topswiss", "EJU": "Alpine",
     # Eastern Europe, Russia, Central Asia
-    "AFL": "Aeroflot", "AZA": "Alitalia", "CSA": "CSA", "ELY": "El Al", "FPO": "Askair",
+    "AFL": "Aeroflot", "AZO": "Azimuth", "AZA": "Alitalia", "CSA": "CSA", "ELY": "El Al", "FPO": "Askair",
 "PBD": "Pobeda", "SBI": "Siberian", "SVR": "Sverdlovsk", "SWG": "Sunwing",
     "UTA": "Utair", "AUI": "Ukraine International", "TSO": "Transoviet",
     # Middle East

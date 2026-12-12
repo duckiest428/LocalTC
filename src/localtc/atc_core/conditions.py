@@ -69,6 +69,7 @@ FOLLOW_SLOW_LOWEST_FT = 1000.0  # ... nor this low (over the threshold, or lande
 SPEED_UNTIL_NM = 5.0  # "maintain 170 knots until five mile final"
 SPEED_OFF_KT = 15.0  # this far off the assigned speed ...
 SPEED_OFF_S = 20.0  # ... this long, and it's said again (once)
+SPEED_SLOWING_KT = 4.0  # ... this much slower since: it's slowing down
 LANDED_KT = 80.0  # the traffic followed is on the ground below this: landed
 
 
@@ -87,6 +88,7 @@ class Condition:
     detail: str = ""
     reminded: bool = False
     off_since: float | None = None
+    off_ias: float = 0.0  # ... and its speed then (one still slowing isn't reminded)
     next_instruction: str = ""
 
     def to_json(self) -> dict:
@@ -519,7 +521,8 @@ class ConditionsMixin:
         if own.ias_kt - c.value <= SPEED_OFF_KT:
             c.off_since = None  # (slower is the pilot configuring to land: "reduce speed to 180" at 151 on final)
             return False
-        c.off_since = c.off_since if c.off_since is not None else own.t
+        if c.off_since is None or own.ias_kt < c.off_ias - SPEED_SLOWING_KT:
+            c.off_since, c.off_ias = own.t, own.ias_kt  # (on its way down to it: nothing to remind it of)
         if c.reminded or own.t - c.off_since < SPEED_OFF_S or tuned is None or tuned.controller not in ("approach", "center"):
             return False
         c.reminded = True

@@ -162,7 +162,7 @@ pilot_readback = "{speed} węzłów do 5 mil na prostej, {callsign_short}."
 
 [[template]]
 id = "approach.sequence"
-text = ["{callsign}, jesteś {message}.", "{callsign}, {message}, wektory są dla sekwencji."]
+text = ["{callsign}, jesteś {message}."]
 
 [[template]]
 id = "approach.sequence_again"

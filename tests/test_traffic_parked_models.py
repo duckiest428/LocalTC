@@ -88,7 +88,7 @@ def test_a_real_business_jet_is_parked_on_a_ga_ramp_never_a_jetway():
         assert index not in m._gate_like("KJFK")
 
 
-def test_the_destinations_gates_are_filled_before_its_in_sight_and_never_the_users():
+def test_the_destinations_gates_are_planned_before_its_in_sight_and_never_the_users():
     dest = AtcLink(destination=lambda: "KJFK")
     m = jfk(atc=dest)
     out = advance(KJFK.lat, KJFK.lon, 270.0, 250.0, 0.0, (PRELOAD_NM - 10) / 250 * 3600)
@@ -96,7 +96,7 @@ def test_the_destinations_gates_are_filled_before_its_in_sight_and_never_the_use
     spawns = []
     for k in range(10):
         spawns += [c for c in m.tick(NOW + k * 3) if isinstance(c, SpawnAiAircraft)]
-    assert spawns  # 30 nm out, flying: made already, one every 3 s
+    assert not spawns and m.planned_spots("KJFK")  # 30 nm out, flying: worked out already, made once the user's down
     far = advance(KJFK.lat, KJFK.lon, 270.0, 250.0, 0.0, (PRELOAD_NM + 20) / 250 * 3600)
     m2 = jfk(atc=dest)
     m2.on_own(own(far[0], far[1], ground=False, gs=250.0, alt=12000.0))
@@ -124,22 +124,32 @@ def test_a_planned_one_on_the_gate_atc_has_since_given_is_never_made():
     assert waiting.key not in m.planes
 
 
-def test_flying_in_only_the_gates_are_filled_the_ramps_once_down():
-    """ "Static aircraft should load in after we land, but static and live aircraft at gates should be before we land":
-    flying in, only the gates' parked aircraft are made; the ramps' (remote, cargo, GA) once the pilot's down."""
-    dest = AtcLink(destination=lambda: "KJFK")
-    m = jfk(atc=dest)
+def test_static_aircraft_only_once_the_pilots_down():
+    """ "Static aircraft shouldn't be loaded in by now, only after we land": flying in, none is made; down, they are."""
+    m = jfk(atc=AtcLink(destination=lambda: "KJFK"))
     out = advance(KJFK.lat, KJFK.lon, 270.0, 250.0, 0.0, (PRELOAD_NM - 10) / 250 * 3600)
     m.on_own(own(out[0], out[1], ground=False, gs=250.0, alt=6000.0))
-    gates = m._gates_at("KJFK")
-    made = []
-    for k in range(200):
-        made += [c for c in m.tick(NOW + k * 3) if isinstance(c, SpawnAiAircraft)]
-    spots = {p.spot[1] for p in m.planes.values() if p.spot is not None and p.request_id in {c.request_id for c in made}}
-    assert spots and spots <= gates
+    assert not [c for k in range(100) for c in m.tick(NOW + k * 3) if isinstance(c, SpawnAiAircraft)]
     m.on_own(own(KJFK.lat + 0.02, KJFK.lon + 0.02, ground=True, gs=0.0))
-    later = []
-    for k in range(200, 400):
-        later += [c for c in m.tick(NOW + k * 3) if isinstance(c, SpawnAiAircraft)]
-    spots = {p.spot[1] for p in m.planes.values() if p.spot is not None and p.request_id in {c.request_id for c in later}}
-    assert spots - gates  # down: the ramps' now
+    assert [c for k in range(100, 200) for c in m.tick(NOW + k * 3) if isinstance(c, SpawnAiAircraft)]
+
+
+def test_a_quiet_cruise_looks_further_for_the_real_flights():
+    """ "If there are few people when cruising the traffic should expand the radius ... around 5 or less"."""
+    from localtc.traffic.feed import Flight
+
+    def flights(n, nm, start=0):
+        return [Flight(hex=f"{start + i:x}", callsign=f"UAE{start + i}", registration="", type="A388", category="A5",
+                       lat=40.0 + nm / 60, lon=-40.0, alt_ft=36000.0, on_ground=False, gs_kt=480.0, track=90.0, vs_fpm=0.0,
+                       squawk="", t=NOW) for i in range(n)]
+
+    m = jfk()
+    m.on_own(own(40.0, -40.0, ground=False, gs=480.0, alt=36000.0))
+    m.on_feed(flights(3, 40), "test", NOW)
+    assert m.reach_nm() == 80.0 and m.reach_nm() == 105.0 and m.reach_nm() == 105.0  # further, a step at a time
+    m.on_feed(flights(12, 40) + flights(4, 90, 50), "test", NOW)
+    assert m.reach_nm() == 80.0 and m.reach_nm() == m.s.radius_nm  # filled up: back
+    m.on_feed(flights(3, 40), "test", NOW)
+    m.reach_nm()
+    m.on_own(own(40.0, -40.0, ground=False, gs=250.0, alt=9000.0))
+    assert m.reach_nm() == m.s.radius_nm  # on the way down: as before

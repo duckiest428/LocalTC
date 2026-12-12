@@ -63,6 +63,12 @@ NAMES_KEPT = ("ground", "tower", "clearance")
 SAYS_DONE = re.compile(r"\b(?:clear|cleared|good to go|all set|all done|done|finished|complete|completed|disconnected|gone)\b", re.IGNORECASE)
 
 
+def _details(text: str) -> set[str]:
+    """The numbers and the gates, doors and stands named in ``text`` ("Gate B7", "L2", "10"): never the model's to add
+    ("catering truck rolling now, you'll see 'em at Gate B7", the aircraft at E67)."""
+    return {m.group(0).upper() for m in re.finditer(r"\b(?:[A-Za-z]{1,2})?\d+[A-Za-z]?\b", text)}
+
+
 @dataclass
 class ModelRead:
     asks: tuple[g.Ask, ...]
@@ -143,6 +149,7 @@ class RampModel:
             else "it told the pilot to wait" if reply and HOLD_OFF.search(reply) and not HOLD_OFF.search(draft) \
             else "it added an instruction that's ATC's" if reply and {w.lower() for w in ATC_WORDS.findall(reply)} - {
                 w.lower() for w in ATC_WORDS.findall(draft)} \
+            else "it named a place or a number the crew didn't" if reply and _details(reply) - _details(draft) - _details(heard) \
             else "it left out the controller it names" if reply and any(
                 n in draft.lower() and n not in reply.lower() for n in NAMES_KEPT) else ""
         if why:

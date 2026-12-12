@@ -186,6 +186,7 @@ def legs():
 
 def test_on_the_star_the_next_step_down_is_its_next_restriction():
     engine = SimpleNamespace(_star_legs={"VUTE4C": legs()}, cfg=SimpleNamespace(star="VUTE4C"))
+    engine._star_ahead = lambda own, runway: AtcEngine._star_ahead(engine, own, runway)
     at_vuteb = OwnshipState(t=0, lat=25.62, lon=54.84, alt_msl_ft=10000, alt_indicated_ft=10000, alt_agl_ft=10000,
                             altimeter_inhg=29.92, hdg_mag=120, hdg_true=122, ias_kt=250, gs_kt=300, vs_fpm=0,
                             on_ground=False, squawk="6723", xpdr_mode="altitude", com1_mhz=120.25, com2_mhz=121.5)

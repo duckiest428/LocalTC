@@ -317,6 +317,23 @@ class TaxiGraph:
                 return on_side[1], on_side[2]
         return first[1], first[2]
 
+    def taxiway_at(self, lat: float, lon: float, within_m: float = 60.0) -> str:
+        """The named taxiway at ``lat, lon`` (the nearest there, off the runways), "" for none."""
+        p = self.geometry.xy(lat, lon)
+        best = (within_m, "")
+        for node, edges in self.edges.items():
+            a = self.positions[node]
+            if abs(a[0] - p[0]) > 400 or abs(a[1] - p[1]) > 400:
+                continue
+            for edge in edges:
+                if edge.runway or not edge.name:
+                    continue
+                b = self.positions[edge.to]
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                f = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))) if dx or dy else 0.0
+                best = min(best, (math.dist(p, (a[0] + dx * f, a[1] + dy * f)), edge.name))
+        return best[1]
+
     def parking_route(self, lat: float, lon: float, spot: int | None = None, *, kind: str = "",
                       heading: float | None = None, span_m: float = 0.0) -> TaxiRoute | None:
         """To the nearest parking, or to parking spot ``spot`` (a gate ATC assigned). ``kind``: only spots whose

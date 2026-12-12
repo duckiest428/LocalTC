@@ -126,6 +126,8 @@ AI_LIGHT_EVENTS = ("LANDING_LIGHTS_SET", "TAXI_LIGHTS_SET", "BEACON_LIGHTS_SET",
 AI_FREEZE = ("FREEZE_LATITUDE_LONGITUDE_SET", "FREEZE_ALTITUDE_SET", "FREEZE_ATTITUDE_SET")
 # The taxi guidance's objects (GroundMarks): the package LocalTC puts in the sim's Community folder
 # (localtc/sim_package), one object per mark, by title, from these request ids up.
+CRUISE_AGL_FT = 18000.0  # above this: the cruise
+CRUISE_TRAFFIC_RADIUS_M = 200_000  # the most SimConnect takes
 MARK_TITLES = {"arrow": "LocalTC Taxi Arrow", "stop": "LocalTC Taxi Stop"}
 FIRST_MARK_REQUEST = 0x40000000
 REQ_WATCH, FIRST_WATCH_DEFINITION = 13, 900  # the profile's own variables (WatchVars): a new definition each time
@@ -235,6 +237,7 @@ class SimConnectSource:
         self._tx_sim: tuple[bool, bool] | None = None  # ... and the aircraft's own selector since
         self._simvar_definitions: dict[str, int] = {}  # variable -> data definition id, this connection
         self._position: tuple[float, float] | None = None
+        self._high = False  # up in the cruise: the traffic asked for from as far as the sim gives it
         self._assemblers: dict[int, facilities.AirportAssembler] = {}
         self._fetched_airports: set[str] = set()
         self._airport_list: list = []
@@ -459,7 +462,7 @@ class SimConnectSource:
                 if traffic_period and now >= next_traffic:
                     self._emit_traffic(self._traffic.begin())
                     dll.request_data_on_sim_object_type(
-                        handle, REQ_TRAFFIC, DEF_TRAFFIC, self._cfg.traffic_radius_m, SimObjectType.AIRCRAFT
+                        handle, REQ_TRAFFIC, DEF_TRAFFIC, self._traffic_radius_m(), SimObjectType.AIRCRAFT
                     )
                     next_traffic = _next_deadline(next_traffic, traffic_period, now)
                 if traffic_period and self._flights_ok and now >= next_flights:
@@ -467,7 +470,7 @@ class SimConnectSource:
                     self._flights_round, self._flights_received = [], 0
                     try:
                         dll.request_data_on_sim_object_type(handle, REQ_TRAFFIC_FLIGHT, DEF_TRAFFIC_FLIGHT,
-                                                            self._cfg.traffic_radius_m, SimObjectType.AIRCRAFT)
+                                                            self._traffic_radius_m(), SimObjectType.AIRCRAFT)
                     except SimConnectError as exc:
                         self._flights_ok = False
                         log.info("Traffic details not available: %s", exc)
@@ -478,7 +481,7 @@ class SimConnectSource:
                         asks.append((REQ_TRAFFIC_LIVERY, DEF_TRAFFIC_LIVERY))
                     for req, definition in asks:
                         try:
-                            dll.request_data_on_sim_object_type(handle, req, definition, self._cfg.traffic_radius_m,
+                            dll.request_data_on_sim_object_type(handle, req, definition, self._traffic_radius_m(),
                                                                 SimObjectType.AIRCRAFT)
                         except SimConnectError as exc:
                             log.info("Traffic identity not available: %s", exc)
@@ -702,6 +705,12 @@ class SimConnectSource:
             self._emit(ModelList(t=self._clock.now(), models=tuple(self._installed)))
 
         threading.Thread(target=read, name="localtc-installed-aircraft", daemon=True).start()
+
+    def _traffic_radius_m(self) -> int:
+        """How far around the other aircraft are asked for: the setting, and up in the cruise, where they're few and far
+        apart, as far as the sim goes (centres talk to flights a hundred miles off)."""
+        radius = self._cfg.traffic_radius_m
+        return max(radius, CRUISE_TRAFFIC_RADIUS_M) if self._high and radius > 0 else radius
 
     def _ground_marks(self, dll: SimConnectApi, handle: int, command: GroundMarks) -> None:
         """The taxi guidance: the marks not shown yet made (on the ground where they go), the ones no longer wanted
@@ -1187,6 +1196,7 @@ class SimConnectSource:
             self._user_object_id = msg.object_id
             ownship = self._with_radio_chosen(defs.ownship_from_raw(defs.unpack(defs.OWNSHIP, msg.payload), t))
             self._position = (ownship.lat, ownship.lon)
+            self._high = not ownship.on_ground and ownship.alt_agl_ft > CRUISE_AGL_FT
             self._emit(ownship)
         elif msg.request_id == REQ_IDENTITY:
             identity = defs.identity_from_raw(defs.unpack(defs.IDENTITY, msg.payload), t)

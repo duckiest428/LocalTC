@@ -57,24 +57,3 @@ def test_an_answer_riding_along_isnt_said_again():
 
     assert _says_already("Airfrans 1101, expect ILS runway 27R approach.", ", expect ILS runway 27R approach")
     assert not _says_already("Airfrans 1101, cleared to land runway 27R.", "QNH 1013")
-
-
-def test_ground_calls_first_when_the_pilot_sits_on_its_taxiway():
-    """Paris: off the runway on ground's frequency and quiet four minutes, stopped on Z3 with LocalTC's DHL waiting
-    behind, and nothing said. Ground calls first with the way in."""
-    import msgspec
-
-    from test_traffic_sequencing import ground_engine, said, taxiing
-
-    from localtc.atc_core.phase import FlightPhase
-
-    engine = ground_engine()
-    engine.state.phase = "TAXI_IN"
-    own = msgspec.structs.replace(taxiing(engine), gs_kt=0.0, ias_kt=0.0)
-    engine.tracker.detector.phase, engine.tracker.detector.since_t = FlightPhase.TAXI_IN, own.t - 60  # (landed)
-    engine.handle(own)
-    engine._tuned_since = own.t
-    assert "ground.taxi_to_gate" not in " ".join(said(engine, engine.handle(msgspec.structs.replace(own, t=own.t + 20))))
-    out = engine.handle(msgspec.structs.replace(own, t=own.t + 50))
-    assert any(i.startswith("ground.taxi_to_gate") or i.startswith("ground.taxi_in") for i in said(engine, out)), \
-        said(engine, out)

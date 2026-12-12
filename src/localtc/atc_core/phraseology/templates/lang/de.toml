@@ -162,7 +162,7 @@ pilot_readback = "{speed} Knoten bis fünf Meilen Endanflug, {callsign_short}."
 
 [[template]]
 id = "approach.sequence"
-text = ["{callsign}, Sie sind {message}.", "{callsign}, {message}, die Radarführung ist für die Staffelung."]
+text = ["{callsign}, Sie sind {message}."]
 
 [[template]]
 id = "approach.sequence_again"

@@ -162,7 +162,7 @@ pilot_readback = "{speed} nœuds jusqu'à cinq nautiques en finale, {callsign_sh
 
 [[template]]
 id = "approach.sequence"
-text = ["{callsign}, vous êtes {message}.", "{callsign}, {message}, le guidage est pour la séquence."]
+text = ["{callsign}, vous êtes {message}."]
 
 [[template]]
 id = "approach.sequence_again"

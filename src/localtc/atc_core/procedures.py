@@ -22,6 +22,7 @@ is the instruction: "runway 36R, cleared for takeoff".
 
 import itertools
 import math
+import re
 from dataclasses import dataclass
 
 from localtc.atc_core import vectors
@@ -191,12 +192,14 @@ def _same_sid(sim: str, plan: str) -> bool:
 
 
 def _revision(sim: str, plan: str) -> bool:
-    """The same departure in another AIRAC cycle: its waypoint and letter the same, only the number changed ("RBO4N" in
-    the sim's navdata, "RBO3N" filed)."""
-    sim, plan = sim.upper(), plan.upper()
-    a, b = _stem(sim), _stem(plan)
-    return bool(a) and a == b and sim[-1:] == plan[-1:] and sim[-1:].isalpha() and sim[len(a):-1].isdigit() \
-        and plan[len(b):-1].isdigit()
+    """The same procedure in another AIRAC cycle: its waypoint and letter the same, only the number changed ("RBO4N" in
+    the sim's navdata, "RBO3N" filed; "VUTE4D" and "VUTE3D"; "WYNDE4" and "WYNDE3", with no letter)."""
+    a, b = _REVISED.fullmatch(sim.upper()), _REVISED.fullmatch(plan.upper())
+    return a is not None and b is not None and a.group(1) == b.group(1) and a.group(3) == b.group(3) \
+        and a.group(2) != b.group(2)
+
+
+_REVISED = re.compile(r"([A-Z]{3,})(\d)([A-Z]?)")
 
 
 def _stem(name: str) -> str:
@@ -237,6 +240,12 @@ def star_for_runway(arrivals, runway: str, filed: str | None, entry: tuple[str, 
     found = [p for p in arrivals if filed and (p.name.upper() == filed.upper() or _same_sid(p.name, filed))]
     if found and any(_serves(p.legs, runway) for p in found):
         return found[0]
+    if filed and not found:
+        # The one filed in another cycle (Dubai, filed VUTE3D round the south; the sim's navdata has VUTE4D): the same
+        # arrival, not the VUTE4C round the north, which the FMC didn't have and the flight didn't fly.
+        revised = next((p for p in arrivals if _revision(p.name, filed) and _serves(p.legs, runway)), None)
+        if revised is not None:
+            return revised
     candidates = sorted((p for p in arrivals if _serves(p.legs, runway, any_runway=False)), key=lambda p: p.name)
     wanted = {e.upper() for e in entry}
     if wanted and (hit := next((p for p in candidates if wanted & {leg.fix.upper() for leg in p.legs}), None)) is not None:
@@ -276,11 +285,12 @@ def sid_for_runway(departures, runway: str, filed: str | None, *, joins: tuple[s
     def from_here(p) -> bool:
         return not p.runways or any(_same_runway(r, runway) for r in p.runways)
 
-    if filed and (found := [p for p in departures if _same_sid(p.name, filed)]) and any(from_here(p) for p in found):
+    found = [p for p in departures if filed and _same_sid(p.name, filed)]
+    if found and any(from_here(p) for p in found):
         return filed
     candidates = sorted((p for p in departures if p.runways and from_here(p)), key=lambda p: p.name)
     stem = _stem(filed or "")
-    if filed and len(stem) >= 3 and any(_revision(p.name, filed) for p in candidates):
+    if filed and not found and any(_revision(p.name, filed) for p in candidates):
         # Another revision of the one filed from this runway (the sim's navdata has RBO4N, the plan's newer charts
         # RBO3N): the same departure, cleared by the name the pilot's charts and FMS have. Madrid gave PINA4N instead.
         return filed

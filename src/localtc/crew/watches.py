@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from localtc.airports.world import world_airport
+from localtc.atc_core import procedures
 from localtc.atc_core import region as regions
 from localtc.atc_core.airport.classes import bearing_words
 from localtc.atc_core.phraseology import speech
@@ -250,7 +251,10 @@ class WatchMixin:
         runway = (st.assignments.arrival_runway or "") if st is not None else ""
         out: list[Restriction] = []
         seen: set[str] = set()
-        for leg in data.legs:
+        legs = data.legs
+        if not legs and (same := next((p for p in data.others if procedures._revision(p.name, data.name)), None)) is not None:
+            legs = same.legs  # the one filed in another AIRAC cycle (VUTE3D, the sim's VUTE4D): its restrictions
+        for leg in legs:
             if not (leg.altitude or leg.speed_kt) or leg.fix in seen:
                 continue
             if leg.transition and not (leg.fix.upper() in route or (runway and leg.transition.upper() == f"RW{runway}".upper())):

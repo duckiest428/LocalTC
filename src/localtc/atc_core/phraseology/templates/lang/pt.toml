@@ -162,7 +162,7 @@ pilot_readback = "{speed} nós até cinco milhas em final, {callsign_short}."
 
 [[template]]
 id = "approach.sequence"
-text = ["{callsign}, é o {message}.", "{callsign}, {message}, os vetores são para a sequência."]
+text = ["{callsign}, é o {message}."]
 
 [[template]]
 id = "approach.sequence_again"

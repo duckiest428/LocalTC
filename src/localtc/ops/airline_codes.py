@@ -37,3 +37,11 @@ def iata_for(icao: str) -> str:
         return ""
     others = [c for c, rows in world().items() if c != code and rows[0].iata == k.iata and not rows[0].defunct]
     return "" if others else k.iata
+
+
+def flight_number(callsign: str | None) -> str:
+    """The flight number as a ticket has it ("ACA757" -> "AC 757"); any other callsign ("N123AB") as it is."""
+    cs = (callsign or "").strip().upper()
+    if len(cs) < 4 or not cs[:3].isalpha() or not cs[3].isdigit():
+        return cs
+    return f"{iata_for(cs[:3]) or cs[:3]} {cs[3:]}"

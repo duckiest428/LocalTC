@@ -5,7 +5,9 @@ import json
 import struct
 import threading
 
-from localtc.discord_rpc import FRAME, HANDSHAKE, Presence, _receive, _send, activity
+import pytest
+
+from localtc.discord_rpc import FRAME, HANDSHAKE, Presence, _receive, _send, activity, short_type
 
 
 def test_the_profile_shows_where_and_the_frequency_with_the_button():
@@ -16,6 +18,22 @@ def test_the_profile_shows_where_and_the_frequency_with_the_button():
     assert a["timestamps"] == {"start": 1000}
     assert activity({"origin": "KLAS"}, 1)["state"] == "Not on a frequency"
     assert activity({}, 1) is None
+
+
+def test_the_flight_number_comes_first_and_the_type_last():
+    flight = {"callsign": "ACA757", "aircraft": "B752", "origin": "CYYZ", "destination": "KSAN", "phase_label": "Cruise"}
+    assert activity(flight, 1)["details"] == "AC 757 · CYYZ → KSAN · Cruise · B757"
+    assert activity({**flight, "callsign": "N123AB", "aircraft": "C172"}, 1)["details"] \
+        == "N123AB · CYYZ → KSAN · Cruise · C172"
+    assert activity({**flight, "callsign": None, "aircraft": None}, 1)["details"] == "CYYZ → KSAN · Cruise"
+
+
+@pytest.mark.parametrize("kind, shown", [
+    ("B752", "B757"), ("B738", "B737"), ("737-800", "B737"), ("A20N", "A320"), ("A330", "A330"), ("A388", "A380"),
+    ("E75L", "E175"), ("BCS3", "A220"), ("CRJ9", "CRJ9"), ("MD11", "MD11"), ("C172", "C172"), ("Airbus", "Airbus"),
+    ("", ""), (None, "")])
+def test_the_type_is_the_family_pilots_write(kind, shown):
+    assert short_type(kind) == shown
 
 
 def test_a_frame_is_its_kind_its_length_and_json():

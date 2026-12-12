@@ -201,6 +201,7 @@ a new minor version adds features, a patch fixes them.
   frequency 124.5, contact Cleveland Approach", sending the pilot back to approach instead of to the tower).
 
 ### Changed
+- **Your Discord profile shows the flight number and the aircraft type:** "AC 757 · CYYZ → KSAN · Cruise · B757".
 - **The live view of your flight uses one connection to LocalTC's server:** while somebody follows along (the phone away
   from your Wi-Fi, or the website's Flight Tracker) the position went up as a request of its own every second. A flight
   is now a single connection: the position shows the moment the tracker is opened, and a call typed there is

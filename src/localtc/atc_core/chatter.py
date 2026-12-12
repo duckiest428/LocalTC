@@ -34,6 +34,9 @@ GAP_S: dict[str, tuple[float, float]] = {
 # Sent on to the next controller by these: nothing more from this one.
 SENDS_ON = ("common.contact", "approach.handoff_tower", "ground.handoff_tower", "tower.handoff_departure",
             "vfr.service_terminated")
+# Traffic is called to another flight once in this many exchanges on a frequency at most: five in a row out of Phoenix was
+# "overdoing it, too much traffic alerts for the injected aircraft".
+TRAFFIC_EVERY = 8
 SAID_ONCE = ("common.traffic", "approach.sequence", "approach.speed_until")
 ARRIVAL_CHECKIN_NM = 18.0  # an arrival nearer the airport than this has been with approach a while: no check-in
 TERMINAL_NM = 80.0  # departure's flights come from within this, approach's are going to within it
@@ -153,6 +156,8 @@ class Chatter:
         # handed on it's gone from that frequency (Air Crete 923 checked in with Madrid Control four times).
         self.checked_in: set[tuple[str, str]] = set()
         self.sent_on: set[tuple[str, str]] = set()
+        self.cleared: dict[str, int] = {}  # the level each was last cleared to, by any controller: not said again
+        self.traffic_n: dict[str, int] = {}  # exchanges on each frequency since traffic was last called to another flight
         self.said: set[tuple[str, str, str]] = set()  # (station, ident, what): told once each (its number, its speed ...)
 
     def gap(self, controller: str) -> float:
@@ -175,6 +180,10 @@ class Chatter:
             self.sent_on.add((scene.station, other.callsign.ident))
         if iid in SAID_ONCE:
             self.said.add((scene.station, other.callsign.ident, iid))
+        if iid in ("common.climb", "common.descend", "approach.turn_descend", "approach.descend", "approach.intercept_cleared",
+                   "approach.intercept_course", "approach.intercept_visual") and "altitude" in slots:
+            self.cleared[other.callsign.ident] = int(slots["altitude"])
+        self.traffic_n[scene.station] = 0 if iid == "common.traffic" else self.traffic_n.get(scene.station, TRAFFIC_EVERY) + 1
         if iid == "common.hold":
             self.held[other.callsign.ident] = (slots["place"], slots["number"], slots["efc"])
         elif iid == "common.hold_update":
@@ -334,6 +343,7 @@ class Chatter:
                 station, mhz = onward
                 out.append(("atc", "common.contact", {"station": station, "frequency": mhz}))
         if c in ("departure", "approach", "center") and other.traffic is not None \
+                and self.traffic_n.get(scene.station, TRAFFIC_EVERY) >= TRAFFIC_EVERY \
                 and (scene.station, other.callsign.ident, "common.traffic") not in self.said:
             # Traffic called to them as it is to the pilot's own flight ("I don't want it to be special treatment")
             out.append(("atc", "common.traffic", {"message": other.traffic}))
@@ -344,6 +354,14 @@ class Chatter:
             if "altitude" not in slots:
                 return True
             if slots["altitude"] < 1000:
+                return False
+            given = self.cleared.get(other.callsign.ident)
+            if given is not None and iid in ("common.climb", "common.descend") \
+                    and abs(given - other.level_ft) > 1000 and (given > other.level_ft) == (iid == "common.climb"):
+                # Still on its way to the level it was cleared to: JetBlue 1190 was told "climb and maintain FL330"
+                # eight times in an hour. A new one only past it.
+                return False
+            if given is not None and iid in ("common.climb", "common.descend") and slots["altitude"] == given:
                 return False
             if iid == "common.climb":
                 return slots["altitude"] > other.level_ft

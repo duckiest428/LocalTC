@@ -1,13 +1,13 @@
 [     0.0] PHASE     - -> PARKED (initial state)
 [     1.0] TUNE      COM1 127.25
-[     5.0] PILOT     127.25: Paine Clearance, N172LT, IFR to Boeing Field, ready to copy
+[     5.0] PILOT     127.25: Paine Clearance, N172LT, IFR to Boeing Field, with information Oscar, ready to copy
 [     7.0] ATC       Paine Clearance 127.25: N172LT, stand by for your clearance.
 [    22.0] ATC       Paine Clearance 127.25: Cessna 2LT, cleared to Boeing Field as filed, expect runway 34L. Climb and maintain 5,000. Departure frequency 124.675, squawk 3260.
 [    26.0] PILOT     127.25: Cleared to Boeing Field as filed, climb and maintain five thousand, departure one two four point six seven five, squawk three two six zero, Cessna two lima tango.
 [    26.0] READBACK  clearance.ifr_at_cruise correct
 [    29.0] ATC       Paine Clearance 127.25: Cessna 2LT, that's correct, contact Paine Ground 121.8 when ready to go, good day.
 [    34.0] TUNE      COM1 121.8
-[    39.0] PILOT     121.8: Paine Ground, N172LT, ready to taxi, with information Oscar
+[    39.0] PILOT     121.8: Paine Ground, N172LT, ready to taxi
 [    41.0] ATC       Paine Ground 121.8: N172LT, runway 34L at A1, taxi via C, A, A1.
 [    44.0] PILOT     121.8: Runway three four left at alpha one, taxi via charlie, alpha, alpha one, Cessna two lima tango.
 [    44.0] READBACK  ground.taxi_out_at correct

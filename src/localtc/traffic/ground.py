@@ -355,15 +355,22 @@ def taxi_in_path(geo: AirportGeometry, graph: TaxiGraph, lat: float, lon: float,
             out_heading = math.degrees(math.atan2(bx - ax, by - ay)) % 360
             back = abs((out_heading - heading + 180) % 360 - 180) > EXIT_BACK_DEG
             exits.append((back, along, node, edge.to, out_heading))
-    # Forward or across, never back the way it came (a turn of 162 degrees in 20 m, swung round on the spot)
+    # Forward or across, never back the way it came (a turn of 162 degrees in 20 m, swung round on the spot). And off
+    # it for good: Heathrow's A9W has two arms onto 27R, and the way in went off by the one, round, and back onto the
+    # runway by the other to leave it at the next exit, every arrival of them, with the next (the user) on short final.
+    mine = next((r for r in geo.runways if r.contains(here, 10.0)), None)
+    back_on = None
     for _, _, on, off, out_heading in sorted(exits):
         route = graph.route(off, {("parking", spot)}, heading=out_heading)
         if route is None:
             continue
         xy = [graph.positions[on], *(graph.positions[n] for n in route.nodes)]
         points = [(lat, lon)] + [geo.frame.to_latlon(x, y) for x, y in xy]
+        if mine is not None and any(mine.contains(q) for q in xy[1:]):
+            back_on = back_on or points
+            continue
         return points, 1
-    return None
+    return (back_on, 1) if back_on is not None else None
 
 
 def _on_runway(graph: TaxiGraph, node) -> bool:

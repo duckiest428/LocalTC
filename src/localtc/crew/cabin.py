@@ -122,6 +122,11 @@ GSX_BOARDING, GSX_DEBOARDING, GSX_DEPARTURE = ("L:FSDT_GSX_BOARDING_STATE", "L:F
                                                "L:FSDT_GSX_DEPARTURE_STATE")
 DOORS = ("INTERACTIVE POINT OPEN:0", "INTERACTIVE POINT OPEN:1")
 WATCHED = (GSX_BOARDING, GSX_DEBOARDING, GSX_DEPARTURE, *DOORS)
+# A request answered as if it were the captain's to do: "De-boarding's all yours, Captain, just let me know when you're
+# ready to open up", to the captain asking for it.
+HANDED_BACK = re.compile(r"\b(?:all yours|up to you|your call|let (?:me|us) know when|tell (?:me|us) when|"
+                         r"(?:whenever|when|once) you(?:'re|\u2019re| are) ready|waiting (?:for|on) (?:you|your)|on your (?:word|signal|go))\b",
+                         re.I)
 # "Can we get boarding started?", "start boarding", "board them", "go ahead with the deboarding". Not "has boarding started?".
 START_BOARDING = re.compile(r"\b(?:start|begin|commence)\s+(?:the\s+|our\s+)?(de-?\s?)?boarding\b"
                             r"|\b(de-?\s?)?board\s+(?:them|the\s+passengers|now|everyone|the\s+cabin)\b"
@@ -1048,6 +1053,8 @@ class CabinCrew:
                 return f"another airline's name ({airline.name})"
         if to_captain and TO_PASSENGERS.match(reply):
             return "talking to the passengers, not the captain"
+        if to_captain and HANDED_BACK.search(reply) and not HANDED_BACK.search(original):
+            return "handing it back to the captain, who asked for it"
         if EVERYONE_OFF.search(reply) and "deboarded" not in self.done and not EVERYONE_OFF.search(original):
             return "everyone off before they are"
         if EVERYONE_ON.search(reply) and "boarded" not in self.done and not EVERYONE_ON.search(original):

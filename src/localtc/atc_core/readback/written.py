@@ -102,9 +102,18 @@ def with_taxiways(text: str, route) -> str:
 
     if not names:
         return text
+    for name in sorted(names, key=len, reverse=True):
+        # "A9 Whiskey", "A9, W": the route's one taxiway A9W, never two
+        if (m := re.fullmatch(r"([A-Z]{1,2})(\d{1,2})([A-Z])", name)) and name[:-1] not in names:
+            letter = "|".join([m[3], *(w for w, x in _PHONETIC.items() if x == m[3])])
+            first = "|".join([m[1], *(w for w, x in _PHONETIC.items() if x == m[1])])
+            text = re.sub(rf"\b(?:{first})[\s-]?{m[2]}[\s,.-]*(?:{letter})\b", name, text, flags=re.IGNORECASE)
     if any(len(n) == 2 and n.isalpha() for n in names):
         text = _SPOKEN_PAIR.sub(pair, text)
-    return _SPOKEN_TAXIWAY.sub(one, text)
+    text = _SPOKEN_TAXIWAY.sub(one, text)
+    # "H. B, F, G": the pause between two of them heard as a full stop
+    a_name = "|".join(sorted(map(re.escape, names), key=len, reverse=True))
+    return re.sub(rf"\b({a_name})\. (?=(?:{a_name})\b)", r"\1, ", text)
 
 
 # What's said where a SID's or STAR's name goes: "via the DG1 pop-up departure", "Be not for November departure" (never

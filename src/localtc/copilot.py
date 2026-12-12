@@ -183,8 +183,9 @@ class CallWords:
     def _with_atis(self, icao: str | None) -> str:
         """", with information Charlie": the copilot listens to the ATIS first."""
         info = self.engine.current_atis(icao)
-        if info is None:
-            return ""
+        st = self.engine.state
+        if info is None or (icao == st.flight.origin and st.assignments.atis == info.letter):
+            return ""  # (told once, to the first controller it calls: delivery has it, ground needn't hear it again)
         code = getattr(self.engine, "radio_language", "")
         if tongues.tongue(code) is not None:
             with tongues.speaking(code):
@@ -201,7 +202,8 @@ class CallWords:
         if (own := self._own("ifr", f, destination=self._destination(),
                              information=self._with_atis(self.engine.state.flight.origin))):
             return own
-        return f"{f.station}, {self._callsign()}, IFR to {self._destination()}, ready to copy"
+        return f"{f.station}, {self._callsign()}, IFR to {self._destination()}" \
+            + self._with_atis(self.engine.state.flight.origin) + ", ready to copy"
 
     def _taxi_request(self, f: Facility) -> str:
         """ "Ready to taxi, with information Charlie"; VFR, the way the flight is going first ("VFR to Lachute,

@@ -336,7 +336,42 @@ def frequencies(tokens: list[Token], expected: Any = None) -> list[float]:
             # "12.42" for 120.42: speech-to-text losing a digit of the very frequency ATC gave, every time it's said
             # ("confirm 120.42" went round and round). Taken as said.
             found.append(float(expected))
+    if not found and expected is not None and _in_pieces(tokens, expected):
+        found.append(float(expected))
     return found
+
+
+# What speech-to-text makes of the digits and the "decimal" between a frequency's numbers: "one to one the small 705"
+DIGITS_HEARD = {"to": "2", "too": "2", "for": "4", "ate": "8", "won": "1", "tree": "3", "fife": "5"}
+DECIMAL_HEARD = {"decimal", "small", "dismal", "decimals", "decimo", "point", "the", "a", "dec", "this"}
+NOT_FREQUENCY = ("squawk", "code", "runway", "maintain", "heading", "expect", "level", "climbing", "gate", "stand")
+
+
+def _in_pieces(tokens: list[Token], expected: Any) -> bool:
+    """The very frequency ATC gave, written down in pieces: "121, 705", "One to one the small 705" for 121.705. Both were
+    "read back the frequency". Only with every digit of it there, in order and nothing else between."""
+    try:
+        want = f"{float(expected):.3f}".replace(".", "")
+    except (TypeError, ValueError):
+        return False
+    bare = want.rstrip("0")
+    for i, token in enumerate(tokens):
+        if token.kind != "number" or (i > 0 and tokens[i - 1].text in NOT_FREQUENCY):
+            continue
+        digits = ""
+        for nxt in tokens[i:]:
+            text = nxt.text.replace(".", "")
+            if nxt.kind == "number" and text.isdigit():
+                digits += text
+            elif nxt.text in DIGITS_HEARD:
+                digits += DIGITS_HEARD[nxt.text]
+            elif nxt.text not in DECIMAL_HEARD:
+                break
+            if len(digits) >= len(bare) and digits.rstrip("0") == bare and len(digits) <= len(want):
+                return True
+            if not want.startswith(digits):
+                break
+    return False
 
 
 EIGHT_HEARD = {"a", "ate", "eight", "hate"}  # "decimal zero eight" written down "0A"

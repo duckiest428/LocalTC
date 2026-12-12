@@ -27,6 +27,34 @@ a new minor version adds features, a patch fixes them.
   empty).
 
 ### Fixed
+- **Off the runway once:** LocalTC's arrivals could turn off at one arm of an exit, go round and back onto the runway by
+  its other arm, then leave at the next one (Heathrow's A9W): you were sent around on short final for an aircraft gone
+  by the time you got there, and the ones behind jammed at the exit. They turn off and stay off, and one making way for
+  another is never pushed back onto a runway.
+- **LocalTC's arrivals spaced all the way in:** two could turn onto the final together, a few hundred metres apart. Each
+  now keeps its distance behind the one ahead from the downwind on (more behind a heavy): slowed first, then its base
+  taken further out. One already down the final when you arrive simply lands, and none is flown round low and level.
+- **Nobody on the wrong runway:** LocalTC's aircraft get no runway until the airport's real ATIS is in (one was sent to
+  08 from the wind, seconds before the ATIS said 25R), and a departure still taxiing when the runways change goes to the
+  new one.
+- **The airport doesn't turn round on you:** a new real ATIS for the opposite direction waits until you've taken off, or
+  landed, once you're taxiing out or cleared for the approach (unless you'd have over 10 knots of tailwind). Everyone
+  else had begun landing straight at you.
+- **Less radio clutter:** traffic is called to another flight only when the two really come close, and now and then, not
+  five times in a row; a flight is given a climb or descent once, not every five minutes; "go around" is said once,
+  without "I say again"; and other flights are given the field's wind, not the wind up where you are.
+- **Missed the approach:** asking for vectors after flying through it gets you sent to approach and vectored back, not
+  "unable"; and a flight cleared for the approach but flying away from the airport is called.
+- **"Follow the A320":** tower names the aircraft right ahead of you and your real place in the line, not the one
+  nearest the runway.
+- **The ATIS letter with the first call:** the copilot gives it to delivery with the clearance request, as other flights
+  now do, and doesn't repeat it to ground. Told once, ground doesn't tell you it's current.
+- **Your readbacks shown and heard right:** taxiway A9W isn't written "A9, W" nor "H. B", and "121, 705" or "one to one
+  the small 705" is 121.705.
+- **"Can we get deboarding started?"** starts it, and the cabin crew say so, instead of "it's all yours, Captain".
+- **Fuller gates:** up to 30 aircraft parked at the gates instead of 12 (18 while the sim is below 20 frames a second).
+- **LocalTC's traffic made and taken away each second:** between 30 and 40 miles from the destination, the real flights
+  on its ground were put in the sim and removed over and over.
 - **The filed STAR flown:** where the sim's navdata has another cycle's revision of your STAR (VUTE4D for your VUTE3D),
   ATC clears the one you filed and follows it, not another that goes round the other side of the airport: the live map
   showed the wrong waypoints, and approach vectored you with the arrival's waypoints still ahead.

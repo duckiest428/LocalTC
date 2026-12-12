@@ -268,6 +268,7 @@ def traffic_atc(engine) -> "AtcLink":
     return AtcLink(user_runway=user_runway, reserved=reserved, say=say,
                    destination=lambda: engine.state.flight.destination or "", call=call, hears=hears, managed=managed,
                    runway_in_use=runway_in_use, runway_for=runway_for, closed=closed,
+                   runways_known=engine.runways_known,
                    user_callsign=lambda: str(engine.state.flight.callsign.ident) if engine.state.flight.callsign else "",
                    user_arrival=user_arrival, user_taxi=engine.user_taxi_route,
                    ground_priority=engine.ground_priority, user_departure=user_departure, user_span=engine.user_span)

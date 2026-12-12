@@ -336,7 +336,7 @@ class TrafficConfig(_Section):
     # "auto" by default: with the real ones only, Heathrow at half past six "felt too empty" (few transponders on at
     # the gates, the first departures not out yet)
     gates: Literal["none", "auto", "fixed"] = "auto"
-    max_gates: int = 12
+    max_gates: int = 30
     # The sim's own ground vehicles driving between the stands at the airport you're on the ground at, as many as it's
     # big; one crossing a runway asks the tower first, and never crosses with anyone landing or taking off on it
     ground_vehicles: bool = False

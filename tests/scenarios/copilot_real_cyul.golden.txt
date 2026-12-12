@@ -1,13 +1,13 @@
 [     0.1] PHASE     - -> PARKED (initial state)
 [     1.1] TUNE      COM1 125.6
-[     4.6] PILOT     125.6: Montreal Clearance, DP69, IFR to Quebec, ready to copy
+[     4.6] PILOT     125.6: Montreal Clearance, DP69, IFR to Quebec, with information Romeo, ready to copy
 [     6.6] ATC       Montreal Clearance 125.6: DP69, clearance on request, stand by.
 [    21.3] ATC       Montreal Clearance 125.6: DP69, you're cleared to Quebec airport as filed, expect runway 06L, maintain 9,000, expect 12,000 one two minutes after departure, departure frequency 120.42, squawk 3260.
 [    25.1] PILOT     125.6: Cleared to Quebec as filed, climb and maintain niner thousand, expect one two thousand one two minutes after, departure one two zero point four two, squawk three two six zero, delta papa six niner.
 [    25.1] READBACK  clearance.ifr correct
 [    27.6] ATC       Montreal Clearance 125.6: DP69, readback correct, contact Montreal Ground 121.0 when ready, have a good one.
 [    33.1] TUNE      COM1 121.0
-[    37.6] PILOT     121.0: Montreal Ground, DP69, Gate W5, request push and start, with information Romeo
+[    37.6] PILOT     121.0: Montreal Ground, DP69, Gate W5, request push and start
 [    39.4] ATC       Montreal Ground 121.0: DP69, hold your push, an Airbus A220 taxiing behind you, I'll call you.
 [    49.9] ATC       Montreal Ground 121.0: DP69, push and start approved, tail left.
 [   290.6] PHASE     PARKED -> TAXI_OUT (started moving)
@@ -15,7 +15,7 @@
 [   290.6] ATC       Montreal Ground 121.0: DP69, hold position, taxi clearance required.
 [   293.4] PILOT     121.0: Holding position, delta papa six niner.
 [   293.4] READBACK  ground.hold_position correct
-[   300.6] PILOT     121.0: Montreal Ground, DP69, ready to taxi, with information Romeo
+[   300.6] PILOT     121.0: Montreal Ground, DP69, ready to taxi
 [   302.9] ATC       Montreal Ground 121.0: DP69, runway 06L at C, taxi via G, C.
 [   305.9] PILOT     121.0: Runway six left at charlie, taxi via golf, charlie, delta papa six niner.
 [   305.9] READBACK  ground.taxi_out_at correct

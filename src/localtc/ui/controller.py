@@ -314,6 +314,8 @@ class AppController:
         await self.pilot.share_connect(self.companion_server.urls(), self.companion.key)
 
     async def _companion_off(self) -> None:
+        await asyncio.sleep(0)  # a flight's end on its way out goes first
+        await self.pilot.close_link()
         if self.companion_server is not None:
             await self.companion_server.close()
             self.companion_server = None

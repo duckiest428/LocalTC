@@ -1439,7 +1439,7 @@
 "How it's handled": "如何处理",
 "IFR or VFR, and the phase of the flight (taxi, climb, cruise ...)": "IFR 或 VFR，以及飞行阶段（滑行、爬升、巡航……）",
 "Live (no delay)": "实时（无延迟）",
-"Live Flights is a public map on localtc.tech/live: anyone can see it, without an account. While you fly, LocalTC sends it, every 10 seconds, only this:": "Live Flights 是 localtc.tech/live 上的公开地图：任何人无需账户即可查看。飞行时，LocalTC 每 10 秒只向它发送以下内容：",
+"Live Flights is a public map on localtc.tech/live: anyone can see it, without an account. While you fly, LocalTC sends it, every 10 to 30 seconds, only this:": "Live Flights 是 localtc.tech/live 上的公开地图：任何人无需账户即可查看。飞行时，LocalTC 每 10 到 30 秒只向它发送以下内容：",
 "Live Flights is paused for everyone right now.": "Live Flights 目前对所有人暂停。",
 "Never your voice, recordings, transcripts, settings or email. Nothing is kept once your flight leaves the map, and it leaves when it ends, when you stop sharing, when LocalTC closes, or 90 seconds after the last update. Never during a replay.": "绝不包括你的语音、录音、转写、设置或电子邮件。你的航班离开地图后不保留任何内容；航班会在结束、你停止分享、LocalTC 关闭或最后一次更新 90 秒后离开地图。回放时绝不发送。",
 "Privacy": "隐私",

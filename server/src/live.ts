@@ -21,6 +21,11 @@ import { limit } from "./rate";
  *   pick up with its next update (or its poll while somebody watches) and transmit, as if typed in the app; one
  *   not picked up within CALL_TTL_MS is dropped (the PC is off, or the flight is over).
  *
+ * - The desktop keeps one WebSocket open for the flight ("GET /v1/live/desktop") and sends all of the above over it, as
+ *   {type, data}: one request to the Worker for the flight, instead of one a second while somebody watches. The room
+ *   tells it at once when somebody starts or stops watching, and hands it typed calls as they come. The HTTP routes do
+ *   the same for a desktop without it (an older version, a network that blocks WebSockets, between two connections).
+ *
  * Everything the phone receives over the WebSocket is {type, data}, as in docs/companion-protocol.md.
  */
 
@@ -310,6 +315,17 @@ export function cleanClip(id: string, body: ArrayBuffer): ArrayBuffer {
 
 export interface Call { id: string; text: string; to: Listener; at: number }
 
+const DESKTOP = "desktop"; // the tag on a desktop's socket; every other one is a phone's or the Flight Tracker's
+const UID_HEADER = "X-LocalTC-Uid"; // the account, from the Worker to its room
+/** What a socket carries through the room's hibernation: a desktop's account, or that a viewer still needs the radio log. */
+interface Tag { uid?: string; since?: number; fresh?: boolean }
+const tagOf = (ws: WebSocket): Tag => (ws.deserializeAttachment() as Tag | null) ?? {};
+/** The most one message of each kind may be, as over HTTP. */
+const MAX_MESSAGE: Record<string, number> = {
+  status: MAX_STATUS, alert: MAX_STATUS, got: MAX_STATUS, frame: MAX_FRAME, radio: MAX_FRAME, airports: MAX_AIRPORTS, map: MAX_MAP,
+};
+const utf8 = new TextEncoder();
+
 export class LiveRoom extends DurableObject<Env> {
   // In memory only. Never written to this.ctx.storage.
   private calls: Call[] = [];
@@ -323,28 +339,54 @@ export class LiveRoom extends DurableObject<Env> {
   private zones: Obj | null = null;
   private efb: Obj | null = null;
   private clips = new Map<string, ArrayBuffer>(); // the last CLIPS_KEEP transmissions' audio, oldest first
+  // The desktop has sent the whole picture (its radio log so far, the path, the map) since this memory was last empty.
+  // Not so once the room has slept: it's asked for again when somebody opens the view.
+  private whole = false;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // Keepalives are answered without waking the room.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
 
   private forget(): void {
     this.own = null; this.traffic = []; this.radio = []; this.airports = []; this.trail = []; this.route = null; this.zones = null;
     this.efb = null;
-    this.calls = []; this.clips.clear();
+    this.calls = []; this.clips.clear(); this.whole = false;
+  }
+
+  private desktops(except?: WebSocket): WebSocket[] {
+    return this.ctx.getWebSockets(DESKTOP).filter((ws) => ws !== except && ws.readyState === WebSocket.OPEN);
+  }
+
+  /** The phones and Flight Trackers following the flight. */
+  private viewers(except?: WebSocket): WebSocket[] {
+    const desktops = new Set(this.ctx.getWebSockets(DESKTOP));
+    return this.ctx.getWebSockets().filter((ws) => ws !== except && !desktops.has(ws) && ws.readyState === WebSocket.OPEN);
+  }
+
+  /** How many watch, to the desktop, as it changes. ``resend``: it's to send the whole picture again. */
+  private tellDesktops(watchers: number, resend = false): void {
+    for (const ws of this.desktops()) post(ws, "watchers", { watchers, resend });
+  }
+
+  private waiting(): Call[] {
+    return this.calls.filter((c) => Date.now() - c.at <= CALL_TTL_MS);
   }
 
   /** The calls waiting for the desktop, handed over once: each answer to the desktop carries them. */
   private take(): Call[] {
-    const fresh = this.calls.filter((c) => Date.now() - c.at <= CALL_TTL_MS);
+    const fresh = this.waiting();
     this.calls = [];
     return fresh;
   }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const watchers = () => this.ctx.getWebSockets().length;
+    const watchers = () => this.viewers().length;
     const clip = /^\/clip\/([0-9a-f]{16})$/.exec(url.pathname);
     if (clip && request.method === "PUT") {
-      this.clips.delete(clip[1]);
-      this.clips.set(clip[1], await request.arrayBuffer());
-      while (this.clips.size > CLIPS_KEEP) this.clips.delete(this.clips.keys().next().value as string);
+      this.keepClip(clip[1], await request.arrayBuffer());
       return json({ ok: true, watchers: watchers(), calls: this.take() });
     }
     if (clip && request.method === "GET") {
@@ -362,52 +404,45 @@ export class LiveRoom extends DurableObject<Env> {
       case "GET /ws": {
         if (request.headers.get("Upgrade") !== "websocket") return json({ error: "Expected a WebSocket." }, 426);
         const pair = new WebSocketPair();
+        // The first one to watch, or one opening the view after the room slept: the desktop, when it's connected, is
+        // asked for the whole picture. Its radio log then comes from there, not twice.
+        const fresh = this.desktops().length > 0 && (watchers() === 0 || !this.whole);
         this.ctx.acceptWebSocket(pair[1]);
-        pair[1].send(JSON.stringify({ type: "hello", data: { protocol: 1, status: await this.current(), own: this.own,
-          traffic: this.traffic, radio: this.radio, airports: this.airports, trail: this.trail, route: this.route,
-          zones: this.zones, efb: this.efb } }));
+        pair[1].serializeAttachment({ fresh } satisfies Tag);
+        post(pair[1], "hello", { protocol: 1, status: await this.current(), own: this.own,
+          traffic: this.traffic, radio: fresh ? [] : this.radio, airports: this.airports, trail: this.trail, route: this.route,
+          zones: this.zones, efb: this.efb });
+        this.tellDesktops(watchers(), fresh);
+        return new Response(null, { status: 101, webSocket: pair[0] });
+      }
+      case "GET /desktop": {
+        if (request.headers.get("Upgrade") !== "websocket") return json({ error: "Expected a WebSocket." }, 426);
+        const pair = new WebSocketPair();
+        this.ctx.acceptWebSocket(pair[1], [DESKTOP]);
+        pair[1].serializeAttachment({ uid: request.headers.get(UID_HEADER) ?? "", since: Date.now() } satisfies Tag);
+        post(pair[1], "hello", { watchers: watchers(), resend: watchers() > 0 && !this.whole, calls: this.waiting() });
         return new Response(null, { status: 101, webSocket: pair[0] });
       }
       case "PUT /status": {
         const { status, userId } = (await request.json()) as { status: Status; userId: string };
-        const before = await this.current();
-        const after = { ...status, updated_at: now() };
-        await this.ctx.storage.put("status", after);
-        if (!after.active) this.forget();
-        this.broadcast("status", after);
-        const push = pushFor(before.active ? before : null, after);
-        if (push) this.ctx.waitUntil(notify(this.env, userId, push));
+        await this.setStatus(status, userId);
         return json({ ok: true, watchers: watchers(), calls: this.take() });
       }
-      case "PUT /frame": {
-        const frame = (await request.json()) as Frame;
-        if (frame.trail) { this.trail = frame.trail; this.broadcast("trail", this.trail); }
-        if (frame.own) { this.own = frame.own; this.extendTrail(frame.own); this.broadcast("own", frame.own); }
-        if (frame.traffic) { this.traffic = frame.traffic; this.broadcast("traffic", frame.traffic); }
+      case "PUT /frame":
+        this.setFrame((await request.json()) as Frame);
         return json({ ok: true, watchers: watchers(), calls: this.take() });
-      }
-      case "PUT /map": {
-        const map = (await request.json()) as LiveMap;
-        if (map.route !== undefined) { this.route = map.route; this.broadcast("route", this.route); }
-        if (map.zones !== undefined) { this.zones = map.zones; this.broadcast("zones", this.zones); }
-        if (map.efb !== undefined) { this.efb = map.efb; this.broadcast("efb", this.efb); }
+      case "PUT /map":
+        this.setMap((await request.json()) as LiveMap);
         return json({ ok: true, watchers: watchers(), calls: this.take() });
-      }
-      case "POST /radio": {
-        const lines = (await request.json()) as Record<string, unknown>[];
-        for (const line of lines) this.broadcast("radio", line);
-        this.radio = this.radio.concat(lines).slice(-RADIO_KEEP);
+      case "POST /radio":
+        this.addRadio((await request.json()) as Obj[]);
         return json({ ok: true, watchers: watchers(), calls: this.take() });
-      }
-      case "PUT /airports": {
-        this.airports = (await request.json()) as Record<string, unknown>[];
-        this.broadcast("airports", this.airports);
+      case "PUT /airports":
+        this.setAirports((await request.json()) as Obj[]);
         return json({ ok: true, watchers: watchers(), calls: this.take() });
-      }
       case "POST /alert": {
         const { alert, userId } = (await request.json()) as { alert: ReturnType<typeof cleanAlert>; userId: string };
-        this.broadcast("alert", alert);
-        this.ctx.waitUntil(notify(this.env, userId, { title: alert.title, body: alert.body }));
+        this.alert(alert, userId);
         return json({ ok: true, watchers: watchers() });
       }
       case "POST /say": {
@@ -416,8 +451,11 @@ export class LiveRoom extends DurableObject<Env> {
         const now = await this.current();
         if (!now.active) return json({ error: "LocalTC isn't flying right now." }, 409);
         if (to === "crew" && !now.crew) return json({ error: "The copilot isn't on in LocalTC." }, 409);
-        this.calls = this.calls.filter((c) => Date.now() - c.at <= CALL_TTL_MS)
+        this.calls = this.waiting()
           .concat([{ id: crypto.randomUUID(), text, to: to === "crew" || to === "com2" || to === "efb" ? to : "atc", at: Date.now() }]).slice(-CALLS_KEEP);
+        // To the desktop now, the one connected last; kept until it says it has them.
+        const desktop = this.desktops().sort((a, b) => (tagOf(b).since ?? 0) - (tagOf(a).since ?? 0))[0];
+        if (desktop) post(desktop, "calls", this.calls);
         return json({ ok: true, waiting: this.calls.length });
       }
       case "GET /calls":  // the desktop's poll while somebody watches and nothing else is going up
@@ -441,6 +479,96 @@ export class LiveRoom extends DurableObject<Env> {
     throw new HttpError(404, "Not found.");
   }
 
+  // --- what the desktop sends, over its socket or HTTP ------------------------------------------------------------
+
+  private async setStatus(status: Status, userId: string): Promise<void> {
+    const before = await this.current();
+    const after = { ...status, updated_at: now() };
+    await this.ctx.storage.put("status", after);
+    if (!after.active) this.forget();
+    this.broadcast("status", after);
+    const push = pushFor(before.active ? before : null, after);
+    if (push) this.ctx.waitUntil(notify(this.env, userId, push));
+  }
+
+  private setFrame(frame: Frame): void {
+    if (frame.trail) { this.trail = frame.trail; this.broadcast("trail", this.trail); }
+    if (frame.own) { this.own = frame.own; this.extendTrail(frame.own); this.broadcast("own", frame.own); }
+    if (frame.traffic) { this.traffic = frame.traffic; this.broadcast("traffic", frame.traffic); }
+  }
+
+  private setMap(map: LiveMap): void {
+    if (map.route !== undefined) { this.route = map.route; this.broadcast("route", this.route); }
+    if (map.zones !== undefined) { this.zones = map.zones; this.broadcast("zones", this.zones); }
+    if (map.efb !== undefined) { this.efb = map.efb; this.broadcast("efb", this.efb); }
+  }
+
+  private addRadio(lines: Obj[]): void {
+    for (const line of lines) this.broadcast("radio", line);
+    this.radio = this.radio.concat(lines).slice(-RADIO_KEEP);
+  }
+
+  /** The whole radio log so far: all of it to a viewer who has none yet, and to the others only what they missed. */
+  private setRadio(lines: Obj[]): void {
+    const had = new Set(this.radio.map((l) => JSON.stringify(l)));
+    const missed = this.whole ? lines.filter((l) => !had.has(JSON.stringify(l))) : [];
+    for (const ws of this.viewers()) {
+      const fresh = tagOf(ws).fresh === true;
+      for (const line of fresh ? lines : missed) post(ws, "radio", line);
+      if (fresh) ws.serializeAttachment({} satisfies Tag);
+    }
+    this.radio = lines.slice(-RADIO_KEEP);
+    this.whole = true;
+  }
+
+  private setAirports(airports: Obj[]): void {
+    this.airports = airports;
+    this.broadcast("airports", this.airports);
+  }
+
+  private alert(alert: ReturnType<typeof cleanAlert>, userId: string): void {
+    this.broadcast("alert", alert);
+    this.ctx.waitUntil(notify(this.env, userId, { title: alert.title, body: alert.body }));
+  }
+
+  private keepClip(id: string, wav: ArrayBuffer): void {
+    this.clips.delete(id);
+    this.clips.set(id, wav);
+    while (this.clips.size > CLIPS_KEEP) this.clips.delete(this.clips.keys().next().value as string);
+  }
+
+  /** One message from the desktop, checked exactly as its HTTP route checks it. */
+  private async fromDesktop(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (typeof message !== "string") { // a transmission's audio: its id, then the WAV
+      const id = new TextDecoder().decode(message.slice(0, 16));
+      this.keepClip(id, cleanClip(id, message.slice(16)));
+      return;
+    }
+    let parsed: unknown;
+    try { parsed = JSON.parse(message); } catch { throw new HttpError(400, "That isn't JSON."); }
+    const { type, data } = (obj(parsed) ?? {}) as { type?: unknown; data?: unknown };
+    const max = typeof type === "string" && Object.hasOwn(MAX_MESSAGE, type) ? MAX_MESSAGE[type] : undefined;
+    if (max === undefined) throw new HttpError(400, "Unknown message.");
+    if (message.length > max || (message.length * 3 > max && utf8.encode(message).length > max)) throw new HttpError(413, "That's too big.");
+    const body = obj(data) ?? {};
+    const uid = tagOf(ws).uid ?? "";
+    switch (type) {
+      case "status": return this.setStatus(cleanStatus(body), uid);
+      case "frame": return this.setFrame(cleanFrame(body));
+      case "map": return this.setMap(cleanMap(body));
+      case "airports": return this.setAirports(cleanAirports(body.airports));
+      case "alert": return this.alert(cleanAlert(body), uid);
+      case "radio": {
+        const lines = cleanRadio(body.lines) as Obj[];
+        return body.all === true ? this.setRadio(lines) : this.addRadio(lines);
+      }
+      case "got": { // the typed calls it has: not handed over again
+        const ids = new Set(Array.isArray(body.ids) ? body.ids : []);
+        this.calls = this.calls.filter((c) => !ids.has(c.id));
+      }
+    }
+  }
+
   /** The path grows with the positions passed on, so a second viewer gets it all in its hello. */
   private extendTrail(own: Record<string, unknown>): void {
     const { lat, lon } = own;
@@ -457,7 +585,7 @@ export class LiveRoom extends DurableObject<Env> {
 
   private broadcast(type: string, data: unknown): void {
     const text = JSON.stringify({ type, data });
-    for (const ws of this.ctx.getWebSockets()) {
+    for (const ws of this.viewers()) {
       try { ws.send(text); } catch { /* closing; the runtime drops it */ }
     }
   }
@@ -469,13 +597,34 @@ export class LiveRoom extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    if (message === "ping") ws.send("pong");
+    if (message === "ping") { ws.send("pong"); return; }
+    if (!this.ctx.getTags(ws).includes(DESKTOP)) return; // a viewer has nothing to say here ("POST /v1/live/say" has)
+    try {
+      await this.fromDesktop(ws, message);
+    } catch (err) {
+      if (!(err instanceof HttpError)) console.error(err);
+      post(ws, "error", { error: err instanceof HttpError ? err.message : "Something went wrong on the server." });
+    }
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
     // 1005/1006 mean "no code given" and may not be sent back; answer those with a plain close.
     try { ws.close(code === 1005 || code === 1006 ? 1000 : code, "bye"); } catch { /* already closed */ }
+    this.gone(ws);
   }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    this.gone(ws);
+  }
+
+  /** A viewer left: the desktop stops sending the position when it was the last. */
+  private gone(ws: WebSocket): void {
+    if (!this.ctx.getTags(ws).includes(DESKTOP)) this.tellDesktops(this.viewers(ws).length);
+  }
+}
+
+function post(ws: WebSocket, type: string, data: unknown): void {
+  try { ws.send(JSON.stringify({ type, data })); } catch { /* closing; the runtime drops it */ }
 }
 
 function room(env: Env, auth: Auth): DurableObjectStub {
@@ -559,6 +708,15 @@ export async function socket(env: Env, request: Request, auth: Auth): Promise<Re
   // site's own pages may open the socket that way (the app and the phone use a bearer token).
   if (auth.viaCookie && !allowedOrigin(env, request.headers.get("Origin"))) throw new HttpError(403, "Not from this site.");
   return room(env, auth).fetch(new Request("https://live/ws", request));
+}
+
+/** GET /v1/live/desktop: the app's one connection for the flight. With its token only, never a browser's cookie. */
+export async function desktop(env: Env, request: Request, auth: Auth): Promise<Response> {
+  if (auth.viaCookie) throw new HttpError(403, "For the LocalTC app.");
+  const headers = new Headers(request.headers);
+  headers.set(UID_HEADER, auth.user.id);
+  headers.delete("Authorization");
+  return room(env, auth).fetch(new Request("https://live/desktop", { method: "GET", headers }));
 }
 
 export async function addPushToken(env: Env, request: Request, auth: Auth): Promise<Response> {

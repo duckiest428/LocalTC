@@ -65,6 +65,7 @@ anything with the cookie must carry `X-LocalTC: 1` (CSRF), and CORS admits only 
 | `GET /f/:slug`, `/f/:slug.png`, `/w/:slug`, `/w/:slug.png` (**no sign-in**) | the public page, with its own title and picture for chat apps (`noindex`, a strict CSP), and the picture. The Worker is routed `localtc.tech/f/*` and `/w/*` on the site's zone for these |
 | `PUT /v1/live` (desktop), `GET /v1/live`, `GET /v1/live/ws` | the status; each answer to the desktop has `watchers`; the WebSocket gets every message (the website's Flight Tracker opens it with its cookie, from `ALLOWED_ORIGINS` only) |
 | `PUT /v1/live/frame` `{own, traffic}`, `POST /v1/live/radio` `{lines}`, `POST /v1/live/alert`, `PUT /v1/live/airports` `{airports}` | desktop → phone or tracker, in memory only |
+| `GET /v1/live/desktop` (desktop, its token only) | the same over one WebSocket for the flight, so a watched flight isn't a request a second; the room says who watches and passes typed calls on at once ([docs/companion-protocol.md](../docs/companion-protocol.md)) |
 | `PUT /v1/live/connect` `{lan, key}`, `GET /v1/live/connect` | where the phone finds the PC on its network (private addresses only) |
 | `POST /v1/push-tokens` `{token}`, `DELETE /v1/push-tokens/:token` | APNs, for the iOS app |
 | `POST /v1/support` `{kind: bug\|support\|feedback, message, version?, platform?, source?, attachments?: [{name, data}]}` (up to 5 files, 25 MB, base64) | signed in; emailed to `SUPPORT_EMAIL` with the account's address as Reply-To, stored nowhere; 5 an hour per IP, 10 a day per account |
@@ -84,7 +85,10 @@ npx wrangler secret put SUPPORT_EMAIL   # where the Dashboard's and the app's su
 npm run deploy                          # also creates the api.localtc.tech custom domain
 ```
 
-It all fits the free plans: Workers Free, D1 Free, and Resend's free tier (100 emails a day).
+It all fits the free plans: Workers Free, D1 Free, and Resend's free tier (100 emails a day). What counts against
+Workers Free is requests (100,000 a day, cached answers too), so anything sent again and again goes over a WebSocket or
+only when it changes: a flight is one connection and, with HTTP, one status a minute; a shared flight a heartbeat every
+10 s, or 30 s in a steady cruise; an open Live Flights map a request every 30 s.
 
 **Companion notifications** (optional): an Apple Developer account, an APNs key (.p8), and the app's bundle
 id. Set `APNS_TOPIC` in `wrangler.toml` and the secrets `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`.

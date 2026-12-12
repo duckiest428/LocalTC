@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanStatus, pushFor } from "../src/live";
-import { env } from "cloudflare:test";
+import { env, evictDurableObject } from "cloudflare:test";
 import worker from "../src/index";
 import { API, bearer, call, data, signIn } from "./helpers";
 
@@ -339,3 +339,155 @@ describe("a transmission's audio, to play again", () => {
   });
 });
 
+
+describe("the desktop's one connection for the flight", () => {
+  const own = { t: 1, lat: 33.1, lon: -115.2, alt: 36000, hdg: 88, gs: 450, vs: 0, ground: false, secret: "x" };
+  const line = (n: number) => ({ kind: "atc", t: n, station: "Albuquerque Center", mhz: 133.65, text: `call ${n}` });
+  const settle = () => new Promise((r) => setTimeout(r, 60));
+  async function open(token: string, path: string) {
+    const res = await call("GET", path, undefined, { ...bearer(token), Upgrade: "websocket" });
+    expect(res.status).toBe(101);
+    const socket = res.webSocket!;
+    const got: any[] = [];
+    socket.accept();
+    socket.addEventListener("message", (e) => got.push(e.data === "pong" ? "pong" : JSON.parse(e.data as string)));
+    await settle();
+    return { socket, got, of: (type: string) => got.filter((m) => m.type === type).map((m) => m.data),
+      send: async (type: string, data: unknown) => { socket.send(JSON.stringify({ type, data })); await settle(); } };
+  }
+  const desktop = (token: string) => open(token, "/v1/live/desktop");
+  const viewer = (token: string) => open(token, "/v1/live/ws");
+
+  it("needs the account, with its token and not a browser's cookie", async () => {
+    expect((await call("GET", "/v1/live/desktop", undefined, { Upgrade: "websocket" })).status).toBe(401);
+    const { token } = await signIn();
+    expect((await call("GET", "/v1/live/desktop", undefined, bearer(token))).status).toBe(426);
+  });
+
+  it("isn't a viewer, and is told at once when one comes and goes", async () => {
+    const { token } = await signIn();
+    const pc = await desktop(token);
+    expect(pc.got[0]).toEqual({ type: "hello", data: { watchers: 0, resend: false, calls: [] } });
+    await pc.send("status", cruise);
+    expect((await data(await call("GET", "/v1/live", undefined, bearer(token)))).phase).toBe("CRUISE");
+    expect((await data(await call("PUT", "/v1/live", cruise, bearer(token)))).watchers).toBe(0);
+    const a = await viewer(token);
+    const b = await viewer(token);
+    a.socket.close();
+    await settle();
+    b.socket.close();
+    await settle();
+    expect(pc.of("watchers").map((w) => w.watchers)).toEqual([1, 2, 1, 0]);
+    expect(pc.got.every((m) => ["hello", "watchers"].includes(m.type))).toBe(true); // none of the viewers' messages
+    pc.socket.close();
+  });
+
+  it("passes everything on to a viewer, whitelisted as over HTTP", async () => {
+    const { token } = await signIn();
+    const pc = await desktop(token);
+    const v = await viewer(token);
+    await pc.send("status", { ...cruise, lat: 33 });
+    await pc.send("frame", { own, trail: [[33, -115], ["x", 1]] });
+    await pc.send("radio", { lines: [{ ...line(1), extra: 1 }] });
+    await pc.send("alert", { kind: "handoff", title: "Albuquerque Center", body: "contact" });
+    await pc.send("airports", { airports: [{ icao: "KPHX", owner: "x" }] });
+    await pc.send("map", { route: { origin: "KSAN", destination: "KPHX", fixes: [] } });
+    expect(v.got.map((m) => m.type)).toEqual(["hello", "status", "trail", "own", "radio", "alert", "airports", "route"]);
+    expect(v.of("status")[0]).not.toHaveProperty("lat");
+    expect(v.of("own")[0]).not.toHaveProperty("secret");
+    expect(v.of("radio")[0]).not.toHaveProperty("extra");
+    expect(v.of("airports")[0][0]).not.toHaveProperty("owner");
+    const wav = new Uint8Array(16 + 44);
+    wav.set(new TextEncoder().encode("0123456789abcdefRIFF....WAVE"));
+    pc.socket.send(wav);
+    await settle();
+    expect((await call("GET", "/v1/live/clip/0123456789abcdef", undefined, bearer(token))).status).toBe(200);
+    for (const s of [pc, v]) s.socket.close();
+  });
+
+  it("gives each viewer the radio log once, whole, whenever they open the view", async () => {
+    const { token } = await signIn();
+    const pc = await desktop(token);
+    await pc.send("status", cruise);
+    const texts = (v: Awaited<ReturnType<typeof viewer>>) =>
+      [...v.got[0].data.radio, ...v.of("radio")].map((l: any) => l.text);
+    const first = await viewer(token);
+    expect(pc.of("watchers")[0]).toEqual({ watchers: 1, resend: true });
+    await pc.send("radio", { lines: [line(1), line(2)], all: true });
+    await pc.send("radio", { lines: [line(3)] });
+    const second = await viewer(token); // the room has it all: nothing is asked for again
+    expect(pc.of("watchers")[1]).toEqual({ watchers: 2, resend: false });
+    expect(texts(first)).toEqual(["call 1", "call 2", "call 3"]);
+    expect(texts(second)).toEqual(["call 1", "call 2", "call 3"]);
+    first.socket.close(); second.socket.close();
+    await settle();
+    const third = await viewer(token); // nobody watched for a while: call 4 wasn't sent on
+    expect(pc.of("watchers").at(-1)).toEqual({ watchers: 1, resend: true });
+    await pc.send("radio", { lines: [line(1), line(2), line(3), line(4)], all: true });
+    expect(texts(third)).toEqual(["call 1", "call 2", "call 3", "call 4"]);
+    await pc.send("radio", { lines: [line(1), line(2), line(3), line(4), line(5)], all: true }); // the app back after a gap
+    expect(texts(third)).toEqual(["call 1", "call 2", "call 3", "call 4", "call 5"]);
+    for (const s of [pc, third]) s.socket.close();
+  });
+
+  it("carries on after the room has slept: connections kept, the picture asked for again, no line twice", async () => {
+    const { token, id } = await (async () => {
+      const a = await signIn();
+      const row = await env.DB.prepare("SELECT id FROM users ORDER BY rowid DESC LIMIT 1").first<{ id: string }>();
+      return { token: a.token, id: row!.id };
+    })();
+    const pc = await desktop(token);
+    await pc.send("status", cruise);
+    const first = await viewer(token);
+    await pc.send("radio", { lines: [line(1)], all: true });
+    await evictDurableObject(env.LIVE.get(env.LIVE.idFromName(id)));
+    await pc.send("frame", { own }); // wakes it; the connections are still there
+    expect(first.of("own")).toHaveLength(1);
+    const second = await viewer(token);
+    expect(pc.of("watchers").at(-1)).toEqual({ watchers: 2, resend: true });
+    await pc.send("radio", { lines: [line(1), line(2)], all: true });
+    expect(second.of("radio").map((l) => l.text)).toEqual(["call 1", "call 2"]);
+    expect(first.of("radio").map((l) => l.text)).toEqual(["call 1"]);
+    for (const s of [pc, first, second]) s.socket.close();
+  });
+
+  it("gets typed calls at once, and again if it never said it has them", async () => {
+    const { token } = await signIn();
+    const pc = await desktop(token);
+    await pc.send("status", { ...cruise, crew: true });
+    await call("POST", "/v1/live/say", { text: "request higher" }, bearer(token));
+    await settle();
+    const [sent] = pc.of("calls");
+    expect(sent.map((c: any) => [c.text, c.to])).toEqual([["request higher", "atc"]]);
+    pc.socket.close(); // dropped before it answered
+    await settle();
+    const back = await desktop(token);
+    expect(back.got[0].data.calls.map((c: any) => c.id)).toEqual([sent[0].id]);
+    await back.send("got", { ids: [sent[0].id] });
+    expect((await data(await call("GET", "/v1/live/calls", undefined, bearer(token)))).calls).toEqual([]);
+    back.socket.close();
+  });
+
+  it("refuses what isn't a message, and stays open", async () => {
+    const { token } = await signIn();
+    const pc = await desktop(token);
+    pc.socket.send("not json");
+    await pc.send("constructor", {});
+    await pc.send("status", { active: true, callsign: "x".repeat(9000) });
+    await pc.send("alert", { kind: "spam", title: "x" });
+    expect(pc.of("error")).toHaveLength(4);
+    pc.socket.send("ping");
+    await pc.send("status", cruise);
+    expect(pc.got).toContain("pong");
+    expect((await data(await call("GET", "/v1/live", undefined, bearer(token)))).active).toBe(true);
+    pc.socket.close();
+  });
+
+  it("takes nothing from a viewer's socket", async () => {
+    const { token } = await signIn();
+    const v = await viewer(token);
+    await v.send("status", cruise);
+    expect((await data(await call("GET", "/v1/live", undefined, bearer(token)))).active).toBe(false);
+    v.socket.close();
+  });
+});

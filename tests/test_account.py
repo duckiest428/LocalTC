@@ -190,9 +190,36 @@ def test_the_companion_gets_changes_not_a_stream(setup):
     assert not account.live(status, now=108.0)  # nothing changed
     assert not account.live({**status, "phase": "ARRIVAL"}, now=101.0)  # too soon
     assert account.live({**status, "phase": "ARRIVAL"}, now=101.0, force=True)  # a handoff: at once
-    assert account.live({**status, "phase": "ARRIVAL"}, now=116.0)  # the heartbeat: is a phone watching?
+    assert not account.live({**status, "phase": "ARRIVAL"}, now=160.0)  # nobody's watching: once a minute does
+    assert account.live({**status, "phase": "ARRIVAL"}, now=161.0)  # the heartbeat: is a phone watching?
     live = [r for r in server.requests if r[1] == "/v1/live"]
     assert len(live) == 3 and all("lat" not in r[2] for r in live)
+
+
+def test_the_miles_to_go_counting_down_isnt_an_update_nobody_sees(setup):
+    """They changed every 7 or 8 seconds in the cruise: 450 requests an hour with nobody watching."""
+    account, server, _ = setup
+    sign_in(account)
+    status = {"active": True, "phase": "CRUISE"}
+
+    def hour(start: float) -> int:
+        return sum(account.live({**status, "ete": {"nm": 4000 - int(s / 7.5), "min": 500 - s // 60}}, now=start + s)
+                   for s in range(3600))
+
+    assert hour(10_000.0) == 60
+    account._relayed = lambda data: None
+    account.watchers = 1
+    assert hour(20_000.0) > 400  # somebody's watching: the miles as they go
+    account.watchers = 0
+    assert account.live({**status, "ete": None, "phase": "ARRIVAL"}, now=30_000.0)
+    assert account.live({**status, "ete": None, "phase": "LANDED"}, now=30_005.0)  # what changed still goes at once
+
+
+def test_a_call_handed_over_twice_is_said_once(setup):
+    account, _, _ = setup
+    call = {"id": "a", "text": "request higher", "to": "atc"}
+    assert account.take_in([call]) == ["a"] and account.take_in([call, {"id": "b", "text": "roger"}]) == ["a", "b"]
+    assert account.take_calls() == [("request higher", "atc"), ("roger", "atc")]
 
 
 def test_calls_typed_on_the_phone_or_website_come_with_the_relays_answers(setup):

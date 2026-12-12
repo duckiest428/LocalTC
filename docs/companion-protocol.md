@@ -12,6 +12,15 @@ or by Bonjour (`_localtc._tcp`), tries each local URL with `GET /companion/v1/he
 falls back to the relay. The companion key is made fresh each time LocalTC starts and reaches the phone only
 through the signed-in account.
 
+The desktop sends what goes over the relay on one WebSocket for the whole flight, `GET /v1/live/desktop` (its account
+token, never the website's cookie): `{"type", "data"}` with the types `status`, `frame`, `map`, `radio`, `airports` and
+`alert` (the bodies of the HTTP routes below; `radio` with `"all": true` is the whole log so far), and a transmission's
+audio as a binary message, its 16-character id and then the WAV. The relay answers by itself: `hello` and `watchers`
+(`{watchers, resend}`: how many watch, as it changes; `resend` asks for the radio log, the path and the map again, when
+the relay hasn't got them any more), `calls` (the typed calls, as they come, until the desktop sends `got` with their
+`ids`) and `error`. It's one request to the server for the flight. Without it (an older server, a network that blocks
+WebSockets, between two connections) the desktop uses the HTTP routes (src/localtc/livelink.py, ui/pilot.py).
+
 Over the relay, `own`, `trail`, `traffic`, `route`, `zones`, `radio`, `airports` and `alert` flow only while a phone (or the website's
 Flight Tracker) is connected and the pilot allows
 it (`[account] companion_remote_map`); the server holds them in memory and never stores them. `status` always
@@ -151,7 +160,7 @@ Anywhere else, through the account: `POST /v1/live/say` (signed in; the website'
 and `X-LocalTC: 1`, from the site's own pages) with `{"text": ..., "to": "atc" | "com2" | "crew"}`. The relay holds the call in
 memory, five at most, for a minute: `200 {"ok": true, "waiting": n}`, `409` when no flight is on (or for the
 copilot when the status doesn't say `crew`), `400` for an empty call. The
-desktop app picks the waiting calls up from the `calls` list in the answer to its next live update (`PUT
+desktop app gets the call at once over its WebSocket; without one it picks the waiting calls up from the `calls` list in the answer to its next live update (`PUT
 /v1/live`, `/frame`, `/map`, `POST /radio`, `PUT /airports`), or with `GET /v1/live/calls` every couple of seconds
 while somebody watches, and transmits each as if typed (each call says its `to`). A call it can't transmit comes back in the radio log as
 an `alert` line starting "Not transmitted".

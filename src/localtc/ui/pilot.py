@@ -16,6 +16,7 @@ from typing import Any
 
 from localtc.account import Account, AccountError
 from localtc.config import Config
+from localtc.livelink import LiveLink
 from localtc.logbook import FlightRecord, Logbook
 from localtc.ui.server import HttpError
 
@@ -26,6 +27,9 @@ RETRY_REPLAYS = 5  # with "upload replays" on, the last this many flights whose 
 
 
 class PilotRoutes:
+    _link: LiveLink | None = None  # the flight's one connection to the account server (livelink.py), and whose it is
+    _link_account: Account | None = None
+
     def __init__(self, cfg: Callable[[], Config], publish: Callable[[str, Any], None],
                  logbook: Logbook | None = None, account: Account | None = None, *, hub: Any = None,
                  on_signed_in: Callable[[], Awaitable[None]] | None = None,
@@ -416,10 +420,22 @@ class PilotRoutes:
                 self.publish("account", await self.api_account({}))
 
     async def live(self, status: dict, *, force: bool = False) -> None:
-        """The companion app's view of the flight, when signed in and the companion is on."""
+        """The companion app's view of the flight, when signed in and the companion is on: over the flight's one
+        connection (opened here, closed with the flight), or HTTP without it."""
         if not self.cfg().account.companion or self._account is None or not self._account.signed_in:
+            await self.close_link()
             return
+        if status.get("active"):
+            self._open_link()
         try:
+            if self._link is not None and self._link.up:
+                if not self._account.live_due(status, force=force):
+                    return
+                if await self._link.send("status", status):
+                    self._account.live_sent(status)
+                    if not status.get("active"):
+                        await self.close_link()
+                    return
             await asyncio.to_thread(self._account.live, status, force=force)
             if status.get("active") and self._account.watchers > 0 and self.on_call is not None \
                     and time.monotonic() - self._account.relayed_at >= CALLS_POLL_S:
@@ -427,9 +443,51 @@ class PilotRoutes:
                 await asyncio.to_thread(self._account.poll_calls)
         except AccountError as exc:
             log.debug("Companion update failed: %s", exc)
+        if not status.get("active"):
+            await self.close_link()
         self._deliver_calls()
         if self.hub is not None:
             self.hub.watching(self._account.watchers)
+
+    def _open_link(self) -> None:
+        account = self._account
+        if self._link is not None and self._link_account is not account:  # another server address in the settings
+            old, self._link = self._link, None
+            self._link_closing = asyncio.get_running_loop().create_task(old.close())
+        if self._link is None and account is not None and account.live_socket:
+            self._link, self._link_account = LiveLink(account.api_url, lambda: account.token, self._from_link), account
+            self._link.start()
+
+    async def close_link(self) -> None:
+        link, self._link = self._link, None
+        if link is not None:
+            await link.close()
+            if self._account is not None:
+                self._account.watchers = 0  # the next flight's connection says who's there
+            if self.hub is not None:
+                self.hub.watching(0)
+
+    def _from_link(self, kind: str, data: Any) -> None:
+        """What the server says by itself: how many watch, as it changes, and the calls they type, as they come."""
+        account, link = self._account, self._link
+        if account is None or link is None:
+            return
+        data = {"calls": data} if kind == "calls" else data if isinstance(data, dict) else {}
+        if kind in ("hello", "watchers"):
+            account.watchers = int(data.get("watchers") or 0)
+            if self.hub is not None:
+                self.hub.watching(account.watchers, resend=bool(data.get("resend")))
+        ids = account.take_in(data.get("calls"))
+        if ids:
+            self._deliver_calls()
+            self._got = asyncio.get_running_loop().create_task(link.send("got", {"ids": ids}))
+
+    async def _up(self, kind: str, data: dict, over_http: Callable[[], None]) -> None:
+        """One update for whoever's watching: over the flight's connection, else over HTTP."""
+        link = self._link
+        if link is not None and (await link.send(kind, data) or kind == "frame" and link.blip):
+            return  # (a position lost with the connection: the next one is a second away, and the connection too)
+        await asyncio.to_thread(over_http)
 
     def _deliver_calls(self) -> None:
         """The radio calls typed on the phone or the website, transmitted as if typed here. One that can't go (no
@@ -467,6 +525,7 @@ class PilotRoutes:
             batch, self._outbox = self._outbox, []
             frame: dict = {}
             radio: list = []
+            radio_log: list | None = None  # the whole log so far, for somebody who just opened the view
             alerts: list = []
             airports: list | None = None
             live_map: dict = {}  # route and zones: the latest of each (None: gone)
@@ -478,6 +537,8 @@ class PilotRoutes:
                     frame.update(data)
                 elif kind == "radio":
                     radio.extend(data)
+                elif kind == "radio_log":
+                    radio_log, radio = data, []  # the lines before it are in it
                 elif kind == "alert":
                     alerts.append(data)
                 elif kind == "airports":
@@ -488,21 +549,26 @@ class PilotRoutes:
             # server's size limit, and the whole frame (path included) was refused.
             trail = frame.pop("trail", None)
             try:
+                account = self._account
                 if trail:
-                    await asyncio.to_thread(self._account.frame, trail=trail)
+                    await self._up("frame", {"trail": trail}, functools.partial(account.frame, trail=trail))
                 if frame:
-                    await asyncio.to_thread(self._account.frame, **frame)
+                    await self._up("frame", frame, functools.partial(account.frame, **frame))
+                if radio_log:
+                    await self._up("radio", {"lines": radio_log[-50:], "all": True}, functools.partial(account.radio, radio_log[-50:]))
                 if radio:
-                    await asyncio.to_thread(self._account.radio, radio[-50:])
+                    await self._up("radio", {"lines": radio[-50:]}, functools.partial(account.radio, radio[-50:]))
                 if airports is not None:
-                    await asyncio.to_thread(self._account.airports, airports)
+                    await self._up("airports", {"airports": airports}, functools.partial(account.airports, airports))
                 if live_map:
-                    await asyncio.to_thread(self._account.live_map, **{k: v for k, v in live_map.items() if v is not None},
-                                            clear=tuple(k for k, v in live_map.items() if v is None))
+                    await self._up("map", live_map, functools.partial(
+                        account.live_map, **{k: v for k, v in live_map.items() if v is not None},
+                        clear=tuple(k for k, v in live_map.items() if v is None)))
                 for alert in alerts:
-                    await asyncio.to_thread(self._account.alert, alert)
+                    await self._up("alert", alert, functools.partial(account.alert, alert))
                 for key, wav in clips[-6:]:
-                    await asyncio.to_thread(self._account.clip, key, wav)
+                    if self._link is None or not await self._link.send_clip(key, wav):
+                        await asyncio.to_thread(account.clip, key, wav)
             except AccountError as exc:
                 log.debug("Companion relay failed: %s", exc)
             self._deliver_calls()

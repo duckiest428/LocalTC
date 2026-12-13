@@ -619,6 +619,8 @@ table.lb td { white-space: nowrap; }
 .chartimg iframe { width: 100%; height: 100%; border: 0; }
 .chartown { position: absolute; transform: translate(-50%, -50%); color: #e2574c; font-size: 22px; text-shadow: 0 0 3px #fff; }
 .chartcredit { margin-top: 6px; }
+.efbseg { margin: 0 8px 8px 0; }
+.efbseg .btn[aria-pressed="true"] { background: var(--teal); border-color: #41807b; color: #fff; }
 .clline { display: grid; grid-template-columns: 20px 1fr 1fr auto; gap: 8px; padding: 3px 4px; font-size: 13px; }
 .clline.now { background: rgba(79, 209, 197, .15); }
 .clline.wrong .clmark { color: #e2574c; } .clline.ok .clmark { color: #2fb67c; }

@@ -302,7 +302,7 @@ def from_python() -> set[str]:
     found.update(EXTRA)
     from localtc.ui.controller import PANEL_WORDS
 
-    found.update(w for w in PANEL_WORDS if w not in ("SID", "STAR"))  # the charts in the sim's toolbar panel
+    found.update((*PANEL_WORDS, "Other"))  # the chart in the sim's toolbar panel, and the sim's charts in the EFB
     from localtc import components
     from localtc.llm.cloud import PROVIDERS
 

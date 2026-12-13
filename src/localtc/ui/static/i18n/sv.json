@@ -1659,9 +1659,13 @@
 "Airport information": "Flygplatsinformation",
 "Low visibility chart": "Karta för dålig sikt",
 "Loading the charts...": "Laddar kartorna...",
-"No charts for this airport.": "Inga kartor för den här flygplatsen.",
-"The sim couldn't load the charts. Try again in a moment.": "Simulatorn kunde inte ladda kartorna. Försök igen om en stund.",
-"Start a flight in LocalTC to see its airports' charts.": "Starta en flygning i LocalTC för att se flygplatsernas kartor.",
-"These charts come with MSFS 2024.": "De här kartorna följer med MSFS 2024.",
-"MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).": "MSFS 2024:s egna LIDO- och FAA-kartor kräver inget konto: de finns i LocalTC:s fönster i simulatorn (LocalTC-knappen i dess verktygsfält, sedan Kartor)."
+"ChartFox": "ChartFox",
+"In the sim": "I simulatorn",
+"In-game charts (MSFS 2024)": "Kartor i spelet (MSFS 2024)",
+"Open LocalTC's window in the sim (the LocalTC button on its toolbar) and leave it open.": "Öppna LocalTC:s fönster i simulatorn (LocalTC-knappen i dess verktygsfält) och låt det vara öppet.",
+"The LIDO and FAA charts that come with MSFS 2024, no account needed. Pick a chart here and it opens in LocalTC's window inside the sim.": "LIDO- och FAA-kartorna som följer med MSFS 2024, utan konto. Välj en karta här så öppnas den i LocalTC:s fönster i simulatorn.",
+"The sim couldn't load the chart. Pick it again in a moment.": "Simulatorn kunde inte ladda kartan. Välj den igen om en stund.",
+"The sim draws these charts itself, so they open in LocalTC's window inside the sim: the LocalTC button on its toolbar.": "Simulatorn ritar de här kartorna själv, så de öppnas i LocalTC:s fönster i simulatorn: LocalTC-knappen i dess verktygsfält.",
+"This sim has no charts of its own: they come with MSFS 2024.": "Den här simulatorn har inga egna kartor: de följer med MSFS 2024.",
+"Use the in-game charts": "Använd kartorna i spelet"
 }

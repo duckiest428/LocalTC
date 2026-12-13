@@ -1659,9 +1659,13 @@
 "Airport information": "Informações do aeroporto",
 "Low visibility chart": "Carta de baixa visibilidade",
 "Loading the charts...": "A carregar as cartas...",
-"No charts for this airport.": "Não há cartas para este aeroporto.",
-"The sim couldn't load the charts. Try again in a moment.": "O simulador não conseguiu carregar as cartas. Tente novamente daqui a pouco.",
-"Start a flight in LocalTC to see its airports' charts.": "Inicie um voo no LocalTC para ver as cartas dos seus aeroportos.",
-"These charts come with MSFS 2024.": "Estas cartas vêm com o MSFS 2024.",
-"MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).": "As cartas LIDO e FAA do próprio MSFS 2024 não precisam de conta: estão na janela do LocalTC dentro do simulador (o botão LocalTC na barra de ferramentas, depois Cartas)."
+"ChartFox": "ChartFox",
+"In the sim": "No simulador",
+"In-game charts (MSFS 2024)": "Cartas do jogo (MSFS 2024)",
+"Open LocalTC's window in the sim (the LocalTC button on its toolbar) and leave it open.": "Abra a janela do LocalTC no simulador (o botão LocalTC na barra de ferramentas) e deixe-a aberta.",
+"The LIDO and FAA charts that come with MSFS 2024, no account needed. Pick a chart here and it opens in LocalTC's window inside the sim.": "As cartas LIDO e FAA que vêm com o MSFS 2024, sem conta. Escolha uma carta aqui e ela abre na janela do LocalTC dentro do simulador.",
+"The sim couldn't load the chart. Pick it again in a moment.": "O simulador não conseguiu carregar a carta. Escolha-a novamente daqui a pouco.",
+"The sim draws these charts itself, so they open in LocalTC's window inside the sim: the LocalTC button on its toolbar.": "O simulador desenha ele próprio estas cartas, por isso abrem na janela do LocalTC dentro do simulador: o botão LocalTC na barra de ferramentas.",
+"This sim has no charts of its own: they come with MSFS 2024.": "Este simulador não tem cartas próprias: vêm com o MSFS 2024.",
+"Use the in-game charts": "Usar as cartas do jogo"
 }

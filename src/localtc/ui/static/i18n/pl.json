@@ -1659,9 +1659,13 @@
 "Airport information": "Informacje o lotnisku",
 "Low visibility chart": "Mapa dla słabej widoczności",
 "Loading the charts...": "Wczytywanie map...",
-"No charts for this airport.": "Brak map dla tego lotniska.",
-"The sim couldn't load the charts. Try again in a moment.": "Symulator nie mógł wczytać map. Spróbuj ponownie za chwilę.",
-"Start a flight in LocalTC to see its airports' charts.": "Rozpocznij lot w LocalTC, aby zobaczyć mapy jego lotnisk.",
-"These charts come with MSFS 2024.": "Te mapy są częścią MSFS 2024.",
-"MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).": "Własne mapy LIDO i FAA z MSFS 2024 nie wymagają konta: są w oknie LocalTC w symulatorze (przycisk LocalTC na pasku narzędzi, potem Mapy)."
+"ChartFox": "ChartFox",
+"In the sim": "W symulatorze",
+"In-game charts (MSFS 2024)": "Mapy z gry (MSFS 2024)",
+"Open LocalTC's window in the sim (the LocalTC button on its toolbar) and leave it open.": "Otwórz okno LocalTC w symulatorze (przycisk LocalTC na pasku narzędzi) i zostaw je otwarte.",
+"The LIDO and FAA charts that come with MSFS 2024, no account needed. Pick a chart here and it opens in LocalTC's window inside the sim.": "Mapy LIDO i FAA dostępne w MSFS 2024, bez konta. Wybierz mapę tutaj, a otworzy się w oknie LocalTC w symulatorze.",
+"The sim couldn't load the chart. Pick it again in a moment.": "Symulator nie mógł wczytać mapy. Wybierz ją ponownie za chwilę.",
+"The sim draws these charts itself, so they open in LocalTC's window inside the sim: the LocalTC button on its toolbar.": "Symulator sam rysuje te mapy, więc otwierają się w oknie LocalTC w symulatorze: przycisk LocalTC na pasku narzędzi.",
+"This sim has no charts of its own: they come with MSFS 2024.": "Ten symulator nie ma własnych map: są częścią MSFS 2024.",
+"Use the in-game charts": "Użyj map z gry"
 }

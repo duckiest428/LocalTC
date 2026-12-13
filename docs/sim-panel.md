@@ -22,15 +22,18 @@ headset off. It's how SayIntentions does it: a small Community package whose too
   That copies the build (`tools/sim_panel/Packages`, not committed) to `src/localtc/simpkg/localtc-panel`; commit it. From then on the app copies it into
   each sim's Community folder when it starts (MSFS 2024's and 2020's), and the button shows from the sim's next start.
 
-## The Charts tab
+## The in-game charts
 
-`LocalTCCharts.js` shows MSFS 2024's own LIDO and FAA charts through the sim's documented charts API (the SDK's
-`ChartsClient`: `JS_LISTENER_CHARTS`, `GET_CHARTS_INDEX`, `GET_CHART_PAGES`, a chart view per display). A chart's picture
-is a live view the sim draws: it shows in pages inside the sim only, so the tab is in the panel and LocalTC's window keeps
-ChartFox. Which airports and which chart first come from the app (`/api/panel/flight`), which only answers pages of the
-sim's (`coui://html_ui`). MSFS 2020 has no such API: the tab says so.
+The EFB's Charts tab can use MSFS 2024's own LIDO and FAA charts instead of ChartFox's ([ui] chart_source). The sim gives
+them through its documented charts API (the SDK's `ChartsClient`: `JS_LISTENER_CHARTS`, `GET_CHARTS_INDEX`,
+`GET_CHART_PAGES`, a chart view per display) to pages inside it only, and draws a chart's picture itself as a live view; its
+file isn't to be had outside the sim (the storage refuses public access). So the panel does the sim's half
+(`LocalTCCharts.js`): while it's open it asks the app what the EFB wants (`GET /api/panel/charts`), posts the lists the sim
+gives it (`POST`), and shows the chart picked in the EFB over the radio log, "Back" to it. `ui/sim_charts.py` keeps the
+two sides together. Only pages of the sim's (`coui://html_ui`) may read those answers or post to it. MSFS 2020 has no such
+API: the EFB says so.
 
-The API's calls were tried in MSFS 2024 on 2026-12-12 (KSAN: 39 LIDO charts, one drawn); the tab itself only outside the
-sim, with the sim's answers. After changing the panel's files, copy them to `tools/sim_panel/PackageSources` too
-(`tests/test_cyyz_ksan_fixes.py` checks) and raise the version in `manifest.json` and the package definition. The app puts
-a new version in with the sim closed.
+Tried 2026-12-12: the API's calls in MSFS 2024 (KSAN: 39 LIDO charts, one drawn); the panel's code and the EFB only
+outside the sim, with the sim's answers. After changing the panel's files, copy them to `tools/sim_panel/PackageSources`
+too (`tests/test_cyyz_ksan_fixes.py` checks) and raise the version in `manifest.json` and the package definition. The app
+puts a new version in with the sim closed.

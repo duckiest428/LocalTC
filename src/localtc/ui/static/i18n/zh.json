@@ -1659,9 +1659,13 @@
 "Airport information": "机场信息",
 "Low visibility chart": "低能见度图",
 "Loading the charts...": "正在加载航图...",
-"No charts for this airport.": "该机场没有航图。",
-"The sim couldn't load the charts. Try again in a moment.": "模拟器无法加载航图。请稍后再试。",
-"Start a flight in LocalTC to see its airports' charts.": "在 LocalTC 中开始飞行即可查看其机场的航图。",
-"These charts come with MSFS 2024.": "这些航图随 MSFS 2024 提供。",
-"MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).": "MSFS 2024 自带的 LIDO 和 FAA 航图无需账户：它们在模拟器内的 LocalTC 窗口中（模拟器工具栏上的 LocalTC 按钮，然后选择航图）。"
+"ChartFox": "ChartFox",
+"In the sim": "在模拟器中",
+"In-game charts (MSFS 2024)": "游戏内航图（MSFS 2024）",
+"Open LocalTC's window in the sim (the LocalTC button on its toolbar) and leave it open.": "在模拟器中打开 LocalTC 窗口（工具栏上的 LocalTC 按钮），并保持打开。",
+"The LIDO and FAA charts that come with MSFS 2024, no account needed. Pick a chart here and it opens in LocalTC's window inside the sim.": "MSFS 2024 自带的 LIDO 和 FAA 航图，无需账户。在这里选择航图，它会在模拟器内的 LocalTC 窗口中打开。",
+"The sim couldn't load the chart. Pick it again in a moment.": "模拟器无法加载该航图。请稍后再次选择。",
+"The sim draws these charts itself, so they open in LocalTC's window inside the sim: the LocalTC button on its toolbar.": "这些航图由模拟器自行绘制，因此会在模拟器内的 LocalTC 窗口中打开：工具栏上的 LocalTC 按钮。",
+"This sim has no charts of its own: they come with MSFS 2024.": "此模拟器没有自带航图：它们随 MSFS 2024 提供。",
+"Use the in-game charts": "使用游戏内航图"
 }

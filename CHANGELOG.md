@@ -7,10 +7,10 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
-- **MSFS 2024's own charts in the sim's LocalTC window:** the LocalTC button on the sim's toolbar now has a Charts tab
-  with the LIDO and FAA charts that come with MSFS 2024, no account needed: your airports, the kind of chart the phase
-  wants first, your SID, STAR and runway's approaches at the top, day and night colors, zoom and drag. They only show
-  inside the sim, which draws them; ChartFox stays in the app. In all ten languages.
+- **In-game charts in the EFB:** the Charts tab now offers MSFS 2024's own LIDO and FAA charts beside ChartFox, the
+  one you choose kept. Pick an airport and a chart (your SID, STAR and runway's approaches come first) and it opens in
+  LocalTC's window inside the sim, which draws it, with zoom, drag and day and night colors; "Back" there goes back to
+  the radio log. The sim gives its charts only to that window, so it has to be open. In all ten languages.
 - **"Set managed":** the copilot pushes an Airbus's altitude knob for "set managed", "start the descent" or "push the
   altitude", and on the Fenix too. Cleared to "descend via" at your cruise level it sets the altitude and leaves the
   knob until the top of descent; still level two minutes past it, the copilot starts you down.

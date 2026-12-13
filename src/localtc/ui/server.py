@@ -112,7 +112,10 @@ class AppServer:
                 if path == "/api/events":
                     await self._events(writer)
                     return
-                status, content_type, payload = await self._respond(method, path, query, body)
+                if method == "POST" and path.startswith("/api/panel") and headers.get("origin") != SIM_PAGES:
+                    status, content_type, payload = 403, "application/json", b'{"error":"only for the sim\'s own pages"}'
+                else:
+                    status, content_type, payload = await self._respond(method, path, query, body)
                 # (The sim's own pages, LocalTC's panel in it, may read what they show; no web page may)
                 allow = headers.get("origin", "") if path.startswith("/api/panel") and headers.get("origin") == SIM_PAGES else ""
                 _write_response(writer, status, content_type, payload, keep_alive=headers.get("connection") != "close",
@@ -206,7 +209,7 @@ async def _read_request(reader: asyncio.StreamReader):
     return method.upper(), target, headers, body
 
 
-_REASONS = {200: "OK", 400: "Bad Request", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict",
+_REASONS = {200: "OK", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict",
             500: "Internal Server Error"}
 
 

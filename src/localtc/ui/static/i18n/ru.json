@@ -1659,9 +1659,13 @@
 "Airport information": "Информация об аэропорте",
 "Low visibility chart": "Схема для плохой видимости",
 "Loading the charts...": "Загрузка карт...",
-"No charts for this airport.": "Для этого аэропорта нет карт.",
-"The sim couldn't load the charts. Try again in a moment.": "Симулятор не смог загрузить карты. Попробуйте ещё раз чуть позже.",
-"Start a flight in LocalTC to see its airports' charts.": "Начните полёт в LocalTC, чтобы увидеть карты его аэропортов.",
-"These charts come with MSFS 2024.": "Эти карты входят в MSFS 2024.",
-"MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).": "Собственные карты LIDO и FAA из MSFS 2024 не требуют учётной записи: они в окне LocalTC внутри симулятора (кнопка LocalTC на его панели инструментов, затем «Карты»)."
+"ChartFox": "ChartFox",
+"In the sim": "В симуляторе",
+"In-game charts (MSFS 2024)": "Карты из игры (MSFS 2024)",
+"Open LocalTC's window in the sim (the LocalTC button on its toolbar) and leave it open.": "Откройте окно LocalTC в симуляторе (кнопка LocalTC на его панели инструментов) и оставьте его открытым.",
+"The LIDO and FAA charts that come with MSFS 2024, no account needed. Pick a chart here and it opens in LocalTC's window inside the sim.": "Карты LIDO и FAA, входящие в MSFS 2024, без учётной записи. Выберите карту здесь, и она откроется в окне LocalTC внутри симулятора.",
+"The sim couldn't load the chart. Pick it again in a moment.": "Симулятор не смог загрузить карту. Выберите её ещё раз чуть позже.",
+"The sim draws these charts itself, so they open in LocalTC's window inside the sim: the LocalTC button on its toolbar.": "Симулятор рисует эти карты сам, поэтому они открываются в окне LocalTC внутри симулятора: кнопка LocalTC на его панели инструментов.",
+"This sim has no charts of its own: they come with MSFS 2024.": "В этом симуляторе нет своих карт: они входят в MSFS 2024.",
+"Use the in-game charts": "Использовать карты из игры"
 }

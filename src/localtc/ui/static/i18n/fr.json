@@ -1659,9 +1659,13 @@
 "Airport information": "Informations sur l'aéroport",
 "Low visibility chart": "Carte de faible visibilité",
 "Loading the charts...": "Chargement des cartes...",
-"No charts for this airport.": "Aucune carte pour cet aéroport.",
-"The sim couldn't load the charts. Try again in a moment.": "Le simulateur n'a pas pu charger les cartes. Réessayez dans un instant.",
-"Start a flight in LocalTC to see its airports' charts.": "Démarrez un vol dans LocalTC pour voir les cartes de ses aéroports.",
-"These charts come with MSFS 2024.": "Ces cartes sont fournies avec MSFS 2024.",
-"MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).": "Les cartes LIDO et FAA de MSFS 2024 ne demandent aucun compte : elles sont dans la fenêtre de LocalTC dans le simulateur (le bouton LocalTC de sa barre d'outils, puis Cartes)."
+"ChartFox": "ChartFox",
+"In the sim": "Dans le simulateur",
+"In-game charts (MSFS 2024)": "Cartes du jeu (MSFS 2024)",
+"Open LocalTC's window in the sim (the LocalTC button on its toolbar) and leave it open.": "Ouvrez la fenêtre de LocalTC dans le simulateur (le bouton LocalTC de sa barre d'outils) et laissez-la ouverte.",
+"The LIDO and FAA charts that come with MSFS 2024, no account needed. Pick a chart here and it opens in LocalTC's window inside the sim.": "Les cartes LIDO et FAA fournies avec MSFS 2024, sans compte. Choisissez une carte ici et elle s'ouvre dans la fenêtre de LocalTC dans le simulateur.",
+"The sim couldn't load the chart. Pick it again in a moment.": "Le simulateur n'a pas pu charger la carte. Choisissez-la à nouveau dans un instant.",
+"The sim draws these charts itself, so they open in LocalTC's window inside the sim: the LocalTC button on its toolbar.": "Le simulateur dessine ces cartes lui-même, elles s'ouvrent donc dans la fenêtre de LocalTC dans le simulateur : le bouton LocalTC de sa barre d'outils.",
+"This sim has no charts of its own: they come with MSFS 2024.": "Ce simulateur n'a pas ses propres cartes : elles sont fournies avec MSFS 2024.",
+"Use the in-game charts": "Utiliser les cartes du jeu"
 }

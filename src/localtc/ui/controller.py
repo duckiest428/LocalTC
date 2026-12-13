@@ -78,6 +78,7 @@ from localtc.sim_api import (
     TrafficSnapshot,
     encode_event,
 )
+from localtc.ui.sim_charts import NAMES as SIM_CHART_NAMES
 from localtc.ui.server import EventStream, HttpError, Raw, sse
 from localtc.ui.companion import CompanionHub, CompanionServer, compact_zones
 from localtc.ui.pilot import PilotRoutes
@@ -87,11 +88,8 @@ log = logging.getLogger(__name__)
 
 NETWORK_TRAFFIC_NM = 250.0  # the online network's pilots drawn on the Live Map this far around the flight
 RADIO_HISTORY = 400
-# What the charts in the sim's panel say, translated like the app's own page
-PANEL_WORDS = ("Charts", "Back", "Ground", "SID", "STAR", "Approach", "Other", "Day", "Night", "Ground chart", "Parking chart",
-               "Airport facility chart", "Airport information", "Low visibility chart", "Loading the charts...",
-               "No charts for this airport.", "The sim couldn't load the charts. Try again in a moment.",
-               "Start a flight in LocalTC to see its airports' charts.", "These charts come with MSFS 2024.")
+# What the chart in the sim's panel says, translated like the app's own page
+PANEL_WORDS = ("Back", "Day", "Night", "Loading ...", *SIM_CHART_NAMES.values(), "The sim couldn't load the chart. Pick it again in a moment.")
 PANEL_LINES = 60  # the radio log's lines the sim's panel shows
 # The views that pop out into a window of their own, and the window's name for each.
 POPOUT_VIEWS = {"atc": "ATC", "map": "Live Map", "efb": "EFB", "logbook": "Logbook",
@@ -212,7 +210,8 @@ class AppController:
         return {
             (get, "state"): self.api_state,
             (get, "panel"): self.api_panel,
-            (get, "panel/flight"): self.api_panel_flight,
+            (get, "panel/charts"): self.api_panel_charts,
+            (post, "panel/charts"): self.api_panel_charts_given,
             (post, "flight/start"): self.api_start,
             (post, "window/show"): self.api_window_show,
             (post, "window/popout"): self.api_window_popout,
@@ -1210,25 +1209,17 @@ class AppController:
             out["language"] = self.state().get("language") or "en"  # (the first call: the page's words in it)
         return out
 
-    async def api_panel_flight(self, args: dict) -> dict:
-        """For the charts in the sim's toolbar panel (``LocalTCCharts.js``: the sim's own LIDO and FAA charts): the
-        flight's airports, the one whose turn it is, the phase, and the runways and procedures ATC gave, to put their
-        charts first; its words in the pilot's language."""
-        engine = getattr(self.live, "engine", None) if self.live is not None else None
-        out: dict[str, Any] = {"airports": [], "now": "", "phase": "", "runways": {}, "procedures": {}}
-        if engine is not None:
-            st = engine.state
-            a, flight, phase = st.assignments, st.flight, str(st.phase or "")
-            out["airports"] = [{"icao": x, "role": role} for x, role in (
-                (flight.origin, "origin"), (flight.destination, "destination"), (self.cfg.flight.alternate or "", "alternate")) if x]
-            going = phase in ("CRUISE", "ARRIVAL", "APPROACH", "LANDING", "TAXI_IN") or "taxi_in" in st.clearances
-            out["now"] = (flight.destination if going else flight.origin) or flight.origin or flight.destination or ""
-            out["phase"], out["destination"] = phase, flight.destination or ""
-            out["runways"] = {k: v for k, v in ((flight.origin, a.departure_runway or self.cfg.flight.dep_runway),
-                                                (flight.destination, a.arrival_runway or self.cfg.flight.arr_runway)) if k and v}
-            out["procedures"] = {k: [v] for k, v in ((flight.origin, engine.cfg.sid), (flight.destination, engine.cfg.star)) if k and v}
-        words = await asyncio.to_thread(_panel_words, self.state().get("language") or "en")
-        return {**out, "words": words}
+    async def api_panel_charts(self, args: dict) -> dict:
+        """The charts between the EFB and LocalTC's window in the sim (``ui/sim_charts.py``): what's wanted of the sim,
+        and the chart to show."""
+        out = self.efb.sim_charts.wanted()
+        if args.get("words"):
+            out["words"] = await asyncio.to_thread(_panel_words, self.state().get("language") or "en")
+        return out
+
+    async def api_panel_charts_given(self, args: dict) -> dict:
+        self.efb.sim_charts.given(args)
+        return {"ok": True}
 
     async def api_window_popout(self, args: dict) -> dict:
         """One of the window's views in a window of its own (``view``: atc, map, efb, ...), to see ATC and the Live Map

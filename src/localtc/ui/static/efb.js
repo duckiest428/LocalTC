@@ -1,8 +1,8 @@
 /* The EFB tab (ui/efb_api.py): the briefing, the plan with its fuel and weights, the airport and its gates, the
-   charts (ChartFox), the checklists, the scratchpad, Airport Ops, the documents, and the achievements. The same as the companion's EFB; what changes in flight arrives as the "efb" event. */
+   charts (the sim's own or ChartFox), the checklists, the scratchpad, Airport Ops, the documents, and the achievements. The same as the companion's EFB; what changes in flight arrives as the "efb" event. */
 
 const Efb = {
-  section: "briefing", state: {}, briefIcao: "", airportIcao: "", chartIcao: "", gateMap: null, chartfoxPoll: null,
+  section: "briefing", state: {}, briefIcao: "", airportIcao: "", chartIcao: "", gateMap: null, chartfoxPoll: null, simProvider: "LIDO", simChartsPoll: null,
   SECTIONS: [["briefing", "Briefing"], ["plan", "Plan & fuel"], ["airport", "Airport & gates"], ["charts", "Charts"],
     ["checklists", "Checklists"], ["scratchpad", "Scratchpad"], ["ops", "Airport Ops"], ["lookup", "Airport Lookup"],
     ["docs", "Documents"], ["achievements", "Achievements"]],
@@ -212,32 +212,90 @@ const Efb = {
     try { const r = await api("efb/gate", { gate: s.label }); toast(r.why, !r.ok); this.show("airport"); } catch (e) { fail(e); }
   },
 
-  /* --- charts (ChartFox) --- */
+  /* --- charts: the sim's own (MSFS 2024), or ChartFox's --- */
+  chartSources(source) {
+    return `<div class="seg efbseg" role="group" aria-label="Charts">
+      <button class="btn small" data-charts="sim" aria-pressed="${source === "sim"}">In-game charts (MSFS 2024)</button><button class="btn small" data-charts="chartfox" aria-pressed="${source === "chartfox"}">ChartFox</button></div>`;
+  },
+  bindSources(root) {
+    $$("[data-charts]", root).forEach((b) => (b.onclick = async () => {
+      try { await api("efb/charts/source", { source: b.dataset.charts }); this.show("charts"); } catch (e) { fail(e); }
+    }));
+  },
   async render_charts(body) {
+    clearTimeout(this.simChartsPoll);
     const icao = this.chartIcao || this.airports()[0] || "";
     const credit = (c) => `<div class="small muted chartcredit"><a href="${esc(c.url)}" data-ext>${esc(c.text)}</a> · <a href="${esc(c.privacy)}" data-ext>ChartFox privacy</a> · ${esc(c.disclaimer)}</div>`;
-    if (!icao) { body.innerHTML = `${this.picker("")}<div class="muted pad">Pick an airport.</div>`; this.bindPicker(body, (a) => { this.chartIcao = a; this.show(); }); return; }
     const r = await api(`efb/charts?icao=${encodeURIComponent(icao)}`);
-    const inSim = `<div class="small muted chartcredit">MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).</div>`;
-    if (!r.connected) {
-      body.innerHTML = `<div class="panel efbcard"><h3>Charts from ChartFox</h3>
+    if (!r.source) {
+      body.innerHTML = `<div class="efbgrid"><div class="panel efbcard"><h3>In-game charts (MSFS 2024)</h3>
+        <p>The LIDO and FAA charts that come with MSFS 2024, no account needed. Pick a chart here and it opens in LocalTC's window inside the sim.</p>
+        <button class="btn primary" data-charts="sim">Use the in-game charts</button></div>
+        <div class="panel efbcard"><h3>ChartFox</h3>
         <p>Sign in with your free ChartFox account to see the charts for every airport here, the right one first for each phase of the flight, with your position on the georeferenced ones.</p>
-        <button class="btn primary" id="cf-connect">Connect ChartFox</button> <span class="muted small" id="cf-wait"></span>${inSim}${credit(r.credit)}</div>`;
+        <button class="btn primary" id="cf-connect">Connect ChartFox</button> <span class="muted small" id="cf-wait"></span>${credit(r.credit)}</div></div>`;
       $("#cf-connect").onclick = () => this.connectChartFox();
+      this.bindSources(body);
       this.bindExt(body);
       return;
     }
+    if (r.source === "sim") { await this.renderSimCharts(body, icao); return; }
+    if (!r.connected) {
+      body.innerHTML = `${this.chartSources("chartfox")}<div class="panel efbcard"><h3>Charts from ChartFox</h3>
+        <p>Sign in with your free ChartFox account to see the charts for every airport here, the right one first for each phase of the flight, with your position on the georeferenced ones.</p>
+        <button class="btn primary" id="cf-connect">Connect ChartFox</button> <span class="muted small" id="cf-wait"></span>${credit(r.credit)}</div>`;
+      $("#cf-connect").onclick = () => this.connectChartFox();
+      this.bindSources(body);
+      this.bindExt(body);
+      return;
+    }
+    if (!icao) { body.innerHTML = `${this.chartSources("chartfox")}${this.picker("")}<div class="muted pad">Pick an airport.</div>`; this.bindSources(body); this.bindPicker(body, (a) => { this.chartIcao = a; this.show(); }); return; }
     const groups = Object.entries(r.groups || {}).filter(([, l]) => l.length);
-    body.innerHTML = `${this.picker(icao)}<div class="chartsplit"><div class="panel chartlist">${groups.map(([kind, list]) =>
+    body.innerHTML = `${this.chartSources("chartfox")}${this.picker(icao)}<div class="chartsplit"><div class="panel chartlist">${groups.map(([kind, list]) =>
       `<div class="chartgroup"><h4>${esc(kind)}</h4>${list.map((c) => `<div class="chartrow ${r.first.includes(c.id) ? "first" : ""}" data-chart="${esc(c.id)}">${esc(c.name)}${c.has_georef ? ` <span class="tag">GEO</span>` : ""}</div>`).join("")}</div>`).join("")
       || `<div class="muted pad">No charts for ${esc(icao)}.</div>`}
-      <div class="row"><button class="btn small" id="cf-off">Disconnect ChartFox</button></div>${inSim}</div>
+      <div class="row"><button class="btn small" id="cf-off">Disconnect ChartFox</button></div></div>
       <div class="panel chartview" id="chartview"><div class="muted pad">Pick a chart.</div></div></div>${credit(r.credit)}`;
+    this.bindSources(body);
     this.bindPicker(body, (a) => { this.chartIcao = a; this.show(); });
     this.bindExt(body);
     $$("[data-chart]", body).forEach((el) => (el.onclick = () => this.viewChart(el.dataset.chart)));
     $("#cf-off").onclick = async () => { await api("efb/chartfox/disconnect", {}); this.show(); };
     if (r.first[0]) this.viewChart(r.first[0]);
+  },
+  /** MSFS 2024's own: the sim gives their list and draws them, through LocalTC's window inside it (ui/sim_charts.py). */
+  async renderSimCharts(body, icao) {
+    body.innerHTML = `${this.chartSources("sim")}${this.picker(icao)}
+      <div class="seg efbseg" role="group" aria-label="Charts">${["LIDO", "FAA"].map((p) => `<button class="btn small" data-provider="${p}" aria-pressed="${p === this.simProvider}" translate="no">${p}</button>`).join("")}</div>
+      <div class="panel chartlist" id="simcharts"></div>
+      <div class="small muted chartcredit">The sim draws these charts itself, so they open in LocalTC's window inside the sim: the LocalTC button on its toolbar.</div>`;
+    this.bindSources(body);
+    this.bindPicker(body, (a) => { this.chartIcao = a; this.show(); });
+    $$("[data-provider]", body).forEach((b) => (b.onclick = () => { this.simProvider = b.dataset.provider; this.show(); }));
+    const list = $("#simcharts");
+    if (!icao) { list.innerHTML = `<div class="muted pad">Pick an airport.</div>`; return; }
+    let drawn = "";
+    const draw = async () => {
+      if (!list.isConnected || !$("#page-efb").classList.contains("active")) return;
+      let r;
+      try { r = await api(`efb/simcharts?icao=${encodeURIComponent(icao)}&provider=${this.simProvider}`); } catch (e) { list.innerHTML = `<div class="pad error">${esc(e.message)}</div>`; return; }
+      const now = JSON.stringify(r);
+      if (now !== drawn) {
+        drawn = now;
+        const opening = `<div class="muted pad">Open LocalTC's window in the sim (the LocalTC button on its toolbar) and leave it open.</div>`;
+        list.innerHTML = r.status === "unsupported" ? `<div class="muted pad">This sim has no charts of its own: they come with MSFS 2024.</div>`
+          : r.status === "closed" ? opening
+          : r.status === "loading" ? `<div class="muted pad">Loading the charts...</div>`
+          : r.status === "none" ? `<div class="muted pad">No charts for ${esc(icao)}.</div>`
+          : (r.open ? "" : opening) + Object.entries(r.groups).map(([kind, charts]) =>
+            `<div class="chartgroup"><h4>${esc(kind)}</h4>${charts.map((c) => `<div class="chartrow ${c.mine || r.first.includes(c.id) ? "first" : ""}" data-simchart="${esc(c.id)}">${esc(c.name)}${c.id === r.shown ? ` <span class="tag">In the sim</span>` : ""}</div>`).join("")}</div>`).join("");
+        $$("[data-simchart]", list).forEach((el) => (el.onclick = async () => {
+          try { await api("efb/simcharts/show", { id: el.dataset.simchart }); clearTimeout(this.simChartsPoll); draw(); } catch (e) { fail(e); }
+        }));
+      }
+      this.simChartsPoll = setTimeout(draw, 1500);
+    };
+    await draw();
   },
   async viewChart(id) {
     const view = $("#chartview");
@@ -261,7 +319,7 @@ const Efb = {
       let tries = 0;
       this.chartfoxPoll = setInterval(async () => {
         if (++tries > 150) { clearInterval(this.chartfoxPoll); $("#cf-wait").textContent = "Timed out: try again."; return; }
-        try { const c = await api("efb/chartfox/collect", {}); if (c.connected) { clearInterval(this.chartfoxPoll); toast("ChartFox connected"); this.show("charts"); } } catch (e) { clearInterval(this.chartfoxPoll); fail(e); }
+        try { const c = await api("efb/chartfox/collect", {}); if (c.connected) { clearInterval(this.chartfoxPoll); toast("ChartFox connected"); await api("efb/charts/source", { source: "chartfox" }); this.show("charts"); } } catch (e) { clearInterval(this.chartfoxPoll); fail(e); }
       }, 2000);
     } catch (e) { fail(e); }
   },

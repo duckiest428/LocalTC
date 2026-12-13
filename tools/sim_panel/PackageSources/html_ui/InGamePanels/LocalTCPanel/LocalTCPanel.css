@@ -34,7 +34,14 @@ ingame-ui#LocalTCPanel .ingameUiWrapper {
   flex: 1 1 auto !important;
 }
 
-#LocalTCPanelTabs, #LocalTCCharts .ltc-bar {
+#LocalTCCharts {
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  background: #10151c;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+#LocalTCCharts .ltc-bar {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -42,34 +49,17 @@ ingame-ui#LocalTCPanel .ingameUiWrapper {
   padding: 4px 8px;
   background: #18202b;
 }
-#LocalTCCharts {
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  background: #10151c;
-  color: #e8edf3;
-  font-family: "Segoe UI", Arial, sans-serif;
-  font-size: 16px;
-}
-.ltc-button {
+#LocalTCCharts .ltc-button {
   padding: 5px 12px;
   margin-right: 6px;
   color: #c9d4e0;
   background: #243041;
   border-radius: 4px;
-  font-family: "Segoe UI", Arial, sans-serif;
   font-size: 15px;
   cursor: pointer;
 }
-.ltc-button:hover { background: #32435a; }
-.ltc-button.on { color: #10151c; background: #8fd3ff; }
-#LocalTCCharts .ltc-gap { flex: 1 1 auto; }
-#LocalTCCharts .ltc-title { flex: 1 1 auto; color: #8a96a6; white-space: nowrap; overflow: hidden; margin-right: 6px; }
-#LocalTCCharts .ltc-list { flex: 1 1 auto; overflow-y: auto; padding: 4px 8px; }
-#LocalTCCharts .ltc-row { padding: 8px 10px; border-bottom: 1px solid #2a3442; cursor: pointer; }
-#LocalTCCharts .ltc-row:hover { background: #18202b; }
-#LocalTCCharts .ltc-row.mine { color: #ffd479; }
-#LocalTCCharts .ltc-note { padding: 24px 10px; color: #8a96a6; }
-#LocalTCCharts .ltc-viewer { flex: 1 1 auto; flex-direction: column; min-height: 0; }
+#LocalTCCharts .ltc-button:hover { background: #32435a; }
+#LocalTCCharts .ltc-title { flex: 1 1 auto; color: #8a96a6; font-size: 15px; white-space: nowrap; overflow: hidden; margin-right: 6px; }
 #LocalTCCharts .ltc-frame { position: relative; flex: 1 1 auto; overflow: hidden; cursor: move; }
+#LocalTCCharts .ltc-note { padding: 24px 12px; color: #8a96a6; font-size: 16px; }
 #LocalTCCharts .ltc-chart { position: absolute; }

@@ -78,7 +78,6 @@ from localtc.sim_api import (
     TrafficSnapshot,
     encode_event,
 )
-from localtc.ui.sim_charts import NAMES as SIM_CHART_NAMES
 from localtc.ui.server import EventStream, HttpError, Raw, sse
 from localtc.ui.companion import CompanionHub, CompanionServer, compact_zones
 from localtc.ui.pilot import PilotRoutes
@@ -88,8 +87,6 @@ log = logging.getLogger(__name__)
 
 NETWORK_TRAFFIC_NM = 250.0  # the online network's pilots drawn on the Live Map this far around the flight
 RADIO_HISTORY = 400
-# What the chart in the sim's panel says, translated like the app's own page
-PANEL_WORDS = ("Back", "Day", "Night", "Loading ...", *SIM_CHART_NAMES.values(), "The sim couldn't load the chart. Pick it again in a moment.")
 PANEL_LINES = 60  # the radio log's lines the sim's panel shows
 # The views that pop out into a window of their own, and the window's name for each.
 POPOUT_VIEWS = {"atc": "ATC", "map": "Live Map", "efb": "EFB", "logbook": "Logbook",
@@ -210,8 +207,6 @@ class AppController:
         return {
             (get, "state"): self.api_state,
             (get, "panel"): self.api_panel,
-            (get, "panel/charts"): self.api_panel_charts,
-            (post, "panel/charts"): self.api_panel_charts_given,
             (post, "flight/start"): self.api_start,
             (post, "window/show"): self.api_window_show,
             (post, "window/popout"): self.api_window_popout,
@@ -1209,18 +1204,6 @@ class AppController:
             out["language"] = self.state().get("language") or "en"  # (the first call: the page's words in it)
         return out
 
-    async def api_panel_charts(self, args: dict) -> dict:
-        """The charts between the EFB and LocalTC's window in the sim (``ui/sim_charts.py``): what's wanted of the sim,
-        and the chart to show."""
-        out = self.efb.sim_charts.wanted()
-        if args.get("words"):
-            out["words"] = await asyncio.to_thread(_panel_words, self.state().get("language") or "en")
-        return out
-
-    async def api_panel_charts_given(self, args: dict) -> dict:
-        self.efb.sim_charts.given(args)
-        return {"ok": True}
-
     async def api_window_popout(self, args: dict) -> dict:
         """One of the window's views in a window of its own (``view``: atc, map, efb, ...), to see ATC and the Live Map
         side by side on the taxi without going from tab to tab. ``{"opened": true}`` when the app opened it; in the
@@ -1926,17 +1909,6 @@ def airline_iata(callsign: str | None) -> str | None:
     if len(cs) < 4 or not cs[:3].isalpha() or not cs[3].isdigit():
         return None
     return iata_for(cs[:3]) or None
-
-
-def _panel_words(language: str) -> dict[str, str]:
-    """``PANEL_WORDS`` in the page's language (none for English)."""
-    from localtc.ui.server import STATIC
-
-    try:
-        known = json.loads((STATIC / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return {w: known[w] for w in PANEL_WORDS if known.get(w)}
 
 
 def own_view(ev: OwnshipState) -> dict:

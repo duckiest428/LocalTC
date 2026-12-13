@@ -4,7 +4,6 @@ import asyncio
 import dataclasses
 import json
 import sys
-import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -382,80 +381,7 @@ def test_a_registration_keeps_its_hyphen():
     assert speech.callsign_display(Callsign.named("N172LT")) == "N172LT"
 
 
-# --- the sim's charts in its toolbar panel ---------------------------------------------------------------------------------------
-
-
-def test_only_the_sims_own_pages_may_read_and_tell_the_panels_charts():
-    from localtc.ui.server import AppServer, EventStream
-
-    told = []
-
-    async def wanted(args):
-        return {"ask": []}
-
-    async def given(args):
-        told.append(args)
-        return {"ok": True}
-
-    async def ask(port, path, origin, body=None):
-        def go():
-            request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=body,
-                                             headers={"Origin": origin, "Content-Type": "text/plain"})
-            try:
-                with urllib.request.urlopen(request, timeout=5) as r:
-                    return r.status, r.headers.get("Access-Control-Allow-Origin")
-            except urllib.error.HTTPError as exc:
-                return exc.code, None
-        return await asyncio.to_thread(go)
-
-    async def main():
-        server = AppServer({("GET", "panel/charts"): wanted, ("POST", "panel/charts"): given, ("GET", "state"): wanted},
-                           EventStream())
-        port = await server.start(0)
-        assert await ask(port, "/api/panel/charts", "coui://html_ui") == (200, "coui://html_ui")
-        assert await ask(port, "/api/panel/charts", "https://example.com") == (200, None)  # (the browser keeps it)
-        assert await ask(port, "/api/state", "coui://html_ui") == (200, None)
-        body = json.dumps({"icao": "KSAN", "provider": "LIDO", "charts": []}).encode()
-        assert (await ask(port, "/api/panel/charts", "https://example.com", body))[0] == 403  # no web page tells it
-        assert (await ask(port, "/api/panel/charts", "coui://html_ui", body))[0] == 200 and len(told) == 1
-        await server.close()
-
-    import urllib.error
-
-    asyncio.run(main())
-
-
-def test_the_efb_asks_and_the_sims_window_answers():
-    from localtc.ui.sim_charts import SEEN_S, SimCharts, first, grouped
-
-    now = [0.0]
-    charts = SimCharts(clock=lambda: now[0])
-    assert charts.charts("KSAN", "LIDO") == ("closed", [])  # nobody in the sim to ask
-    assert charts.wanted()["ask"] == [{"icao": "KSAN", "provider": "LIDO"}]
-    assert charts.charts("KSAN", "LIDO") == ("loading", [])
-    assert charts.wanted()["ask"] == []  # (asked once)
-    charts.given({"icao": "KSAN", "provider": "LIDO", "charts": [
-        {"id": "a", "name": "AGC", "kind": "AGC"}, {"id": "s", "name": "COMIX 2 RNAV", "kind": "STAR"},
-        {"id": "l", "name": "LUCKI 1 RNAV", "kind": "STAR"}, {"id": "i", "name": "RNAV (GPS) Y 27", "kind": "IAC"},
-        {"id": "n", "name": "ILS Y or LOC Y 09", "kind": "IAC"}, {"id": "x", "name": "Noise", "kind": "NOISE"}]})
-    status, got = charts.charts("KSAN", "LIDO")
-    groups = grouped(got, procedure="LUCKI1", runway="27")
-    assert status == "ready" and list(groups) == ["Ground", "STAR", "Approach", "Other"]
-    assert groups["Ground"][0]["name"] == "Ground chart" and [c["id"] for c in groups["STAR"]] == ["l", "s"]
-    assert [c["id"] for c in groups["Approach"] if c["mine"]] == ["i"]
-    assert first(groups, "ARRIVAL", arriving=True) == ["l"] and first(groups, "TAXI_IN", arriving=True) == ["a"]
-    assert grouped([{"id": "f", "name": "LUCKI ONE (RNAV)", "kind": "STAR"}], procedure="LUCKI1")["STAR"][0]["mine"]
-    picked = charts.pick("l")
-    assert charts.wanted()["show"] == picked and picked["name"] == "LUCKI 1 RNAV"
-    charts.given({"closed": picked["n"]})  # Back, in the sim
-    assert charts.wanted()["show"] is None
-    charts.given({"icao": "XXXX", "provider": "FAA", "charts": []})
-    assert charts.charts("XXXX", "FAA") == ("none", [])
-    now[0] += SEEN_S + 1
-    charts.given({"supported": False})
-    assert charts.charts("EGLL", "LIDO") == ("closed", [])
-    charts.wanted()
-    assert charts.charts("EGLL", "LIDO") == ("unsupported", [])  # MSFS 2020
+# --- the sim's toolbar panel ------------------------------------------------------------------------------------------------
 
 
 def test_the_panel_is_the_same_in_the_project_and_the_package():
@@ -463,6 +389,6 @@ def test_the_panel_is_the_same_in_the_project_and_the_package():
     made = root / "src/localtc/simpkg/localtc-panel/html_ui/InGamePanels/LocalTCPanel"
     project = root / "tools/sim_panel/PackageSources/html_ui/InGamePanels/LocalTCPanel"
     names = sorted(p.name for p in made.iterdir())
-    assert names == sorted(p.name for p in project.iterdir()) and "LocalTCCharts.js" in names
+    assert names == sorted(p.name for p in project.iterdir()) and "LocalTCCharts.js" not in names  # (the in-game charts are gone)
     for name in names:
         assert (made / name).read_text(encoding="utf-8") == (project / name).read_text(encoding="utf-8"), name

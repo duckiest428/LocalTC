@@ -583,8 +583,6 @@ class UiConfig(_Section):
     account_prompted: bool = False  # the account suggestion was shown (once only)
     model_moved: bool = False  # asked about the new language model (Qwen3 1.7B) and the old one (Llama 3.2 3B), once
     last_flight_end: float = 0.0  # when the last flight ended (Unix time), for ATC's shifts ([atc] shift)
-    # The EFB's charts: "sim" MSFS 2024's own (shown inside the sim), "chartfox" ChartFox's, "" not chosen yet
-    chart_source: Literal["", "sim", "chartfox"] = ""
     coffee_clicked: bool = False  # the Buy me a coffee button hides for good once it's been clicked
     welcome_seen: bool = False  # the welcome notes were shown (once, on the first start: existing installs too)
     setup_done: bool = False  # the setup guide was shown (a new install's first start; Settings > Developer mode again)
@@ -734,6 +732,8 @@ def _migrate(data: dict) -> dict:
     app's next save writes it so). Each file on its own, so a saved choice still wins over the config file's."""
     if isinstance(data.get("ground"), dict):
         data["ground"].pop("ramp_mhz", None)  # (it's always sim_api.ramp.RAMP_MHZ now)
+    if isinstance(data.get("ui"), dict):
+        data["ui"].pop("chart_source", None)  # (the in-game charts are gone: the EFB's are ChartFox's)
     llm = data.get("llm")
     if isinstance(llm, dict) and "understanding" in llm:
         llm = dict(llm)

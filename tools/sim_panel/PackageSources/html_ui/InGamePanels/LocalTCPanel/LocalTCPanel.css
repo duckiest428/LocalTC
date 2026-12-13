@@ -33,33 +33,3 @@ ingame-ui#LocalTCPanel .ingameUiWrapper {
   align-items: stretch !important;
   flex: 1 1 auto !important;
 }
-
-#LocalTCCharts {
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  background: #10151c;
-  font-family: "Segoe UI", Arial, sans-serif;
-}
-#LocalTCCharts .ltc-bar {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex: 0 0 auto;
-  padding: 4px 8px;
-  background: #18202b;
-}
-#LocalTCCharts .ltc-button {
-  padding: 5px 12px;
-  margin-right: 6px;
-  color: #c9d4e0;
-  background: #243041;
-  border-radius: 4px;
-  font-size: 15px;
-  cursor: pointer;
-}
-#LocalTCCharts .ltc-button:hover { background: #32435a; }
-#LocalTCCharts .ltc-title { flex: 1 1 auto; color: #8a96a6; font-size: 15px; white-space: nowrap; overflow: hidden; margin-right: 6px; }
-#LocalTCCharts .ltc-frame { position: relative; flex: 1 1 auto; overflow: hidden; cursor: move; }
-#LocalTCCharts .ltc-note { padding: 24px 12px; color: #8a96a6; font-size: 16px; }
-#LocalTCCharts .ltc-chart { position: absolute; }

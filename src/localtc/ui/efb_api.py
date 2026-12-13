@@ -57,9 +57,6 @@ class EfbRoutes:
         self.hazards: list[dict] = []  # the SIGMETs, TFRs and areas ATC routes around (``OpsSnapshot`` "hazards")
         self.new_achievements: list[dict] = []
         self._chartfox = None
-        from localtc.ui.sim_charts import SimCharts
-
-        self.sim_charts = SimCharts()  # MSFS 2024's own charts, picked here and shown inside the sim
         self._push_at = 0.0
         self.extras: dict = {"briefings": {}, "charts": {}}  # the flight's airports' briefings and chart lists
         self._extras_task: asyncio.Task | None = None
@@ -88,9 +85,6 @@ class EfbRoutes:
             (post, "efb/ops_note"): self.api_ops_note,
             (get, "efb/charts"): self.api_charts,
             (get, "efb/chart"): self.api_chart,
-            (post, "efb/charts/source"): self.api_chart_source,
-            (get, "efb/simcharts"): self.api_sim_charts,
-            (post, "efb/simcharts/show"): self.api_sim_chart_show,
             (post, "efb/chartfox/connect"): self.api_chartfox_connect,
             (post, "efb/chartfox/collect"): self.api_chartfox_collect,
             (post, "efb/chartfox/disconnect"): self.api_chartfox_disconnect,
@@ -515,11 +509,9 @@ class EfbRoutes:
     async def api_charts(self, args: dict) -> dict:
         from localtc.ops.chartfox import ChartFoxError, for_phase
 
-        connected = await asyncio.to_thread(lambda: self.chartfox.connected)
-        source = self.c.cfg.ui.chart_source or ("chartfox" if connected else "")
-        if source != "chartfox" or not connected or not args.get("icao"):  # (ChartFox asked only for what's shown)
-            return {"icao": str(args.get("icao") or ""), "connected": connected, "credit": self._credit(), "source": source}
         icao = _icao(args)
+        if not self.chartfox.connected:
+            return {"icao": icao, "connected": False, "credit": self._credit()}
         try:
             groups, got = await asyncio.to_thread(self.chartfox.airport_charts, icao)
         except ChartFoxError as exc:
@@ -530,44 +522,9 @@ class EfbRoutes:
         if engine is not None:
             a = engine.state.assignments
             runway = a.arrival_runway if icao == engine.state.flight.destination else a.departure_runway
-        return {"icao": icao, "connected": True, "source": source, "groups": groups or {}, "credit": self._credit(),
+        return {"icao": icao, "connected": True, "groups": groups or {}, "credit": self._credit(),
                 "first": [c["id"] for c in for_phase(groups or {}, phase, runway)][:3],
                 "got": got.to_json() if got is not None else None}
-
-    async def api_chart_source(self, args: dict) -> dict:
-        """Whose charts the tab shows, as the pilot chose (until then ChartFox's where it's connected already)."""
-        source = str(args.get("source") or "")
-        if source not in ("sim", "chartfox"):
-            raise HttpError(400, "sim or chartfox")
-        await self.c.api_save_settings({"settings": {"ui": {"chart_source": source}}})
-        return {"source": source}
-
-    async def api_sim_charts(self, args: dict) -> dict:
-        """An airport's charts from the sim (``sim_charts``), the flight's own first; ``status`` says what's missing."""
-        from localtc.ui import sim_charts
-
-        icao, provider = _icao(args), str(args.get("provider") or "LIDO").upper()
-        if provider not in sim_charts.PROVIDERS:
-            raise HttpError(400, "LIDO or FAA")
-        status, charts = self.sim_charts.charts(icao, provider)
-        engine, procedure, runway, phase, arriving = self.engine, "", "", "", False
-        if engine is not None:
-            st = engine.state
-            arriving, phase = icao == st.flight.destination, str(st.phase or "")
-            leaving = icao == st.flight.origin
-            procedure = (engine.cfg.star if arriving else engine.cfg.sid if leaving else "") or ""
-            a, plan = st.assignments, self.c.cfg.flight
-            runway = ((a.arrival_runway or plan.arr_runway) if arriving else (a.departure_runway or plan.dep_runway) if leaving else "") or ""
-        groups = sim_charts.grouped(charts, procedure=procedure, runway=runway)
-        picked = self.sim_charts.picked
-        return {"icao": icao, "provider": provider, "status": status, "open": self.sim_charts.open, "groups": groups,
-                "first": sim_charts.first(groups, phase, arriving=arriving), "shown": picked["id"] if picked else ""}
-
-    async def api_sim_chart_show(self, args: dict) -> dict:
-        picked = self.sim_charts.pick(str(args.get("id") or ""))
-        if picked is None:
-            raise HttpError(404, "No such chart")
-        return {"shown": picked["id"], "name": picked["name"], "open": self.sim_charts.open}
 
     async def api_chart(self, args: dict) -> dict:
         from localtc.ops.chartfox import ChartFoxError, position_on

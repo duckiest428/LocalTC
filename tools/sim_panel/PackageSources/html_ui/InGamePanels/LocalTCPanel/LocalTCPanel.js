@@ -14,24 +14,16 @@ class IngamePanelLocalTC extends TemplateElement {
         var self = this;
         this.ingameUi = this.querySelector("ingame-ui");
         this.iframeElement = document.getElementById("LocalTCPanelIframe");
-        this.chartsElement = document.getElementById("LocalTCCharts");
-        // A chart picked in LocalTC's EFB, over the radio log (LocalTCCharts.js)
-        this.charts = this.chartsElement ? new LocalTCCharts(this.chartsElement, function (shown) {
-            self.chartsElement.style.display = shown ? "flex" : "none";
-            self.iframeElement.style.display = shown ? "none" : "";
-        }) : null;
         if (this.ingameUi) {
             this.ingameUi.addEventListener("panelActive", function () {
                 if (self.iframeElement) {
                     self.iframeElement.src = LOCALTC_URL + "?t=" + Date.now();
                 }
-                if (self.charts) self.charts.start();
             });
             this.ingameUi.addEventListener("panelInactive", function () {
                 if (self.iframeElement) {
                     self.iframeElement.src = "";
                 }
-                if (self.charts) self.charts.stop();
             });
         }
     }

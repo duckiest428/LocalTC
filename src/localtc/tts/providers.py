@@ -147,12 +147,32 @@ class VoiceChain:
         self._ahead: OrderedDict[tuple[str, Persona], Speech] = OrderedDict()  # lines made before they're due, said once
         self._kept: OrderedDict[tuple[str, Persona], Speech] = OrderedDict()  # the short lines said before
         self._tongues: dict[str, Casting] = {}  # each other language's voices handed out (in_language)
+        # The crew's voices (the copilot's, the cabin's, the ramp's), every provider's and language's: never anyone else's
+        self.locks: set[str] = set()
+        for provider in self.providers:
+            if isinstance(getattr(provider, "casting", None), Casting):
+                provider.casting.locks = self.locks
+
+    def reserve(self, persona: Persona) -> None:
+        """The copilot's voice taken before anyone else speaks, in every provider (and its language's): no controller
+        is cast it first. Again when the copilot's voice is chosen anew (the old one freed)."""
+        persona = self.in_language(persona)
+        for provider in self.providers:
+            try:
+                if persona.foreign:
+                    continue  # (its language's voice: locked by in_language)
+                if hasattr(provider, "voice_for"):
+                    provider.voice_for(persona)
+                elif hasattr(provider, "lock"):
+                    provider.lock(persona)
+            except Exception:  # noqa: BLE001 - only a reservation: the line itself still casts
+                log.debug("Couldn't reserve %s's voice in %s", persona.key, provider.id, exc_info=True)
 
     def in_language(self, persona: Persona) -> Persona:
         """A persona speaking another language, cast one of its voices (languages.py): the copilot the first of its
         sex, everyone else (the controllers, the cabin crew, the ramp) from the rest, no two sharing one while
         another is free."""
-        from localtc.languages import language
+        from localtc.languages import KOKORO, language
 
         if not persona.foreign or persona.voice or (lang := language(persona.language)) is None:
             return persona
@@ -165,8 +185,11 @@ class VoiceChain:
             voice = OWN_VOICE
         elif persona.role == "copilot" or len(pool) == 1:
             voice = pool[0]
+            if persona.role == "copilot":
+                self.locks.add(voice.removeprefix(KOKORO))  # (no controller speaking English in it either)
         else:
-            voice = self._tongues.setdefault(lang.code, Casting()).cast(dataclasses.replace(persona, pick=None), pool[1:])
+            voice = self._tongues.setdefault(lang.code, Casting(self.locks)).cast(dataclasses.replace(persona, pick=None),
+                                                                                   pool[1:])
         return dataclasses.replace(persona, voice=voice)
 
     @property
@@ -344,6 +367,12 @@ class PiperVoices:
         self.voices_dir = voices_dir  # where the voice packs of the copilot's language are kept (None: the default)
         self._spoken: dict[str, Any] = {}  # each language's voices, loaded once
         self._fetching: set[str] = set()
+        self.locked: set[int] = set()  # the crew's speakers (the copilot's, the cabin's, the ramp's): theirs alone
+
+    def lock(self, persona: Persona) -> None:
+        """A crew member's speaker kept from everyone else."""
+        if persona.crew and (speaker := self.speaker(persona)) is not None:
+            self.locked.add(speaker)
 
     def voice_of(self, code: str, sex: str, spec: str = "", who: str = "") -> tuple[Any, int | None]:
         """A voice of the language ``code`` (languages.py), loaded once, and its speaker: ``spec`` (one of its Piper
@@ -393,14 +422,15 @@ class PiperVoices:
         count = getattr(self.synth, "speakers", 1)
         if persona.piper_speaker is not None and persona.piper_speaker < count:
             return persona.piper_speaker
+        free = tuple(s for s in self.speakers if s not in self.locked) if not persona.crew else self.speakers
         if count > 1 and persona.sex in ("F", "M") and persona.role in ("atc", "atis", "chatter"):
             # A speaker of the person's sex, where the voice's speakers' sexes are known (the default voice's).
             voice_file = getattr(self.synth, "voice_file", None)
             voice = voice_file.stem if voice_file is not None else DEFAULT_VOICE
-            same = tuple(s for s in self.speakers if s < count and sex_of(s, voice) == persona.sex)
+            same = tuple(s for s in free if s < count and sex_of(s, voice) == persona.sex)
             if same:
                 return speaker_for(persona.key, count, same)
-        return speaker_for(persona.key, count, self.speakers)
+        return speaker_for(persona.key, count, free or self.speakers)
 
     def synthesize(self, text: str, persona: Persona) -> Speech:
         if persona.foreign:  # the copilot in the pilot's language: that language's voice, at its own pace
@@ -414,6 +444,8 @@ class PiperVoices:
             return Speech(speech.audio, speech.rate, speech.latency_ms, "piper",
                           synth.voice_file.stem + (f"#{speaker}" if speaker is not None else ""))
         speaker = self.speaker(persona)
+        if persona.crew and speaker is not None:
+            self.locked.add(speaker)
         how = delivery_for(persona.key, persona.manner)
         noise_scale, noise_w = how.noise_scale, how.noise_w
         if persona.expressive is not None:  # the copilot's personality: flat and even to lively

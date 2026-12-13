@@ -1501,6 +1501,8 @@ class AppController:
         piper = next((p.synth for p in getattr(speaker.voices, "providers", ()) if p.id == "piper"), None)
         if piper is not None:
             speaker.crew_speaker = crew_speaker(sex, speaker.crew_pick, piper.speakers, cfg.tts.voice)
+        if hasattr(speaker, "reserve_copilot"):
+            speaker.reserve_copilot()  # (the new voice taken now, the old one freed)
 
     async def _apply_devices(self, cfg: Config) -> None:
         """Another microphone or output picked in flight: used at once (they waited for the flight to be restarted)."""

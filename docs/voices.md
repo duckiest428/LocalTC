@@ -21,8 +21,9 @@ library is downloaded or when it can't speak a line. Both sit behind one interfa
    voice gives them, so a substitute keeps it. Roles: ATC, ATIS, other pilots, copilot; cabin and ground crew are
    reserved (nothing speaks for them yet).
 3. **The voice**: each provider casts personas from its own voices (`persona.Casting`): the first choice from the
-   name, the next free one if taken, so no two people share a voice while another is free, and a flight (and its
-   replay) is cast the same every time. Piper keeps its old mapping (`speaker_for`), so its voices haven't changed.
+   name, the next free one if taken (one unlike everyone's already speaking first), so no two people share a voice
+   while another is free, and a flight (and its replay) is cast the same every time. Piper keeps its old mapping
+   (`speaker_for`), so its voices haven't changed. See "Who has which voice" below.
 4. **The accent**: the locale's accent ([tts/accents.py](../src/localtc/tts/accents.py), below): espeak's English
    phonemes of the line moved onto the speaker's language's sounds, the same for Kokoro and Piper.
 5. **The chain**: `VoiceChain` asks the providers in a fixed order: the voice library (Kokoro), then Piper, then
@@ -30,13 +31,66 @@ library is downloaded or when it can't speak a line. Both sit behind one interfa
    its words, scaled into -1..1). Failures step aside the same way every time: an error 30 s doubling to 10 min; bad
    audio just that line (three in a row: 60 s); a line it ran out of time for (`[tts] timeout_s`, 8 s) is left to
    finish while Piper speaks.
-6. **The radio**: unchanged ([dsp/radio.py](../src/localtc/dsp/radio.py)): band-pass, compression, static, squelch
+6. **The radio** ([dsp/radio.py](../src/localtc/dsp/radio.py)): band-pass, compression, static, squelch
    for ATC; band-limited without hiss for the copilot on the radio; the intercom dry. The player's queue, ATC-first
    priority, the ATIS loop and its cut, and the replay clips (as heard, `dsp/clips.py`) are as they were. Any provider's
-   rate works (Piper 22.05 kHz, Kokoro 24 kHz).
+   rate works (Piper 22.05 kHz, Kokoro 24 kHz), brought to the output's through the spectrum (`radio.resample`,
+   band-limited: straight lines between the samples, until 2026-12-13, dulled the top of a voice and folded what was
+   above the new rate back into it; a person's ±6 % pitch is made the same way). The filters pad a tenth of a second to
+   a length quick to transform (twice the clip's length, as they did, made an 8-second line's radio 290 ms of work; now
+   80 ms, the sound the same to 0.00002), and the cabin's echo is convolved through the spectrum (200 ms to 30 ms).
+
+Kokoro is the time a line takes: on this PC's Ryzen 5 5500, without the sim, 0.33 s of work per second of speech with 4
+threads (3: 0.36, 6: 0.30), the phonemes a hundredth of it; beside the sim about twice that. Its model can't run on an
+AMD card: DirectML (onnxruntime-directml 1.24) fails on its ConvTranspose (tried 2026-12-13), and the int8 model is
+both slower and rougher. So the voices stay on the CPU, at full quality.
 
 A voice failing never stops ATC: the chain answers None and the line stays text; an exception anywhere in a line is
 logged and the next line is spoken.
+
+## Who has which voice
+
+- **The crew's voices are theirs alone.** The copilot's voice is taken before anyone speaks (`VoiceOut.reserve_copilot`,
+  again when it's chosen anew in the settings), the cabin crew's and the ramp's when they first speak; from then on no
+  controller, ATIS or other flight's pilot is given one, nor a blend with it in at all (`library.alike`: a blend a
+  quarter the copilot's voice still sounds like the copilot), even with every other voice taken (they share among
+  themselves first). One set of them for every provider and language (`VoiceChain.locks`); Piper keeps the crew's
+  speakers from the controllers the same way (`PiperVoices.locked`).
+- **The crew keep their own pools** (`library.VOICES`): a copilot's voice is the pick-th of its accent's, so those never
+  change. The controllers are cast from those and more (`library.MORE`).
+- **Each frequency is a controller of its own** (`voices.controller_key`): every sector of a centre and every
+  frequency of an approach or a ground a different person, as in the real thing (one Denver Center voice from Utah to
+  Kansas wasn't), the other flights' exchanges on it in the same voice.
+- **More voices where there are more controllers.** Each region's controllers were counted by its large and medium
+  airports and its centres (`airports/world.tsv.gz`, `atc_core/airspace/centers.json.gz`), and its pools grown to
+  match: blends of Kokoro's voices (`"a+b"` 60/40, `"a+b@75"` 75/25), the one least like the voices already there
+  first (by Kokoro's style vectors), each blend's main voice one of Kokoro's better ones (graded C- or up: picked by
+  distance alone, the weaker ones came first, being the least like the good ones), and each kept only where Whisper
+  (base.en, three ATC lines through the radio, in the region's accent) heard it within 0.08 of the region's own
+  voices' word error (`library.MORE`, made 2026-12-13 by `tools/voice_pools.py`):
+
+| Accents | Women (before + added) | Men (before + added) | Whisper's word error, the region's own |
+|---|---|---|---|
+| American, Canadian | 9 + 7 | 10 + 14 | 0.01 / 0.01 |
+| British, Irish, Australian, South African | 5 + 7 | 6 + 12 | 0.00 / 0.00 |
+| Continental Europe (German, Dutch, Scandinavian, Finnish, Russian, Central and Eastern European, Greek, Israeli) | 7 + 7 | 11 + 13 | 0.15 / 0.13 |
+| Latin American | 3 + 7 | 3 + 13 | 0.06 / 0.03 |
+| Chinese, Singaporean | 4 + 6 | 4 + 10 | 0.13 / 0.15 |
+| Turkish, Arabic, Persian | 3 + 5 | 3 + 13 | 0.01 / 0.01 |
+| Indian | 3 + 4 | 3 + 8 | 0.14 / 0.04 |
+| French | 3 + 2 | 3 + 8 | 0.05 / 0.08 |
+| Filipino, Southeast Asian, Thai, Indonesian | 3 + 5 | 3 + 9 | 0.17 / 0.10 |
+| Brazilian | 3 + 2 | 3 + 6 | 0.05 / 0.06 |
+| Portuguese | 2 + 2 | 3 + 3 | 0.13 / 0.06 |
+| Spanish | 3 + 2 | 3 + 3 | 0.06 / 0.08 |
+| Italian | 3 + 1 | 3 + 1 | 0.04 / 0.07 |
+| Japanese | 5 + 1 | 3 + 4 | 0.17 / 0.07 |
+| Korean | 3 + 2 | 3 + 3 | 0.20 / 0.13 |
+| East and West African | 3 + 3 | 3 + 5 | 0.09 / 0.06 |
+| Caribbean | 5 + 0 | 7 + 1 | 0.04 / 0.05 |
+
+  Where a region has few voices of its own in Kokoro (Italy, Spain, Portugal, the Caribbean's women) few blends were
+  far enough from those there to be another person: each controller's own pitch (±6 %) still sets them apart.
 
 ## The voice library and Piper
 

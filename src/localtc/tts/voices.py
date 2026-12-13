@@ -128,6 +128,13 @@ def shift_key(station: str, shift: int = 0) -> str:
     return f"{station} #{shift}" if shift else station
 
 
+def controller_key(station: str, frequency_mhz: float = 0.0, shift: int = 0) -> str:
+    """The voice of the controller on ``station``'s ``frequency_mhz``: each sector of a centre and each frequency of an
+    approach or a ground a person of their own, as in the real thing (one Denver Center voice from Utah to Kansas
+    wasn't); whoever is on shift there."""
+    return shift_key(f"{station} {frequency_mhz:.3f}" if frequency_mhz else station, shift)
+
+
 def speaker_for(key: str, count: int, speakers: tuple[int, ...] = SPEAKERS) -> int | None:
     """A stable speaker for a station ("Phoenix Tower") or role; None for a single-speaker voice."""
     if count <= 1:

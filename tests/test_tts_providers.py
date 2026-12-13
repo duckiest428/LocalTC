@@ -21,6 +21,7 @@ from localtc.sim_api import AtcTransmission, AtisBroadcast, CrewSpeech, RadioCha
 from localtc.tts import kokoro
 from localtc.tts.aviation import digits_in, speakable
 from localtc.tts.kokoro import KokoroVoices
+from localtc.tts.library import alike
 from localtc.tts.persona import Casting, persona_for
 from localtc.tts.player import Clip
 from localtc.tts.providers import PiperVoices, TtsError, VoiceChain, check_audio
@@ -456,7 +457,8 @@ def test_the_copilots_voice_is_its_own_in_every_provider():
     chain = VoiceChain([voices])
     speak([CrewSpeech(t=1.0, text="Flaps two."), atc("cleared to land", t=2.0)], chain, crew_sex="F", crew_pick=0)
     assert voices.casting.given["pilot"] == "af_heart"  # the first of the female voices: the pilot's pick
-    assert voices.casting.given["Paine Tower"] != "af_heart"
+    tower = next(v for k, v in voices.casting.given.items() if k.startswith("Paine Tower"))
+    assert not alike(tower, "af_heart")  # (nor a blend with the copilot's voice in it)
 
 
 # --- replay: the same flight sounds the same ---------------------------------------------------------------------

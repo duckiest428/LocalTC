@@ -73,10 +73,150 @@ VOICES: dict[str, dict[str, tuple[str, ...]]] = {
                     "pm_santa+am_puck", "em_alex+am_onyx")},
 }
 
-def voices_for(accent: Accent | None, sex: str) -> tuple[str, ...]:
-    """The voices a person of ``accent`` and ``sex`` ("F"/"M") is cast from; None: Kokoro's American English."""
-    pools = VOICES.get(accent.id if accent is not None else "us", US)
-    return pools["F" if sex == "F" else "M"]
+BLEND = 0.6  # a blend "a+b": 60 % a
+BLEND_MARK = "@"  # "a+b@75": 75 % a
+
+
+def parts(voice: str) -> list[tuple[str, float]]:
+    """A voice's Kokoro voices and their shares: "af_heart" [(af_heart, 1)], "a+b" 60/40, "a+b@75" 75/25."""
+    voice, _, share = voice.partition(BLEND_MARK)
+    a, _, b = voice.partition("+")
+    if not b:
+        return [(a, 1.0)]
+    first = int(share) / 100 if share else BLEND
+    return [(a, first), (b, 1.0 - first)]
+
+
+def alike(one: str, other: str) -> bool:
+    """Two voices that would sound like the same person: one's main voice is in the other at all (a blend 40 % or
+    25 % the copilot's voice still sounds like the copilot)."""
+    mine, theirs = parts(one), parts(other)
+    return mine[0][0] in {n for n, _ in theirs} or theirs[0][0] in {n for n, _ in mine}
+
+
+# More voices for the controllers (and the other flights' pilots), each region as many more as it has controllers
+# (its large and medium airports and its centres): blends picked farthest first from the voices already there, by
+# their style, and each kept only where Whisper heard it through the radio as well as the region's own (docs/voices.md).
+# The crew keep the pools above (a copilot's voice is the pick-th of them: it mustn't move).
+US_MORE = {
+    "F": ("af_sky", "af_alloy+af_jessica", "af_sky+af_jessica", "af_kore+af_jessica", "af_bella+af_jessica",
+          "af_alloy+af_bella", "af_nova+af_river"),
+    "M": ("am_fenrir+bm_daniel", "am_fenrir+bm_lewis", "am_puck+am_onyx", "am_puck+bm_lewis",
+          "am_michael+bm_lewis", "am_fenrir+am_eric", "am_puck+bm_daniel", "am_fenrir+am_echo", "am_puck+am_echo",
+          "am_michael+am_onyx", "am_michael+am_eric", "am_fenrir+am_liam", "am_puck+am_liam",
+          "am_michael+bm_daniel"),
+}
+GB_MORE = {
+    "F": ("bf_isabella+af_kore", "bf_emma+af_kore", "bf_isabella+af_sarah", "bf_isabella+af_nova",
+          "bf_emma+af_nova", "bf_emma+af_sarah", "bf_isabella+af_bella"),
+    "M": ("bm_lewis+am_puck", "bm_lewis+bm_george", "bm_fable+bm_daniel", "bm_george+am_fenrir",
+          "bm_fable+am_fenrir", "bm_lewis+am_onyx", "bm_george+am_michael", "bm_fable+am_michael",
+          "bm_lewis+am_michael", "bm_george+am_echo", "bm_fable+am_echo", "bm_george+am_onyx"),
+}
+EUROPE_MORE = {
+    "F": ("bf_emma+bf_alice", "pf_dora+bf_lily", "bf_isabella+bf_lily", "ff_siwis", "pf_dora+ff_siwis",
+          "bf_isabella", "bf_emma"),
+    "M": ("im_nicola", "bm_fable+bm_lewis", "pm_santa+im_nicola", "im_nicola+bm_lewis", "bm_fable+bm_george",
+          "bm_fable", "em_santa+pm_santa", "bm_george", "bm_lewis", "pm_alex", "bm_lewis+bm_daniel",
+          "im_nicola+em_alex", "bm_george+bm_fable@75"),
+}
+LATAM_MORE = {
+    "F": ("if_sara", "if_sara+ff_siwis", "if_sara+af_kore", "if_sara+bf_isabella", "pf_dora+ff_siwis",
+          "pf_dora+if_sara", "pf_dora+bf_isabella"),
+    "M": ("im_nicola", "im_nicola+bm_lewis", "pm_santa+bm_lewis", "pm_santa+im_nicola", "em_santa+am_puck",
+          "pm_santa", "im_nicola+am_puck", "pm_santa+am_echo", "im_nicola+am_echo", "im_nicola+em_alex",
+          "pm_alex+am_fenrir", "em_alex+am_echo", "em_alex+bm_lewis"),
+}
+CHINESE_MORE = {
+    "F": ("zf_xiaoyi+bf_isabella", "zf_xiaoxiao+bf_isabella", "zf_xiaoyi+af_kore", "zf_xiaoni+af_kore",
+          "zf_xiaobei+af_kore", "zf_xiaoxiao+af_heart"),
+    "M": ("zm_yunxia+bm_george@75", "zm_yunyang+bm_george", "zm_yunxi+bm_george", "zm_yunxi+am_echo",
+          "zm_yunjian+bm_george", "zm_yunyang+am_fenrir", "zm_yunxia+am_echo", "zm_yunjian+am_echo",
+          "zm_yunjian+zm_yunxia", "zm_yunxia+zm_yunyang"),
+}
+MIDDLE_EAST_MORE = {
+    "F": ("pf_dora+ff_siwis", "if_sara+ff_siwis", "if_sara", "pf_dora", "pf_dora+bf_isabella"),
+    "M": ("bm_george", "bm_lewis", "im_nicola+bm_fable", "bm_george+bm_fable", "em_santa+bm_fable",
+          "bm_lewis+bm_fable", "pm_alex+bm_george", "im_nicola+bm_lewis", "bm_lewis+bm_george", "im_nicola",
+          "em_santa+pm_santa", "pm_alex+am_onyx", "em_alex"),
+}
+SOUTH_ASIAN_MORE = {
+    "F": ("hf_alpha+af_kore", "hf_beta+bf_emma", "hf_alpha+bf_isabella", "hf_beta+af_kore"),
+    "M": ("hm_omega+am_onyx", "hm_psi+bm_george", "hm_psi+am_echo", "hm_omega+bm_lewis", "hm_psi+bm_lewis",
+          "hm_omega+bm_george", "hm_omega+am_echo", "hm_psi+am_onyx"),
+}
+FR_MORE = {
+    "F": ("ff_siwis+bf_alice", "ff_siwis+ef_dora"),
+    "M": ("im_nicola", "im_nicola+bm_george", "im_nicola+bm_lewis", "em_alex+bm_fable", "im_nicola+bm_fable",
+          "im_nicola+em_santa", "pm_alex+bm_lewis", "pm_alex+im_nicola"),
+}
+SOUTHEAST_ASIAN_MORE = {
+    "F": ("zf_xiaoxiao+bf_emma@75", "hf_alpha", "hf_beta", "hf_beta+bf_emma", "hf_alpha+bf_emma"),
+    "M": ("zm_yunyang+zm_yunxia", "hm_psi", "hm_psi+zm_yunxia", "hm_omega", "zm_yunyang+em_alex",
+          "hm_psi+em_alex", "zm_yunjian", "zm_yunyang+zm_yunxi", "hm_psi+zm_yunxi"),
+}
+BR_MORE = {
+    "F": ("pf_dora+af_kore", "pf_dora+af_heart"),
+    "M": ("pm_santa+im_nicola", "pm_santa+am_echo", "pm_santa+am_fenrir", "pm_alex+im_nicola", "pm_alex+am_echo",
+          "pm_alex+am_fenrir"),
+}
+PT_MORE = {
+    "F": ("pf_dora+if_sara", "pf_dora+bf_isabella"),
+    "M": ("pm_santa+im_nicola", "pm_santa+bm_lewis", "pm_alex+im_nicola"),
+}
+ES_MORE = {
+    "F": ("ef_dora+ff_siwis", "ef_dora+bf_isabella"),
+    "M": ("em_santa+bm_lewis", "em_santa+im_nicola@75", "em_alex+bm_lewis"),
+}
+IT_MORE = {
+    "F": ("if_sara+bf_emma",),
+    "M": ("im_nicola+bm_george",),
+}
+JAPANESE_MORE = {
+    "F": ("jf_alpha+bf_emma@75",),
+    "M": ("jm_kumo+bm_george", "jm_kumo+zm_yunxia", "jm_kumo+am_echo", "jm_kumo+zm_yunxi"),
+}
+EAST_ASIAN_MORE = {
+    "F": ("jf_nezumi+jf_tebukuro", "zf_xiaoni+jf_tebukuro"),
+    "M": ("zm_yunjian+zm_yunxi", "jm_kumo+zm_yunxia", "jm_kumo"),
+}
+AFRICAN_MORE = {
+    "F": ("bf_alice", "af_aoede+hf_alpha", "bf_alice+ef_dora"),
+    "M": ("am_onyx", "bm_lewis+hm_omega", "am_echo+hm_psi", "bm_lewis", "am_onyx+pm_alex"),
+}
+CARIB_MORE = {
+    "F": (),
+    "M": ("pm_santa+am_eric@75",),
+}
+MORE: dict[str, dict[str, tuple[str, ...]]] = {
+    "us": US_MORE, "ca": US_MORE,
+    "gb": GB_MORE, "ie": GB_MORE, "au": GB_MORE, "za": GB_MORE,
+    "de": EUROPE_MORE, "nl": EUROPE_MORE, "nordic": EUROPE_MORE, "fi": EUROPE_MORE, "ru": EUROPE_MORE,
+    "cee": EUROPE_MORE, "gr": EUROPE_MORE, "il": EUROPE_MORE,
+    "latam": LATAM_MORE,
+    "zh": CHINESE_MORE, "sg": CHINESE_MORE,
+    "tr": MIDDLE_EAST_MORE, "me": MIDDLE_EAST_MORE, "fa": MIDDLE_EAST_MORE,
+    "in": SOUTH_ASIAN_MORE,
+    "fr": FR_MORE,
+    "ph": SOUTHEAST_ASIAN_MORE, "sea": SOUTHEAST_ASIAN_MORE, "th": SOUTHEAST_ASIAN_MORE, "id": SOUTHEAST_ASIAN_MORE,
+    "br": BR_MORE,
+    "pt": PT_MORE,
+    "es": ES_MORE,
+    "it": IT_MORE,
+    "ja": JAPANESE_MORE,
+    "ko": EAST_ASIAN_MORE,
+    "eaf": AFRICAN_MORE, "waf": AFRICAN_MORE,
+    "carib": CARIB_MORE,
+}
+
+
+def voices_for(accent: Accent | None, sex: str, *, crew: bool = False) -> tuple[str, ...]:
+    """The voices a person of ``accent`` and ``sex`` ("F"/"M") is cast from; None: Kokoro's American English.
+    ``crew``: the copilot's, the cabin's and the ramp's (the first pools alone); else the controllers' (and more)."""
+    accent_id = accent.id if accent is not None else "us"
+    sex = "F" if sex == "F" else "M"
+    base = VOICES.get(accent_id, US)[sex]
+    return base if crew else base + MORE.get(accent_id, {}).get(sex, ())
 
 
 # Each accent heard in the settings: a station of its region, its locale, and the flight it talks to.

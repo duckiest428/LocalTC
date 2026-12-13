@@ -44,7 +44,7 @@ from localtc.tts.aviation import said_thousands, speakable
 from localtc.tts.persona import Persona, persona_for
 from localtc.tts.player import Clip
 from localtc.tts.providers import PiperVoices, VoiceChain
-from localtc.tts.voices import PILOT_SPEAKER_SALT, SPEAKERS, shift_key
+from localtc.tts.voices import PILOT_SPEAKER_SALT, SPEAKERS, controller_key
 
 log = logging.getLogger(__name__)
 
@@ -153,6 +153,13 @@ class VoiceOut:
         self.keyed = False  # the pilot holding the push-to-talk: the other flights aren't heard (nor talked over)
         self._now = 0  # the event being said
         self._tunes_seen = self._tunes_reached = 0  # changes of frequency: seen at once, and reached in the line order
+        self.reserve_copilot()
+
+    def reserve_copilot(self) -> None:
+        """The copilot's voice is theirs from the start: no controller is cast it before the copilot first speaks (and
+        again when it's chosen anew in the settings)."""
+        if hasattr(self.voices, "reserve"):
+            self.voices.reserve(self.persona("", "copilot", language=self.crew_language))
 
     def persona(self, key: str, role: str, *, manner: str = "", locale: str = "", language: str = "") -> Persona:
         if role == "copilot":
@@ -238,7 +245,8 @@ class VoiceOut:
         """Who says a line of another flight's exchange: the station's controller, or that flight's crew."""
         locale = getattr(ev, "locale", "")
         if ev.speaker == "atc":
-            return self.persona(shift_key(ev.station, self.shift), "atc", manner=ev.controller or "atc", locale=locale)
+            return self.persona(controller_key(ev.station, ev.frequency_mhz, self.shift), "atc",
+                                manner=ev.controller or "atc", locale=locale)
         return self.persona(f"chatter {ev.callsign}", "chatter", locale=locale)
 
     async def run(self) -> None:
@@ -283,7 +291,7 @@ class VoiceOut:
     async def _speak(self, ev: Any) -> None:
         locale = getattr(ev, "locale", "")
         if isinstance(ev, AtcTransmission):
-            await self.say(ev.spoken or ev.text, self.persona(shift_key(ev.station, self.shift), "atc",
+            await self.say(ev.spoken or ev.text, self.persona(controller_key(ev.station, ev.frequency_mhz, self.shift), "atc",
                            manner=ev.manner or ev.controller or "atc", locale=locale, language=ev.language), "atc", keep=clip_id(ev),
                            station=ev.station)
         elif isinstance(ev, RadioChatter):  # somebody else on the frequency: the station's voice, or the other crew's

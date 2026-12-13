@@ -25,8 +25,9 @@ from typing import Any
 
 import numpy as np
 
+from localtc.dsp.radio import resample
 from localtc.tts.accents import Accent, accent_for, accented
-from localtc.tts.library import voices_for
+from localtc.tts.library import parts, voices_for
 from localtc.tts.persona import Casting, Persona
 from localtc.tts.providers import TtsError
 from localtc.tts.synth import Speech
@@ -48,7 +49,6 @@ VOICES_FILE = "voices-v1.0.bin"
 SAMPLE_RATE = 24000
 USER_AGENT = "LocalTC (+https://localtc.tech)"
 
-BLEND = 0.6  # a blend "a+b": 60 % a
 PITCH = 0.01  # a person's pitch (persona.pitch, percent) moved this much a step: each a voice a little their own
 
 
@@ -110,6 +110,14 @@ def pool_for(persona: Persona) -> tuple[str, Accent | None, list[str]]:
     return lang, accent, list(voices_for(accent, persona.sex))
 
 
+def crew_pool(persona: Persona) -> tuple[list[str], int]:
+    """The crew's voices: their first pool (the copilot's pick is one of it, the cabin's and the ramp's first choice
+    too), then the controllers' others, for when the controllers have taken all of it; and how many are the first."""
+    accent = accent_for(persona.locale)
+    own = voices_for(accent, persona.sex, crew=True)
+    return [*own, *(v for v in voices_for(accent, persona.sex) if v not in own)], len(own)
+
+
 class KokoroVoices:
     id = "kokoro"
     name = "Kokoro"
@@ -164,15 +172,14 @@ class KokoroVoices:
     def style(self, voice: str) -> Any:
         """A voice's style vector (a blend's mixed from its two)."""
         if voice not in self._styles:
-            a, _, b = voice.partition("+")
-            style = self.engine.get_voice_style(a)
-            if b:
-                style = BLEND * style + (1 - BLEND) * self.engine.get_voice_style(b)
-            self._styles[voice] = style
+            self._styles[voice] = sum(share * self.engine.get_voice_style(name) for name, share in parts(voice))
         return self._styles[voice]
 
     def voice_for(self, persona: Persona) -> tuple[str, str]:
         lang, accent, pool = pool_for(persona)
+        if persona.crew:
+            pool, first = crew_pool(persona)
+            return lang, self.casting.cast(persona, pool, first)
         if persona.role == "chatter":
             # Another flight's pilot: from its accent's voices of either sex, so there's a free one before a
             # controller's is shared (a small accent's voices ran out, and Roma Radar spoke for KNE 660 too)
@@ -231,6 +238,6 @@ class KokoroVoices:
             audio, rate = self.engine.create(self.phonemes(text, persona), self.style(voice), speed=speed,
                                              is_phonemes=True)
         audio = np.asarray(audio, dtype=np.float32)
-        if shift != 1.0 and len(audio) > 1:
-            audio = np.interp(np.arange(0, len(audio) - 1, shift), np.arange(len(audio)), audio).astype(np.float32)
+        if shift != 1.0 and len(audio) > 1:  # (band-limited: straight lines between samples dulled the voice)
+            audio = resample(audio, rate, rate / shift)
         return Speech(audio, int(rate), (time.monotonic() - started) * 1000, "kokoro", voice)

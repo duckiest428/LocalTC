@@ -14,12 +14,48 @@ Pure numpy, deterministic for a given seed, so tests can check it and replays so
 import numpy as np
 
 
-def resample(audio: np.ndarray, rate: int, target: int) -> np.ndarray:
+def fast_len(n: int) -> int:
+    """The smallest length at least ``n`` made of 2s, 3s and 5s (an FFT of it is quick)."""
+    best = 1 << max(0, (n - 1).bit_length())
+    p5 = 1
+    while p5 < best:
+        p35 = p5
+        while p35 < best:
+            size = p35
+            while size < n:
+                size *= 2
+            best = min(best, size)
+            p35 *= 3
+        p5 *= 5
+    return best
+
+
+EDGE_PAD_S = 0.02  # silence either side while resampling, so the clip's ends don't wrap round into each other
+TAPER = 0.04  # the top of the band kept rolled off over this share of it (no ringing at the cut)
+
+
+def resample(audio: np.ndarray, rate: float, target: float) -> np.ndarray:
+    """``audio`` at ``rate`` as at ``target`` (Hz): band-limited, through the spectrum. Straight lines between the
+    samples (as it was) dulled the top of a voice and folded what's above the new rate back into it as a fizz; this
+    keeps everything below both rates' half as it was and nothing above it."""
+    audio = np.asarray(audio, dtype=np.float32)
     if rate == target or len(audio) == 0:
-        return audio.astype(np.float32)
-    duration = len(audio) / rate
-    t_new = np.arange(int(round(duration * target))) / target
-    return np.interp(t_new, np.arange(len(audio)) / rate, audio).astype(np.float32)
+        return audio
+    want = int(round(len(audio) * target / rate))
+    if want <= 0:
+        return np.zeros(0, np.float32)
+    pad = int(EDGE_PAD_S * rate)
+    n = fast_len(len(audio) + 2 * pad)
+    m = max(1, int(round(n * target / rate)))
+    spectrum = np.fft.rfft(np.pad(audio.astype(np.float64), (pad, 0)), n)
+    keep = min(len(spectrum), m // 2 + 1)
+    out = np.zeros(m // 2 + 1, dtype=np.complex128)
+    out[:keep] = spectrum[:keep]
+    edge = max(1, int(keep * TAPER))
+    out[keep - edge:keep] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, edge))
+    y = np.fft.irfft(out, m) * (m / n)
+    start = int(round(pad * target / rate))
+    return y[start:start + want].astype(np.float32)
 
 
 def bandpass(audio: np.ndarray, rate: int, low: float = 300.0, high: float = 3000.0, *, presence_db: float = 3.0,
@@ -27,7 +63,9 @@ def bandpass(audio: np.ndarray, rate: int, low: float = 300.0, high: float = 300
     """A radio's pass band, with soft edges and a little presence around ``presence_hz``."""
     if len(audio) == 0:
         return audio
-    n = 1 << int(np.ceil(np.log2(len(audio) * 2)))
+    # (Padded by a tenth of a second, plenty for these gentle edges to ring out, to a length quick to transform: twice
+    # the clip's length, as it was, made each line's radio a third of a second's work)
+    n = fast_len(len(audio) + max(2048, int(0.1 * rate)))
     spectrum = np.fft.rfft(audio, n)
     f = np.fft.rfftfreq(n, 1 / rate)
     gain = np.clip((f - low * 0.6) / (low * 0.4), 0, 1) * np.clip((high * 1.25 - f) / (high * 0.25), 0, 1)
@@ -87,11 +125,12 @@ def pink(rng: np.random.Generator, n: int) -> np.ndarray:
     """Pink (1/f) noise, peak 1: a cockpit's or a room's rumble and air."""
     if n <= 0:
         return np.zeros(0, dtype=np.float32)
-    spectrum = np.fft.rfft(rng.standard_normal(n))
+    size = fast_len(n)  # (a clip's own length can be one its transform is slow at: a tenth of a second of noise)
+    spectrum = np.fft.rfft(rng.standard_normal(size))
     f = np.arange(len(spectrum), dtype=np.float64)
     spectrum[1:] /= np.sqrt(f[1:])
     spectrum[0] = 0
-    out = np.fft.irfft(spectrum, n)
+    out = np.fft.irfft(spectrum, size)[:n]
     return (out / (np.max(np.abs(out)) or 1.0)).astype(np.float32)
 
 

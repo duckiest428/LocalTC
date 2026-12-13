@@ -29,6 +29,20 @@ a new minor version adds features, a patch fixes them.
   over a ramp. Settings says when no light aircraft or business jet models are installed (the GA ramps then stay
   empty).
 
+### Changed
+- **The voices:**
+  - **Your crew's voices are theirs alone.** The copilot's voice is set aside before anyone speaks, and the cabin
+    crew's and the ramp's as soon as they first talk. No controller, ATIS or other flight's pilot is ever given one of
+    them, or a blend with one of them in it, even when every other voice is taken.
+  - **Each frequency is its own controller.** Every sector of a centre, and every approach and ground frequency, is a
+    different person, as in the real thing. The other flights on it hear the same one.
+  - **More voices where there are more controllers.** Regions with more controllers have more voices to draw on. Each
+    new voice is a blend built on one of the voice library's better voices. It's kept only if it sounds unlike the
+    others and Whisper still understands it through the radio as well as the region's own voices.
+  - **Clearer and quicker.** Voices are brought to your sound card's rate, and each person's pitch is set, without the
+    dulling and faint fizz of before. The radio effect does a line's work in a third of the time and the cabin's
+    announcements in a sixth, with the same sound.
+
 ### Removed
 - **The in-game charts:** MSFS 2024's own charts are out of the EFB and of LocalTC's window in the sim: they
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.

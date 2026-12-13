@@ -12,6 +12,7 @@ import zlib
 from dataclasses import dataclass
 from typing import Any
 
+from localtc.tts.library import alike
 from localtc.tts.voices import SPEAKERS, delivery_for, sex_of, speaker_for
 
 ROLES = ("atc", "atis", "chatter", "copilot", "cabin", "ground_crew")
@@ -94,13 +95,18 @@ KEPT_PEOPLE = 400  # the people whose voices are kept between flights (the last 
 class Casting:
     """A provider's voices handed out to the people of a flight: each person keeps theirs, and no two share one while
     the provider has another free. Each person's first choice is decided by their name, the next free one after it
-    when taken, so a flight (and its replay, the stations met in the same order) is cast the same every time."""
+    when taken, so a flight (and its replay, the stations met in the same order) is cast the same every time.
 
-    def __init__(self) -> None:
+    The crew's voices (the copilot's, the cabin crew's, the ramp's) are theirs alone (``locks``, shared by every
+    casting of a ``VoiceChain``): no controller, ATIS or other flight's pilot is ever given one, nor a blend with it
+    in, even with every other voice taken. Among the others, a voice unlike everyone's already speaking comes first."""
+
+    def __init__(self, locks: set[str] | None = None) -> None:
         self.given: dict[str, str] = {}  # person -> voice
         self.taken: dict[str, str] = {}  # voice -> person
         self.roles: dict[str, str] = {}  # person -> role
         self.before: dict[str, str] = {}  # person -> the voice they had on the last flights (``remember``)
+        self.locks: set[str] = locks if locks is not None else set()  # the crew's voices
         self._path: Any = None
 
     def remember(self, path) -> None:
@@ -118,6 +124,16 @@ class Casting:
         self.before.pop(key, None)
         self.given.pop(key, None)
 
+    def release(self, key: str) -> None:
+        """``key`` no longer has their voice (the copilot's chosen anew): free for the next, and unlocked."""
+        voice = self.given.pop(key, None)
+        self.roles.pop(key, None)
+        if voice is None:
+            return
+        if self.taken.get(voice) == key:
+            self.taken.pop(voice)
+        self.locks.discard(_bare(voice))
+
     def _keep(self, persona: Persona, voice: str) -> None:
         if persona.role == "chatter" or self._path is None or self.before.get(persona.key) == voice:
             return  # (another flight's pilot: met once)
@@ -130,36 +146,57 @@ class Casting:
         except OSError:
             pass
 
-    def cast(self, persona: Persona, pool: list[str]) -> str:
+    def crews(self, voice: str) -> bool:
+        """``voice`` is (or has in it) one of the crew's."""
+        bare = _bare(voice)
+        return any(alike(bare, locked) for locked in self.locks)
+
+    def _speaking(self, voice: str) -> bool:
+        """Someone not just another flight's pilot already speaks with a voice like ``voice``."""
+        bare = _bare(voice)
+        return any(self.roles.get(who) != "chatter" and alike(bare, _bare(v)) for v, who in self.taken.items())
+
+    def cast(self, persona: Persona, pool: list[str], first: int | None = None) -> str:
+        """``persona``'s voice from ``pool``; its first choice by its name among the first ``first`` (all: None)."""
         if persona.key in self.given:
-            return self.given[persona.key]
+            held = self.given[persona.key]
+            if not (persona.crew and persona.pick is not None and pool and held != pool[persona.pick % (first or len(pool))]):
+                return held
+            self.release(persona.key)  # the copilot's voice was chosen anew
         if not pool:
             raise ValueError("no voices to cast from")
-        start = persona.pick % len(pool) if persona.pick is not None else _hash(persona.key) % len(pool)
+        if not persona.crew:  # never the crew's: the copilot's own voice from a controller was one person twice
+            pool = [v for v in pool if not self.crews(v)] or [v for v in pool if _bare(v) not in self.locks] or pool
+            first = None
+        span = min(first or len(pool), len(pool))
+        start = persona.pick % span if persona.pick is not None else _hash(persona.key) % span
         had = self.before.get(persona.key) if persona.role != "chatter" else None
         again = persona.pick is None and had in pool and self.roles.get(self.taken.get(had, ""), "chatter") == "chatter"
         if again:
             start = pool.index(had)  # theirs last time, nobody else's now but another flight's pilot
         voice = pool[start]
-        if persona.pick is None and not again:  # the pilot's own pick stands even if a controller has it
-            for i in range(len(pool)):
-                candidate = pool[(start + i) % len(pool)]
-                if candidate not in self.taken:
-                    voice = candidate
-                    break
-            else:
-                # None free: shared with another flight's pilot, never with a controller or the crew (the purser and
-                # Zurich Ground were one voice; Roma Radar and the pilot of KNE 660 too).
-                voice = next((pool[(start + i) % len(pool)] for i in range(len(pool))
-                              if self.roles.get(self.taken[pool[(start + i) % len(pool)]]) == "chatter"), voice)
+        if persona.pick is None and not again:  # the pilot's own pick stands (a controller never has it: ``locks``)
+            order = [pool[(start + i) % len(pool)] for i in range(len(pool))]
+            voice = next((v for v in order if v not in self.taken and not self._speaking(v)), None) \
+                or next((v for v in order if v not in self.taken), None) \
+                or next((v for v in order if self.roles.get(self.taken[v]) == "chatter"), voice)
+            # (None free: shared with another flight's pilot, then with a controller, never with the crew: the purser
+            # and Zurich Ground were one voice; Roma Radar and the pilot of KNE 660 too)
         self.given[persona.key] = voice
         self.roles[persona.key] = persona.role
         if persona.role != "chatter" and self.roles.get(self.taken.get(voice, "")) == "chatter":
             self.taken[voice] = persona.key  # it's this one's now: the next controller doesn't take it too
         self.taken.setdefault(voice, persona.key)
+        if persona.crew:
+            self.locks.add(_bare(voice))
         self._keep(persona, voice)
         return voice
 
-    def reserve(self, persona: Persona, pool: list[str]) -> str:
+    def reserve(self, persona: Persona, pool: list[str], first: int | None = None) -> str:
         """The copilot's voice first, before any controller can take it."""
-        return self.cast(persona, pool)
+        return self.cast(persona, pool, first)
+
+
+def _bare(voice: str) -> str:
+    """A voice as the voice library names it ("kokoro:ff_siwis" is ff_siwis)."""
+    return voice.removeprefix("kokoro:")

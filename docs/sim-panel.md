@@ -21,3 +21,16 @@ headset off. It's how SayIntentions does it: a small Community package whose too
 
   That copies the build (`tools/sim_panel/Packages`, not committed) to `src/localtc/simpkg/localtc-panel`; commit it. From then on the app copies it into
   each sim's Community folder when it starts (MSFS 2024's and 2020's), and the button shows from the sim's next start.
+
+## The Charts tab
+
+`LocalTCCharts.js` shows MSFS 2024's own LIDO and FAA charts through the sim's documented charts API (the SDK's
+`ChartsClient`: `JS_LISTENER_CHARTS`, `GET_CHARTS_INDEX`, `GET_CHART_PAGES`, a chart view per display). A chart's picture
+is a live view the sim draws: it shows in pages inside the sim only, so the tab is in the panel and LocalTC's window keeps
+ChartFox. Which airports and which chart first come from the app (`/api/panel/flight`), which only answers pages of the
+sim's (`coui://html_ui`). MSFS 2020 has no such API: the tab says so.
+
+The API's calls were tried in MSFS 2024 on 2026-12-12 (KSAN: 39 LIDO charts, one drawn); the tab itself only outside the
+sim, with the sim's answers. After changing the panel's files, copy them to `tools/sim_panel/PackageSources` too
+(`tests/test_cyyz_ksan_fixes.py` checks) and raise the version in `manifest.json` and the package definition. The app puts
+a new version in with the sim closed.

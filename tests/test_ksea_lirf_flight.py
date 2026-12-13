@@ -105,7 +105,8 @@ def test_calls_this_flight_made(text, intent):
 
 
 def test_pushback_is_approved_with_a_direction(replay):
-    assert "push and start" in after(replay, "request pushback and start")[0]
+    said = after(replay, "request pushback and start")[0]
+    assert ("push and start" in said or "pushback and start" in said) and "tail " in said
 
 
 def test_pushback_is_a_phase_of_its_own(replay):

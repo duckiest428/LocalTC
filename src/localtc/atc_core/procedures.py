@@ -137,7 +137,8 @@ class SidStart:
     """How a SID starts from a runway, by its legs in the sim's navdata: ``kind`` "vectors" (a heading flown until
     departure turns the flight on course: "fly heading 250"), "rnav" (a path from the runway: "RNAV to KAYLN"), or
     "pilot" (a conventional SID the pilot navigates, radials and courses: the SID is the instruction). ``heading``: the
-    published heading to fly (magnetic) of a vectors SID; ``fix``: an RNAV SID's first fix; ``top_ft``: its highest
+    published heading to fly (magnetic) of a vectors SID; ``fix``: an RNAV SID's first fix, or where a vectors SID's
+    vectors end; ``top_ft``: its highest
     "at" or "at or below" altitude, where the climb on it stops (0: none published)."""
 
     kind: str
@@ -174,7 +175,9 @@ def sid_start(departure, runway: str) -> SidStart | None:
         course = legs[vectors_at].course_deg or next((leg.course_deg for leg in legs[:vectors_at] if leg.kind in HEADING_LEGS
                                                       and leg.course_deg), 0.0)
         heading = int(round(course)) % 360 or 360 if course else None
-        return SidStart("vectors", heading=heading, top_ft=top)
+        # ... and where the vectors end ("proceed direct TILAM"): the next fix its legs name
+        joins = next((leg.fix for leg in legs[vectors_at + 1:] if leg.fix and leg.lat is not None), "")
+        return SidStart("vectors", heading=heading, fix=joins, top_ft=top)
     if any(k in RNAV_LEGS for k in kinds):
         first = next((leg for leg in legs if leg.fix and leg.kind in (*RNAV_LEGS, "CF", "IF")), None)
         return SidStart("rnav", fix=first.fix if first is not None else "", top_ft=top)

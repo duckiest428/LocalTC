@@ -1649,5 +1649,19 @@
 "Taxiing to runway {0}": "Rulla verso la pista {0}",
 "{0} ft · {1} kt": "{0} ft · {1} kt",
 "LocalTC traffic": "Traffico LocalTC",
-"MSFS traffic": "Traffico MSFS"
+"MSFS traffic": "Traffico MSFS",
+"Other": "Altre",
+"Day": "Giorno",
+"Night": "Notte",
+"Ground chart": "Carta di terra",
+"Parking chart": "Carta dei parcheggi",
+"Airport facility chart": "Carta delle strutture aeroportuali",
+"Airport information": "Informazioni sull'aeroporto",
+"Low visibility chart": "Carta per bassa visibilità",
+"Loading the charts...": "Caricamento delle carte...",
+"No charts for this airport.": "Nessuna carta per questo aeroporto.",
+"The sim couldn't load the charts. Try again in a moment.": "Il simulatore non è riuscito a caricare le carte. Riprova tra un momento.",
+"Start a flight in LocalTC to see its airports' charts.": "Avvia un volo in LocalTC per vedere le carte dei suoi aeroporti.",
+"These charts come with MSFS 2024.": "Queste carte sono incluse in MSFS 2024.",
+"MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).": "Le carte LIDO e FAA di MSFS 2024 non richiedono un account: sono nella finestra di LocalTC dentro il simulatore (il pulsante LocalTC sulla sua barra degli strumenti, poi Carte)."
 }

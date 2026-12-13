@@ -9,6 +9,7 @@ import asyncio
 import configparser
 import json
 import logging
+import re
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -85,7 +86,7 @@ def parse_state(model: dict, *, connected: bool, running: bool, capabilities: fr
                        services={s.id: s for s in map(parse_service, model.get("services") or ())},
                        menu=Menu(str(menu["title"]), entries, tuple(bool(d) for d in menu.get("disabled") or ())) if shown else None,
                        message=str(message.get("text") or "") if message.get("visible", True) else "",
-                       parking=str(model.get("parking") or ""), airport=str(airport.get("icao") or ""),
+                       parking=re.sub(r"(?i)^none\s+", "Gate ", str(model.get("parking") or "")), airport=str(airport.get("icao") or ""),
                        prompt=model.get("prompt") or None)
 
 

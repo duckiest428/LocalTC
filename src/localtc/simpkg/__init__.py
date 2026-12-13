@@ -71,9 +71,9 @@ def install(roots: list[Path] | None = None, package: Path = PACKAGE, what: str 
     return put
 
 
-def install_panel(roots: list[Path] | None = None) -> list[Path]:
+def install_panel(roots: list[Path] | None = None, *, sim_running: bool = False) -> list[Path]:
     """The sim's LocalTC toolbar panel (for VR: the radio log in the sim), in every Community folder, once built."""
-    return install(roots, PANEL, "The sim's LocalTC panel")
+    return install(roots, PANEL, "The sim's LocalTC panel", sim_running=sim_running)
 
 
 def uninstall_panel(roots: list[Path] | None = None) -> list[Path]:

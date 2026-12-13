@@ -1649,5 +1649,19 @@
 "Taxiing to runway {0}": "正滑行至 {0} 号跑道",
 "{0} ft · {1} kt": "{0} 英尺 · {1} 节",
 "LocalTC traffic": "LocalTC 交通",
-"MSFS traffic": "MSFS 交通"
+"MSFS traffic": "MSFS 交通",
+"Other": "其他",
+"Day": "日间",
+"Night": "夜间",
+"Ground chart": "地面图",
+"Parking chart": "停机位图",
+"Airport facility chart": "机场设施图",
+"Airport information": "机场信息",
+"Low visibility chart": "低能见度图",
+"Loading the charts...": "正在加载航图...",
+"No charts for this airport.": "该机场没有航图。",
+"The sim couldn't load the charts. Try again in a moment.": "模拟器无法加载航图。请稍后再试。",
+"Start a flight in LocalTC to see its airports' charts.": "在 LocalTC 中开始飞行即可查看其机场的航图。",
+"These charts come with MSFS 2024.": "这些航图随 MSFS 2024 提供。",
+"MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).": "MSFS 2024 自带的 LIDO 和 FAA 航图无需账户：它们在模拟器内的 LocalTC 窗口中（模拟器工具栏上的 LocalTC 按钮，然后选择航图）。"
 }

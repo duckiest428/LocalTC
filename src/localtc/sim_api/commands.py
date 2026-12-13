@@ -88,6 +88,9 @@ class TurnKnob(SimCommand, tag="turn_knob"):
     div: float = 0.0
     mod: float = 0.0
     burst: int = 20  # steps at most between reads (the FSLabs's RMP knob speeds up after two)
+    # An encoder's counter instead (``name`` an L:var, the Fenix's L:E_FCU_ALTITUDE): the steps added to it at once, as
+    # many as the reading is away from the target (``burst`` at most).
+    counter: bool = False
 
 
 class ClickSequence(SimCommand, tag="click_sequence"):

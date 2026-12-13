@@ -52,7 +52,8 @@ CALL_GAP_S = 4.0  # between the crew's own calls
 READ_AGAIN_S = 60.0  # one of GSX's questions isn't read out again sooner than this
 GATE_AGAIN_S = 60.0
 CALL_WAIT_S = 45.0  # a call that couldn't be said this long (ATC talking, the pilot keyed): dropped
-DOOR_AGAIN_S = 120.0
+FAREWELL_AFTER_S = 45.0  # the goodbye this long after the headset's off: the tug clear and the pin shown first
+DOOR_AGAIN_S = (0.0, 120.0, 300.0)
 BRAKE_AGAIN_S = 45.0  # "set parking brake" said again after this long, once ("bro chill with the brakes")
 ANSWER_LATER_S = 90.0  # an answer given with GSX's menu shut: put in if the question's back within this
 PUSH_STILL_S = 8.0  # stopped this long, well back from the stand: the push is done (GSX pauses on the way)
@@ -193,6 +194,8 @@ class RampCrew:
         self._calls: list[tuple[float, int, str, dict]] = []
         self._call_t = -1e9
         self._door_t: dict[str, float] = {}
+        self._doors_told: dict[str, int] = {}  # how many times each was asked for
+        self._bye_t: float | None = None  # when the goodbye is due
         self._said_differs = False
         self._gate_told = False
         self._hurried: set[str] = set()  # sped up through GSX's settings: put back when the service is over
@@ -853,10 +856,23 @@ class RampCrew:
             side = SIDE.get(push.direction)
             out.append(self._speech("disconnecting" if side else "disconnecting_no_side", t, side=side or ""))
             # The tug off and the pin out: the crew's goodbye, the push done ("have a nice trip to Sint Maarten")
-            place = self.link.destination()
-            out.append(self._speech("farewell" if place else "farewell_no_place", t, place=place))
+            # (a little after: "Watch for my hand signal" and "Enjoy San Diego" came in the same breath)
+            self._bye_t = t + FAREWELL_AFTER_S
             self._push = None
         return out
+
+    def _goodbye(self, t: float) -> list[Any]:
+        own = self.own
+        if self._bye_t is None or own is None:
+            return []
+        if not own.on_ground or own.gs_kt > 15:
+            self._bye_t = None  # on its way already
+            return []
+        if t < self._bye_t and own.gs_kt < 2.0:
+            return []
+        self._bye_t = None
+        place = self.link.destination()
+        return [self._speech("farewell" if place else "farewell_no_place", t, place=place)]
 
     # ---- GSX's questions -------------------------------------------------------------------------------------------
 
@@ -1160,13 +1176,13 @@ class RampCrew:
     def _message(self, text: str, t: float) -> list[Any]:
         low = text.lower()
         if low.startswith("waiting for your action"):
-            door = text.split(":", 1)[-1].strip()
-            if (m := re.match(r"(?i)(open|close)\s+(.+)$", door)) is not None:
-                # GSX's "open Forward Service": "open the forward service door", as someone would say it.
-                name = " ".join(w.lower() if w.isalpha() and len(w) > 2 else w for w in m.group(2).split())  # (R4 stays R4)
-                door = f"{m.group(1).lower()} the {name}{'' if 'door' in name else ' door'}"
-            if t - self._door_t.get(door, -1e9) >= DOOR_AGAIN_S:
+            door = doors_said(text.split(":", 1)[-1].strip())
+            told = self._doors_told.get(door, 0)
+            # (Said, then again after two minutes and after five more; then it's the pilot's: "open the aft cargo, open fwd
+            # cargo door" thirteen times, every two minutes, all through the boarding)
+            if told < len(DOOR_AGAIN_S) and t - self._door_t.get(door, -1e9) >= DOOR_AGAIN_S[told]:
                 self._door_t[door] = t
+                self._doors_told[door] = told + 1
                 self._calls.append((t, ROUTINE, "door", {"door": door}))
         elif low.startswith(PASSED_ON):
             return [self._speech("gsx_says", t, message=text)]
@@ -1233,6 +1249,7 @@ class RampCrew:
         self._t = t
         out: list[Any] = self._step_run(t)
         out += self._push_moves(t)
+        out += self._goodbye(t)
         out += self._engines_answer(t)
         out += self._once_braked(t)
         out += self._slots_open(t)
@@ -1414,6 +1431,24 @@ class SelectGate:
     """Tell GSX which stand this is."""
 
     gate: str
+
+
+DOOR_WORDS = {"fwd": "forward", "acft": "aircraft"}
+
+
+def doors_said(asked: str) -> str:
+    """GSX's doors as someone would say them: "open Forward Service" is "open the forward service door", and "open Aft
+    Cargo, open Fwd Cargo" "open the aft cargo and forward cargo doors"."""
+    parts = [re.match(r"(?i)(open|close)\s+(.+)$", p.strip()) for p in asked.split(",")]
+    if not parts or any(p is None for p in parts) or len({p.group(1).lower() for p in parts}) != 1:
+        return asked
+    names = [" ".join(DOOR_WORDS.get(w.lower(), w.lower() if w.isalpha() and len(w) > 2 else w) for w in p.group(2).split())
+             for p in parts]  # (R4 stays R4)
+    verb, last = parts[0].group(1).lower(), names[-1]
+    if len(names) == 1:
+        return f"{verb} the {last}{'' if 'door' in last else ' door'}"
+    names = [re.sub(r"\s*\bdoors?$", "", n) for n in names]
+    return f"{verb} the {', '.join(names[:-1])} and {names[-1]} doors"
 
 
 def _plain(entry: str) -> str:

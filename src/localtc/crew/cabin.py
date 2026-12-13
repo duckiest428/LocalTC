@@ -152,6 +152,8 @@ DEBOARDING_HEARD = re.compile(r"\bde-?\s?bor(?:d)?ings?\b|\b(?:deep|dee|d)[\s-]b
                               # typed: "debarding please" (the cabin said "debarding now" and nobody got off), and
                               # "disembarking", "deplaning", the words for it
                               r"|\bde-?\s?b(?:a|oa|o)rding\b|\b(?:disembark|deplan)(?:ing|ment|e)?\b", re.I)
+# "Boarding please" as Whisper wrote it at the gate: "Warning please." ("Warning acknowledged, nothing to report yet")
+BOARDING_MISHEARD = re.compile(r"^\W*(?:warning|warding|boring|bording|bored(?:\s?ing)?|morning)\W+please\b", re.I)
 PLEASE_TYPED = re.compile(r"\b(?:pls|plz|plse|pleez|plez)\b")
 # A reply saying the passengers are all off (or all on) before they are: the model's, not the cabin's ("We're proceeding
 # with deboarding. All passengers are safely off the aircraft." the moment the engines were off).
@@ -1561,9 +1563,12 @@ class CabinCrew:
         return []
 
     def _answer(self, body: str, t: float, *, asked: bool) -> list[Any]:  # noqa: C901 - one reading per kind of call
+        # (In the words the model reads too: "Deep boarding acknowledged, Captain")
+        body = DEBOARDING_HEARD.sub("deboarding", body)
+        if self._phase in ("", "PARKED", None):
+            body = BOARDING_MISHEARD.sub("boarding please", body)
         low = body.lower()
         reply = self.reply
-        low = DEBOARDING_HEARD.sub("deboarding", low)
         low = PLEASE_TYPED.sub("please", low)  # (typed "deboarding pls" went to the model: "All passengers are off")
         last = self._last_said
         if last is not None and t - last[0] <= OFFER_S and AGREED.match(low) and re.search(r"\bboard", last[1], re.I) \

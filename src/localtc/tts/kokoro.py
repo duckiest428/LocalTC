@@ -149,6 +149,9 @@ class KokoroVoices:
             options = ort.SessionOptions()
             if self.threads:
                 options.intra_op_num_threads = self.threads
+            # Its threads sleep between one step and the next instead of spinning: beside the sim, on the same cores, a
+            # line was made an eighth quicker, and the sim has the time they'd have burnt.
+            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
             session = ort.InferenceSession(str(model_path(self.voices_dir, self.model)), options,
                                            providers=["CPUExecutionProvider"])
             self.engine = Kokoro.from_session(session, str(voices_path(self.voices_dir)))

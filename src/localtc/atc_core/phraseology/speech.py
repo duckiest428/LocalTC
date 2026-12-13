@@ -315,7 +315,11 @@ def _callsign_display(value: Callsign) -> str:
         return f"{value.telephony} {value.flight_number}"
     if value.abbreviated:
         return f"{value.type_name} {value.suffix}".strip() if value.type_name else value.suffix
-    return value.ident
+    return REGISTERED.sub(r"\1-\2", value.ident)
+
+
+# A Canadian or Mexican registration the live data gives without its hyphen: "C-GBNG", as it's painted on the aircraft
+REGISTERED = re.compile(r"^(C(?=[FGI])|X[ABC])([A-Z]{3,4})$")
 
 
 ABBREVIATIONS = {

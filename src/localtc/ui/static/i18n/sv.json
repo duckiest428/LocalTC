@@ -1649,5 +1649,19 @@
 "Taxiing to runway {0}": "Taxar till bana {0}",
 "{0} ft · {1} kt": "{0} ft · {1} kt",
 "LocalTC traffic": "LocalTC-trafik",
-"MSFS traffic": "MSFS-trafik"
+"MSFS traffic": "MSFS-trafik",
+"Other": "Övriga",
+"Day": "Dag",
+"Night": "Natt",
+"Ground chart": "Markkarta",
+"Parking chart": "Parkeringskarta",
+"Airport facility chart": "Karta över flygplatsens anläggningar",
+"Airport information": "Flygplatsinformation",
+"Low visibility chart": "Karta för dålig sikt",
+"Loading the charts...": "Laddar kartorna...",
+"No charts for this airport.": "Inga kartor för den här flygplatsen.",
+"The sim couldn't load the charts. Try again in a moment.": "Simulatorn kunde inte ladda kartorna. Försök igen om en stund.",
+"Start a flight in LocalTC to see its airports' charts.": "Starta en flygning i LocalTC för att se flygplatsernas kartor.",
+"These charts come with MSFS 2024.": "De här kartorna följer med MSFS 2024.",
+"MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).": "MSFS 2024:s egna LIDO- och FAA-kartor kräver inget konto: de finns i LocalTC:s fönster i simulatorn (LocalTC-knappen i dess verktygsfält, sedan Kartor)."
 }

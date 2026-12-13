@@ -21,6 +21,9 @@ NOISE_WORDS = {
 # A ground frequency that's the apron's (or a ramp's): its own controller for the push and the start, then over to ground
 # for the taxi ("Incheon Apron", "Frankfurt Apron"). The US's ramp towers are the airlines' own, named "Ramp".
 APRON_WORDS = {"APRON": "Apron", "APN": "Apron", "RAMP": "Ramp"}
+# A frequency listed with ground's that's nobody's the flight talks to: who moves the towed aircraft about ("APRON TOW
+# COORDINATOR" at Toronto, which had the pilot "contact Tow Coordinator when ready") and the slots' ("A-CDM COORDINATOR").
+NOT_ATC = re.compile(r"\bTOW\b|\bTOWING\b|\bCDM\b|\bCOORDINAT", re.IGNORECASE)
 # Clearance delivery as each region calls it: "Boston Clearance" in the Americas' north, "Incheon Delivery" elsewhere.
 CLEARANCE_NAMED = ("K", "C", "P")
 # ... and the US's territories in the Caribbean, worked by the FAA: Puerto Rico (TJ) and the Virgin Islands (TI). San
@@ -124,6 +127,7 @@ def _facility(airport: Airport, controller: str, kinds: tuple[str, ...], *, apro
     """``apron``: for ground, only the apron's frequencies (True) or only the others (False); None all of them."""
     for kind in kinds:  # first kind that exists wins; all its frequencies belong to the facility
         freqs = _named_first([f for f in airport.frequencies if f.kind == kind and _airband(f.mhz)
+                              and not (kind == "ground" and NOT_ATC.search(f.name))
                               and (apron is None or bool(apron_word(f, airport)) == apron)], airport)
         if freqs:
             return Facility(

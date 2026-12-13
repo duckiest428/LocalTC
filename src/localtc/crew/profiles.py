@@ -71,6 +71,8 @@ class Write:
     # thousand (the stock A320neo V2's AIRLINER_FCU_ALT_UNITS: 3,500 couldn't be set with the knob in thousands)
     fine_input: str = ""
     coarse_value: float = 1.0
+    # ... or an L:var (the Fenix's L:S_FCU_ALTITUDE_SCALE), the knob then a hundred a click
+    fine_lvar: str = ""
 
     @property
     def clicks(self) -> bool:

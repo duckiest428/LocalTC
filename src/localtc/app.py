@@ -246,6 +246,9 @@ def traffic_atc(engine) -> "AtcLink":
     def managed(ids: set[int]) -> None:
         engine.managed_traffic = ids
 
+    def statics(ids: set[int]) -> None:
+        engine.static_traffic = ids
+
     def runway_in_use(icao: str) -> str | None:
         own = engine.state.aircraft
         end = engine.runway_in_use(icao, own) if own is not None else None
@@ -267,6 +270,7 @@ def traffic_atc(engine) -> "AtcLink":
 
     return AtcLink(user_runway=user_runway, reserved=reserved, say=say,
                    destination=lambda: engine.state.flight.destination or "", call=call, hears=hears, managed=managed,
+                   statics=statics, voices_behind=lambda: engine.voices_behind(),
                    runway_in_use=runway_in_use, runway_for=runway_for, closed=closed,
                    runways_known=engine.runways_known,
                    user_callsign=lambda: str(engine.state.flight.callsign.ident) if engine.state.flight.callsign else "",
@@ -862,6 +866,11 @@ async def run_session(
         speaker = await start_tts(cfg, bus) if cfg.tts.enabled and cfg.atc.enabled else None
         if speaker is not None:
             consumers.append(asyncio.create_task(speaker.service.run()))
+            # (The voices take as long to make as to say with the sim on every core: what's known early is made early)
+            engine.voices_behind = speaker.service.behind
+            engine.said_ahead = speaker.service.ahead
+            engine.copilot_ahead = lambda text: speaker.service.ahead(
+                Transcript(t=0.0, text=text, source="copilot", language=getattr(engine, "radio_language", "")))
         voice = None
         if cfg.voice.enabled:
             voice = await start_voice(cfg, bus, source, recorder, engine if cfg.atc.enabled else None)

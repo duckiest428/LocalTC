@@ -44,6 +44,10 @@ CopilotMode = Literal["assist", "full"]
 QUIET_S = 4.0  # radio silence before the copilot starts a call of its own
 READY_AGAIN_S = 300.0  # "ready for departure" said: not said again for this long (tower has it)
 VACATED_WAIT_S = 120.0  # landed and handed to ground: its call waits this long at most for the runway to be left
+# ATC's calls with no readback it waits for that a crew answers anyway
+ACKNOWLEDGED = frozenset({"ground.taxi_amended", "ground.give_way", "ground.follow", "ground.follow_close",
+                          "ground.continue_taxi", "ground.traffic_holding", "ground.traffic_rerouting",
+                          "ground.traffic_pulling_in", "ground.traffic_pushing_back"})
 AFTER_PUSH_S = 45.0  # pushed back and stopped: this long (engines going) before "ready to taxi"
 STARTED_AT_GATE_S = 20.0  # started up at the gate without a push: this long after, "ready to taxi" all the same
 MAX_REPEATS = 2  # the same words twice in a row; a third time won't go better
@@ -454,6 +458,13 @@ class Copilot(CallWords):
             self._push("say", tx.t, text=self._own("looking") or f"Looking, {self._callsign()}")
             return
         pending = st.pending
+        if pending is None and tx.instruction_id in ACKNOWLEDGED and (issued := st.issued.get(tx.instruction_id)) is not None \
+                and self.engine.library.get(tx.instruction_id).pilot_readback:
+            # Nothing ATC waits for, and answered all the same, as on any frequency (a new route, "give way", "follow
+            # it", "continue taxi": four calls in a row at Toronto, and the copilot sat silent)
+            self._push("say", max(tx.t, self.engine.radio_busy_until),
+                       text=self.engine.library.pilot_readback(tx.instruction_id, issued.slots))
+            return
         if tx.instruction_id == "common.how_read":
             # Asked after a handoff nobody read back: the readback is the answer (it went out along with "loud and
             # clear", both at once, over each other).
@@ -849,6 +860,10 @@ class Copilot(CallWords):
                                      ttl=max(STALE_S, item.due - t + STALE_S), again=again)
         self._queue.append(item)
         self._queue.sort()
+        if kind == "say" and text:
+            ahead = getattr(self.engine, "copilot_ahead", None)
+            if ahead is not None:
+                ahead(text)  # known before it's due: its voice made meanwhile
         return item
 
     def _fire(self, item: _Queued, t: float) -> list[Action]:

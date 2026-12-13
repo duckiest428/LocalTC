@@ -802,22 +802,27 @@ text = ["{callsign}, 注意, {message}停在你前方的滑行道上。"]
 [[template]]
 id = "ground.give_way"
 text = ["{callsign}, 原地等待, 避让{message}。", "{callsign}, 避让{message}, 然后继续滑行。"]
+pilot_readback = "让行，{callsign_short}。"
 
 [[template]]
 id = "ground.follow_close"
 text = ["{callsign}, 减速, 你在接近前方的飞机。"]
+pilot_readback = "减速，{callsign_short}。"
 
 [[template]]
 id = "ground.follow"
 text = ["{callsign}, 避让{message}, 然后跟随它。", "{callsign}, 跟随{message}。"]
+pilot_readback = "跟随{message}，{callsign_short}。"
 
 [[template]]
 id = "ground.continue_taxi"
 text = ["{callsign}, 继续滑行。"]
+pilot_readback = "继续滑行，{callsign_short}。"
 
 [[template]]
 id = "ground.traffic_holding"
 text = ["{callsign}, 继续滑行, {message}在等你。"]
+pilot_readback = "继续滑行，{callsign_short}。"
 
 [[template]]
 id = "ground.taxi_amended"
@@ -827,14 +832,17 @@ pilot_readback = "经{taxi_route}滑行, {callsign_short}。"
 [[template]]
 id = "ground.traffic_pulling_in"
 text = ["{callsign}, 原地等待, {message}正在滑入机位为你让路, 然后继续滑行。"]
+pilot_readback = "原地等待，{callsign_short}。"
 
 [[template]]
 id = "ground.traffic_pushing_back"
 text = ["{callsign}, 原地等待, {message}正被推出你的路线, 然后继续滑行。"]
+pilot_readback = "原地等待，{callsign_short}。"
 
 [[template]]
 id = "ground.traffic_rerouting"
 text = ["{callsign}, 继续滑行, {message}改走其他路线。"]
+pilot_readback = "继续滑行，{callsign_short}。"
 
 [[template]]
 id = "ground.traffic_give_way"

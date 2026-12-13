@@ -125,6 +125,7 @@ class ProviderState:
 
 OWN_VOICE = "kokoro:*"  # the voice library's voice of the person's own accent, reading the other language
 KEEP_CHARS = 48  # a line this short ("Gear up", "V1") is kept once made ...
+AHEAD_LINES = 40  # ... and lines made ahead of their time, waiting to be said: this many at most
 KEEP_LINES = 200  # ... this many of them
 
 
@@ -143,6 +144,7 @@ class VoiceChain:
         self._abandoned: set[str] = set()  # providers still on a line they ran out of time for
         self.last_via = ""  # who spoke the last line ("" none: text only)
         self.text_only = 0  # lines nobody could speak
+        self._ahead: OrderedDict[tuple[str, Persona], Speech] = OrderedDict()  # lines made before they're due, said once
         self._kept: OrderedDict[tuple[str, Persona], Speech] = OrderedDict()  # the short lines said before
         self._tongues: dict[str, Casting] = {}  # each other language's voices handed out (in_language)
 
@@ -171,7 +173,12 @@ class VoiceChain:
     def selected(self) -> Any:
         return self.providers[0]
 
-    def speak(self, text: str, persona: Persona, *, local: bool = False) -> Speech | None:
+    def has(self, text: str, persona: Persona) -> bool:
+        """``text`` in this voice is made already."""
+        key = (unmarked(text), self.in_language(persona))
+        return key in self._kept or key in self._ahead
+
+    def speak(self, text: str, persona: Persona, *, local: bool = False, ahead: bool = False) -> Speech | None:
         """The first provider's good audio for ``text``, or None (text only). ``local``: only those on this PC (none
         there: the cloud's after all)."""
         providers = [p for p in self.providers if getattr(p, "local", True)] if local else self.providers
@@ -180,6 +187,8 @@ class VoiceChain:
         key = (text, persona)
         if len(text) <= KEEP_CHARS and (kept := self._kept.get(key)) is not None:
             return dataclasses.replace(kept, audio=kept.audio.copy(), latency_ms=0.0)
+        if not ahead and (made := self._ahead.pop(key, None)) is not None:
+            return dataclasses.replace(made, latency_ms=0.0)
         for provider in providers or self.providers:
             st = self.states[provider.id]
             if not getattr(provider, "takes", lambda _: True)(persona):
@@ -216,6 +225,10 @@ class VoiceChain:
                 self._kept[key] = dataclasses.replace(speech, audio=speech.audio.copy())
                 while len(self._kept) > KEEP_LINES:
                     self._kept.popitem(last=False)
+            elif ahead:
+                self._ahead[key] = speech
+                while len(self._ahead) > AHEAD_LINES:
+                    self._ahead.popitem(last=False)
             return speech
         if self.last_via:
             log.warning("Voices: no provider could speak; ATC is text only until one can")

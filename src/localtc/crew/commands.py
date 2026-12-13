@@ -101,12 +101,21 @@ KNOB_TARGETS = {"speed": "speed", "altitude": "altitude", "descent": "altitude",
 def _knob(tokens, i: int):
     """An FCU knob pushed or pulled, the way it's asked for: "speed managed", "managed speed please", "set the speed as
     managed", "selected speed", "pull the speed"; "open descent", "op des", "pull the altitude", "managed descent",
-    "push the altitude"; "pull heading". (Command, the next token) or None."""
+    "push the altitude"; "pull heading". (Command, the next token) or None.
+    "Set managed" alone, "start the descent", "start us down", "press the altitude knob" push it too."""
     w = _word(tokens, i)
+    after = [_word(tokens, j) for j in range(i + 1, i + 4)]
+    if w in ("start", "begin", "commence") and not {"checklist", "brief", "briefing"} & set(after) and (
+            after[:2] in (["the", "descent"], ["our", "descent"], ["us", "down"]) or after[0] in ("descent", "descending", "down")):
+        return Command("knob", "push", "altitude"), i + 2
+    if w in ("press", "hit") and "altitude" in after:
+        return Command("knob", "push", "altitude"), i + 2
     if w not in ("managed", "selected", "push", "pull", "open", "op"):
         return None
     near = [_word(tokens, j) for j in range(max(0, i - 4), i + 4)]
     target = next((KNOB_TARGETS[x] for x in near if x in KNOB_TARGETS), None)
+    if target is None and w == "managed":
+        target = "altitude"  # "set managed", "managed please": the climb or the descent
     if target is None:
         return None
     if w in ("open", "op") and target != "altitude":

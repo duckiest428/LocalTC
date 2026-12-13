@@ -220,8 +220,8 @@ def test_a_departures_push_and_taxi_are_localtcs_and_it_goes_once_the_real_one_h
     assert pushing and all(c.gs_kt < 0 for c in pushing)  # pushed: backwards, the nose the other way
     kinds = [c["kind"] for c in calls]
     assert kinds[:3] == ["clearance", "pushback", "taxi_out"] and calls[2]["runway"] == "34R"
-    # A runway on its way out it's told to cross (Haneda's 04/22 from this gate), as it gets there
-    assert set(kinds[3:]) <= {"cross"}
+    # A runway on its way out it's told to cross (Haneda's 04/22 from this gate), as it gets there; then the tower
+    assert set(kinds[3:]) <= {"cross", "handoff_tower"} and kinds[-1] == "handoff_tower"
     for k in range(5):  # at the hold short, the real one still on the ground: it waits
         t += 1
         m.on_feed([real("05", "ANA5", gate.lat, gate.lon, gs=4.0, t=t)], "test", t)

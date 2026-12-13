@@ -17,6 +17,7 @@ being said on the radio (the copilot's intercom carries on).
 import asyncio
 import logging
 import re
+import time
 import zlib
 from typing import Any
 
@@ -59,6 +60,7 @@ def _spread(key: str, span: tuple[float, float], salt: str) -> float:
     return low + (high - low) * (zlib.crc32(f"{salt}|{key}".encode()) % 1000) / 999
 
 
+BEHIND_KEPT_S = 20.0  # the last line's wait for its voice counts this long
 PA_GAP_S = 8.0  # between two of the cabin's announcements
 PA_GAP_OTHER_LANGUAGE_S = 1.5  # ... and before the same one in another language
 STREAM_CHARS = 60  # a radio line this long is made and played a phrase at a time
@@ -138,13 +140,18 @@ class VoiceOut:
                                      CabinSpeech, CabinSound, RampSpeech)
         self._cabin: asyncio.Queue = asyncio.Queue()  # the cabin crew's lines, said in turn beside the radio's
         self._music_task: asyncio.Task | None = None
+        self._ahead: asyncio.Queue = asyncio.Queue()  # lines known before they're due, made while nothing else is
+        self._arrived: dict[int, float] = {}  # when each line still to be said came in
+        self._behind: tuple[float, float] = (0.0, 0.0)  # how long the last one waited for its voice, and when that was
         self._lock = asyncio.Lock()  # transmissions are synthesized and queued in the order they were made
         self._atis_task: asyncio.Task | None = None
+        self._clock = bus.subscribe(AtcTransmission, RadioChatter, Transcript)
         self._radio = bus.subscribe(RadioTuned, PttPressed, PttReleased)  # at once, not behind the lines being made
         self.sidetone = None  # player.Sidetone: you on the radio while you hold the key (with a microphone)
         self.tuned: str | None = None  # the station tuned now
         self.monitored: set[str] = set()  # stations heard on COM2 (its chatter is let through as well)
         self.keyed = False  # the pilot holding the push-to-talk: the other flights aren't heard (nor talked over)
+        self._now = 0  # the event being said
         self._tunes_seen = self._tunes_reached = 0  # changes of frequency: seen at once, and reached in the line order
 
     def persona(self, key: str, role: str, *, manner: str = "", locale: str = "", language: str = "") -> Persona:
@@ -187,17 +194,71 @@ class VoiceOut:
         """Another flight's exchange from a frequency no longer tuned (a chatter goes on after you've left it)."""
         return channel == "chatter" and self.tuned is not None and station != self.tuned and station not in self.monitored
 
+    def behind(self) -> float:
+        """How many seconds the voices are behind what's been said on the radio: from a line said to its first word heard.
+        With the sim on every core a line takes longer to make than to say, and they pile up."""
+        waiting = max((time.monotonic() - t for t in self._arrived.values()), default=0.0)
+        last, when = self._behind
+        return max(waiting, last if time.monotonic() - when < BEHIND_KEPT_S else 0.0)
+
+    async def _note_arrivals(self) -> None:
+        async for ev in self._clock:
+            if not isinstance(ev, Transcript) or ev.source == "copilot":
+                self._arrived[id(ev)] = time.monotonic()
+                while len(self._arrived) > 50:
+                    self._arrived.pop(next(iter(self._arrived)))
+
+    def ahead(self, ev: Any) -> None:
+        """A line that will be said in a moment (the copilot's readback while ATC is still talking; the other flight's
+        answer): made now, if there's time, so it's there when it's due. Never in the way of a line that is."""
+        self._ahead.put_nowait(ev)
+
+    async def _make_ahead(self) -> None:
+        while True:
+            ev = await self._ahead.get()
+            if isinstance(ev, RadioChatter):
+                text = ev.spoken or ev.text
+                who, local = self._other(ev), ev.speaker != "atc"
+            else:
+                text, local = ev.text, False
+                who = self.persona("", "copilot", language=ev.language)
+            pieces = clauses(text) if len(text) >= STREAM_CHARS else [text]
+            for piece in pieces:
+                words = piece if who.foreign else speakable(piece)
+                if self._arrived and self._lock.locked():
+                    await asyncio.sleep(0.05)  # (one that's due goes first)
+                try:
+                    async with self._lock:
+                        if words.strip() and not self.voices.has(words, who):
+                            await asyncio.to_thread(self.voices.speak, words, who, local=local, ahead=True)
+                except Exception:  # noqa: BLE001 - only a head start
+                    log.debug("Couldn't make %r ahead", words, exc_info=True)
+
+    def _other(self, ev: RadioChatter) -> Persona:
+        """Who says a line of another flight's exchange: the station's controller, or that flight's crew."""
+        locale = getattr(ev, "locale", "")
+        if ev.speaker == "atc":
+            return self.persona(shift_key(ev.station, self.shift), "atc", manner=ev.controller or "atc", locale=locale)
+        return self.persona(f"chatter {ev.callsign}", "chatter", locale=locale)
+
     async def run(self) -> None:
+        arrivals = asyncio.create_task(self._note_arrivals())
+        ahead = asyncio.create_task(self._make_ahead())
         watcher = asyncio.create_task(self._watch_radio())
         cabin = asyncio.create_task(self._cabin_crew())
         warm = asyncio.create_task(self._warm_callouts())
         try:
             async for ev in self._events:
                 try:
+                    self._now = id(ev)
                     await self._speak(ev)
                 except Exception:  # noqa: BLE001 - a voice failing never stops ATC (nor the next line)
                     log.exception("Voice failed on %s; carrying on", type(ev).__name__)
+                finally:
+                    self._arrived.pop(id(ev), None)
         finally:
+            arrivals.cancel()
+            ahead.cancel()
             watcher.cancel()
             cabin.cancel()
             warm.cancel()
@@ -229,10 +290,10 @@ class VoiceOut:
             if ev.radio == 2:
                 self.monitored = {ev.station}  # COM2's station: heard while it's monitored
             if ev.speaker == "atc":
-                who = self.persona(shift_key(ev.station, self.shift), "atc", manner=ev.controller or "atc", locale=locale)
+                who = self._other(ev)
                 await self.say(ev.spoken or ev.text, who, "atc", keep=clip_id(ev), station=ev.station, channel="chatter")
             else:  # the other crews: this PC's voices unless asked (each line a cloud voice was credits spent on noise)
-                who = self.persona(f"chatter {ev.callsign}", "chatter", locale=locale)
+                who = self._other(ev)
                 await self.say(ev.spoken or ev.text, who, "atc", keep=clip_id(ev), local=True,
                                station=ev.station, channel="chatter", strength=_spread(ev.callsign, SIGNAL, "signal"),
                                cabin=_spread(ev.callsign, CABIN, "cabin"))
@@ -280,10 +341,16 @@ class VoiceOut:
                 # keyed the microphone: made a second before, it took two to synthesize)
             if clip is not None:
                 clip.station, clip.channel, clip.urgent = station, channel, urgent
-                self.player.play(clip)
+                self._play(clip)
                 if keep and CLIPS.enabled:
                     await asyncio.to_thread(CLIPS.put, keep, clip.audio, clip.rate)
             return clip
+
+    def _play(self, clip: Clip) -> None:
+        """Played; the first of a line on the radio also says how far behind the voices are."""
+        if clip.kind in ("atc", "pilot") and (came := self._arrived.pop(self._now, None)) is not None:
+            self._behind = (time.monotonic() - came, time.monotonic())
+        self.player.play(clip)
 
     async def _say_pieces(self, pieces: list[str], who: Persona | str, kind: str, manner: str | None, local: bool, *,
                           station: str | None, channel: str, strength: float, cabin: float, urgent: bool,
@@ -300,7 +367,7 @@ class VoiceOut:
             if clip is None or (not played and (not self.on_air(station) or (channel == "chatter" and self.keyed))):
                 return None
             clip.station, clip.channel, clip.urgent = station, channel, urgent
-            self.player.play(clip)
+            self._play(clip)
             played.append(clip)
         if not played:
             return None

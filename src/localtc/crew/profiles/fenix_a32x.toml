@@ -1,14 +1,14 @@
 # The Fenix A319/A320/A321 (MSFS 2024). Its cockpit is its own: the sim's key events don't move its switches, and its
 # FCU isn't in the sim's autopilot variables. The sim's LIGHT LANDING follows the nose light's T.O. position, not the
-# landing lights. Its own L:vars move them (found in the aircraft's files, tried against
-# the sim 2026-10-08): the light switches (the sim's LIGHT variables follow them), and the FCU's encoders, which turn
-# by how much they change (+50 = 50 clicks) with nothing to read the windows back by, so they're turned past the
-# stop first. The heading knob has no stop: left to the pilot.
+# landing lights. Its own L:vars move them (found in the aircraft's files, tried against the sim 2026-10-08): the light
+# switches (the sim's LIGHT variables follow them), and the FCU's encoders, which turn by how much they change (+5 = 5
+# clicks). Its windows read back (N_FCU_ALTITUDE and the rest, tried 2026-12-12): turned by what's missing, read again.
+# (Turned 600 clicks down past the stop first, then up, it took the 600 for seconds and lost the rest: the window at
+# 100 ft with "5,000 set" said.) A knob pushed is its switch's count one less, pulled one more.
 [aircraft]
 name = "Fenix Airbus"
 match = ["Fenix", "FNX"]
 reads_autopilot = false
-reads_flaps = false     # the sim's flap handle index doesn't follow the lever
 flaps = "detents"
 detents = ["up", "1", "2", "3", "full"]
 aliases = { "one plus f" = "1", "1 plus f" = "1", "1+f" = "1", "config full" = "full", "zero" = "up", "0" = "up" }
@@ -24,8 +24,18 @@ spoilers = true
 landing_detent = "3"
 reversers = true
 ceiling_ft = 39000
-cannot = ["heading", "vs", "autopilot", "com_standby", "spoilers"]   # no way found yet (spoilers: the lever is an axis)
-unread = ["light_landing", "ap_speed_sel", "ap_altitude_sel"]
+cannot = ["vs", "autopilot", "com_standby", "spoilers"]   # no way found yet (spoilers: the lever is an axis)
+unread = ["light_landing"]
+
+# Its own readings where the sim's don't follow: the parking brake (the sim's said off the whole flight: the ground crew
+# asked for it again with it set), the flap lever and the FCU's windows.
+[reads]
+parking_brake = "L:S_MIP_PARKING_BRAKE >= 0.5"
+flaps_index = "L:S_FC_FLAPS"
+flaps_positions = "4"
+ap_altitude_sel = "L:N_FCU_ALTITUDE"
+ap_speed_sel = "L:N_FCU_SPEED"
+ap_heading_sel = "L:N_FCU_HEADING"
 
 [actions.light_beacon]
 lvar = "L:S_OH_EXT_LT_BEACON"
@@ -50,19 +60,52 @@ on = 1
 lvar = "L:S_OH_EXT_LT_LANDING_L, L:S_OH_EXT_LT_LANDING_R"   # 0 retract, 1 off, 2 on; each its own (BOTH moves neither)
 on = 2
 
+# The seat belts sign: the sim's event doesn't move it (its reading follows, a second later).
+[actions.seatbelt]
+lvar = "L:S_OH_SIGNS"
+on = 1
+off = 0
+
 [actions.speed]
 lvar = "L:E_FCU_SPEED"
 encoder = true
-stop = -500     # down to 100 kt, the knob's lowest
-low = 100
+var = "L:N_FCU_SPEED"
+step = 1
+
+[actions.heading]
+lvar = "L:E_FCU_HEADING"
+encoder = true
+var = "L:N_FCU_HEADING"
 step = 1
 
 [actions.altitude]
 lvar = "L:E_FCU_ALTITUDE"
 encoder = true
-stop = -600     # down to 100 ft
-low = 100
-step = 1000     # the scale switch at 1000 (the usual): from 100 a click is 1,000
+var = "L:N_FCU_ALTITUDE"
+step = 1000
+fine_lvar = "L:S_FCU_ALTITUDE_SCALE"   # 1: a thousand a click, 0: a hundred
+fine_value = 0
+coarse_value = 1
+
+# Flying, the altitude pushed once it shows (the climb or descent managed), pulled on vectors (open); a vector's heading
+# pulled. Its input events: each counts its switch down (pushed) or up (pulled) by one.
+[actions.altitude_push]
+input = "FNX320_INPUT_KNOB_PUSHPULL_E_FCU_ALTITUDE_PUSH"
+
+[actions.altitude_pull]
+input = "FNX320_INPUT_KNOB_PUSHPULL_E_FCU_ALTITUDE_PULL"
+
+[actions.heading_pull]
+input = "FNX320_INPUT_KNOB_PUSHPULL_E_FCU_HEADING_PULL"
+
+[actions.heading_push]
+input = "FNX320_INPUT_KNOB_PUSHPULL_E_FCU_HEADING_PUSH"
+
+[actions.speed_push]
+input = "FNX320_INPUT_KNOB_PUSHPULL_E_FCU_SPEED_PUSH"
+
+[actions.speed_pull]
+input = "FNX320_INPUT_KNOB_PUSHPULL_E_FCU_SPEED_PULL"
 
 # The flap lever: 0 up, 1, 2, 3, 4 full (the handle index).
 [actions.flaps_0]

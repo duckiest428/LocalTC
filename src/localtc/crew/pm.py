@@ -1323,6 +1323,12 @@ class PilotMonitoring:
         self.cockpit.cleared_altitude_ft = a.altitude_ft
         self.cockpit.assigned_squawk = a.squawk
         self.cockpit.vectored = a.heading is not None and getattr(self.engine, "_via_floor", None) is None
+        own, to_go = self.cockpit.own, self.monitor.to_tod_min
+        pd = self.engine.state.issued.get("center.descend_pd") if hasattr(self.engine.state, "issued") else None
+        self.cockpit.descent_later = own is not None and a.altitude_ft is not None and self.monitor.phase == "CRUISE" \
+            and a.altitude_ft < own.alt_indicated_ft - 500 and (to_go is None or to_go > 0) \
+            and (getattr(self.engine, "_via_floor", None) is not None
+                 or (pd is not None and pd.slots.get("altitude") == a.altitude_ft))
 
     def _station(self, call: str = "") -> str:
         """Who a call goes to: ground for the pushback and taxi, clearance, tower; else whoever's tuned."""

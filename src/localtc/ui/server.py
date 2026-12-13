@@ -113,7 +113,10 @@ class AppServer:
                     await self._events(writer)
                     return
                 status, content_type, payload = await self._respond(method, path, query, body)
-                _write_response(writer, status, content_type, payload, keep_alive=headers.get("connection") != "close")
+                # (The sim's own pages, LocalTC's panel in it, may read what they show; no web page may)
+                allow = headers.get("origin", "") if path.startswith("/api/panel") and headers.get("origin") == SIM_PAGES else ""
+                _write_response(writer, status, content_type, payload, keep_alive=headers.get("connection") != "close",
+                                allow=allow)
                 await writer.drain()
         except (ConnectionError, asyncio.IncompleteReadError, asyncio.CancelledError):
             pass
@@ -207,9 +210,13 @@ _REASONS = {200: "OK", 400: "Bad Request", 404: "Not Found", 405: "Method Not Al
             500: "Internal Server Error"}
 
 
+SIM_PAGES = "coui://html_ui"  # where the pages inside MSFS say they're from
+
+
 def _write_response(writer: asyncio.StreamWriter, status: int, content_type: str, body: bytes, *,
-                    keep_alive: bool) -> None:
+                    keep_alive: bool, allow: str = "") -> None:
     head = (f"HTTP/1.1 {status} {_REASONS.get(status, 'OK')}\r\nContent-Type: {content_type}\r\n"
             f"Content-Length: {len(body)}\r\nCache-Control: no-store\r\n"
+            + (f"Access-Control-Allow-Origin: {allow}\r\n" if allow else "") +
             f"Connection: {'keep-alive' if keep_alive else 'close'}\r\n\r\n")
     writer.write(head.encode() + body)

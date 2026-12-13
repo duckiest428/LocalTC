@@ -135,6 +135,7 @@ class VoiceService:
         self._radio = 1
         self._held: int | None = None  # the key being held (a radio, or INTERCOM): the other one waits for it
         self._cancelled = False  # the key was part of a shortcut (Alt+Tab): the clip is dropped
+        self._off: set[int] = set()  # the keys let go that way
         self._silent_presses = 0  # presses in a row the microphone sent only silence
         # True while the radio's words aren't LocalTC's to hear (COM1 on a VATSIM/IVAO controller: the pilot is talking
         # to a person through the network's own client). The radio key then records and transcribes nothing.
@@ -149,7 +150,8 @@ class VoiceService:
 
     def cancel(self, radio: int = 1) -> None:
         """The key came up after being used in a shortcut (another key pressed while it was held): nothing was said."""
-        self._cancelled = True
+        self._off.add(radio)  # (that key's own clip: Alt, the intercom's, in a shortcut while the push-to-talk on the
+        # joystick was held dropped 27 seconds of a call to ground)
         self.release(radio)
 
     def release(self, radio: int = 1) -> None:
@@ -182,8 +184,11 @@ class VoiceService:
                 self.capture.begin()
             elif isinstance(event, (PttReleased, IntercomReleased)):
                 radio = _radio_of(event)
+                cancelled = radio in self._off
+                self._off.discard(radio)
                 if self._held != radio:
                     continue
+                self._cancelled = cancelled
                 self._held = None
                 if self._skipping:
                     self._skipping = self._cancelled = False

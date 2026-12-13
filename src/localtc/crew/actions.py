@@ -51,6 +51,7 @@ KNOB_READS = {"heading": ("AUTOPILOT HEADING LOCK DIR", "degrees", 360.0),
               "altitude": ("AUTOPILOT ALTITUDE LOCK VAR", "feet", 0.0),
               "speed": ("AUTOPILOT AIRSPEED HOLD VAR", "knots", 0.0),
               "vs": ("AUTOPILOT VERTICAL HOLD VAR", "feet per minute", 0.0)}
+COUNTER_BURST = 60  # an encoder's counter turned by this much at once at most (the Fenix: 600 took it seconds to catch up with)
 KNOB_CHECK_S = 20.0  # a knob takes a while to turn (a few seconds for 150 kt): the check waits this long
 GEAR_CHECK_S = 10.0  # some airliners' handles take seconds to show it (the A330's: 4 s), the gear longer to move
 # Whose hands: the pilot flying's side of the cockpit (the captain's seat, the thrust and the speedbrake levers, the
@@ -86,6 +87,9 @@ class Cockpit:
     # On ATC's vectors (a heading given, not on a "descend via"): off the flight plan's path, so a new altitude is flown
     # open (the knob pulled: OP CLB / OP DES), not managed (pushed: DES needs NAV, and the A321 sat level in ALT)
     vectored: bool = False
+    # Level in the cruise with a descent cleared to start when the pilot likes ("descend via", "at pilot's discretion"),
+    # short of the top of descent: the altitude set, its knob not pushed yet
+    descent_later: bool = False
     # The baro knobs pulled to STD by the copilot (an Airbus's input events): pushed back to QNH on the way down even
     # when the sim's altimeter reading never showed 29.92 (the A320neo V2 keeps its QNH under STD).
     baro_pulled: bool = False
@@ -254,6 +258,10 @@ def _write(profile: Profile, key: str, default: SimCommand, value: float | None 
         var, unit, wrap = KNOB_READS.get(key, ("", "number", 0.0))
         return TurnKnob(name=custom.knob, var=custom.var or var, unit=custom.var_unit or unit, target=float(value or 0.0),
                         step=custom.step, wrap=wrap, learn=custom.learn)
+    if custom.encoder and custom.var:  # its window read back: turned by what's missing, until it shows the value
+        step = 100.0 if custom.fine_lvar and float(value or 0.0) % custom.step else custom.step
+        return TurnKnob(name=custom.lvar, var=custom.var, unit="number", target=float(value or 0.0), step=step,
+                        wrap=360.0 if key == "heading" else 0.0, burst=COUNTER_BURST, counter=True)
     if custom.encoder and custom.lvar:
         clicks = max(0, -(-(float(value or 0.0) - custom.low) // custom.step))  # rounded up: from 100, a click is 1,000
         return NudgeVar(name=custom.lvar, deltas=(custom.stop, clicks))
@@ -421,10 +429,14 @@ def _plan(cmd: Command, c: Cockpit) -> Plan | str:  # noqa: C901 - one branch pe
             first = (ClickSequence(name="altitude 100s", codes=tuple(w.fine_codes), event=w.click_event),)
         elif w is not None and w.fine_input:
             first = (SetInputEvent(name=w.fine_input, value=float(w.fine_value if ft % 1000 else w.coarse_value)),)
+        elif w is not None and w.fine_lvar:
+            first = (SetSimVar(name=w.fine_lvar, unit="number", value=float(w.fine_value if ft % 1000 else w.coarse_value)),)
         # Flying, an Airbus's knob is pushed once the new altitude shows: the climb or descent managed (the
         # A350's sat in ALT with FL230 set).
         knob = "altitude_pull" if c.vectored and "altitude_pull" in p.actions else "altitude_push"
-        after = _knob_after(p, knob) if c.own is not None and not c.own.on_ground else ()
+        # (Not at the cruise level with the descent for later, "descend via" or at the pilot's discretion: set, and the
+        # knob left for the top of descent.)
+        after = _knob_after(p, knob) if c.own is not None and not c.own.on_ground and not c.descent_later else ()
         return Plan(a, v, (*first, _write(p, "altitude", SendSimEvent(name="AP_ALT_VAR_SET_ENGLISH", value=ft), ft)),
                     _sys("ap_altitude_sel", float(ft)), f"{speech.altitude_display(ft)} set.",
                     f"{speech.altitude(ft)} set", reads="ap_altitude_sel", after=after)

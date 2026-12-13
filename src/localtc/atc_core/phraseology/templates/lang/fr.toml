@@ -806,22 +806,27 @@ text = ["{callsign}, attention, {message} arrêté sur le taxiway devant vous."]
 [[template]]
 id = "ground.give_way"
 text = ["{callsign}, maintenez position, cédez le passage au {message}.", "{callsign}, cédez le passage au {message}, puis poursuivez le roulage."]
+pilot_readback = "On cède le passage, {callsign_short}."
 
 [[template]]
 id = "ground.follow_close"
 text = ["{callsign}, ralentissez, vous rattrapez le trafic devant vous."]
+pilot_readback = "On ralentit, {callsign_short}."
 
 [[template]]
 id = "ground.follow"
 text = ["{callsign}, cédez le passage au {message}, puis suivez-le.", "{callsign}, suivez le {message}."]
+pilot_readback = "On suit le {message}, {callsign_short}."
 
 [[template]]
 id = "ground.continue_taxi"
 text = ["{callsign}, poursuivez le roulage."]
+pilot_readback = "On poursuit le roulage, {callsign_short}."
 
 [[template]]
 id = "ground.traffic_holding"
 text = ["{callsign}, poursuivez le roulage, {message} vous attend."]
+pilot_readback = "On poursuit le roulage, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_amended"
@@ -831,14 +836,17 @@ pilot_readback = "Roulons via {taxi_route}, {callsign_short}."
 [[template]]
 id = "ground.traffic_pulling_in"
 text = ["{callsign}, maintenez position, {message} se gare sur un poste pour vous laisser passer, puis poursuivez le roulage."]
+pilot_readback = "On maintient position, {callsign_short}."
 
 [[template]]
 id = "ground.traffic_pushing_back"
 text = ["{callsign}, maintenez position, {message} est repoussé hors de votre chemin, puis poursuivez le roulage."]
+pilot_readback = "On maintient position, {callsign_short}."
 
 [[template]]
 id = "ground.traffic_rerouting"
 text = ["{callsign}, poursuivez le roulage, {message} prend un autre chemin."]
+pilot_readback = "On poursuit le roulage, {callsign_short}."
 
 [[template]]
 id = "ground.traffic_give_way"

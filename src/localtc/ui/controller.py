@@ -87,6 +87,11 @@ log = logging.getLogger(__name__)
 
 NETWORK_TRAFFIC_NM = 250.0  # the online network's pilots drawn on the Live Map this far around the flight
 RADIO_HISTORY = 400
+# What the charts in the sim's panel say, translated like the app's own page
+PANEL_WORDS = ("Charts", "Back", "Ground", "SID", "STAR", "Approach", "Other", "Day", "Night", "Ground chart", "Parking chart",
+               "Airport facility chart", "Airport information", "Low visibility chart", "Loading the charts...",
+               "No charts for this airport.", "The sim couldn't load the charts. Try again in a moment.",
+               "Start a flight in LocalTC to see its airports' charts.", "These charts come with MSFS 2024.")
 PANEL_LINES = 60  # the radio log's lines the sim's panel shows
 # The views that pop out into a window of their own, and the window's name for each.
 POPOUT_VIEWS = {"atc": "ATC", "map": "Live Map", "efb": "EFB", "logbook": "Logbook",
@@ -173,6 +178,7 @@ class AppController:
         self._ticker: asyncio.Task | None = None
         self._own_sent = 0.0
         self._index: dict[str, dict] | None = None
+        self._index_lock = asyncio.Lock()
         self._airport_waiters: dict[str, list[asyncio.Future]] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
         self._last_recording: Path | None = None
@@ -206,6 +212,7 @@ class AppController:
         return {
             (get, "state"): self.api_state,
             (get, "panel"): self.api_panel,
+            (get, "panel/flight"): self.api_panel_flight,
             (post, "flight/start"): self.api_start,
             (post, "window/show"): self.api_window_show,
             (post, "window/popout"): self.api_window_popout,
@@ -1203,6 +1210,26 @@ class AppController:
             out["language"] = self.state().get("language") or "en"  # (the first call: the page's words in it)
         return out
 
+    async def api_panel_flight(self, args: dict) -> dict:
+        """For the charts in the sim's toolbar panel (``LocalTCCharts.js``: the sim's own LIDO and FAA charts): the
+        flight's airports, the one whose turn it is, the phase, and the runways and procedures ATC gave, to put their
+        charts first; its words in the pilot's language."""
+        engine = getattr(self.live, "engine", None) if self.live is not None else None
+        out: dict[str, Any] = {"airports": [], "now": "", "phase": "", "runways": {}, "procedures": {}}
+        if engine is not None:
+            st = engine.state
+            a, flight, phase = st.assignments, st.flight, str(st.phase or "")
+            out["airports"] = [{"icao": x, "role": role} for x, role in (
+                (flight.origin, "origin"), (flight.destination, "destination"), (self.cfg.flight.alternate or "", "alternate")) if x]
+            going = phase in ("CRUISE", "ARRIVAL", "APPROACH", "LANDING", "TAXI_IN") or "taxi_in" in st.clearances
+            out["now"] = (flight.destination if going else flight.origin) or flight.origin or flight.destination or ""
+            out["phase"], out["destination"] = phase, flight.destination or ""
+            out["runways"] = {k: v for k, v in ((flight.origin, a.departure_runway or self.cfg.flight.dep_runway),
+                                                (flight.destination, a.arrival_runway or self.cfg.flight.arr_runway)) if k and v}
+            out["procedures"] = {k: [v] for k, v in ((flight.origin, engine.cfg.sid), (flight.destination, engine.cfg.star)) if k and v}
+        words = await asyncio.to_thread(_panel_words, self.state().get("language") or "en")
+        return {**out, "words": words}
+
     async def api_window_popout(self, args: dict) -> dict:
         """One of the window's views in a window of its own (``view``: atc, map, efb, ...), to see ATC and the Live Map
         side by side on the taxi without going from tab to tab. ``{"opened": true}`` when the app opened it; in the
@@ -1810,10 +1837,12 @@ class AppController:
         return await asyncio.to_thread(zones, engine, self.plan, airport, bounds, known)
 
     async def _airport_index(self) -> dict[str, dict]:
-        if self._index is None:
-            self._index = await asyncio.to_thread(_build_index, self.cache)
-            for airport in self.airports.values():
-                self._index[airport.icao] = _index_entry(airport)
+        async with self._index_lock:  # (read once: two asking at the start each read every airport's file, 5,000 of them)
+            if self._index is None:
+                index = await asyncio.to_thread(_build_index, self.cache)
+                for airport in self.airports.values():
+                    index[airport.icao] = _index_entry(airport)
+                self._index = index
         return self._index
 
     async def api_airports_around(self, args: dict) -> dict:
@@ -1904,6 +1933,17 @@ def airline_iata(callsign: str | None) -> str | None:
     if len(cs) < 4 or not cs[:3].isalpha() or not cs[3].isdigit():
         return None
     return iata_for(cs[:3]) or None
+
+
+def _panel_words(language: str) -> dict[str, str]:
+    """``PANEL_WORDS`` in the page's language (none for English)."""
+    from localtc.ui.server import STATIC
+
+    try:
+        known = json.loads((STATIC / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {w: known[w] for w in PANEL_WORDS if known.get(w)}
 
 
 def own_view(ev: OwnshipState) -> dict:

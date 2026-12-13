@@ -218,10 +218,11 @@ const Efb = {
     const credit = (c) => `<div class="small muted chartcredit"><a href="${esc(c.url)}" data-ext>${esc(c.text)}</a> · <a href="${esc(c.privacy)}" data-ext>ChartFox privacy</a> · ${esc(c.disclaimer)}</div>`;
     if (!icao) { body.innerHTML = `${this.picker("")}<div class="muted pad">Pick an airport.</div>`; this.bindPicker(body, (a) => { this.chartIcao = a; this.show(); }); return; }
     const r = await api(`efb/charts?icao=${encodeURIComponent(icao)}`);
+    const inSim = `<div class="small muted chartcredit">MSFS 2024's own LIDO and FAA charts need no account: they're in LocalTC's window inside the sim (the LocalTC button on its toolbar, then Charts).</div>`;
     if (!r.connected) {
       body.innerHTML = `<div class="panel efbcard"><h3>Charts from ChartFox</h3>
         <p>Sign in with your free ChartFox account to see the charts for every airport here, the right one first for each phase of the flight, with your position on the georeferenced ones.</p>
-        <button class="btn primary" id="cf-connect">Connect ChartFox</button> <span class="muted small" id="cf-wait"></span>${credit(r.credit)}</div>`;
+        <button class="btn primary" id="cf-connect">Connect ChartFox</button> <span class="muted small" id="cf-wait"></span>${inSim}${credit(r.credit)}</div>`;
       $("#cf-connect").onclick = () => this.connectChartFox();
       this.bindExt(body);
       return;
@@ -230,7 +231,7 @@ const Efb = {
     body.innerHTML = `${this.picker(icao)}<div class="chartsplit"><div class="panel chartlist">${groups.map(([kind, list]) =>
       `<div class="chartgroup"><h4>${esc(kind)}</h4>${list.map((c) => `<div class="chartrow ${r.first.includes(c.id) ? "first" : ""}" data-chart="${esc(c.id)}">${esc(c.name)}${c.has_georef ? ` <span class="tag">GEO</span>` : ""}</div>`).join("")}</div>`).join("")
       || `<div class="muted pad">No charts for ${esc(icao)}.</div>`}
-      <div class="row"><button class="btn small" id="cf-off">Disconnect ChartFox</button></div></div>
+      <div class="row"><button class="btn small" id="cf-off">Disconnect ChartFox</button></div>${inSim}</div>
       <div class="panel chartview" id="chartview"><div class="muted pad">Pick a chart.</div></div></div>${credit(r.credit)}`;
     this.bindPicker(body, (a) => { this.chartIcao = a; this.show(); });
     this.bindExt(body);

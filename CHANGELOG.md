@@ -7,6 +7,13 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **MSFS 2024's own charts in the sim's LocalTC window:** the LocalTC button on the sim's toolbar now has a Charts tab
+  with the LIDO and FAA charts that come with MSFS 2024, no account needed: your airports, the kind of chart the phase
+  wants first, your SID, STAR and runway's approaches at the top, day and night colors, zoom and drag. They only show
+  inside the sim, which draws them; ChartFox stays in the app. In all ten languages.
+- **"Set managed":** the copilot pushes an Airbus's altitude knob for "set managed", "start the descent" or "push the
+  altitude", and on the Fenix too. Cleared to "descend via" at your cruise level it sets the altitude and leaves the
+  knob until the top of descent; still level two minutes past it, the copilot starts you down.
 - **A quiet cruise looks further for traffic:** with five real flights or fewer around you up there, they're taken from
   80, then 105 nautical miles out instead of 60, and back as it fills up or you start down.
 - **X-Plane 12 named beside MSFS 2020 and 2024:** in the installer's welcome page, the setup guide's "Load the aircraft"
@@ -27,6 +34,34 @@ a new minor version adds features, a patch fixes them.
   empty).
 
 ### Fixed
+- **The Fenix's FCU:** "5,000 set" left the window at 100 ft. The copilot now reads the Fenix's own altitude, speed and
+  heading windows, turns each knob by what's missing and checks it. The heading knob, the seat belt sign and altitudes
+  between thousands work too, and the parking brake is read from the aircraft's own lever (the ground crew kept asking
+  for it with it set).
+- **"Number 2 for clearance":** with another flight asking just before you, ATC failed on the words and said nothing.
+  One call that can't be said no longer takes the ones after it along.
+- **The Tow Coordinator isn't your controller:** Toronto lists one (and a slot coordinator) with its ground frequencies,
+  and you were sent to it for the push and back to ground for the taxi.
+- **"Direct TILAM":** on a SID that starts with a heading and radar vectors, departure sends you to the fix where the
+  vectors end (in Canada and under ICAO too, where the takeoff clearance only names the SID).
+- **One call for the one ahead of you:** an aircraft taxiing out to your runway in front of you gets one "give way, then
+  follow it", not "give way", "traffic's passed", "follow it" and "hold position" over again at each of its turns. The
+  copilot answers ground's new routes, "give way", "follow" and "continue taxi", in all ten languages.
+- **The other flights on the ground:** sent to the tower as they near their runway, given their gate by name, rolling
+  only once their takeoff clearance has been heard, and cleared to land on the runways the ATIS has in use. "Line up
+  and wait" comes once the one ahead is rolling. Canadian and Mexican registrations keep their hyphen.
+- **Your gate, free:** an aircraft LocalTC only parked to fill a gate is taken away when you ask for that gate. ATC no
+  longer says "Gate 118 is occupied" for one. Real flights on it stay.
+- **Voices sooner:** the copilot's readbacks and the other flights' answers are made while ATC is still talking, the
+  voices leave the sim more of the processor, and the other flights say less while the voices are behind.
+- **Push-to-talk with a shortcut:** Alt+Tab while you held another push-to-talk key dropped the whole transmission.
+- **The ground crew:** "have a good flight" comes after the hand signal, a door is asked for three times at most, two
+  doors are named as one ("the aft cargo and forward cargo doors"), and "You're on None 38" is "Gate 38".
+- **"Boarding please" heard as "warning please"** starts the boarding, and "deep boarding" isn't repeated back to you.
+- **The first airport search** takes half as long: the app read every airport on the PC twice.
+- **Moving the aircraft in slew:** no more "Speed, speed!", "Overspeed!" or "Gear speed!" from the copilot.
+- **Controllers:** up to four calls in a row with "break, break" on a busy frequency, no "push and start at your
+  discretion" from ground, and no "runway 27" at the end of a taxi clearance you asked for "off the runway".
 - **Off the runway once:** LocalTC's arrivals could turn off at one arm of an exit, go round and back onto the runway by
   its other arm, then leave at the next one (Heathrow's A9W): you were sent around on short final for an aircraft gone
   by the time you got there, and the ones behind jammed at the exit. They turn off and stay off, and one making way for

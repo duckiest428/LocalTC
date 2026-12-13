@@ -806,22 +806,27 @@ text = ["{callsign}, внимание, {message} стоит на рулёжно�
 [[template]]
 id = "ground.give_way"
 text = ["{callsign}, стойте на месте, пропустите {message}.", "{callsign}, пропустите {message}, затем продолжайте руление."]
+pilot_readback = "Уступаем, {callsign_short}."
 
 [[template]]
 id = "ground.follow_close"
 text = ["{callsign}, сбавьте скорость, вы догоняете борт впереди."]
+pilot_readback = "Снижаем скорость, {callsign_short}."
 
 [[template]]
 id = "ground.follow"
 text = ["{callsign}, пропустите {message}, затем следуйте за ним.", "{callsign}, следуйте за {message}."]
+pilot_readback = "Следуем за {message}, {callsign_short}."
 
 [[template]]
 id = "ground.continue_taxi"
 text = ["{callsign}, продолжайте руление."]
+pilot_readback = "Продолжаем руление, {callsign_short}."
 
 [[template]]
 id = "ground.traffic_holding"
 text = ["{callsign}, продолжайте руление, {message} вас пропускает."]
+pilot_readback = "Продолжаем руление, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_amended"
@@ -831,14 +836,17 @@ pilot_readback = "Рулим через {taxi_route}, {callsign_short}."
 [[template]]
 id = "ground.traffic_pulling_in"
 text = ["{callsign}, ждите на месте, {message} заруливает на стоянку, чтобы вас пропустить, затем продолжайте руление."]
+pilot_readback = "Сохраняем позицию, {callsign_short}."
 
 [[template]]
 id = "ground.traffic_pushing_back"
 text = ["{callsign}, ждите на месте, {message} отбуксируют с вашего пути, затем продолжайте руление."]
+pilot_readback = "Сохраняем позицию, {callsign_short}."
 
 [[template]]
 id = "ground.traffic_rerouting"
 text = ["{callsign}, продолжайте руление, {message} пойдёт другим путём."]
+pilot_readback = "Продолжаем руление, {callsign_short}."
 
 [[template]]
 id = "ground.traffic_give_way"

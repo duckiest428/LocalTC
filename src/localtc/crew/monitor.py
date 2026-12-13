@@ -26,6 +26,7 @@ Pure, like the rest of the copilot: ``observe`` every event, ``due(t)`` for what
 
 import json
 import random
+import math
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -83,6 +84,8 @@ ATC_SET_AFTER_S = ATC_VOICE_S + 2.0  # a setting ATC gave is made once it's been
 READBACK_GRACE_S = 7.0  # an instruction that wants a readback: the pilot's turn first
 STERILE_FT = 10000.0
 ENGINE_OUT_S = 4.0  # an engine fewer for this long in the air is a failure (a second's reading isn't)
+SLEW_GS_KT = 900.0
+SLEWED_S = 12.0  # after it's let go: the speeds settle
 TOD_PAST_MIN = 2.0  # this far past the top of descent and still level: said
 TOD_PAST_EVERY_S = 120.0  # ... and again
 LONG_CRUISE_MIN = 40.0  # a cruise this long before the descent: time for a chatty copilot's offer
@@ -230,6 +233,8 @@ class Monitor(WatchMixin):
         self.hushed_t = -1e9  # ... or "shut up", "chill out": nothing but safety calls for a while
         self.ias_history: list[tuple[float, float]] = []  # (t, IAS) over the last SPEED_TREND_S
         self.perf = perf or PlanPerf()
+        self._slewed_t = -math.inf
+        self.to_tod_min: float | None = None  # minutes to the top of descent, in the cruise
         self.vars: dict[str, float] = {}  # the sim's values watched for the cabin (GSX's boarding)
         self.plan_source = plan_source
         self.radio_mode = radio_mode  # the radio copilot's mode: "off", "assist" or "full"
@@ -736,6 +741,12 @@ class Monitor(WatchMixin):
         self._preflight(own, t)
         if prev is None:
             return
+        if self._slewed(own):
+            # Moved by hand (slew): nothing it shows is flying. ("Speed, speed!", "Overspeed!", "Gear speed! 881, limit
+            # 280", over and over on the way down to San Diego)
+            self._slewed_t = t
+        if t - self._slewed_t < SLEWED_S:
+            return
         with regions.speaking(self._region()):
             self._always(own, prev, t)
             if own.on_ground:
@@ -746,6 +757,11 @@ class Monitor(WatchMixin):
             self._checklist_tick(t)
             self._status(own, t)
             self._watch(own, prev, t)
+
+    @staticmethod
+    def _slewed(own: OwnshipState) -> bool:
+        """In the air and stood still, or going faster than anything flies: the aircraft's being moved in slew."""
+        return not own.on_ground and ((own.gs_kt < 1.0 and own.alt_agl_ft > 100 and own.ias_kt < 5.0) or own.gs_kt > SLEW_GS_KT)
 
     def _preflight(self, own: OwnshipState, t: float) -> None:
         st = self.engine.state if self.engine is not None else None
@@ -1298,6 +1314,7 @@ class Monitor(WatchMixin):
         level = st.flight.cruise_ft or int(own.alt_indicated_ft)
         tod_nm = self.engine.route.descent_distance_nm(geo.airport.lat, geo.airport.lon, level, geo.airport.elev_ft)
         minutes = (to_go - tod_nm) / own.gs_kt * 60
+        self.to_tod_min = minutes
         descending = st.assignments.altitude_ft is not None and st.assignments.altitude_ft < level - 500
         if self.phase == "CRUISE" and 0 < minutes <= TOD_WARN_MIN:
             self._call("tod_soon", ROUTINE, t, "Top of descent in about ten minutes.")
@@ -1307,8 +1324,12 @@ class Monitor(WatchMixin):
         if self.phase in ("CRUISE", "ARRIVAL") and level_now and descending and minutes <= -TOD_PAST_MIN and to_go > 20:
             # Nobody's started down: said, and said again, with the runway getting closer. (A flight left to the autopilot
             # flew over its destination at FL350 and on out to sea, with the copilot quiet.)
-            self._call("tod_past", ROUTINE, t, "We're past the top of descent, and still level. We need to start down.",
-                       again_s=TOD_PAST_EVERY_S)
+            # With the copilot's hands on and an Airbus's knob to push, it's started for the pilot: they're asleep, or away.
+            # (San Diego, 5,000 set at the cruise level and the knob never pushed: 9,000 ft high at the final.)
+            push = self.hands and "altitude_push" in self.c.profile.actions and "altitude" not in self.c.dead
+            self._call("tod_past", ROUTINE, t, "We're past the top of descent, still level. Starting us down, managed."
+                       if push else "We're past the top of descent, and still level. We need to start down.",
+                       again_s=TOD_PAST_EVERY_S, commands=(Command("knob", "push", "altitude"),) if push else ())
         if self.personality.offers_weather and self.phase == "CRUISE" and minutes > LONG_CRUISE_MIN                 and t - self.f.said.get("toc", t) > 600 and self.offer is None and self.verbosity != "quiet"                 and self._call("offer_wx", ROUTINE, t, "We've got a while. Want the weather at the destination?"):
             self.offer = Offer("weather", st.flight.destination or "", t + 45.0)  # a chatty companion's question
         # Fuel against the plan and the reserve: only from a steady cruise burn, measured over minutes. The burn in

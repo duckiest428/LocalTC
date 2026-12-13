@@ -58,16 +58,69 @@ def _fenix():
     return for_aircraft(load_all(), "FenixA319 IAE WF SD", "A319")
 
 
-def test_the_fenix_fcu_is_turned_past_its_stop_then_up():
+def test_the_fenix_fcu_is_turned_by_what_its_window_is_short_of():
+    """Turned 600 clicks down past the stop and then up, the Fenix was seconds behind and lost the second turn: the
+    window at 100 ft with "5,000 set" said."""
     from localtc.crew.actions import Cockpit, plan
     from localtc.crew.commands import Command
-    from localtc.sim_api import NudgeVar
+    from localtc.sim_api import SetSimVar
 
     c = Cockpit(profile=_fenix())
-    assert plan(Command("speed", "250"), c).writes == (NudgeVar(name="L:E_FCU_SPEED", deltas=(-500, 150)),)
-    # in thousands from 100: 12 clicks is 12,000 (11,900 would round up the same)
-    assert plan(Command("altitude", "12000"), c).writes == (NudgeVar(name="L:E_FCU_ALTITUDE", deltas=(-600, 12)),)
-    assert plan(Command("speed", "250"), c).check(c) is None  # nothing reads the Fenix's FCU back: sent, not checked
+    scale, turn = plan(Command("altitude", "12000"), c).writes
+    assert scale == SetSimVar(name="L:S_FCU_ALTITUDE_SCALE", unit="number", value=1.0)
+    assert (turn.name, turn.var, turn.target, turn.step, turn.counter) == \
+        ("L:E_FCU_ALTITUDE", "L:N_FCU_ALTITUDE", 12000.0, 1000.0, True)
+    scale, turn = plan(Command("altitude", "3500"), c).writes
+    assert scale.value == 0.0 and turn.step == 100.0  # between thousands: a hundred a click
+    speed, = plan(Command("speed", "250"), c).writes
+    assert (speed.name, speed.var, speed.counter) == ("L:E_FCU_SPEED", "L:N_FCU_SPEED", True)
+
+
+def _turned(window: float, target: float, step: float) -> tuple[float, int]:
+    """A Fenix FCU window turned to ``target``: (what it shows, the turns sent)."""
+    turn, now, sent = KnobTurn("L:E_FCU_ALTITUDE", target, step, burst=60, bulk=True), 0.0, 0
+    for _ in range(5000):
+        what = turn.due(now)
+        if what == "step":
+            clicks, sent = turn.pending.pop(), sent + 1
+            floor = window // step * step
+            window = floor + step * (clicks if clicks > 0 or floor == window else clicks + 1)
+            window = min(49000.0, max(100.0, window))
+        elif what == "read":
+            turn.on_value(window, now)
+        if turn.done:
+            break
+        now += 0.05
+    return window, sent
+
+
+def test_a_counter_takes_its_clicks_at_once():
+    assert _turned(100.0, 36000.0, 1000.0) == (36000.0, 1)
+    assert _turned(36000.0, 5000.0, 1000.0) == (5000.0, 1)
+    assert _turned(3500.0, 4000.0, 1000.0) == (4000.0, 1)  # (half a click off isn't there)
+
+
+def test_the_fenix_brake_and_belts_are_its_own():
+    from localtc.crew.actions import Cockpit, as_read, plan
+    from localtc.crew.commands import Command
+    from localtc.sim_api import SetSimVar
+
+    from test_copilot_deck import own
+
+    p = _fenix()
+    assert as_read(own(0.0), p, {"L:S_MIP_PARKING_BRAKE": 1.0}).parking_brake
+    assert plan(Command("seatbelt", "off"), Cockpit(profile=p)).writes == (SetSimVar(name="L:S_OH_SIGNS", unit="number", value=0.0),)
+
+
+def test_the_descent_for_later_is_set_and_not_pushed():
+    from localtc.crew.actions import Cockpit, plan
+    from localtc.crew.commands import Command
+
+    from test_copilot_deck import own
+
+    flying = own(0.0, on_ground=False)
+    assert plan(Command("altitude", "5000"), Cockpit(profile=_fenix(), own=flying)).after
+    assert not plan(Command("altitude", "5000"), Cockpit(profile=_fenix(), own=flying, descent_later=True)).after
 
 
 def test_a_switch_each_side_is_two_writes_and_an_unread_light_isnt_checked():
@@ -89,7 +142,7 @@ def test_what_an_aircraft_cant_do_is_the_pilots_from_the_start():
 
     pm = PilotMonitoring(FakeEngine())
     pm.observe(AircraftIdentity(t=0.0, title="FenixA320 CFM", atc_model="A320"))
-    out = heard(pm, 1.0, "heading two four zero", 0.95)
+    out = heard(pm, 1.0, "vertical speed minus eight hundred", 0.95)
     assert not sent(out) and any("that one's yours" in w for w in said(out))
 
 

@@ -782,7 +782,7 @@ class SimConnectSource:
             log.warning("Copilot couldn't set %s: %s", command.name, exc)
 
     def _start_knob(self, dll: SimConnectApi, handle: int, command: TurnKnob) -> bool:
-        if not command.event and command.name.upper() not in self._input_events:
+        if not command.event and not command.counter and command.name.upper() not in self._input_events:
             log.warning("Copilot: this aircraft has no input event %s (its list is in the log)", command.name)
             return False
         try:
@@ -791,7 +791,7 @@ class SimConnectSource:
             log.warning("Copilot can't read %s to turn %s: %s", command.var, command.name, exc)
             return False
         turn = KnobTurn(command.name.upper(), command.target, command.step, command.wrap, learn=command.learn,
-                        div=command.div, mod=command.mod, burst=command.burst, flippable=bool(command.event))
+                        bulk=command.counter, div=command.div, mod=command.mod, burst=command.burst, flippable=bool(command.event))
         self._hand = (turn, define_id, command)
         log.info("Copilot: turning %s to %s", command.name, command.target)
         return True
@@ -840,7 +840,9 @@ class SimConnectSource:
             what = turn.due(now)
             if what == "step":
                 step = turn.pending.pop()
-                if command.event:
+                if command.counter:
+                    self._start_nudge(dll, handle, NudgeVar(name=command.name, deltas=(step,)))
+                elif command.event:
                     up, down = (command.down, command.up) if turn.flip else (command.up, command.down)
                     self._click(dll, handle, command.event, up if step > 0 else down)
                 else:

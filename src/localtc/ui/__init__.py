@@ -61,7 +61,10 @@ def run_app(*, config_path: str | None = None, port: int | None = None, browser:
                 from localtc import simpkg
 
                 if controller.cfg.ui.sim_panel:  # its button on the sim's toolbar (from the sim's next start)
-                    await asyncio.to_thread(simpkg.install_panel)
+                    # (An update waits for a start with the sim closed: it has the panel's files loaded)
+                    from localtc.app import msfs_running
+
+                    await asyncio.to_thread(simpkg.install_panel, sim_running=await asyncio.to_thread(msfs_running))
             except OSError as exc:
                 log.warning("The sim's LocalTC panel has no port %d (%s): it shows nothing", controller.cfg.ui.panel_port, exc)
                 panel = None

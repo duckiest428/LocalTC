@@ -14,16 +14,35 @@ class IngamePanelLocalTC extends TemplateElement {
         var self = this;
         this.ingameUi = this.querySelector("ingame-ui");
         this.iframeElement = document.getElementById("LocalTCPanelIframe");
+        this.chartsElement = document.getElementById("LocalTCCharts");
+        this.charts = null;
+        var tabs = { log: document.getElementById("LocalTCTabLog"), charts: document.getElementById("LocalTCTabCharts") };
+        var tab = function (charts) {  // the radio log, or the sim's charts (LocalTCCharts.js)
+            tabs.log.className = "ltc-button" + (charts ? "" : " on");
+            tabs.charts.className = "ltc-button" + (charts ? " on" : "");
+            self.iframeElement.style.display = charts ? "none" : "";
+            self.chartsElement.style.display = charts ? "flex" : "none";
+            self.onCharts = charts;
+            if (!charts) return;
+            if (!self.charts) self.charts = new LocalTCCharts(self.chartsElement);
+            self.charts.show();
+        };
+        if (tabs.log && tabs.charts && this.chartsElement) {
+            tabs.log.addEventListener("click", function () { tab(false); });
+            tabs.charts.addEventListener("click", function () { tab(true); });
+        }
         if (this.ingameUi) {
             this.ingameUi.addEventListener("panelActive", function () {
                 if (self.iframeElement) {
                     self.iframeElement.src = LOCALTC_URL + "?t=" + Date.now();
                 }
+                if (self.onCharts && self.charts) self.charts.show();
             });
             this.ingameUi.addEventListener("panelInactive", function () {
                 if (self.iframeElement) {
                     self.iframeElement.src = "";
                 }
+                if (self.charts) self.charts.close();
             });
         }
     }

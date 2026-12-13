@@ -249,6 +249,8 @@ class TemplateLibrary:
                 slot_type, value = SLOTS[name], slots.get(name, SLOT_DEFAULTS.get(name))
             if value is None:
                 raise TemplateError(f"{context}: missing slot {{{name}}}")
+            if slot_type.value_type is Phrase and isinstance(value, str):
+                value = Phrase(value, value)  # (said as written: a plain "2" for "number 2 for clearance" failed the call)
             if not isinstance(value, slot_type.value_type):
                 raise TemplateError(f"{context}: slot {{{name}}} expects {slot_type.value_type}, got {type(value).__name__}")
             display[name] = slot_type.display(value)

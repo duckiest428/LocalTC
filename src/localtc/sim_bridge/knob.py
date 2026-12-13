@@ -14,6 +14,8 @@ BURST = 20  # at most this many steps between reads (the speed-up builds after ~
 MAX_READS = 60
 READ_TIMEOUT_S = 2.0
 STALLED_READS = 3  # the reading didn't move for this many bursts: the knob doesn't drive it, give up
+COUNTER_SETTLE_S = 0.6  # a counter's steps (``bulk``) taken: shown this long after, and longer the more of them ...
+COUNTER_STEP_S = 0.01  # ... by this each
 FLIP_READS = 2  # a clickspot that hasn't moved at all after this many: its other code (see ``flip``)
 
 
@@ -27,6 +29,7 @@ class KnobTurn:
     div: float = 0.0  # compare value // div (a radio's MHz knob) ...
     mod: float = 0.0  # ... or value % mod (its kHz knob, which wraps without carrying)
     burst: int = BURST  # at most this many steps between reads: fewer for a knob that speeds up sooner
+    bulk: bool = False  # a counter taking any number of steps at once (``pending`` one entry: how many)
     reads: int = 0
     sent: int = 0  # steps since the last read
     stalled: int = 0
@@ -70,7 +73,8 @@ class KnobTurn:
             self.learn = False
         self.sent = 0
         err = self.error(value)
-        if abs(err) <= min(self.step, self.least) / 2 or self.reads >= MAX_READS:
+        # (A counter's window shows exactly what it's set to: 3,500 isn't 4,000 for being half a click away.)
+        if abs(err) <= (0.5 if self.bulk else min(self.step, self.least) / 2) or self.reads >= MAX_READS:
             self.done = True
             return
         self.stalled = self.stalled + 1 if self.last is not None and value == self.last else 0
@@ -82,6 +86,11 @@ class KnobTurn:
             return
         self.last = value
         steps = abs(err) / self.step
+        if self.bulk:
+            n = max(1, min(self.burst, round(steps)))
+            self.pending = [float(n if err > 0 else -n)]
+            self.next_t = now
+            return
         n = 1 if self.learn else min(self.burst, int(steps) // 2) if steps > 4 else 1  # half the way at most: the speed-up overshoots
         self.pending = [1.0 if err > 0 else -1.0] * max(1, n)
         self.next_t = now
@@ -91,7 +100,8 @@ class KnobTurn:
         if self.done or now < self.next_t:
             return None
         if self.pending:
-            self.next_t = now + (STEP_GAP_S if len(self.pending) > 1 else SETTLE_S)
+            self.next_t = now + (COUNTER_SETTLE_S + COUNTER_STEP_S * abs(self.pending[-1]) if self.bulk
+                                 else STEP_GAP_S if len(self.pending) > 1 else SETTLE_S)
             self.sent += 1
             return "step"
         self.reading = True  # asked again if no answer comes in this long

@@ -300,6 +300,9 @@ def from_python() -> set[str]:
     found.update(PHASES.values())  # the flight's phase, under the radios
     found.update(ALERTS.values())
     found.update(EXTRA)
+    from localtc.ui.controller import PANEL_WORDS
+
+    found.update(w for w in PANEL_WORDS if w not in ("SID", "STAR"))  # the charts in the sim's toolbar panel
     from localtc import components
     from localtc.llm.cloud import PROVIDERS
 

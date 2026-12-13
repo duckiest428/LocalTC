@@ -543,7 +543,9 @@ def test_a_line_goes_round_one_that_never_moves():
             # in line behind it: one waiting its turn at the holding point is a queue, minutes on (Punta Cana's 787 went
             # round the A330 ahead of it after two, into it)
             assert loc.follow.gs_kt == 0.0
-    assert loc.follow.gs_kt > 0.0  # stood there far longer than any turn: gone round
+    # Stood there far longer than any turn: gone round another way, or (the only way round a U-turn on the taxiway,
+    # never taken: "send them on other ways on real taxiways and not an unreasonable U-turn") pushed back and taken away
+    assert "live:07" not in m.planes or loc.follow.gs_kt > 0.0 or bool(loc.clear_path)  # (being pushed back)
 
 
 def test_taken_over_rolling_out_it_doesnt_go_back_for_where_it_was():

@@ -60,6 +60,7 @@ class AtisInfo:
     # "arrival" or "departure" said in its name: only where the real airport publishes the two with letters of their
     # own (Denver's); one ATIS for both, or LocalTC's own, is just "information" ("why does it say arrival ATIS")
     said_kind: str = ""
+    transition_level: int | None = None  # the real ATIS's own ("TRL 70"), said instead of one worked out from the QNH
 
     @property
     def scope(self) -> str:
@@ -416,8 +417,8 @@ def _icao(info: AtisInfo, say: _Say, v: int) -> str:
         say.add(f"Runway {c.runway} condition code {', '.join(str(x) for x in c.codes)}, " + ", ".join([c.contaminant] * 3),
                 f"runway {speech.runway(c.runway)} condition code {', '.join(speech.digits(str(x)) for x in c.codes)}, "
                 + ", ".join([c.contaminant] * 3))
-    if w.altimeter_inhg is not None and info.region is not None:
-        level = transition_level(info.region.transition_ft, w.altimeter_inhg)
+    if info.transition_level is not None or (w.altimeter_inhg is not None and info.region is not None):
+        level = info.transition_level or transition_level(info.region.transition_ft, w.altimeter_inhg)
         say.add(f"Transition level {level}", f"transition level {speech.digits(str(level))}")
     if ops is not None:
         for notice in ops.notices:

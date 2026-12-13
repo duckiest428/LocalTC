@@ -234,6 +234,44 @@ a new minor version adds features, a patch fixes them.
 - **A frequency read back right was "negative":** "one two four decimal five" written by speech-to-text as "124.005"
   is 124.5. And a correction reworded by the language model can't name a controller it wasn't meant to ("negative,
   frequency 124.5, contact Cleveland Approach", sending the pilot back to approach instead of to the tower).
+- **The real ATIS outside the US, as it is:** LocalTC's ATIS took only the real one's letter and runways and used the
+  METAR for the rest, up to half an hour older, with a transition level of its own (Zurich's "230 at 11, 4,000 m,
+  QNH 1019, TRL 70" came out as "230 at 5, 10 km, 1018, transition level 80"). It now reads each country's way of
+  writing the wind, visibility, weather, clouds, temperatures, QNH and transition level, and says those. The METAR
+  is looked for every ten minutes, the real ATIS every two and a half. `tools/atis_compare.py` puts LocalTC's ATIS
+  beside the real one for any airport and lists what differs.
+- **An arrival ATIS given to departures:** ATIS.guru's METAR card could be read as an ATIS for both, its letter given
+  to departures. Only its ATIS cards are read now. Where the arrival and departure ATIS both name the same runways
+  (Beijing's 36L and 36R), both are used both ways.
+- **The push asked for again went unheard:** GSX took the call for the tug and nothing came. Asked again, the ground
+  crew said "we're on the push already" each time. With nothing showing in GSX, the push is now picked from its menu
+  instead, on its own or when you ask again.
+- **"Zero zero zero zero zero zero zero zero" on the radio:** a live flight sending no callsign but zeros now goes by
+  its registration.
+- **Too many readbacks for one new taxi route:** after "amended routing, taxi via ...", the copilot's readback came
+  after ground's next call and was taken for a new taxi request, so ground gave the whole route again. It's read as the
+  readback now.
+- **LocalTC's traffic turning round on the taxiway:** sent another way round you, an A330 turned on the spot, its wing
+  swinging over you. Traffic never turns back on a taxiway now. It turns off at a junction ahead, pulls into a stand,
+  or is pushed back by a tug and then goes round from there. Only when there's no way round at all is it taken away.
+- **"Taking another way round" and standing still:** told to go round you, the traffic was held where it was by ground's
+  own decision, on your taxiway, for a minute and a half. It goes now, and ground says it once, never after you've
+  passed it.
+- **No tower handoff at the holding point:** stopped there with the parking brake set, the flight counted as parked, so
+  ground never sent it to tower, and "request handoff to tower" got "copy that, continue taxiing". The brake set on a
+  taxiway is still the taxi out, and asking for tower gets "contact tower".
+- **The map's arrival and departure runways:** drawn before the real ATIS came in, they stayed blank or out of date
+  until the next letter, and never changed with the ATC zones off. They follow the ATIS now.
+- **"Direct" to the wrong side of the Atlantic:** offered direct BEALE, "we'll grab that direct VEULE" (speech-to-text's
+  word for it, a fix in France) was cleared to VEULE, and "sorry, direct BEALE" got "negative, direct VEULE" twice. A
+  fix that sounds like the one offered, or is an ocean away, is taken as the offer. A readback naming another fix with
+  "sorry" or "please" is a new request.
+- **"You're past your descent point" too soon:** given "when ready, descend", the reminder came 16 miles past
+  SimBrief's top of descent, which was planned from FL370 with the flight at FL330. The top of descent now allows for
+  a lower cruise, and the reminder waits 25 miles instead of 15.
+- **"Descend 5,000", "climb 6,000", twice:** approach's descents into Zurich went below the minimum vectoring altitude
+  where the aircraft was, and the terrain check then climbed it back. Vectors now keep to that minimum where the
+  aircraft is and along the heading it's on, sampled closely enough to agree with the check.
 
 ## [0.6.2] - 2026-12-08
 

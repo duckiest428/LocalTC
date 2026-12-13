@@ -219,7 +219,10 @@ pilot_readback = "Continuing taxi, {callsign_short}."
 id = "ground.taxi_amended"
 controller = "ground"
 text = ["{callsign}, amended routing, taxi via {taxi_route}.", "{callsign}, new route, taxi via {taxi_route}."]
-# (Read back, not checked word by word: a route said with a callsign of letters after it runs on into them)
+# (Read back, not checked word by word: a route said with a callsign of letters after it runs on into them. Expected,
+# though: with nothing pending, the copilot's "taxi via L, D, D8 ..." after ground's next call was a new request for
+# taxi, and ground gave the whole route again.)
+readback = { required = [], optional = ["taxi_route"] }
 pilot_readback = "Taxi via {taxi_route}, {callsign_short}."
 
 # Nose to nose with one of LocalTC's own: it gets out of the way (ground_priority.py, traffic/manager.py ``_standoffs``),

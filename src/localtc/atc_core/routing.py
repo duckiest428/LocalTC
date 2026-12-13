@@ -50,7 +50,7 @@ OFFER_HOLD_S = 45.0  # ... and the next centre waits this long for the answer
 # The answers to "direct OSPOK is available, advise if you'd like it"
 OFFER_YES = re.compile(r"^\W*(?:\w+\W+){0,4}?(?:yes|yeah|yep|affirm(?:ative)?|sure|please|we'?d (?:like|love)|we'?ll take|"
                        r"i'?ll take|sounds good|that'?d be (?:great|nice|good)|that would be (?:great|nice|good)|"
-                       r"gladly|thanks?,? we'?ll|take it)\b", re.I)
+                       r"gladly|thanks?,? we'?ll|take it|we'?ll (?:grab|have)|grab (?:it|that)|that direct)\b", re.I)
 OFFER_NO = re.compile(r"\b(?:negative|no,? thanks?|no thank you|not (?:now|today|necessary|needed)|we'?(?:ll|d)"
                       r" (?:rather )?(?:stay|keep|remain)|stay(?:ing)? on (?:the|our) (?:route|routing|flight plan)|"
                       r"keep (?:the|our) (?:route|routing)|unable)\b", re.I)
@@ -302,7 +302,14 @@ class RoutingMixin:
         offer = self._shortcut_offer
         if offer is None or offer.station != facility.station or t - offer.t > OFFER_ANSWER_S or own is None:
             return False
+        from localtc.atc_core.engine import _known_fix
+
         named = str((interp.values or {}).get("fix") or "").upper()
+        if named and named != offer.fix.upper() and interp.intent == "request_direct" \
+                and (_known_fix(named, {offer.fix.upper()}) or self._beyond_offer(named, own)):
+            # The one offered, misheard: "we'll grab that direct VEULE" for BEALE, offered a moment before, was cleared
+            # to VEULE in France from over California.
+            named = offer.fix.upper()
         asked = interp.kind == "request" and interp.intent == "request_direct" and named in ("", offer.fix.upper())
         if not asked and not (OFFER_YES.search(text) or OFFER_NO.search(text)):
             return False
@@ -312,6 +319,11 @@ class RoutingMixin:
             return True
         self._give_shortcut(offer, facility, t, own)
         return True
+
+    def _beyond_offer(self, fix: str, own: OwnshipState) -> bool:
+        """A fix of the route further off than any direct a centre gives (an ocean away): not the one meant."""
+        point = next((p for p in self._route_points() if p[0].upper() == fix.upper()), None)
+        return point is not None and _nm(own.lat, own.lon, point[1], point[2]) > 2 * SHORTCUT_MAX_NM
 
     def _give_shortcut(self, offer: "Offer", facility: "Facility", t: float, own: OwnshipState) -> None:
         # The fixes before it are passed by: the route's progress goes on from it (its next fix stayed the one before,

@@ -16,6 +16,7 @@ your TOBT at vats.im") aren't the airport's and aren't read out.
 import re
 from dataclasses import dataclass, replace
 
+from localtc.atc_core.atis import spelled
 from localtc.atc_core.atis.observation import Layer, Weather
 from localtc.atc_core.atis.operations import read_notices
 from localtc.atc_core.values import Wind
@@ -52,6 +53,10 @@ class RealAtis:
     # Landing and departing runways named each on their own and the same ("LDG RWY IFR 24R AND 24L ... DEP RWY IFR 24L
     # AND 24R", Montreal's): both used both ways, as it says (one list for both, "LNDG/DEPG RWYS 4/8", is worked apart)
     apart: bool = False
+    # Its own observation outside the US, each country's way (``spelled``): the wind, visibility, weather, clouds,
+    # temperatures, QNH and transition level it says. They win over the METAR's (Zurich's ATIS had 230 at 11, 4,000 m and
+    # 1019 with a METAR half an hour old saying 230 at 5, 10 km and 1018, and LocalTC's said the METAR's).
+    observed: spelled.Observed | None = None
 
 
 def parse(text: str, kind: str = "both", *, source: str = "", zulu: str = "") -> RealAtis | None:
@@ -122,7 +127,8 @@ def parse(text: str, kind: str = "both", *, source: str = "", zulu: str = "") ->
                     and _runways_after(upper, r"(?:LANDING|LDG|LNDG|ARRIVALS?|ARR)") != (),
                     approaches=by_runway, offered=tuple(offered), weather=_weather(upper), text=" ".join(text.split()),
                     remarks=found, notices=notices, source=source, wind=wind, variable=variable,
-                    cavok=bool(re.search(r"\bCAVOK\b", upper)))
+                    cavok=bool(re.search(r"\bCAVOK\b", upper)),
+                    observed=observed if source and (observed := spelled.read(upper)).any else None)
 
 
 def _unwrapped(upper: str) -> str:
@@ -167,10 +173,15 @@ def combined(first: RealAtis, other: RealAtis) -> RealAtis:
     landing runways and approaches of the arrival one and the departing runways of the departure one, each else from
     the other, and the notices of both."""
     arrival, departure = (first, other) if first.kind == "arrival" else (other, first)
-    return replace(first, kind="both", landing=arrival.landing or departure.landing,
-                   departing=departure.departing or arrival.departing, approach=arrival.approach or departure.approach,
-                   approaches=arrival.approaches or departure.approaches, offered=arrival.offered or departure.offered,
+    landing, departing = arrival.landing or departure.landing, departure.departing or arrival.departing
+    # Each naming the same ones, the arrival ATIS for landing and the departure ATIS for taking off (Beijing's "LDG RWY
+    # 36L & 36R", "DEP RWY 36L & 36R"): both used both ways, as they say, not one each way.
+    apart = first.apart or other.apart or (bool(arrival.landing) and bool(departure.departing)
+                                           and set(arrival.landing) == set(departure.departing) and len(landing) > 1)
+    return replace(first, kind="both", landing=landing, departing=departing, apart=apart,
+                   approach=arrival.approach or departure.approach, approaches=arrival.approaches or departure.approaches, offered=arrival.offered or departure.offered,
                    weather=first.weather or other.weather, text=f"{first.text} {other.text}",
+                   observed=first.observed or other.observed,
                    remarks=tuple(dict.fromkeys((*first.remarks, *other.remarks))),
                    notices=tuple(dict.fromkeys((*first.notices, *other.notices))))
 

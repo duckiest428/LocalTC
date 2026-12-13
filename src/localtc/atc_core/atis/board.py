@@ -255,7 +255,9 @@ class AtisBoard:
                         source=source, departing=ops.departing, real_remarks=real.remarks if real is not None else (),
                         offered=real.offered if real is not None and not real.approaches else (),
                         # (ATIS.guru calls Vancouver's one ATIS its "arrival": said only where there are two)
-                        said_kind=kind if kind != "both" and real is not None and real.kind == kind else "")
+                        said_kind=kind if kind != "both" and real is not None and real.kind == kind else "",
+                        transition_level=real.observed.transition_level if real is not None and real.observed is not None
+                        else None)
         self.current[key] = info
         self._issued[key] = t
         return info

@@ -243,6 +243,7 @@ class GroundService:
         for output in outputs:
             if isinstance(output, Send):
                 result = await self.adapter.trigger(output.service)
+                log.info("Ground crew called %s: %s", output.service, result.code or "ok")
                 if not result.ok:
                     log.info("Ground crew: %s refused: %s %s", output.service, result.code, result.message)
                     await self._out(self.crew.not_sent(output.service, result.code, self._now()))

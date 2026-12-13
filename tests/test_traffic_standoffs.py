@@ -91,15 +91,22 @@ def test_nose_to_nose_with_the_pilot_the_traffic_gets_out_of_the_way():
     loc = plane.local
     ahead = loc.follow.points[min(loc.follow.index + 3, len(loc.follow.points) - 1)]
     m.on_own(msgspec.structs.replace(own_at(*ahead), hdg_true=(loc.hdg + 180) % 360))  # stopped facing it
-    closest, stood = math.inf, 0
+    closest, stood, turned = math.inf, 0, 0.0
+    last = plane.local.hdg
     for k in range(1, 200):
         m.tick(t + k)
         if plane.key not in m.planes:
             break
-        closest = min(closest, haversine_nm(plane.local.lat, plane.local.lon, *ahead) * 1852)
-        stood = stood + 1 if m._speed(plane.local) < 1 and not plane.local.clear_path else 0
+        loc = plane.local
+        closest = min(closest, haversine_nm(loc.lat, loc.lon, *ahead) * 1852)
+        # (pulled into a stand to let them by, it waits there: not in front of them)
+        stood = stood + 1 if m._speed(loc) < 1 and not loc.clear_path and loc.stage != "stand_wait" else 0
         assert stood <= STANDOFF_SEEN_S + m.s.standoff_s + 5  # never left standing there in front of them
+        if not loc.clear_path:
+            turned = max(turned, abs((loc.hdg - last + 540) % 360 - 180) if m._speed(loc) < 3 else 0.0)
+        last = loc.hdg
     assert closest > 30
+    assert turned < 60  # never turned round on the spot (an A330 did, its wing over the user 14 m away)
     # Another way round at once (prevention), or got out of the way once it stood there
     assert any("taxiing round you" in x or "gives way" in x for x in m.recent), list(m.recent)
 

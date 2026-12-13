@@ -78,8 +78,11 @@ def parse(data: dict, now: float | None = None) -> list[Flight]:
             continue
         alt = a.get("alt_baro")
         ground = alt == "ground"
+        callsign = str(a.get("flight") or "").strip(" @").upper()  # ("@@@@@@@@": it isn't sending one)
+        if not any(c.isalpha() for c in callsign):
+            callsign = ""  # "00000000" isn't one either: it was on the radio as "zero zero zero zero zero zero zero zero"
         out.append(Flight(
-            hex=str(a.get("hex", "")).lower().lstrip("~"), callsign=str(a.get("flight") or "").strip(" @").upper(),  # ("@@@@@@@@": it isn't sending one)
+            hex=str(a.get("hex", "")).lower().lstrip("~"), callsign=callsign,
             registration=str(a.get("r") or "").strip().upper(), type=str(a.get("t") or "").strip().upper(),
             category=str(a.get("category") or ""), lat=float(a["lat"]), lon=float(a["lon"]),
             alt_ft=None if ground or alt is None else float(alt), on_ground=ground,

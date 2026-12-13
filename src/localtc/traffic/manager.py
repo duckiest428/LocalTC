@@ -196,6 +196,8 @@ YIELD_LONGEST_S = 600.0
 YIELD_TTL_LEFT_S = 300.0  # waiting for the user this long: taken away, only out of their sight
 USER_AT_HOLD_M = 150.0  # the user standing this close to a runway's edge: at its holding point
 USER_FIRST_MAX_S = 300.0  # the user there first: LocalTC's departures wait for them this long at most  # one taxiing out whose route comes this close to the user standing still waits for them
+REVERSE_LOOK_M = 400.0  # a way round turning back on itself this soon is a U-turn on the taxiway: not taken
+REVERSE_DEG = 135.0
 REROUTE_AFTER_S = 8.0  # one stood this long waiting for a user standing on its way takes another way round, if any (20 s: "another standoff")
 GIVE_WAY_MAX_S = 180.0  # ... or after this long at most
 # Taxiing, it stops this far (nose to nose) behind another of LocalTC's ahead going the same way: a line to the hold
@@ -3612,6 +3614,11 @@ class TrafficManager:
             if loc.resolve_step == 3 and self._push_clear(plane, loc):
                 loc.resolving = "push"
                 return []
+            if loc.resolve_step == 4 and loc.resolving == "push" and not loc.clear_path and self._go_round(plane, loc, now):
+                # Pushed back clear, to a junction: from there another way round that starts the way it faces (none
+                # before, but turning round on the taxiway)
+                loc.resolving = "reroute"
+                return []
         self._did(f"{plane.callsign or 'An aircraft'} couldn't get out of the way: taken away")
         return self._remove(plane)
 
@@ -3650,12 +3657,12 @@ class TrafficManager:
                 route = graph.route(start, {("parking", loc.follow.spot)}, heading=loc.hdg)
             else:
                 end = geo.end(plane.runway[1]) if plane.runway else None
-                route = graph.departure_route(loc.lat, loc.lon, end) if end is not None else None
+                route = graph.departure_route(loc.lat, loc.lon, end, heading=loc.hdg) if end is not None else None
         if route is None:
             return False
         points = [(loc.lat, loc.lon)] + [geo.frame.to_latlon(*graph.positions[n]) for n in route.nodes if n in graph.positions]
-        if len(points) < 2:
-            return False
+        if len(points) < 2 or self._reverses(loc, points):
+            return False  # (never round by turning back on the taxiway: an A330 did, and swung its wing over the user)
         old = loc.follow
         loc.follow = Follower(points, gs_kt=0.0, exit_index=0, spot=old.spot, index=1, last_hdg=loc.hdg,
                               wheelbase_m=old.wheelbase_m)
@@ -4225,7 +4232,7 @@ class TrafficManager:
                 route = graph.route(start, {("parking", loc.follow.spot)}, heading=loc.hdg)
             else:
                 end = geo.end(plane.runway[1]) if plane.runway else None
-                route = graph.departure_route(loc.lat, loc.lon, end) if end is not None else None
+                route = graph.departure_route(loc.lat, loc.lon, end, heading=loc.hdg) if end is not None else None
         if route is None:
             loc.no_way_round = True
             return False
@@ -4234,9 +4241,11 @@ class TrafficManager:
             loc.no_way_round = True
             return False
         old = loc.follow
-        if not force and self._turns_back(loc, points):
-            # In line behind the user (it's waited for them a while): never round them by turning back the way it came.
-            # Paris's DHL, behind the user stopped on Z3, turned round and drove off the other way; it waits on.
+        if self._reverses(loc, points):
+            # Never round them by turning back the way it came, ATC's word or not: Paris's DHL, behind the user stopped on
+            # Z3, turned round and drove off the other way; at Los Angeles an A330 told to go round turned on the spot,
+            # its wing swinging over the user 14 m away ("send them on other ways on real taxiways, not a U-turn"). The
+            # next way out instead: aside, into a stand, pushed back.
             loc.no_way_round = True
             return False
         loc.follow = Follower(points, gs_kt=0.0, exit_index=0, spot=old.spot, index=1, last_hdg=loc.hdg,
@@ -4256,6 +4265,25 @@ class TrafficManager:
         for point in points[1:]:
             if haversine_nm(*here, *point) * M_PER_NM >= 15:
                 return abs((bearing_deg(*here, *point) - loc.hdg + 540) % 360 - 180) > 110
+        return False
+
+    @classmethod
+    def _reverses(cls, loc: Local, points: list[tuple[float, float]], within_m: float = REVERSE_LOOK_M) -> bool:
+        """A route that turns round on the taxiway: starting back the way the nose isn't, or doubling back on itself at
+        a junction ahead, within ``within_m``. An airliner turns off at a junction; it doesn't turn round on a taxiway."""
+        if cls._turns_back(loc, points):
+            return True
+        last, here, gone = None, points[0], 0.0
+        for point in points[1:]:
+            seg = haversine_nm(*here, *point) * M_PER_NM
+            if seg < 8:
+                continue
+            way = bearing_deg(*here, *point)
+            if last is not None and abs((way - last + 540) % 360 - 180) > REVERSE_DEG:
+                return True
+            last, here, gone = way, point, gone + seg
+            if gone > within_m:
+                break
         return False
 
     @staticmethod

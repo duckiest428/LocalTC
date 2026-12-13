@@ -590,6 +590,14 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
     if not matches and asks and _has_any(tokens, ("frequency", "change"), ("leave", "the", "zone"), ("leaving", "the", "zone"),
                                          ("leave", "the", "frequency"), ("leave", "the", "control", "zone"), ("leave", "your", "frequency")):
         add("request_frequency_change", direction=vfr["direction"])  # "request frequency change", "request to leave the zone westbound"
+    handoff = _has_any(tokens, ("handoff",), ("hand", "off"), ("handover",), ("hand", "over"))
+    if not matches and _has_any(tokens, ("tower",)) and (handoff or (
+            (asks or _has_any(tokens, ("can", "i"), ("could", "i"), ("may", "we"), ("may", "i")))
+            and _has_any(tokens, ("switch",), ("over", "to"), ("go", "to"), ("contact",), ("frequency",), ("monitor",),
+                         ("change",)))) and not _instructed(tokens):
+        # "Request handoff to tower" taxiing out: ground said "copy that, continue taxiing". (Asked, not "contact tower
+        # 118.1", a readback.)
+        add("request_frequency_change")
     transiting = _has_any(tokens, ("transition",), ("through", "the", "zone"), ("through", "your", "airspace"),
                           ("through", "the", "class"), ("cross", "the", "zone"), ("crossing", "the", "zone"), ("overfly",),
                           ("zone", "transit"), ("transit",))

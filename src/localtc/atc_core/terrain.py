@@ -24,7 +24,8 @@ MVA_FAR_NM = 5.0
 MVA_NEAR_AIRPORT_NM = 40.0
 MSA_NM = 25.0
 CORRIDOR_WIDTH_NM = 3.0
-CORRIDOR_STEP_NM = 3.0
+CORRIDOR_STEP_NM = 1.5  # (3, with 3-mile circles, left gaps between them the minimum at a point found higher: Zurich's
+# vectors went down to 5,000 and were climbed back to 6,000 a mile on, twice)
 MAX_GRIDS = 12
 ENROUTE_FAA_NM = 3.5  # 4 statute miles
 ENROUTE_ICAO_NM = 4.3  # 8 km

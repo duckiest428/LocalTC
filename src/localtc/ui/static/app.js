@@ -3074,6 +3074,8 @@ const MapView = {
     const g = { base: L.layerGroup(), labels: L.layerGroup(), gates: L.layerGroup(), gateLabels: L.layerGroup() };
     AtcMap.ground({ ...g, renderer: this.groundRenderer }, a);
     this.grounds.set(icao, g);
+    this.layoutAtis = this.layoutAtis || {};
+    this.layoutAtis[icao] = a.atis || "";  // (the ATIS its arrival and departure tags are from)
     this.groundZoom();
   },
   groundZoom() {
@@ -3158,7 +3160,7 @@ const MapView = {
     if (on) this.zonesSoon(0); else this.zoneLayer?.clearLayers();
   },
   zonesSoon(delay = 400) {
-    if (!this.map || !this.zonesOn) return;
+    if (!this.map) return;
     if (this.zonesTimer && delay) return;  // one is on its way already: never pushed back, or a moving map starves it
     clearTimeout(this.zonesTimer);
     this.zonesTimer = setTimeout(() => { this.zonesTimer = null; this.zones(); }, delay);
@@ -3189,7 +3191,7 @@ const MapView = {
     if (who !== this.zonesWho || Date.now() - this.zonesAt > 20000) { this.zonesWho = who; this.zonesSoon(); }
   },
   async zones() {
-    if (!this.map || !this.zonesOn) return;
+    if (!this.map) return;  // (fetched with the zones off too: the runways in use follow the ATIS whatever's shown)
     const b = this.map.getBounds();
     let z;
     try {
@@ -3202,21 +3204,26 @@ const MapView = {
       if (!this.drawnAirports.has(ap.icao)) this.airport(ap.icao);
       else if (!this.grounds.has(ap.icao)) this.layout(ap.icao);  // (not known when it was first asked for)
     }
-    if (!this.zonesOn) return;
-    this.zoneLayer.clearLayers();
-    AtcMap.zones(this.zoneLayer, z, { vfr: this.mode === "vfr" });  // atcmap.js, shared with the website
-    this.zoneAirports = z.airports || [];
-    this.declutter();
     const gate = z.gate ? `${z.gate.icao}:${z.gate.name}` : "";
     if (gate !== this.gateSeen) {  // ground gave a gate: the gates drawn again, yours among them
       this.gateSeen = gate;
       if (z.gate) this.layout(z.gate.icao, true);
     }
-    this.atisSeen = this.atisSeen || {};
-    for (const [icao, letter] of Object.entries(z.atis || {})) {  // a new ATIS: the runways in use and closures again
-      if (this.atisSeen[icao] && this.atisSeen[icao] !== letter && this.grounds.has(icao)) this.layout(icao, true);
-      this.atisSeen[icao] = letter;
+    // An ATIS other than the one the ground was drawn with (a new letter, or the first one, come after the airport was
+    // drawn without it): the runways in use and the closures again. Only a change of letter used to: drawn before the
+    // real ATIS was in, Los Angeles showed no runways in use until the next letter, an hour on.
+    this.layoutAtis = this.layoutAtis || {};
+    for (const [icao, letter] of Object.entries(z.atis || {})) {
+      if (this.grounds.has(icao) && (this.layoutAtis[icao] || "") !== (letter || "")) {
+        this.layoutAtis[icao] = letter || "";
+        this.layout(icao, true);
+      }
     }
+    if (!this.zonesOn) return;
+    this.zoneLayer.clearLayers();
+    AtcMap.zones(this.zoneLayer, z, { vfr: this.mode === "vfr" });  // atcmap.js, shared with the website
+    this.zoneAirports = z.airports || [];
+    this.declutter();
     this.drawNotams();
     $("#map-legend .lg-talk").innerHTML = AtcMap.talk(z);
   },

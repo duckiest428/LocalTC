@@ -29,12 +29,17 @@ log = logging.getLogger(__name__)
 URL = "https://aviationweather.gov/api/data/metar"
 ATIS_URL = "https://atis.info/api/{icao}"  # US airports' digital ATIS; "No results found" (a 404) elsewhere
 GURU_URL = "https://atis.guru/atis/{icao}"
-GURU_CARD = re.compile(r'card-title[^>]*>\s*([^<]*?)\s*</h5>.*?card-subtitle[^>]*>([^<]*)</h6>\s*<div class="atis">(.*?)</div>', re.S)
+# (Each card on its own: from a "METAR" card's title on to the next card's time and text was an ATIS "for both", the
+# arrival one's letter given to Zurich's departures.)
+GURU_CARD = re.compile(r'card-title[^>]*>\s*([^<]*?)\s*</h5>(?:(?!card-title).)*?card-subtitle[^>]*>([^<]*)</h6>\s*'
+                       r'<div class="atis">(.*?)</div>', re.S)
 GURU_MAX_AGE_MIN = 90  # (as ATC's own limit on a real ATIS, atc_core.engine)
 FAA_PREFIXES = ("K", "P", "TJ", "TI")  # the airports atis.info has: the US's (Hawaii, Alaska, Guam, Puerto Rico ...)
 METAR_MAX_AGE_H = 3.0  # an airport's latest METAR older than this is none (the sim's weather is used)
-REFRESH_S = 1800.0  # a new METAR comes hourly (and specials between): looked for every half hour
-ATIS_REFRESH_S = 300.0  # a real ATIS looked for this often (a new letter comes hourly, specials between: caught soon)
+REFRESH_S = 600.0  # a new METAR comes half-hourly or hourly (and specials between): looked for every ten minutes (every
+# half hour, Zurich's ATIS read out the 1420Z METAR at 1517Z, the 1450Z one out since 1455Z)
+ATIS_REFRESH_S = 150.0  # a real ATIS looked for this often (a new letter comes half-hourly, specials between: Zurich's had
+# gone two letters on by the time LocalTC's was looked at again)
 RETRY_S = 600.0  # a failed fetch (offline, the service busy) is tried again after this long
 TIMEOUT_S = 20.0
 HPA_PER_INHG = 33.8639
@@ -146,6 +151,8 @@ def read_guru_page(page: str, icao: str, now_s: float) -> list[AtisReport] | Non
     out = []
     kinds = {"arrival": "arrival", "departure": "departure"}
     for title, when, body in GURU_CARD.findall(page):
+        if "ATIS" not in title.upper():
+            continue  # (its METAR and TAF)
         stamp = re.fullmatch(r"\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC\s*", when)
         if stamp is None:
             continue

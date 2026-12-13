@@ -655,6 +655,10 @@ class RampCrew:
             if direction and not self._push.direction:
                 self._push.direction = direction
                 return [self._speech("direction", t, direction=self._said_direction(direction))]
+            if self._push_unseen():
+                # Called, and GSX never showed it: called again, through its menu. The crew had said "if nothing turns
+                # up, ask me again", and asked twice more it said "we're on the push already" each time (Los Angeles).
+                return [self._speech("push_ack", t), *self._push_by_menu(t)]
             return [self._speech("push_under_way", t)]
         svc = self._service("Departure")
         if svc is not None and svc.active:
@@ -695,6 +699,25 @@ class RampCrew:
         self._push.stage = "called"
         self._queue.insert(0, "Departure")
         return []
+
+    def _push_unseen(self) -> bool:
+        """The push called, nothing of it in GSX (neither its API nor its own variable), and no call of it on its way."""
+        push = self._push
+        if push is None or push.stage != "called" or self._run is not None or "Departure" in self._queue:
+            return False
+        if self._sending is not None and self._sending[0] == "Departure":
+            return False
+        svc = self._service("Departure")
+        return not (svc is not None and (svc.active or svc.state == "completed")) and not self._gsx_took("Departure")
+
+    def _push_by_menu(self, t: float) -> list[Any]:
+        """The push through GSX's menu, its own row: GSX took the API's call and did nothing with it."""
+        self._sending = ("Departure", t)
+        self._called_again = True
+        self._menu_tried = True
+        self._ours["Departure"] = t
+        log.info("Ground crew: the push never showed in GSX: picking its row in the menu")
+        return self._start_run((row_of("Departure"),), "call", "Departure", t)
 
     def _stop_push(self, t: float) -> list[Any]:
         push = self._push
@@ -1368,6 +1391,11 @@ class RampCrew:
                 self._sending = (service, t)
                 log.info("Ground crew: %s not taken yet, calling it again", service)
                 return [Send(service)]
+            elif service == "Departure" and self.state.menu is None and not self._menu_tried and t - sent >= RETRY_S \
+                    and (svc is None or svc.state == "available"):
+                # A push GSX hasn't shown at all, by its API or its own variable: a second call can't undo it, there's
+                # nothing to undo. Its row in the menu instead (the API's call was taken and nothing came of it).
+                return self._push_by_menu(t)
             elif t - sent >= (PICKED_S if self._menu_tried else SEND_S):
                 self._sending = None
                 self._ours.pop(service, None)

@@ -308,8 +308,15 @@ class PhaseDetector:
             holding = own.on_ground and own.gs_kt < th.stopped_kt and (self._at_hold_short(ctx) or ctx.aligned_on_runway)
             if self._held("hold", holding, t, th.hold_stop_s):
                 return FlightPhase.RUNWAY_HOLD, "lined up" if ctx.on_runway else "holding short"
-            parked = own.gs_kt < th.stopped_kt and (own.parking_brake or (self._engine_seen and not own.engine_running))
-            if self._held("parked", parked and not ctx.on_runway, t, th.parked_s):
+            # Parked again: at a stand, or engines off. The brake set on a taxiway (waiting at the holding point, or
+            # for traffic) is still the taxi out, unless it goes on a long while: Los Angeles' E6 with the brake set
+            # was "parked", and ground never sent the flight to tower (asked for it, it said "continue taxiing").
+            stopped = own.gs_kt < th.stopped_kt and not ctx.on_runway
+            engines_off = self._engine_seen and not own.engine_running
+            if self._held("parked", stopped and (engines_off or (own.parking_brake and self._at_stand(own, ctx))),
+                          t, th.parked_s):
+                return FlightPhase.PARKED, "engines off" if engines_off else "stopped at the stand"
+            if self._held("parked_long", stopped and own.parking_brake, t, th.parked_away_s):
                 return FlightPhase.PARKED, "stopped with brake set"
 
         elif phase is FlightPhase.RUNWAY_HOLD:

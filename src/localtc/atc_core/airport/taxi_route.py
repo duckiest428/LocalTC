@@ -211,8 +211,9 @@ class TaxiGraph:
             nodes=tuple(node for node, _ in path),
         )
 
-    def departure_route(self, lat: float, lon: float, end: RunwayEndGeometry) -> TaxiRoute | None:
-        """Route to the full-length hold-short point for a runway end."""
+    def departure_route(self, lat: float, lon: float, end: RunwayEndGeometry, *, heading: float | None = None) -> TaxiRoute | None:
+        """Route to the full-length hold-short point for a runway end. ``heading``: the way the aircraft faces (a route
+        starting back the other way costs a turn-around)."""
         candidates = [h for h in self.geometry.hold_shorts if h.runway is end.runway]
         if not candidates:
             return None
@@ -232,7 +233,7 @@ class TaxiGraph:
         nearest = min(math.dist(h.xy, end.threshold) for h in candidates)
         near = [h for h in candidates if math.dist(h.xy, end.threshold) <= nearest + FULL_LENGTH_SLACK_M]
         routes = [(r, math.dist(h.xy, end.threshold)) for h in near
-                  if (r := self.route(start, {("point", h.point.index)}, hold_short=end.ident))]
+                  if (r := self.route(start, {("point", h.point.index)}, hold_short=end.ident, heading=heading))]
         if not routes:
             return None
 

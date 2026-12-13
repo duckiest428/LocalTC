@@ -267,7 +267,10 @@ class Arbiter:
         for mover in movers:
             got = assess(pilot, mover, pilot_first=self.yield_to_me, gap_m=self.gap_m)
             if mover.resolving and got is not None and got[0] not in ("traffic_gives_way", "traffic_follows"):
-                got = ("traffic_gives_way", "head_on", got[2], 0.0, got[4])  # (getting out of their way: theirs to wait)
+                # Getting out of their way (round another way, into a stand, pushed back): the pilot's to wait, and the
+                # traffic goes on doing it, never stopped where it is. Stopped (its stop "here"), Los Angeles' A319
+                # "taking another way round" stood on the pilot's taxiway a minute and a half.
+                got = ("traffic_gives_way", "head_on", got[2], None, got[4])
             prev = self.decisions.get(mover.object_id)
             if got is None:
                 self._swapped.discard(mover.object_id)

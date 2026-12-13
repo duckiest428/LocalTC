@@ -1785,11 +1785,12 @@ class AppController:
         airport = geo.airport if geo is not None else (self.airports.get(icao) or await asyncio.to_thread(self.cache.get, icao))
         if airport is None:
             raise HttpError(404, f"No data for {icao} yet.")
-        use, closed, closed_runways = None, None, frozenset()
+        use, closed, closed_runways, letter = None, None, frozenset(), ""
         if geo is not None:
             from localtc.ui.airport_layout import runway_use
 
             info = engine.current_atis(icao)
+            letter = info.letter if info is not None else ""
             if info is not None and info.operations is not None:  # the runways in use, the closed runways and taxiways
                 use = runway_use(info.operations.landing, info.operations.departing)
                 closed = engine.closed_taxiways(icao)
@@ -1806,8 +1807,9 @@ class AppController:
                 real = engine._real_gates(icao)  # OpenStreetMap's taxiways, for the bends the scenery leaves out
             except Exception:  # noqa: BLE001 - drawn without them
                 log.debug("No real taxiways for %s", icao, exc_info=True)
-        return await asyncio.to_thread(layout, airport, gate_map, use=use, closed=closed, closed_runways=closed_runways,
-                                       real_taxiways=real.taxiways if real is not None else ())
+        drawn = await asyncio.to_thread(layout, airport, gate_map, use=use, closed=closed, closed_runways=closed_runways,
+                                        real_taxiways=real.taxiways if real is not None else ())
+        return {**drawn, "atis": letter}  # (the letter its runways in use are from: drawn again when it changes)
 
     async def api_zones(self, args: dict) -> dict:
         """The Live Map's ATC layer: who works which airspace, and who the flight is talking to."""

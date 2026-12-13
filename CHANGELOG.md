@@ -289,6 +289,17 @@ a new minor version adds features, a patch fixes them.
   where the aircraft was, and the terrain check then climbed it back. Vectors now keep to that minimum where the
   aircraft is and along the heading it's on, sampled closely enough to agree with the check.
 
+### Changed
+- **Your Discord profile shows the flight number and the aircraft type:** "AC 757 · CYYZ → KSAN · Cruise · B757".
+- **The live view of your flight uses one connection to LocalTC's server:** while somebody follows along (the phone away
+  from your Wi-Fi, or the website's Flight Tracker) the position went up as a request of its own every second. A flight
+  is now a single connection: the position shows the moment the tracker is opened, and a call typed there is
+  transmitted at once instead of within a couple of seconds. Where a network doesn't allow it, it works as before.
+- **Nothing sent that nobody sees:** with no one following, the miles to go counting down are no longer sent up every few
+  seconds.
+- **Live Flights every 30 seconds in a steady cruise**, and still every 10 in a climb, a descent, a turn and on the
+  ground. The map moves your aircraft on in between.
+
 ## [0.6.2] - 2026-12-08
 
 ### Added

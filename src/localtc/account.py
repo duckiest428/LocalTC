@@ -32,6 +32,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from collections import deque
 from dataclasses import dataclass
 from typing import Any
 
@@ -44,9 +45,13 @@ KEYRING_SERVICE = "LocalTC"
 BATCH = 100  # flights per upload
 LOCAL_ONLY = ("synced_at", "recording", "replay_uploaded_at", "share_url")  # a logbook line's fields that stay on this computer
 LIVE_EVERY_S = 5.0  # the companion's status at most this often, except when something changes
-LIVE_HEARTBEAT_S = 15.0  # and at least this often while flying: the answer says whether a phone is watching
+LIVE_HEARTBEAT_S = 60.0  # and at least this often while flying: over HTTP, the answer says whether a phone is watching
+LIVE_WATCHED_S = 15.0  # ... or this often while somebody watches
+LIVE_COUNTING = ("ete",)  # what counts down by itself (the miles and minutes to go): not worth an update nobody sees
 SKY_EVERY_S = 10.0  # Live Flights: the shared flight's position at most this often ...
-SKY_IDLE_S = 30.0  # ... and when it hasn't moved, at least this often (the map drops a flight after 90 s without)
+SKY_IDLE_S = 30.0  # ... and this often when it hasn't moved, or flies straight and level in the cruise, where the map moves
+# it on by itself (the map drops a flight after 90 s without)
+SKY_STEADY = {"hdg": 3, "alt": 200, "gs": 15}  # straight and level: no further than this from what was last sent
 # Live Flights: everything the public map is sent of a shared flight (the server drops anything else).
 SKY_KEYS = ("callsign", "type", "airline", "from", "to", "from_ll", "to_ll", "route", "fixes", "rules", "phase", "lat", "lon", "alt", "gs", "hdg", "ground",
             "station", "mhz")
@@ -150,6 +155,7 @@ class Account:
         self.api_url = api_url.rstrip("/")
         self.store = store or TokenStore()
         self.transport = transport
+        self.live_socket = transport is _http  # the live view goes over one connection (livelink.py), except in tests
         self._logbook = logbook
         self.email: str | None = self.store.get("email")
         self.last_sync: str | None = None
@@ -157,6 +163,7 @@ class Account:
         self._live_last: dict | None = None
         self.watchers = 0  # phones following the flight through the server, as of the last answer
         self.calls: list[str] = []  # radio calls typed on the phone or the website, waiting to be transmitted
+        self._call_ids: deque[str] = deque(maxlen=50)  # the calls already taken: one handed over twice is said once
         self.relayed_at = -math.inf  # (monotonic) the server's last answer about the live view
         # Live Flights: the account's sharing choices as the server last said (it's the one that decides), and the
         # shared flight's last heartbeat.
@@ -286,19 +293,26 @@ class Account:
         self._call("DELETE", f"/v1/flights/{flight_id}/replay")
 
     def live(self, status: dict, *, force: bool = False, now: float | None = None) -> bool:
-        """The companion app's view of the flight: sent when it changes (at most every few seconds, at once
-        when ``force``), and as a heartbeat otherwise. Each answer says how many phones watch remotely."""
-        if not self.signed_in:
-            return False
-        now = time.monotonic() if now is None else now
-        since = now - self._live_sent
-        changed = status != self._live_last
-        if not (changed and (force or since >= LIVE_EVERY_S)) and since < LIVE_HEARTBEAT_S:
+        """The companion app's view of the flight, when it's due (``live_due``). Each answer says how many phones
+        watch remotely."""
+        if not self.signed_in or not self.live_due(status, force=force, now=now):
             return False
         data = self._call("PUT", "/v1/live", status)
-        self._live_sent, self._live_last = now, status
+        self.live_sent(status, now=now)
         self._relayed(data)
         return True
+
+    def live_due(self, status: dict, *, force: bool = False, now: float | None = None) -> bool:
+        """Whether the status should go up: when it changes (at most every few seconds, at once when ``force``), and
+        as a heartbeat otherwise. With nobody watching, the miles to go counting down isn't a change."""
+        since = (time.monotonic() if now is None else now) - self._live_sent
+        last = self._live_last or {}
+        counting = () if self.watchers else LIVE_COUNTING
+        changed = self._live_last is None or any(status.get(k) != last.get(k) for k in {*status, *last} if k not in counting)
+        return changed and (force or since >= LIVE_EVERY_S) or since >= (LIVE_WATCHED_S if self.watchers else LIVE_HEARTBEAT_S)
+
+    def live_sent(self, status: dict, *, now: float | None = None) -> None:
+        self._live_sent, self._live_last = time.monotonic() if now is None else now, status
 
     # --- Live Flights: the public map of pilots who chose to share their flight ------------------------------------
 
@@ -331,14 +345,16 @@ class Account:
         return self.sharing.get("live_share") in ("flight", "always") and not self.sharing.get("live_blocked")
 
     def sky(self, flight: dict, *, now: float | None = None) -> bool:
-        """The shared flight on the public map: every SKY_EVERY_S while it moves, every SKY_IDLE_S while it doesn't.
+        """The shared flight on the public map: every SKY_EVERY_S while it moves, every SKY_IDLE_S while it doesn't or
+        flies straight and level in the cruise.
         Only SKY_KEYS go. A refusal (sharing turned off on the dashboard, or by an admin) turns it off here too."""
         if not (self.signed_in and self.sharing_on):
             return False
         now = time.monotonic() if now is None else now
         body = {k: flight[k] for k in SKY_KEYS if flight.get(k) is not None and k != "fixes"}
         since = now - self._sky_sent
-        if since < SKY_EVERY_S or (body == self._sky_last and since < SKY_IDLE_S):
+        owed = self._sky_need_fixes and bool(flight.get("fixes"))  # the server asked for the route: not left waiting
+        if since < SKY_EVERY_S or (since < SKY_IDLE_S and (body == self._sky_last or not owed and self._steady(body))):
             return False
         self._sky_sent, self._sky_last = now, dict(body)
         if self._sky_need_fixes and flight.get("fixes"):  # the route's fixes: once, not with every heartbeat
@@ -356,6 +372,20 @@ class Account:
             self.sharing["live_share"] = data["mode"]
         return True
 
+    def _steady(self, body: dict) -> bool:
+        """Straight and level in the cruise since the last heartbeat, nothing else changed."""
+        last = self._sky_last
+        if last is None or not self.sky_on_map or body.get("phase") != "cruise" or body.get("ground"):
+            return False
+        if any(body.get(k) != last.get(k) for k in {*body, *last} - {"lat", "lon", *SKY_STEADY}):
+            return False
+        try:
+            off = {k: abs(body[k] - last[k]) for k in SKY_STEADY}
+        except (KeyError, TypeError):
+            return False
+        off["hdg"] = min(off["hdg"], 360 - off["hdg"])
+        return all(off[k] <= most for k, most in SKY_STEADY.items())
+
     def sky_stop(self, *, ended: bool = False) -> None:
         """The flight off the map now. ``ended``: the flight is over, so "this flight only" ends with it."""
         was = self.sky_on_map
@@ -372,7 +402,19 @@ class Account:
         """An answer about the live view: how many watch, and the radio calls waiting (each comes once)."""
         self.watchers = int((data or {}).get("watchers", 0) or 0)
         self.relayed_at = time.monotonic()
-        for call in (data or {}).get("calls") or ():
+        self.take_in((data or {}).get("calls"))
+
+    def take_in(self, calls: Any) -> list[str]:
+        """The calls typed on the phone or the website, from the server; each once, however often it's handed over.
+        The ids of them all, to tell the server they're here."""
+        ids: list[str] = []
+        for call in calls or ():
+            key = call.get("id") if isinstance(call, dict) else None
+            if isinstance(key, str) and key:
+                ids.append(key)
+                if key in self._call_ids:
+                    continue
+                self._call_ids.append(key)
             text = call.get("text") if isinstance(call, dict) else None
             if isinstance(text, str) and text.strip():
                 if call.get("to") == "efb":  # a command from the phone's EFB, as JSON
@@ -380,6 +422,7 @@ class Account:
                     continue
                 to = call.get("to") if call.get("to") in ("crew", "com2") else "atc"
                 self.calls.append((text.strip()[:300], to))
+        return ids
 
     def take_calls(self) -> list[tuple[str, str]]:
         """The calls typed on the phone or the website since last asked, oldest first: (words, "atc" for the radio

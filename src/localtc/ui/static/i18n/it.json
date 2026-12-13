@@ -1439,7 +1439,7 @@
 "How it's handled": "Come viene gestito",
 "IFR or VFR, and the phase of the flight (taxi, climb, cruise ...)": "IFR o VFR, e la fase del volo (rullaggio, salita, crociera ...)",
 "Live (no delay)": "In diretta (nessun ritardo)",
-"Live Flights is a public map on localtc.tech/live: anyone can see it, without an account. While you fly, LocalTC sends it, every 10 seconds, only this:": "Live Flights è una mappa pubblica su localtc.tech/live: chiunque può vederla, senza account. Mentre voli, LocalTC le invia, ogni 10 secondi, solo questo:",
+"Live Flights is a public map on localtc.tech/live: anyone can see it, without an account. While you fly, LocalTC sends it, every 10 to 30 seconds, only this:": "Live Flights è una mappa pubblica su localtc.tech/live: chiunque può vederla, senza account. Mentre voli, LocalTC le invia, ogni 10-30 secondi, solo questo:",
 "Live Flights is paused for everyone right now.": "Live Flights è in pausa per tutti in questo momento.",
 "Never your voice, recordings, transcripts, settings or email. Nothing is kept once your flight leaves the map, and it leaves when it ends, when you stop sharing, when LocalTC closes, or 90 seconds after the last update. Never during a replay.": "Mai la tua voce, registrazioni, trascrizioni, impostazioni o e-mail. Non resta nulla quando il tuo volo lascia la mappa, e la lascia quando finisce, quando smetti di condividere, quando LocalTC si chiude o 90 secondi dopo l'ultimo aggiornamento. Mai durante un replay.",
 "Privacy": "Privacy",

@@ -61,7 +61,7 @@ def test_a_phone_watching_remotely_gets_the_backlog_then_the_stream():
     hub.add_radio({"kind": "atc", "text": "one"})
     hub.add_radio({"kind": "pilot", "text": "two"})
     hub.watching(1)
-    assert relay.sent[0] == ("radio", [{"kind": "atc", "text": "one"}, {"kind": "pilot", "text": "two"}])
+    assert relay.sent[0] == ("radio_log", [{"kind": "atc", "text": "one"}, {"kind": "pilot", "text": "two"}])
     assert relay.sent[1][0] == "frame"
     hub.add_radio({"kind": "atc", "text": "three"})
     assert relay.sent[-1] == ("radio", [{"kind": "atc", "text": "three"}])

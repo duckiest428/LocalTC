@@ -3,7 +3,7 @@
  *
  * Off unless the pilot turns it on (users.live_share: "flight" for this flight only, "always" for every flight),
  * and only with the account, so it can be stopped from the app or the dashboard and taken down if abused.
- * The app sends a small heartbeat every 10 s while a flight runs; what it may carry is SKY_KEYS and nothing else.
+ * The app sends a small heartbeat every 10 s while a flight runs (every 30 s in a steady cruise); what it may carry is SKY_KEYS and nothing else.
  * The pilot can hide the route and their name, and delay what's shown by 5, 10 or 15 minutes.
  *
  * One Durable Object (SkyRoom, "public") holds the flights on the map: in memory, and in its own storage only while
@@ -163,7 +163,8 @@ function addTrail(held: Held, f: SkyFlight, now: number): void {
 }
 
 /** What the map shows of one flight. No account id, no email: a random id made for this flight. */
-export interface Shown extends Partial<SkyFlight> { id: string; name: string; delay_min: number; tags?: Tag[]; has_route?: boolean; has_track?: boolean }
+export interface Shown extends Partial<SkyFlight> { id: string; name: string; delay_min: number; tags?: Tag[]; has_route?: boolean; has_track?: boolean;
+  age_s?: number /* how old the position is, so the map moves the aircraft on from there */ }
 
 /** The map's flights, kept in memory. Pure, with the time passed in, so the tests can run the clock. */
 export class Sky {
@@ -307,15 +308,18 @@ export class Sky {
     for (const held of this.flights.values()) {
       const { meta, flight } = held;
       let at: Moving = flight;
+      let age = now - held.last;
       if (meta.delayMin > 0) {
         const cut = now - meta.delayMin * 60_000;
         const past = [...held.history].reverse().find((h) => h.t <= cut);
         if (!past) continue; // not shared yet: the delay hasn't passed since it started
         at = past.at;
+        age = cut - past.t;
       }
       const shown: Shown = {
         id: held.id, name: meta.hideName || !meta.name ? "LocalTC pilot" : meta.name, delay_min: meta.delayMin,
         callsign: flight.callsign, rules: flight.rules,
+        age_s: Math.max(0, Math.round(age / 1000)),
       };
       for (const k of ["type", "airline", "from", "to"] as const) if (flight[k]) shown[k] = flight[k];
       if (meta.tags?.length) shown.tags = meta.tags;

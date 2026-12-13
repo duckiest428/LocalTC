@@ -19,6 +19,7 @@ class MemoryStore(TokenStore):
 class SkyServer:
     def __init__(self, mode: str = "off") -> None:
         self.mode = mode
+        self.need_fixes = False
         self.requests: list[tuple[str, str, object]] = []
 
     def __call__(self, method: str, url: str, body, headers: dict) -> tuple[int, object]:
@@ -33,7 +34,7 @@ class SkyServer:
         if path == "/v1/sky/flight" and method == "PUT":
             if self.mode == "off":
                 return 403, {"ok": False, "mode": "off", "error": "Sharing is off."}
-            return 200, {"ok": True, "mode": self.mode, "flight_id": "0123456789abcdef", "need_fixes": False}
+            return 200, {"ok": True, "mode": self.mode, "flight_id": "0123456789abcdef", "need_fixes": self.need_fixes}
         if path == "/v1/sky/flight" and method == "DELETE":
             if body.get("ended") and self.mode == "flight":
                 self.mode = "off"
@@ -70,12 +71,33 @@ def test_a_shared_flight_sends_only_the_listed_fields_every_ten_seconds():
     a.sharing_choices()
     assert a.sky({**FLIGHT, "email": "x", "voice": "y", "squawk": 1234}, now=0)
     assert set(server.beats()[0]) == set(SKY_KEYS)
-    assert not a.sky({**FLIGHT, "lat": 48.2}, now=SKY_EVERY_S - 1)
-    assert a.sky({**FLIGHT, "lat": 48.2}, now=SKY_EVERY_S)
+    climb = {**FLIGHT, "lat": 48.2, "phase": "climb"}
+    assert not a.sky(climb, now=SKY_EVERY_S - 1)
+    assert a.sky(climb, now=SKY_EVERY_S)
     # Parked and not moving: still a heartbeat now and then, so the map keeps it.
-    assert not a.sky({**FLIGHT, "lat": 48.2}, now=SKY_EVERY_S * 2)
-    assert a.sky({**FLIGHT, "lat": 48.2}, now=SKY_EVERY_S + SKY_IDLE_S)
+    assert not a.sky(climb, now=SKY_EVERY_S * 2)
+    assert a.sky(climb, now=SKY_EVERY_S + SKY_IDLE_S)
     assert a.sky_on_map
+
+
+def test_straight_and_level_in_the_cruise_is_every_thirty_seconds():
+    """The map moves the aircraft on by itself between two answers: a turn, a climb or a new frequency goes in ten."""
+    server = SkyServer("always")
+    a = account(server)
+    a.sharing_choices()
+    sent = [t for t in range(0, 600) if a.sky({**FLIGHT, "lat": 48 + t / 1000, "alt": 13000 + t % 40, "hdg": 359 + t % 3 - 360 * (t % 3 > 0)}, now=t)]
+    assert len(sent) == 600 / SKY_IDLE_S
+    plain = {k: v for k, v in FLIGHT.items() if k not in ("fixes", "route")}  # no plan filed: the server goes on asking
+    server = SkyServer("always")
+    server.need_fixes = True
+    c = account(server)
+    c.sharing_choices()
+    assert [t for t in range(0, 70) if c.sky({**plain, "lat": 48 + t / 1000}, now=t)] == [0, 30, 60]
+    for change in ({"hdg": 156}, {"alt": 13300}, {"gs": 330}, {"phase": "descent"}, {"mhz": 133.0}, {"ground": True}):
+        b = account(SkyServer("always"))
+        b.sharing_choices()
+        assert b.sky(FLIGHT, now=0) and not b.sky({**FLIGHT, "lat": 48.2}, now=SKY_EVERY_S)
+        assert b.sky({**FLIGHT, "lat": 48.2, **change}, now=SKY_EVERY_S), change
 
 
 def test_turned_off_on_the_dashboard_turns_it_off_here():
@@ -85,7 +107,7 @@ def test_turned_off_on_the_dashboard_turns_it_off_here():
     a.sky(FLIGHT, now=0)
     server.mode = "off"
     with pytest.raises(AccountError):
-        a.sky({**FLIGHT, "lat": 48.3}, now=SKY_EVERY_S)
+        a.sky({**FLIGHT, "lat": 48.3, "hdg": 170}, now=SKY_EVERY_S)
     assert not a.sharing_on and not a.sky_on_map
     assert not a.sky(FLIGHT, now=SKY_EVERY_S * 3)
 
@@ -131,6 +153,6 @@ def test_the_route_s_fixes_go_once_not_with_every_heartbeat():
     a = account(server)
     a.sharing_choices()
     a.sky(FLIGHT, now=0)
-    a.sky({**FLIGHT, "lat": 48.2}, now=SKY_EVERY_S)
+    a.sky({**FLIGHT, "lat": 48.2, "hdg": 170}, now=SKY_EVERY_S)
     first, second = server.beats()
     assert first["fixes"] == FLIGHT["fixes"] and "fixes" not in second

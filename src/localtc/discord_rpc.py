@@ -1,16 +1,19 @@
 """The flight on the pilot's Discord profile (``[ui] discord``, off by default), through the Discord app's own local
-connection: where they're flying, the frequency they're on, and a button to localtc.tech. Nothing leaves this PC except
+connection: the flight number, where they're flying, the aircraft type, the frequency they're on, and a button to localtc.tech. Nothing leaves this PC except
 to the Discord app, and nothing happens without it."""
 
 import json
 import logging
 import os
 import queue
+import re
 import struct
 import sys
 import threading
 import uuid
 from typing import Any
+
+from localtc.ops.airline_codes import flight_number
 
 log = logging.getLogger(__name__)
 
@@ -23,12 +26,24 @@ RETRY_S = 15.0  # Discord closed: look for it again this often
 HANDSHAKE, FRAME = 0, 1
 
 
+def short_type(kind: str | None) -> str:
+    """The aircraft type as pilots write it: an airliner by its family ("B752" -> "B757", "A20N" -> "A320", "E75L" ->
+    "E175"), anything else by its designator ("C172")."""
+    from localtc.atc_core.airport.aircraft_size import designator
+    from localtc.atc_core.phraseology.speech import aircraft_type
+
+    code = designator(kind or "") or (kind or "").strip()
+    airliner = re.fullmatch(r"(?:(B)oeing |Airbus (?=A)|(E)mbraer )(A?\d{3})", aircraft_type(code)[0])
+    return f"{airliner[1] or airliner[2] or ''}{airliner[3]}" if airliner else code
+
+
 def activity(flight: dict, started: int) -> dict | None:
     """What the profile shows for a flight (``Controller.flight``); None: not flying."""
     if not flight:
         return None
     route = " → ".join(x for x in (flight.get("origin"), flight.get("destination")) if x)
-    details = " · ".join(x for x in (route, flight.get("phase_label")) if x) or "Flying"
+    details = " · ".join(x for x in (flight_number(flight.get("callsign")), route, flight.get("phase_label"),
+                                     short_type(flight.get("aircraft"))) if x) or "Flying"
     tuned = flight.get("tuned") or {}
     station, mhz = tuned.get("station"), tuned.get("mhz")
     state = f"{station} {mhz:.3f}" if station and mhz else station or "Not on a frequency"

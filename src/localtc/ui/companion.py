@@ -216,15 +216,16 @@ class CompanionHub:
             if self.remote_watchers > 0:
                 self._send("alert", alert)
 
-    def watching(self, watchers: int) -> None:
-        """How many phones follow through the relay, from its latest answer. A new one gets the radio log."""
+    def watching(self, watchers: int, *, resend: bool = False) -> None:
+        """How many phones follow through the relay, from its latest answer. A new one gets the radio log, the path and
+        the map so far; ``resend``: the relay asks for them (it hasn't kept them, and somebody opened the view)."""
         was = self.remote_watchers
         self.remote_watchers = watchers
         if watchers == 0:
             self._backlog_sent = False
-        elif self._remote_ok() and (was == 0 or not self._backlog_sent):
+        elif self._remote_ok() and (was == 0 or resend or not self._backlog_sent):
             self._backlog_sent = True
-            self._send("radio", list(self.radio))
+            self._send("radio_log", list(self.radio))
             if self.airports:
                 self._send("airports", self.airports)
             if self.own is not None:
@@ -236,6 +237,8 @@ class CompanionHub:
                 self._send("route", self.route)
             if self.zones is not None:
                 self._send("zones", self.zones)
+            if self.efb is not None:
+                self._send("efb", self.efb)
 
     def snapshot(self) -> dict:
         return {"protocol": PROTOCOL, "version": __version__, "status": self.status, "own": self.own,

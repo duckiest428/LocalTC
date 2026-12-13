@@ -6,6 +6,10 @@ Every version of localtc.tech, newest first. It carries the same version as Loca
 ## [0.6.4] - Upcoming
 
 ### Changed
+- **Live Flights shows each aircraft where it is by now:** moved on from its last position by how old that is, so it
+  glides on without jumping back. The map asks for the flights every 30 seconds instead of 15.
+- **The Flight Tracker starts at once:** the aircraft is there as the page opens, not a few seconds later, and a call
+  typed on it goes out straight away (with the next version of LocalTC).
 - **X-Plane 12 beside MSFS 2020 and 2024 everywhere:** the headline ("Free AI ATC for MSFS and X-Plane, completely
   locally."), the page titles and descriptions, the install requirements, the status list (what works in X-Plane, and
   what's still MSFS's only: LocalTC's own traffic, the ground crew, the taxi arrows and the toolbar panel), the account

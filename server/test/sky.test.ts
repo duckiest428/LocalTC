@@ -40,7 +40,7 @@ describe("Live Flights' heartbeat", () => {
     expect(f.name).toBe("Duck");
     expect(f.lat).toBe(48.1235);
     expect(f.route).toBe("PAE3 ARRIE");
-    expect(Object.keys(f).sort()).toEqual(["alt", "callsign", "delay_min", "from", "from_ll", "ground", "gs", "has_track", "hdg", "id", "lat", "lon",
+    expect(Object.keys(f).sort()).toEqual(["age_s", "alt", "callsign", "delay_min", "from", "from_ll", "ground", "gs", "has_track", "hdg", "id", "lat", "lon",
       "mhz", "name", "phase", "route", "rules", "station", "to", "to_ll", "type"]);
     expect(JSON.stringify(await map())).not.toMatch(/@example\.com|voice|secret/);
   });
@@ -135,6 +135,8 @@ describe("the map's memory", () => {
     const f = sky.snapshot(6 * 60_000).flights[0];
     expect(f.lat).toBe(41);
     expect(f.delay_min).toBe(5);
+    expect(f.age_s).toBe(0);
+    expect(sky.snapshot(6 * 60_000 + 4_000).flights[0].age_s).toBe(4); // how far behind that moment its position is
     const fresh = new Sky();
     fresh.beat("u2", "ip", d, flight, 0);
     expect(fresh.snapshot(60_000).flights).toHaveLength(0);

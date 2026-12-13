@@ -315,6 +315,8 @@ class AppController:
         await self.pilot.share_connect(self.companion_server.urls(), self.companion.key)
 
     async def _companion_off(self) -> None:
+        await asyncio.sleep(0)  # a flight's end on its way out goes first
+        await self.pilot.close_link()
         if self.companion_server is not None:
             await self.companion_server.close()
             self.companion_server = None
@@ -854,7 +856,7 @@ class AppController:
         destination's frequencies came up at cruise, hours before they were any use. None near either airport."""
         from localtc.atc_core.airlines import TELEPHONY, known
         from localtc.atc_core.phraseology import speech
-        from localtc.ops.airline_codes import iata_for
+        from localtc.ops.airline_codes import flight_number, iata_for
         from localtc.sim_api.geo import haversine_nm
 
         own = engine.state.aircraft
@@ -870,7 +872,6 @@ class AppController:
         callsign = snap.callsign or ""
         code = callsign[:3].upper() if len(callsign) > 3 and callsign[:3].isalpha() and callsign[3:4].isdigit() else ""
         iata = iata_for(code) if code else ""
-        number = callsign[3:] if code else ""
         kind = getattr(engine.state.flight, "aircraft_type", None) or ""
         gs = max(own.gs_kt, 1.0)
         ete_min = round(to_go / gs * 60)
@@ -882,7 +883,7 @@ class AppController:
             "airline": TELEPHONY.get(code, "") if code else "", "airline_icao": code, "iata": iata,
             # (Through the app, so the page can clear its white; a defunct airline's from Wikimedia Commons.)
             "logo": f"/api/logo?icao={code}" if code and (iata or getattr(known(code), "logo", "")) else "",
-            "flight": f"{iata or code} {number}".strip() if code else callsign, "callsign": callsign,
+            "flight": flight_number(callsign), "callsign": callsign,
             "aircraft": speech.aircraft_type(kind)[0] or kind, "type": kind,
             "origin": snap.origin, "origin_name": name(origin) if origin is not None else "",
             "destination": snap.destination, "destination_name": name(dest),

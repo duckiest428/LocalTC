@@ -1,16 +1,17 @@
 /* Live Flights (live.html): the public map of LocalTC pilots who chose to share their flight.
 
-   GET /v1/sky/flights every 15 s (paused while the tab is hidden), cached at the edge by the account server, so
-   it holds only what the pilots shared (server/src/sky.ts): no account, no email. Between two answers each aircraft
-   moves on along its heading at its speed, and snaps to where the next answer puts it. Everything from the pilots
+   GET /v1/sky/flights every 30 s (paused while the tab is hidden), cached at the edge by the account server, so
+   it holds only what the pilots shared (server/src/sky.ts): no account, no email. Each aircraft is shown where it is
+   by now: moved on from its last position, as old as the server says it is, along its heading at its speed. Everything from the pilots
    goes on the page as text (textContent), never as HTML.
 
    Every time the page opens, a dialog says who's on the map before the map can be used. It isn't remembered. */
 (function () {
   "use strict";
 
-  const POLL_MS = 15_000;
-  const COAST_MAX_S = 30; // an aircraft moves on by itself at most this long past its last position
+  const POLL_MS = 30_000;
+  const COAST_MAX_S = 90; // an aircraft moves on by itself at most this long past its last position (the server drops it then)
+  const CACHE_MAX_S = 15; // an answer is at most about this old (the edge's cache); more is a clock that's wrong
   const COLOURS = { air: AtcMap.COLOURS.air, ground: AtcMap.COLOURS.taxi, picked: AtcMap.COLOURS.own };
   const PHASE = { parked: "Parked", taxi: "Taxiing", takeoff: "Taking off", climb: "Climbing", cruise: "Cruising",
     descent: "Descending", approach: "On approach", landing: "Landing", landed: "Landed" };
@@ -63,6 +64,14 @@
 
   const label = (f) => `${f.callsign}${f.type ? `, ${f.type}` : ""}${f.from && f.to ? `, ${f.from} to ${f.to}` : ""}`;
 
+  /** Where an aircraft is by now: on from its last position along its heading at its speed. On the ground, where it was. */
+  function nowAt(f) {
+    if (f.ground || !f.gs) return [f.lat, f.lon];
+    const dt = Math.max(0, Math.min((Date.now() - f.seen) / 1000, COAST_MAX_S));
+    const nm = (f.gs * dt) / 3600, h = ((Number(f.hdg) || 0) * Math.PI) / 180;
+    return [f.lat + (nm / 60) * Math.cos(h), f.lon + (nm / 60) * Math.sin(h) / Math.max(0.2, Math.cos((f.lat * Math.PI) / 180))];
+  }
+
   function draw() {
     for (const [id, m] of state.markers) {
       if (!state.flights.has(id)) { m.remove(); state.markers.delete(id); }
@@ -70,12 +79,12 @@
     for (const f of state.flights.values()) {
       let m = state.markers.get(f.id);
       if (!m) {
-        m = L.marker([f.lat, f.lon], { icon: icon(f), title: label(f), alt: label(f), keyboard: true, riseOnHover: true })
+        m = L.marker(nowAt(f), { icon: icon(f), title: label(f), alt: label(f), keyboard: true, riseOnHover: true })
           .on("click", (e) => { L.DomEvent.stopPropagation(e); pick(f.id); }).addTo(map);
         m.on("keypress", (e) => { if (e.originalEvent.key === "Enter" || e.originalEvent.key === " ") pick(f.id); });
         state.markers.set(f.id, m);
       } else {
-        m.setLatLng([f.lat, f.lon]);
+        m.setLatLng(nowAt(f));
         m.setIcon(icon(f));
       }
     }
@@ -99,15 +108,9 @@
   // --- moving on between two answers ------------------------------------------------------------------------------
 
   function coast() {
-    const now = Date.now();
     for (const f of state.flights.values()) {
       const m = state.markers.get(f.id);
-      if (!m || f.ground || !f.gs) continue;
-      const dt = Math.min((now - f.seen) / 1000, COAST_MAX_S);
-      const nm = (f.gs * dt) / 3600, h = (f.hdg * Math.PI) / 180;
-      const lat = f.lat + (nm / 60) * Math.cos(h);
-      const lon = f.lon + (nm / 60) * Math.sin(h) / Math.max(0.2, Math.cos((f.lat * Math.PI) / 180));
-      m.setLatLng([lat, lon]);
+      if (m && !f.ground && f.gs) m.setLatLng(nowAt(f));
     }
   }
   setInterval(coast, 1000);
@@ -193,7 +196,7 @@
     const data = await routeOf(f);
     if (state.routeLine !== layer || state.picked !== f.id) return; // another flight picked meanwhile
     layer.clearLayers();
-    const here = [f.lat, f.lon];
+    const here = nowAt(f);
 
     // the path flown, its longitudes kept continuous across the date line, on to where the aircraft is now
     const flown = [];
@@ -359,10 +362,11 @@
       const res = await fetch(`${API}/v1/sky/flights`, { credentials: "omit" });
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
-      const seen = Date.now();
+      const cached = Math.min(CACHE_MAX_S, Math.max(0, (Date.now() - Date.parse(data.generated_at)) / 1000 || 0));
+      const seen = (f) => Date.now() - (cached + (Number(f.age_s) || 0)) * 1000; // when it was there
       state.flights = new Map((data.flights || []).filter((f) => Number.isFinite(f.lat) && Number.isFinite(f.lon))
-        .map((f) => [f.id, { ...f, seen }]));
-      state.at = Date.parse(data.generated_at) || seen;
+        .map((f) => [f.id, { ...f, seen: seen(f) }]));
+      state.at = Date.parse(data.generated_at) || Date.now();
       state.loaded = true;
       draw();
       el("lf-updated").textContent = data.paused ? "Live Flights is paused right now." : `Updated ${new Date(state.at).toLocaleTimeString()}`;

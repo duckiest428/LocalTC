@@ -1439,7 +1439,7 @@
 "How it's handled": "Hoe dit wordt behandeld",
 "IFR or VFR, and the phase of the flight (taxi, climb, cruise ...)": "IFR of VFR, en de fase van de vlucht (taxiën, klimmen, kruisvlucht ...)",
 "Live (no delay)": "Live (geen vertraging)",
-"Live Flights is a public map on localtc.tech/live: anyone can see it, without an account. While you fly, LocalTC sends it, every 10 seconds, only this:": "Live Flights is een openbare kaart op localtc.tech/live: iedereen kan hem zien, zonder account. Terwijl je vliegt, stuurt LocalTC hem elke 10 seconden alleen dit:",
+"Live Flights is a public map on localtc.tech/live: anyone can see it, without an account. While you fly, LocalTC sends it, every 10 to 30 seconds, only this:": "Live Flights is een openbare kaart op localtc.tech/live: iedereen kan hem zien, zonder account. Terwijl je vliegt, stuurt LocalTC hem elke 10 tot 30 seconden alleen dit:",
 "Live Flights is paused for everyone right now.": "Live Flights is op dit moment voor iedereen gepauzeerd.",
 "Never your voice, recordings, transcripts, settings or email. Nothing is kept once your flight leaves the map, and it leaves when it ends, when you stop sharing, when LocalTC closes, or 90 seconds after the last update. Never during a replay.": "Nooit je stem, opnames, transcripties, instellingen of e-mail. Er blijft niets bewaard zodra je vlucht van de kaart gaat, en dat gebeurt als hij eindigt, als je stopt met delen, als LocalTC sluit, of 90 seconden na de laatste update. Nooit tijdens een replay.",
 "Privacy": "Privacy",

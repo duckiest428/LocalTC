@@ -6,25 +6,28 @@
 <!-- The sim's toolbar panel (simpkg/localtc-panel shows this in an iframe, for VR): the radio log and the radios, large
      and plain. Old-fashioned script on purpose: the sim's own browser is no modern one. -->
 <style>
+  /* Every size is in em, off the body's font size, which panel.js sets from the window's size (panelFit): the text
+     grows and shrinks with the toolbar window. */
   html, body { margin: 0; height: 100%; background: #10151c; color: #e8edf3; font-family: "Segoe UI", Arial, sans-serif; }
-  #top { display: flex; align-items: baseline; padding: 8px 12px; background: #18202b; border-bottom: 1px solid #2a3442;
-         font-size: 15px; }
-  #top > * { margin-right: 14px; }  /* (no "gap": the sim's browser ignores it, and "LocalTCCOM1" ran together) */
-  #top b { color: #8fd3ff; font-size: 17px; }
+  body { font-size: 17px; overflow: hidden; }
+  #top { display: flex; align-items: baseline; padding: 0.53em 0.8em; background: #18202b; border-bottom: 1px solid #2a3442;
+         font-size: 0.882em; white-space: nowrap; overflow: hidden; }
+  #top > * { margin-right: 0.93em; }  /* (no "gap": the sim's browser ignores it, and "LocalTCCOM1" ran together) */
+  #top b { color: #8fd3ff; font-size: 1.133em; }
   #top .radio { color: #c9d4e0; }
   #top .radio span { color: #ffffff; font-weight: 600; }
-  #state { margin-left: auto; color: #8a96a6; font-size: 13px; }
-  #log { position: absolute; top: 40px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding: 6px 12px 12px; font-size: 17px; line-height: 1.35; }
-  .line { margin: 6px 0; }
-  .who { font-weight: 600; margin-right: 6px; }
+  #state { margin-left: auto; color: #8a96a6; font-size: 0.867em; }
+  #log { position: absolute; top: 40px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding: 0.35em 0.7em 0.7em; line-height: 1.35; }
+  .line { margin: 0.35em 0; }
+  .who { font-weight: 600; margin-right: 0.35em; }
   .atc .who { color: #8fd3ff; }
   .pilot .who, .copilot .who { color: #ffd479; }
-  .chatter { color: #8a96a6; font-size: 15px; }
+  .chatter { color: #8a96a6; font-size: 0.882em; }
   .crew .who, .intercom .who { color: #b6f09c; }
   .cabin .who, .ramp .who { color: #f3a6ff; }
-  .system { color: #ffb4a6; font-size: 14px; }
+  .system { color: #ffb4a6; font-size: 0.824em; }
   .readback { display: none; }
-  #empty { color: #8a96a6; padding: 30px 12px; font-size: 17px; }
+  #empty { color: #8a96a6; padding: 1.75em 0.7em; }
 </style>
 </head>
 <body>

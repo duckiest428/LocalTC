@@ -34,6 +34,8 @@ a new minor version adds features, a patch fixes them.
   empty).
 
 ### Fixed
+- **The sim's toolbar window:** its text now grows and shrinks with the window, so a larger window is easier to read
+  (in VR too) and a small one still fits.
 - **The Fenix's FCU:** "5,000 set" left the window at 100 ft. The copilot now reads the Fenix's own altitude, speed and
   heading windows, turns each knob by what's missing and checks it. The heading knob, the seat belt sign and altitudes
   between thousands work too, and the parking brake is read from the aircraft's own lever (the ground crew kept asking

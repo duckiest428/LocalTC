@@ -6,6 +6,32 @@ var PanelWords = {};  // English -> the pilot's language (i18n/<code>.json)
 var panelLast = -1;  // the last radio line's number (the app's "seq"); -1: none yet
 var panelLang = "";
 var panelLines = 0;
+var panelSize = "";  // the window's size the text was last fitted to ("640x400")
+
+/* The text follows the toolbar window's size: 17px at 520 px wide (the size it was made for), larger or smaller with
+   the window, by its height too when it's wide and short. The log starts below the bar, whatever its height. */
+var PANEL_BASE_W = 520;
+var PANEL_BASE_H = 300;
+var PANEL_BASE_PX = 17;
+
+function panelFit() {
+  var w = window.innerWidth || document.documentElement.clientWidth || 0;
+  var h = window.innerHeight || document.documentElement.clientHeight || 0;
+  if (!w || !h) return;
+  var size = w + "x" + h;
+  if (size !== panelSize) {
+    panelSize = size;
+    var scale = Math.min(w / PANEL_BASE_W, h / PANEL_BASE_H);
+    scale = Math.max(0.6, Math.min(3, scale));
+    document.body.style.fontSize = Math.round(PANEL_BASE_PX * scale * 10) / 10 + "px";
+  }
+  var top = document.getElementById("top");
+  var log = document.getElementById("log");
+  if (top && log) {
+    var below = top.offsetHeight + "px";
+    if (log.style.top !== below) log.style.top = below;
+  }
+}
 
 function panelSay(english) {
   return PanelWords[english] || english;
@@ -83,6 +109,7 @@ function panelPoll() {
     var lines = data.radio || [];
     for (var i = 0; i < lines.length; i++) panelAdd(lines[i]);
     if (typeof data.seq === "number") panelLast = data.seq;
+    panelFit();  // (also each second: a resize event may not reach a page in the sim's iframe)
     setTimeout(panelPoll, 1000);
   }, function () {
     document.getElementById("state").textContent = panelSay("LocalTC isn't running");
@@ -90,4 +117,6 @@ function panelPoll() {
   });
 }
 
+window.addEventListener("resize", panelFit);
+panelFit();
 panelPoll();

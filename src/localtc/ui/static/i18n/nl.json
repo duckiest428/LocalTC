@@ -1649,5 +1649,7 @@
 "Taxiing to runway {0}": "Taxiet naar baan {0}",
 "{0} ft · {1} kt": "{0} ft · {1} kt",
 "LocalTC traffic": "LocalTC-verkeer",
-"MSFS traffic": "MSFS-verkeer"
+"MSFS traffic": "MSFS-verkeer",
+"Jetways for the traffic at the gates (experimental, MSFS 2024)": "Vliegtuigslurven voor het verkeer bij de gates (experimenteel, MSFS 2024)",
+"Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Elk verkeersvliegtuig bij een gate wordt door de eigen ATC van de simulator geparkeerd, zodat de slurf van de gate naar het toestel komt, en de simulator kiest de gate. De aankomsten die LocalTC laat landen taxiën naar de gate die de simulator ze geeft, en de slurf van een vertrek gaat terug voor de pushback. Vanaf het volgende gemaakte vliegtuig."
 }

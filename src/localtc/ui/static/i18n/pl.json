@@ -1649,5 +1649,7 @@
 "Taxiing to runway {0}": "Kołuje do pasa {0}",
 "{0} ft · {1} kt": "{0} ft · {1} kt",
 "LocalTC traffic": "Ruch LocalTC",
-"MSFS traffic": "Ruch MSFS"
+"MSFS traffic": "Ruch MSFS",
+"Jetways for the traffic at the gates (experimental, MSFS 2024)": "Rękawy dla ruchu przy bramkach (eksperymentalne, MSFS 2024)",
+"Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Każdy samolot pasażerski przy bramce parkuje sama kontrola ATC symulatora, więc rękaw bramki do niego podjeżdża, a bramkę wybiera symulator. Przyloty, które ląduje LocalTC, kołują do bramki wskazanej przez symulator, a rękaw odlotu odjeżdża przed wypychaniem. Od następnego utworzonego samolotu."
 }

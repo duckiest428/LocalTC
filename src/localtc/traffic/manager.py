@@ -49,6 +49,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from msgspec.structs import replace as struct_replace
+
 from localtc.atc_core import airlines
 from localtc.atc_core.airport.aircraft_size import departure_gap_s, fits_stand, wake_category, wingspan_m
 from localtc.atc_core.airport.geometry import AirportGeometry
@@ -57,6 +59,7 @@ from localtc.atc_core.ground_priority import Arbiter, Decision, Mover, Pilot, be
 from localtc.sim_api import (
     AiLights,
     AiObjectAssigned,
+    AiParkedBySim,
     AiTrack,
     Airport,
     LocalTrafficFlights,
@@ -162,6 +165,20 @@ PARKED_LEAVE_NM = 30.0  # and taken away once the user is this far from the airp
 PARKED_LEAVE_FLYING_NM = 10.0  # ... the made-up ones this far, flying (the real ones at their gates stay to PARKED_LEAVE_NM)
 PARKED_PER_TICK = 1  # made one at a time: the sim loads each model's textures as it comes (all at once stutters)
 PARKED_EVERY_S = 3.0  # and one every 3 s: ten in ten seconds held a 757's frame rate at 7 while they loaded
+# Jetways ([traffic] jetways, MSFS 2024): only an aircraft the sim's own ATC parked gets one, on the stand the sim picks
+# (at KPHX it put an American A321 at B18A each time, and on top of a non-ATC one standing there), and the jetway docks
+# wherever the aircraft was in between: one moved 400 m away and back, or 70 m back and driven in at 5 kt, had it on
+# again 30 s after it stopped. TOGGLE_JETWAY does nothing to an AI aircraft, and one pushed back with it on leaves it
+# "attached" 30 m away; one taken away has it back home in 15 s.
+JETWAY_WAIT_S = 20.0  # the sim's ATC asked to park one and silent this long: placed by LocalTC, no jetway
+JETWAY_STAND_M = 25.0  # the sim's place for it this close to a stand (it parks ~6 m off the stand's point)
+TWIN_LOAD_S = 12.0  # two of one flight, the same model in the same place, while the new one's model loads (~10 s)
+JETWAY_OFF_S = 20.0  # a departure's jetway gone back before its push
+JETWAY_NEAR_NM = 10.0  # an arrival given a jetway landing this close to the user
+# The sim's ATC picks a stand by its own aircraft alone: it put three in a row on Phoenix's A26, where one of LocalTC's
+# stood without a jetway. One it parks where it can't stay is held there while it's asked again (it then counts that
+# stand as taken and picks the next), this many times at most, the ones held taken away once it's done.
+JETWAY_TRIES = 4
 LIVE_PER_TICK = 2
 GATES_SLOW_MAX = 18  # parked at the gates at most while the sim is under LOW_FPS
 GATES_AUTO_MAX = 0.75  # "auto" leaves a quarter of the gates free at least (the real arrivals, the user's)
@@ -375,6 +392,7 @@ class TrafficSettings:
     gates: str = "auto"
     max_gates: int = 12
     ground_vehicles: bool = False  # the sim's vehicles driving about the user's airport (vehicles.py)
+    jetways: bool = False  # the airliners at the gates parked by the sim's ATC, which docks their jetways (MSFS 2024)
     live_delay_s: float = 30.0  # LIVE_DELAY_S
     # Today's real departures replayed at the user's airport (replayed.py): "auto" where the live feed has nobody moving
     # on its ground, "on" always, "off" never
@@ -528,6 +546,23 @@ class Plane:
     stood_t: float = 0.0  # on its stand, when the real one was last seen standing still (its next move is its push)
     push_due: bool = False  # first heard taxiing out: pushed back as soon as it's made
     departed: bool = False  # took off by LocalTC and handed back to the live data: not an arrival where it took off
+    # Jetways (MSFS 2024): parked by the sim's ATC, whose stand's jetway docks to it; never moved off the place the
+    # sim gave it (``sim_at``: lat, lon, heading) but to push, as LocalTC's own copy (``twin_*``) once the jetway's gone
+    jetway: bool = False
+    located: bool = True  # (a jetway one: where the sim put it known)
+    jetway_tried: bool = False  # the sim's ATC couldn't, or put it where it can't stand: no jetway, placed by LocalTC
+    asked_t: float = 0.0  # when the sim was asked to park it
+    sim_at: tuple[float, float, float] | None = None
+    twin_kind: str = ""  # "in": an arrival's copy parked by the sim's ATC; "out": a departure's own, its jetway to go
+    twin_request: int = 0
+    twin_oid: int | None = None
+    twin_t: float = 0.0  # when the copy was asked for (then made)
+    twin_stand: int | None = None  # "in": the stand the sim parked the copy on (the arrival's, kept for it)
+    jetway_stand: int | None = None  # ... kept for the arrival after its copy's taken its place, until it's on it
+    twin_seen_t: float = 0.0  # "in": since when the copy's been shown with the arrival
+    jetway_off_t: float = 0.0  # a departure's jetway sent home (its push waits for it)
+    jetway_tries: int = 0  # times the sim's ATC was asked again (its pick was where it can't stay)
+    held: list[int] = field(default_factory=list)  # ... the ones it parked there, held while it's asked again
 
     @property
     def live(self) -> bool:
@@ -538,6 +573,16 @@ def _ga_flight(airline: str, kind: str) -> bool:
     """A private or business flight: no airline's, or a light aircraft or business jet (NetJets' Citations): parked on a
     GA ramp, never at a jetway."""
     return not airline or (kind or "").upper() in GA_ALL
+
+
+def _airliner(plane: "Plane") -> bool:
+    """An airliner, for a jetway: not a light aircraft, business jet or turboprop by its type or model, whatever its
+    callsign (one flying under its registration, N9001F's 737, is an airliner all the same)."""
+    f = plane.flight
+    kind = ((f.type if f is not None else "") or "").upper()
+    if not kind and (model := parse_model(plane.title, plane.livery)) is not None:
+        kind = model.type.upper()
+    return not _light(plane.title) and kind not in GA_ALL and "PASSIVEAIRCRAFT" not in plane.title.upper().replace(" ", "")
 
 
 def _light(title: str) -> bool:
@@ -580,6 +625,9 @@ class TrafficManager:
         self.planes: dict[str, Plane] = {}
         self.by_request: dict[int, Plane] = {}
         self.by_object: dict[int, Plane] = {}
+        self._twins: dict[int, Plane] = {}  # jetways: a copy being made, by its request
+        self._twin_objects: dict[int, Plane] = {}  # ... made, by its object id
+        self._pending: list[Any] = []  # commands made outside a tick's own lists, sent with the next tick
         from localtc.traffic.vehicles import VehicleFleet
 
         self.vehicles = VehicleFleet(self)  # the ground vehicles ([traffic] ground_vehicles)
@@ -730,8 +778,29 @@ class TrafficManager:
         return true_ft - (self._true_alt(true_ft) - true_ft)
 
     def on_airport(self, airport: Airport) -> None:
-        self.airports[airport.icao.upper()] = airport
-        self._geometry.pop(airport.icao.upper(), None)
+        icao = airport.icao.upper()
+        old = self.airports.get(icao)
+        self.airports[icao] = airport
+        for cache in (self._geometry, self._gate_spots, self._junction_xy):
+            cache.pop(icao, None)
+        for key in [k for k in self._graphs if k == icao or k.startswith(f"{icao}:")]:
+            del self._graphs[key]  # (by the wingspan they're for: "KPHX:36")
+        if old is not None and old.parking != airport.parking and airport.parking:
+            # The scenery's layout fetched again and changed (an add-on installed since it was cached): each of
+            # LocalTC's there kept on the stand nearest where its own was.
+            def nearest(index: int) -> int:
+                was = old.parking[index]
+                return min(range(len(airport.parking)),
+                           key=lambda i: (airport.parking[i].lat - was.lat) ** 2 + (airport.parking[i].lon - was.lon) ** 2)
+            for plane in self.planes.values():
+                if plane.spot is not None and plane.spot[0] == icao and 0 <= plane.spot[1] < len(old.parking):
+                    plane.spot = (icao, nearest(plane.spot[1]))
+                if plane.twin_stand is not None and plane.local is not None and plane.local.runway \
+                        and plane.local.runway[0] == icao and 0 <= plane.twin_stand < len(old.parking):
+                    plane.twin_stand = nearest(plane.twin_stand)
+                if plane.jetway_stand is not None and plane.local is not None and plane.local.runway \
+                        and plane.local.runway[0] == icao and 0 <= plane.jetway_stand < len(old.parking):
+                    plane.jetway_stand = nearest(plane.jetway_stand)
 
     def on_models(self, models: list[tuple[str, str]]) -> None:
         self.picker = ModelPicker(list(models))
@@ -739,6 +808,8 @@ class TrafficManager:
     def on_assigned(self, ev: AiObjectAssigned, now: float) -> list[Any]:
         if (made := self.vehicles.on_assigned(ev.request_id, ev.object_id)) is not None:
             return made
+        if (twin := self._twins.pop(ev.request_id, None)) is not None:
+            return self._twin_made(twin, ev.request_id, ev.object_id, now)
         plane = self.by_request.pop(ev.request_id, None)
         if plane is None:
             return []
@@ -746,18 +817,304 @@ class TrafficManager:
             return [RemoveAiAircraft(object_id=ev.object_id)]
         plane.object_id = ev.object_id
         self.by_object[ev.object_id] = plane
+        out: list[Any] = self._idents(plane, ev.object_id)
+        if plane.jetway and not plane.located:
+            return out  # where the sim's ATC parked it: its place comes next (``on_parked_by_sim``), never moved off it
+        out += self._track(plane, now)  # from where it was made (the bridge holds it there): eased, not jumped
+        return out
+
+    def _idents(self, plane: Plane, object_id: int) -> list[Any]:
+        """Who it is, for ATC (and the map): the airline's code and number, or a registration."""
         out: list[Any] = []
         if plane.callsign:
             # Who it is, for ATC (and the map): the airline's code and number, or a registration.
-            out += [SetAiVar(object_id=ev.object_id, name="ATC ID", text=plane.callsign[:9])]
+            out += [SetAiVar(object_id=object_id, name="ATC ID", text=plane.callsign[:9])]
             if plane.flight is not None and plane.flight.airline:
                 # The airline as it's said ("United", as the sim's own traffic carries it: not "UAL"), and its number
                 parts = airlines.split(plane.callsign)
                 said, number = (parts[1], parts[2]) if parts is not None else (plane.flight.airline, plane.callsign[3:])
-                out += [SetAiVar(object_id=ev.object_id, name="ATC AIRLINE", text=said),
-                        SetAiVar(object_id=ev.object_id, name="ATC FLIGHT NUMBER", text=number)]
-        out += self._track(plane, now)  # from where it was made (the bridge holds it there): eased, not jumped
+                out += [SetAiVar(object_id=object_id, name="ATC AIRLINE", text=said),
+                        SetAiVar(object_id=object_id, name="ATC FLIGHT NUMBER", text=number)]
         return out
+
+    # --- jetways (MSFS 2024) ----------------------------------------------------------------------------------
+
+    def _wants_jetway(self, plane: Plane, icao: str, index: int) -> bool:
+        """At a jetway gate, an airliner: parked by the sim's ATC so the jetway docks (``[traffic] jetways``)."""
+        airport = self.airports.get(icao)
+        if not self.s.jetways or plane.jetway_tried or airport is None or not 0 <= index < len(airport.parking):
+            return False
+        return (airport.parking[index].kind.startswith("gate") or index in self._gate_like(icao)) and _airliner(plane)
+
+    def _gate_spawn(self, plane: Plane, icao: str, index: int, tail: str, now: float) -> SpawnAiAircraft:
+        """It made on its stand: by the sim's ATC where its jetway can come (on the stand the sim picks, learned from
+        where it puts it), else by LocalTC where it's meant to be."""
+        airport = self.airports[icao]
+        p = airport.parking[index]
+        jetway = self._wants_jetway(plane, icao, index)
+        plane.jetway, plane.located, plane.asked_t = jetway, not jetway, now
+        return SpawnAiAircraft(request_id=plane.request_id, kind="parked_atc" if jetway else "parked", title=plane.title,
+                               livery=plane.livery, tail=tail, lat=p.lat, lon=p.lon, alt_ft=airport.elev_ft,
+                               heading=p.heading_true, on_ground=True, airport=icao if jetway else "")
+
+    def on_parked_by_sim(self, ev: AiParkedBySim, now: float) -> list[Any]:
+        """Where the sim's ATC parked one of LocalTC's (or an arrival's copy): its stand, whose jetway comes."""
+        if (twin := self._twin_objects.get(ev.object_id)) is not None:
+            return self._twin_parked(twin, ev, now)
+        plane = self.by_object.get(ev.object_id)
+        if plane is None or not plane.jetway or plane.located:
+            return []
+        if not ev.by_sim:  # (MSFS 2020: where LocalTC meant it to be)
+            plane.jetway, plane.located, plane.jetway_tried = False, True, True
+            return self._track(plane, now)
+        return self._stood_by_sim(plane, ev.lat, ev.lon, ev.hdg, now)
+
+    def _sim_stand(self, icao: str, lat: float, lon: float) -> tuple[int, float] | None:
+        """The stand the sim parked one on at ``icao``: (its index, metres from its point), None with none near."""
+        airport = self.airports.get(icao)
+        if airport is None or not airport.parking:
+            return None
+        here = min(range(len(airport.parking)),
+                   key=lambda i: haversine_nm(lat, lon, airport.parking[i].lat, airport.parking[i].lon))
+        stand = airport.parking[here]
+        m = haversine_nm(lat, lon, stand.lat, stand.lon) * M_PER_NM
+        return (here, m) if m <= max(stand.radius_m, JETWAY_STAND_M) else None
+
+    def _stand_free_for(self, plane: Plane, icao: str, index: int) -> bool:
+        """Nobody else of LocalTC's on it or kept for it (made, or about to be), nor the user's gate, the user's way in,
+        or by the user."""
+        lat, lon = self._spot_latlon((icao, index))
+        gate = self.airports[icao].parking[index].kind.startswith("gate") or index in self._gate_like(icao)
+        if not gate or self._spot_wanted_now((icao, index)):  # (Phoenix's GATE B 1A is a "GA ramp" by its type)
+            return False
+        if self.own is not None and haversine_nm(lat, lon, self.own.lat, self.own.lon) * M_PER_NM < CLEAR_OF_USER_M:
+            return False
+        return not any(p is not plane and (p.spot == (icao, index) and p.object_id is not None
+                                           or p.jetway_stand == index and p.local is not None and p.local.runway
+                                           and p.local.runway[0] == icao)
+                       for p in self.planes.values())
+
+    def _stood_by_sim(self, plane: Plane, lat: float, lon: float, hdg: float, now: float) -> list[Any]:
+        """An airliner the sim's ATC parked (its jetway coming): the stand it's on becomes its spot. One the sim put
+        where another of LocalTC's is, on the user's gate or by them, or on no stand: taken away and made again by
+        LocalTC on its own spot, with no jetway."""
+        plane.located = True
+        icao = plane.spot[0] if plane.spot is not None else ""
+        got = self._sim_stand(icao, lat, lon) if icao else None
+        if got is None or not self._stand_free_for(plane, icao, got[0]):
+            where = self.airports[icao].parking[got[0]].name if got is not None else "no stand"
+            if plane.jetway_tries < JETWAY_TRIES and plane.object_id is not None:
+                # Held there (the sim counts it, and picks another stand next), and asked again
+                plane.jetway_tries += 1
+                plane.held.append(plane.object_id)
+                self.by_object.pop(plane.object_id, None)
+                self._twin_objects[plane.object_id] = plane  # (not the sim's own traffic meanwhile)
+                plane.object_id, plane.request_id = None, self._request()
+                self.by_request[plane.request_id] = plane
+                log.info("Traffic: the sim parked %s at %s, where it can't stay: asked again",
+                         plane.callsign or plane.title, where)
+                return [self._gate_spawn(plane, icao, plane.spot[1], self._tail(plane), now)]
+            log.info("Traffic: the sim parked %s at %s, where it can't stay: %s", plane.callsign or plane.title, where,
+                     "not made" if plane.key.startswith("parked:") else "made again by LocalTC, without a jetway")
+            return self._unheld(plane) + self._unjetway(plane)
+        index = got[0]
+        for other in self.planes.values():  # one still to be made there: it takes this one's spot instead
+            if other is not plane and other.spot == (icao, index):
+                other.spot = plane.spot
+        plane.spot, plane.sim_at = (icao, index), (lat, lon, hdg)
+        plane.sent = (lat, lon, self._elev(lat, lon), hdg, 0.0, 0.0, 0.0, now)
+        if plane.flight is not None:
+            plane.flight = replace(plane.flight, lat=lat, lon=lon, track=hdg)
+        self._did(f"{plane.callsign or plane.title} parked by the sim at "
+                  f"{self.airports[icao].parking[index].name.title()}, its jetway coming")
+        return self._unheld(plane) + self._lights(plane, on_ground=True, gs=0.0, agl=0.0, parked=True)
+
+    def _unheld(self, plane: Plane) -> list[Any]:
+        """The ones the sim parked where they couldn't stay, held while it was asked again: taken away."""
+        out = [RemoveAiAircraft(object_id=oid) for oid in plane.held]
+        for oid in plane.held:
+            self._twin_objects.pop(oid, None)
+        plane.held = []
+        return out
+
+    @staticmethod
+    def _tail(plane: Plane) -> str:
+        f = plane.flight
+        return ((f.registration or plane.callsign) if f is not None else plane.callsign)[:9]
+
+    def _unjetway(self, plane: Plane) -> list[Any]:
+        """The sim's ATC couldn't park it where it can stay: taken away and made again by LocalTC on its own spot."""
+        out: list[Any] = []
+        if plane.object_id is not None:
+            out.append(RemoveAiAircraft(object_id=plane.object_id))
+            self.by_object.pop(plane.object_id, None)
+        self.by_request.pop(plane.request_id, None)
+        plane.object_id, plane.jetway, plane.located, plane.jetway_tried = None, False, True, True
+        plane.sim_at, plane.lights, plane.squawk_sent = None, (), ""
+        if plane.spot is None or plane.spot[0] not in self.airports or plane.key.startswith("parked:"):
+            # (one made to fill the gates: none without its jetway, nor in the sim's way for the next)
+            self.planes.pop(plane.key, None)
+            return out
+        plane.request_id = self._request()
+        self.by_request[plane.request_id] = plane
+        icao, index = plane.spot
+        p = self.airports[icao].parking[index]
+        plane.sent = (p.lat, p.lon, self.airports[icao].elev_ft, p.heading_true, 0.0, 0.0, 0.0, plane.sent[7] if plane.sent else 0.0)
+        tail = ((plane.flight.registration or plane.callsign) if plane.flight is not None else plane.callsign)[:9]
+        return out + [SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title, livery=plane.livery,
+                                      tail=tail, lat=p.lat, lon=p.lon, alt_ft=self.airports[icao].elev_ft,
+                                      heading=p.heading_true, on_ground=True)]
+
+    def _jetway_waits(self, now: float) -> list[Any]:
+        """The sim's ATC silent on one it was asked to park (no stand it would give): made by LocalTC instead."""
+        out: list[Any] = []
+        for plane in list(self.planes.values()):
+            if plane.jetway and not plane.located and now - plane.asked_t > JETWAY_WAIT_S:
+                log.info("Traffic: the sim never parked %s: made by LocalTC, without a jetway", plane.callsign or plane.title)
+                out += self._unheld(plane) + self._unjetway(plane)
+            if plane.twin_kind and plane.twin_oid is None and now - plane.twin_t > JETWAY_WAIT_S:
+                self._twins.pop(plane.twin_request, None)
+                self._twin_clear(plane)
+                plane.jetway_tried = True
+        return out
+
+    def _twin_made(self, plane: Plane, request_id: int, object_id: int, now: float) -> list[Any]:
+        """A copy of one of LocalTC's (for its jetway) made: an arrival's, parked by the sim's ATC, waits for where; a
+        departure's own is held where the bridge made it, beside the one it replaces."""
+        if self.planes.get(plane.key) is not plane or plane.twin_request != request_id or not plane.twin_kind:
+            return [RemoveAiAircraft(object_id=object_id)]
+        plane.twin_oid, plane.twin_t = object_id, now
+        self._twin_objects[object_id] = plane
+        out = self._idents(plane, object_id)
+        if plane.twin_kind == "out":
+            out.append(AiLights(object_id=object_id, gear_down=True, nav=True, logo=self._night()))
+        return out
+
+    def _twin_clear(self, plane: Plane) -> list[Any]:
+        out: list[Any] = []
+        if plane.twin_oid is not None:
+            self._twin_objects.pop(plane.twin_oid, None)
+            out.append(RemoveAiAircraft(object_id=plane.twin_oid))
+        self._twins.pop(plane.twin_request, None)
+        plane.twin_kind, plane.twin_request, plane.twin_oid, plane.twin_stand, plane.twin_seen_t = "", 0, None, None, 0.0
+        if not plane.jetway:
+            plane.jetway_stand = None  # (given up: no stand kept for it)
+        return out
+
+    def _ask_jetway_in(self, plane: Plane, geo: AirportGeometry, now: float) -> None:
+        """An arrival LocalTC landed near the user: a copy of it asked of the sim's ATC, parked on the stand the sim picks
+        (its jetway's), then shown with it and taking its place; the arrival taxies in to that stand."""
+        f = plane.flight
+        if not self.s.jetways or plane.jetway_tried or plane.twin_kind or plane.object_id is None or self.own is None \
+                or not _airliner(plane) or haversine_nm(self.own.lat, self.own.lon, geo.airport.lat, geo.airport.lon) > JETWAY_NEAR_NM:
+            return
+        plane.twin_kind, plane.twin_request, plane.twin_t = "in", self._request(), now
+        self._twins[plane.twin_request] = plane
+        lat, lon, alt, hdg = plane.sent[:4] if plane.sent else (geo.airport.lat, geo.airport.lon, geo.airport.elev_ft, 0.0)
+        tail = ((f.registration or plane.callsign) if f is not None else plane.callsign)[:9]
+        self._pending.append(SpawnAiAircraft(request_id=plane.twin_request, kind="parked_atc", title=plane.title,
+                                             livery=plane.livery, tail=tail, lat=lat, lon=lon, alt_ft=alt, heading=hdg,
+                                             on_ground=True, airport=geo.icao))
+
+    def _twin_parked(self, plane: Plane, ev: AiParkedBySim, now: float) -> list[Any]:
+        """An arrival's copy parked by the sim's ATC: its stand kept for the arrival, and the copy taken at once to where
+        the arrival is, shown with it (the same model, the same place) until it's loaded and takes its place."""
+        loc = plane.local
+        icao = loc.runway[0] if loc is not None and loc.runway else ""
+        got = self._sim_stand(icao, ev.lat, ev.lon) if icao and ev.by_sim else None
+        if self.planes.get(plane.key) is not plane or plane.twin_kind != "in" or plane.object_id is None or loc is None \
+                or got is None or not self._stand_free_for(plane, icao, got[0]) \
+                or not fits_stand(self.airports[icao].parking[got[0]].radius_m, self._span(plane)):
+            plane.jetway_tried = True
+            return self._twin_clear(plane)
+        plane.twin_stand, plane.jetway_stand = got[0], got[0]
+        plane.sim_at, plane.twin_seen_t = (ev.lat, ev.lon, ev.hdg), now
+        if loc.follow is not None and loc.follow.spot != got[0]:
+            self._to_twin_stand(plane, loc)
+        sent = plane.sent or (loc.lat, loc.lon, loc.alt_ft, loc.hdg, loc.gs_kt, 0.0, 0.0, now)
+        out: list[Any] = [AiTrack(object_id=ev.object_id, lat=sent[0], lon=sent[1], alt_ft=sent[2], hdg=sent[3],
+                                  gs_kt=sent[4], vs_fpm=sent[5], turn_dps=sent[6], on_ground=loc.on_ground, blend_s=0.0)]
+        if plane.lights:
+            gear, landing, taxi, beacon, strobe, nav, logo = plane.lights
+            out.append(AiLights(object_id=ev.object_id, gear_down=gear, landing=landing, taxi=taxi, beacon=beacon,
+                                strobe=strobe, nav=nav, logo=logo, engines=beacon))
+        self._did(f"{plane.callsign or 'An arrival'} given {self.airports[icao].parking[got[0]].name.title()} by the "
+                  f"sim's ATC, its jetway waiting")
+        return out
+
+    def _to_twin_stand(self, plane: Plane, loc: Local) -> None:
+        """Already on its way in to another stand: to the one the sim gave its copy instead."""
+        icao = loc.runway[0]
+        geo, graph = self._geo(icao), self._graph(icao, self._span(plane))
+        if geo is None or graph is None:
+            return
+        with self._round_users_route(geo, graph):
+            got = taxi_in_path(geo, graph, loc.lat, loc.lon, loc.hdg, plane.twin_stand)
+        if got is None:
+            return
+        points, exit_index = got
+        on_runway = loc.follow.index <= loc.follow.exit_index
+        loc.follow = Follower(points, gs_kt=loc.gs_kt, exit_index=exit_index if on_runway else -1,
+                              spot=plane.twin_stand, index=1, last_hdg=loc.hdg, wheelbase_m=self._wheelbase(plane))
+        plane.spot = (icao, plane.twin_stand)
+
+    def _twins_due(self, now: float) -> list[Any]:
+        """An arrival's copy loaded beside it: the arrival's own taken away, the copy (with its jetway) is it now."""
+        out: list[Any] = []
+        for plane in list(self.planes.values()):
+            if plane.twin_kind != "in" or plane.twin_oid is None or plane.twin_stand is None \
+                    or now - plane.twin_seen_t < TWIN_LOAD_S or plane.object_id is None:
+                continue
+            out.append(RemoveAiAircraft(object_id=plane.object_id))
+            self.by_object.pop(plane.object_id, None)
+            self._twin_objects.pop(plane.twin_oid, None)
+            plane.object_id = plane.twin_oid
+            self.by_object[plane.object_id] = plane
+            plane.jetway, plane.located = True, True
+            plane.twin_kind, plane.twin_request, plane.twin_oid, plane.twin_seen_t = "", 0, None, 0.0
+            plane.squawk_sent = ""  # (told again)
+        return out
+
+    def _mirrored(self, out: list[Any]) -> list[Any]:
+        """What's sent to an arrival with a copy shown beside it, sent to the copy too (the two as one)."""
+        pairs = {p.object_id: p.twin_oid for p in self.planes.values()
+                 if p.twin_kind == "in" and p.twin_oid is not None and p.twin_stand is not None and p.object_id is not None}
+        if not pairs:
+            return out
+        more = [struct_replace(c, object_id=pairs[c.object_id]) for c in out
+                if isinstance(c, (AiTrack, AiLights, SetAiVar)) and getattr(c, "object_id", None) in pairs]
+        return out + more
+
+    def _jetway_back(self, plane: Plane, now: float) -> list[Any] | None:
+        """A departure at a jetway, about to push: LocalTC's own copy made beside it, then the sim's taken away (its
+        jetway goes home with it) and the push waits for the jetway. None: done, push."""
+        if plane.jetway and not plane.twin_kind:
+            at = plane.sim_at
+            if at is None:
+                lat, lon = self._spot_latlon(plane.spot)
+                at = (lat, lon, self._spot_heading(plane.spot))
+            plane.twin_kind, plane.twin_request, plane.twin_t = "out", self._request(), now
+            self._twins[plane.twin_request] = plane
+            f = plane.flight
+            tail = ((f.registration or plane.callsign) if f is not None else plane.callsign)[:9]
+            return [SpawnAiAircraft(request_id=plane.twin_request, kind="parked", title=plane.title, livery=plane.livery,
+                                    tail=tail, lat=at[0], lon=at[1], alt_ft=self._elev(at[0], at[1]), heading=at[2],
+                                    on_ground=True)]
+        if plane.jetway and plane.twin_kind == "out":
+            if plane.twin_oid is None or now - plane.twin_t < TWIN_LOAD_S:
+                return []  # (being made, or loading)
+            out: list[Any] = [RemoveAiAircraft(object_id=plane.object_id)]
+            self.by_object.pop(plane.object_id, None)
+            self._twin_objects.pop(plane.twin_oid, None)
+            plane.object_id = plane.twin_oid
+            self.by_object[plane.object_id] = plane
+            plane.jetway, plane.jetway_off_t, plane.lights, plane.squawk_sent = False, now, (), ""
+            plane.twin_kind, plane.twin_request, plane.twin_oid = "", 0, None
+            self._did(f"{plane.callsign or 'A departure'}'s jetway going back before its push")
+            return out + self._lights(plane, on_ground=True, gs=0.0, agl=0.0, parked=True)
+        if plane.jetway_off_t and now - plane.jetway_off_t < JETWAY_OFF_S:
+            return []
+        return None
 
     def _gear_seen(self, snap: TrafficSnapshot) -> None:
         """The gear as the sim shows it, against what it should be: one meant to be down and isn't is told again, until it is.
@@ -775,7 +1132,7 @@ class TrafficManager:
     def on_snapshot(self, snap: TrafficSnapshot) -> None:
         """The sim's traffic: anything not LocalTC's is the sim's own (it should be off while this is on)."""
         self._gear_seen(snap)
-        others = [t for t in snap.targets if t.object_id not in self.by_object]
+        others = [t for t in snap.targets if t.object_id not in self.by_object and t.object_id not in self._twin_objects]
         self.native = sum(1 for t in others if t.gs_kt > 1.0 or not t.on_ground)
         self.native_spots = [(t.lat, t.lon) for t in others if t.on_ground]
         # (where the sim's own are on the ground, moving or not: LocalTC's never taxi into them)
@@ -788,7 +1145,10 @@ class TrafficManager:
         if on:
             return []
         out = [RemoveAiAircraft(object_id=p.object_id) for p in self.planes.values() if p.object_id is not None]
+        out += [RemoveAiAircraft(object_id=oid) for oid in self._twin_objects]
         out += self.vehicles.clear()
+        self._twins.clear()
+        self._twin_objects.clear()
         self.planes.clear()
         self.by_object.clear()
         self.by_request.clear()
@@ -813,7 +1173,10 @@ class TrafficManager:
     def tick(self, now: float) -> list[Any]:
         if not self.on or self.own is None:
             return []
-        out: list[Any] = self._gear_commands()
+        out: list[Any] = self._gear_commands() + self._pending
+        self._pending = []
+        out += self._jetway_waits(now)
+        out += self._twins_due(now)
         out += self.vehicles.tick(now, self._vehicles_at() if self.s.ground_vehicles else "")
         out += self._live(now)
         out += self._replay(now)
@@ -822,7 +1185,7 @@ class TrafficManager:
         out += self._dedupe()
         out += self._clear_reserved()
         self._native_watch(now)
-        self.atc.managed({p.object_id for p in self.planes.values() if p.object_id is not None})
+        self.atc.managed({p.object_id for p in self.planes.values() if p.object_id is not None} | set(self._twin_objects))
         self.atc.statics({p.object_id for p in self.planes.values() if p.object_id is not None and self._extra(p)})
         if self.s.atc_control:
             out += self._atc(now)
@@ -835,7 +1198,8 @@ class TrafficManager:
             out.append(self.status(now))
             if (cards := self.cards(now)) is not None:
                 out.append(cards)
-        return out
+        out, self._pending = out + self._pending, []
+        return self._mirrored(out)
 
     def cards(self, now: float) -> LocalTrafficFlights | None:
         """What the Live Map's card says of each of LocalTC's aircraft (its model and livery, where it's flying from and
@@ -1194,9 +1558,7 @@ class TrafficManager:
         plane.sent = (p.lat, p.lon, airport.elev_ft, p.heading_true, 0.0, 0.0, 0.0, now)
         d.state = "loaded"
         self._did(f"{d.callsign} at {p.name or 'a gate'}, off it at {_hhmm(d.push_t)}Z (today's, replayed)")
-        return out + [SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title,
-                                      livery=plane.livery, tail=(d.registration or d.callsign)[:9], lat=p.lat,
-                                      lon=p.lon, alt_ft=airport.elev_ft, heading=p.heading_true, on_ground=True)]
+        return out + [self._gate_spawn(plane, icao, index, (d.registration or d.callsign)[:9], now)]
 
     def _scene(self) -> str:
         """Where the user is, for how the places are shared out."""
@@ -1404,9 +1766,12 @@ class TrafficManager:
         self._add(plane)
         p = geo.airport.parking[spot[1]]
         plane.sent = (p.lat, p.lon, geo.airport.elev_ft, p.heading_true, 0.0, 0.0, 0.0, now)
-        out.append(SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title, livery=plane.livery,
-                                   tail=(f.registration or f.callsign)[:9], lat=p.lat, lon=p.lon,
-                                   alt_ft=geo.airport.elev_ft, heading=p.heading_true, on_ground=True))
+        if standing:
+            out.append(self._gate_spawn(plane, icao, spot[1], (f.registration or f.callsign)[:9], now))
+        else:
+            out.append(SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title, livery=plane.livery,
+                                       tail=(f.registration or f.callsign)[:9], lat=p.lat, lon=p.lon,
+                                       alt_ft=geo.airport.elev_ft, heading=p.heading_true, on_ground=True))
         return out
 
     def _join_taxi_out(self, f: Flight, icao: str, geo: AirportGeometry, now: float, standing: bool) -> list[Any] | None:
@@ -1530,7 +1895,9 @@ class TrafficManager:
         f = plane.flight
         standing = plane.mode == "parked" or (plane.mode == "live" and self._on_spot(plane))
         if standing:
-            if plane.spot is not None:
+            if plane.jetway and plane.sim_at is not None:
+                lat, lon, hdg = plane.sim_at  # (where the sim's ATC parked it, a few metres off the stand's point)
+            elif plane.spot is not None:
                 lat, lon = self._spot_latlon(plane.spot)
                 hdg = self._spot_heading(plane.spot)
             elif f is not None:
@@ -2100,10 +2467,7 @@ class TrafficManager:
     def _create_parked(self, plane: Plane, airport: Airport, now: float = 0.0) -> list[Any]:
         plane.request_id = self._request()
         self.by_request[plane.request_id] = plane
-        p = airport.parking[plane.spot[1]]
-        return [SpawnAiAircraft(request_id=plane.request_id, kind="parked", title=plane.title,
-                                livery=plane.livery, lat=p.lat, lon=p.lon, alt_ft=airport.elev_ft, heading=p.heading_true,
-                                on_ground=True)]
+        return [self._gate_spawn(plane, airport.icao.upper(), plane.spot[1], "", now)]
 
     # --- ATC ---------------------------------------------------------------------------------------------------
 
@@ -2961,6 +3325,7 @@ class TrafficManager:
             if height <= 1.0 or before < -900:
                 loc.on_ground, loc.vs_fpm, loc.alt_ft = True, 0.0, elev
                 loc.spoilers = True
+                self._ask_jetway_in(plane, geo, plane.sent[7] if plane.sent else loc.started)
         elif loc.follow is None:
             loc.gs_kt = max(20.0, loc.gs_kt - 4.0)  # braking to taxi speed
             if loc.gs_kt <= SPOILERS_IN_KT:
@@ -3207,6 +3572,9 @@ class TrafficManager:
     def _start_taxi_out(self, plane: Plane, now: float) -> list[Any]:
         """The real one's pushing back: LocalTC's is pushed off its stand onto the taxiway, starts, and taxies its
         own route to the runway."""
+        if (waiting := self._jetway_back(plane, now)) is not None:
+            plane.push_due = True  # (its jetway going first)
+            return waiting
         icao, index = plane.spot
         geo, graph = self._geo(icao), self._graph(icao, self._span(plane))  # (its wings: no lane too narrow for them)
         end = self._departure_end(plane, geo) if geo is not None else None
@@ -4385,6 +4753,8 @@ class TrafficManager:
         fill the gates), the live ones standing, the user's gate."""
         out = [self._spot_latlon(p.spot) for p in self.planes.values() if p.spot is not None and p.spot[0] == icao
                and (filler or not p.key.startswith("parked:"))]
+        out += [self._spot_latlon((icao, p.jetway_stand)) for p in self.planes.values() if p.jetway_stand is not None
+                and p.local is not None and p.local.runway and p.local.runway[0] == icao]
         out += [(f.lat, f.lon) for f in self.flights.values() if f.on_ground and f.gs_kt < 3]
         out += list(self.atc.reserved()) + list(self.native_spots)
         if self.own is not None and self.own.on_ground:
@@ -4433,9 +4803,11 @@ class TrafficManager:
         f = plane.flight
         span = wingspan_m(f.type or self.types(f.hex)) if f is not None else 0.0
         airline = f.airline if f is not None else ""
-        spot = free_stand(geo, self._taken(geo.icao), span, self._airline_near(airline, geo.icao),
-                          seed=f"{plane.callsign}{geo.icao}", ga=_ga_flight(airline, self._kind(plane)),
-                          gate_like=self._gate_like(geo.icao))
+        spot = plane.jetway_stand if plane.jetway or plane.twin_kind == "in" else None
+        if spot is None:  # (else the stand the sim's ATC parked its copy on: its jetway's)
+            spot = free_stand(geo, self._taken(geo.icao), span, self._airline_near(airline, geo.icao),
+                              seed=f"{plane.callsign}{geo.icao}", ga=_ga_flight(airline, self._kind(plane)),
+                              gate_like=self._gate_like(geo.icao))
         if graph is None or spot is None:
             return None
         with self._round_users_route(geo, graph):
@@ -4511,7 +4883,7 @@ class TrafficManager:
         out_call = out_call + self._surfaces(plane, loc)
         if follow.done and not loc.aside:
             plane.mode, plane.local, plane.parked_t, plane.stood_t = "parked", None, now, 0.0
-            plane.arrived = True
+            plane.arrived, plane.jetway_stand = True, None
             return out_call + self._track(plane, now, blend_s=6.0)
         out = out_call + [self._send(plane, AiTrack(object_id=plane.object_id, lat=loc.lat, lon=loc.lon, alt_ft=loc.alt_ft,
                                                     hdg=loc.hdg, gs_kt=loc.gs_kt, turn_dps=follow.turn_dps, on_ground=True,
@@ -4671,6 +5043,10 @@ class TrafficManager:
 
     def _remove(self, plane: Plane) -> list[Any]:
         self.planes.pop(plane.key, None)
+        if plane.twin_kind:
+            self._pending += self._twin_clear(plane)
+        if plane.held:
+            self._pending += self._unheld(plane)
         if plane.object_id is not None or plane.request_id == 0:
             # (Still being made: its request is kept, so the object is taken away as soon as the sim makes it)
             self.by_request.pop(plane.request_id, None)

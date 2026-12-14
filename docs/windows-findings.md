@@ -4,6 +4,23 @@ What the Windows session (docs/windows-session.md) found running LocalTC against
 Mac session to read after a pull. Each entry: the date, the aircraft or airport, what failed, what was changed, and
 what's still open.
 
+## 2026-12-14: jetways for LocalTC's traffic, Flightbeam's KPHX ([traffic] jetways)
+- Only an aircraft the sim's own ATC parked (AICreateParkedATCAircraft) gets a jetway, on the stand the sim picks. The
+  pick depends on the model (its airline's parking codes): an American A321 went to B18A every time. The sim counts its
+  own ATC aircraft alone, so it parks one on top of a non-ATC one standing there.
+- TOGGLE_JETWAY does nothing to an AI aircraft, ATC or not. An ATC-parked one can be moved with SetDataOnSimObject:
+  moved 400 m away and back, or 70 m back and driven in at 5 kt, its jetway docked about 30 s after it stopped. Pushed
+  30 m back with the jetway on, the jetway stays "attached". Removing the aircraft sends the jetway home in about 15 s.
+- So: the gates' aircraft are made parked by the sim's ATC, and the stand comes from where the sim puts them (asked
+  again, holding the bad one meanwhile, when the stand is one LocalTC can't use). A departure gets a non-ATC copy beside
+  it, then the ATC one goes (the jetway retracts) and the push waits 20 s. An arrival LocalTC lands near the user gets
+  an ATC copy at touchdown, which is moved onto it, shown with it for 12 s while its model loads, then takes its place
+  and taxies to the sim's stand. Live at KPHX: 17 stands docked at once, AAL2028's jetway retracted before its push,
+  ENY4032 (E175) and UAL2019 (737) taxied in and docked.
+- Open: the WestJet Dash 8 (FSLTL_DH8D) never got its jetway, even parked by the sim's ATC (likely no jetway door in
+  the model). The cached KPHX had the default 183 stands, Flightbeam's has 249: airports are now fetched again once a
+  session.
+
 ## 2026-11-17: every language again, on the user's Whisper (base, CPU)
 - 720 things said to the copilot, the ramp and the cabin in the ten languages (Kokoro and the de/fr Piper voices;
   nl/pl/sv/ru are an English Kokoro voice on espeak's phonemes, so their numbers say little): 315 read before, 389 now

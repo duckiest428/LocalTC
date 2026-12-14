@@ -1047,3 +1047,181 @@ def test_another_flights_clearance_goes_as_the_pilots_does():
     readback = exchange[3]
     assert "8,000" in readback.text and "125.1" in readback.text and "eight thousand" in readback.spoken
     assert all(b.t > a.t for a, b in zip(exchange, exchange[1:]))
+
+
+# --- jetways ([traffic] jetways, MSFS 2024) --------------------------------------------------------------------------
+
+
+def _parked_by_sim(m, object_id, spot, *, by_sim=True, off_m=6.0):
+    """The sim's answer: where its ATC parked one (a few metres off the stand's point, as it does)."""
+    from localtc.sim_api import AiParkedBySim
+
+    return m.on_parked_by_sim(AiParkedBySim(t=0.0, request_id=0, object_id=object_id, lat=spot.lat - off_m / 111_320,
+                                            lon=spot.lon, hdg=spot.heading_true, by_sim=by_sim), NOW)
+
+
+def _gate_filled(**settings):
+    m = manager(parked=True, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0, jetways=True, **settings)
+    m.on_own(own(zulu_h=3.0))
+    out = []
+    for i in range(3):
+        tick = m.tick(NOW + i * PARKED_EVERY_S)
+        out += tick + assign(m, tick, NOW + i * PARKED_EVERY_S)
+    return m, out
+
+
+def test_with_jetways_the_gates_airliners_are_parked_by_the_sims_atc_on_the_stand_it_picks():
+    m, out = _gate_filled()
+    [spawn] = [s for s in of(SpawnAiAircraft, out) if s.kind == "parked_atc"]
+    assert spawn.airport == "KTST"
+    plane = next(p for p in m.planes.values() if p.jetway)
+    assert not of(AiTrack, out)  # never moved: where the sim puts it is where its jetway comes
+    other = next(g for g in GATES if (APT.icao, g.index) != plane.spot)
+    more = _parked_by_sim(m, plane.object_id, other)
+    assert plane.located and plane.spot == (APT.icao, other.index) and not of(AiTrack, more)
+    assert plane.sim_at[0] == other.lat - 6.0 / 111_320
+    track = m._track(plane, NOW + 10)
+    assert of(AiTrack, track)[0].lat == plane.sim_at[0]  # held where the sim put it, not on the stand's point
+
+
+def test_one_the_sim_parks_where_it_cant_stay_is_held_while_it_is_asked_again():
+    """The sim's ATC counts its own aircraft alone: it put three in a row on Phoenix's A26, where one of LocalTC's stood.
+    The one it put there is held while it's asked again (the stand then counts as taken), and goes once it's done."""
+    from localtc.traffic.manager import JETWAY_TRIES
+
+    m, _ = _gate_filled()
+    plane = next(p for p in m.planes.values() if p.jetway)
+    first = plane.object_id
+    m.on_own(own(lat=GATES[0].lat, lon=GATES[0].lon, zulu_h=3.0))  # the user standing at Gate A1
+    out = _parked_by_sim(m, first, GATES[0])
+    [again] = of(SpawnAiAircraft, out)
+    assert again.kind == "parked_atc" and not of(RemoveAiAircraft, out) and plane.held == [first]
+    out = m.on_assigned(AiObjectAssigned(t=0.0, request_id=again.request_id, object_id=501), NOW)
+    out = _parked_by_sim(m, 501, GATES[2])
+    assert RemoveAiAircraft(object_id=first) in out and plane.spot == (APT.icao, 2) and plane.jetway and not plane.held
+
+
+def test_one_the_sim_never_parks_where_it_can_stay_isnt_made_at_a_gate_without_its_jetway():
+    from localtc.traffic.manager import JETWAY_TRIES
+
+    m, _ = _gate_filled()
+    plane = next(p for p in m.planes.values() if p.jetway)
+    m.on_own(own(lat=GATES[0].lat, lon=GATES[0].lon, zulu_h=3.0))
+    made, out = [plane.object_id], _parked_by_sim(m, plane.object_id, GATES[0])
+    for i in range(JETWAY_TRIES):
+        [again] = of(SpawnAiAircraft, out)
+        m.on_assigned(AiObjectAssigned(t=0.0, request_id=again.request_id, object_id=600 + i), NOW)
+        made.append(600 + i)
+        out = _parked_by_sim(m, 600 + i, GATES[0])
+    assert sorted(c.object_id for c in of(RemoveAiAircraft, out)) == sorted(made)
+    assert not of(SpawnAiAircraft, out) and plane.key not in m.planes  # a filler: not made there at all
+
+
+def test_an_airliner_flying_under_its_registration_gets_a_jetway_too():
+    from localtc.traffic.manager import Plane
+
+    m = manager(jetways=True)
+    f = replace(flight(callsign="N9001F", ground=True, gs=0.0), registration="N9001F")
+    plane = Plane("live:a1", 1, "FSLTL_B738_ZZZZ", "", callsign="N9001F", flight=f)
+    assert m._wants_jetway(plane, "KTST", 0)
+    jet = Plane("live:a2", 2, "Asobo PassiveAircraft Phenom 100", "", flight=replace(f, type="E50P"))
+    assert not m._wants_jetway(jet, "KTST", 0)
+
+
+def test_the_sim_silent_or_msfs_2020_and_it_is_placed_by_localtc():
+    m = manager(parked=True, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0, jetways=True)
+    m.on_own(own(zulu_h=3.0))
+    first = m.tick(NOW) + m.tick(NOW + PARKED_EVERY_S)
+    assert [s.kind for s in of(SpawnAiAircraft, first)] == ["parked_atc"]  # never answered
+    [plane] = [p for p in m.planes.values() if p.jetway]
+    m.on_assigned(AiObjectAssigned(t=0.0, request_id=first[-1].request_id, object_id=444), NOW + 1)
+    assert RemoveAiAircraft(object_id=444) in m.tick(NOW + 30) and plane.key not in m.planes  # (a filler: not made)
+    m, _ = _gate_filled()
+    plane = next(p for p in m.planes.values() if p.jetway)
+    out = _parked_by_sim(m, plane.object_id, GATES[plane.spot[1]], by_sim=False)
+    assert not plane.jetway and of(AiTrack, out)
+
+
+def test_without_jetways_the_gates_are_filled_as_before():
+    m = manager(parked=True, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0)
+    m.on_own(own(zulu_h=3.0))
+    assert [s.kind for s in of(SpawnAiAircraft, m.tick(NOW) + m.tick(NOW + PARKED_EVERY_S))] == ["parked"]
+
+
+def test_a_departures_jetway_goes_back_before_its_push():
+    """Pushed with its jetway on, the jetway stays "attached" 30 m away: LocalTC's own copy is made beside it, the sim's
+    taken away (its jetway goes home), and the push waits for the jetway."""
+    from localtc.traffic.manager import JETWAY_OFF_S, TWIN_LOAD_S
+
+    m, _ = _gate_filled()
+    plane = next(p for p in m.planes.values() if p.jetway)
+    _parked_by_sim(m, plane.object_id, GATES[plane.spot[1]])
+    sims = plane.object_id
+    [copy] = of(SpawnAiAircraft, m._jetway_back(plane, NOW))
+    assert copy.kind == "parked" and copy.lat == plane.sim_at[0]
+    m.on_assigned(AiObjectAssigned(t=0.0, request_id=copy.request_id, object_id=999), NOW + 1)
+    assert m._jetway_back(plane, NOW + 2) == []  # (loading)
+    out = m._jetway_back(plane, NOW + 1 + TWIN_LOAD_S)
+    assert RemoveAiAircraft(object_id=sims) in out and plane.object_id == 999 and not plane.jetway
+    assert m._jetway_back(plane, NOW + 2 + TWIN_LOAD_S) == []  # the jetway going home
+    assert m._jetway_back(plane, NOW + 2 + TWIN_LOAD_S + JETWAY_OFF_S) is None  # pushes
+
+
+def test_an_arrival_landed_near_the_user_gets_a_copy_parked_by_the_sim_and_taxies_to_its_stand():
+    """At KPHX an ATC-parked A321 moved 70 m back and driven in at 5 kt had its jetway on 30 s after it stopped: the
+    arrival's copy is asked of the sim's ATC at touchdown, shown with it, and takes its place; it taxies to that stand."""
+    from localtc.traffic.manager import TWIN_LOAD_S, Local
+
+    m = manager(jetways=True)
+    m.on_feed([flight(lat=0.0, lon=0.01, alt=200, gs=140)], "adsb.lol", NOW)
+    assign(m, m.tick(NOW))
+    plane = m.planes["live:a1"]
+    plane.mode = "landing"
+    plane.local = Local(0.0, 0.01, 100.0, 90.0, 120.0, 0.0, True, runway=("KTST", "09"), owned=True)
+    m._ask_jetway_in(plane, m._geo("KTST"), NOW)
+    [ask] = [s for s in of(SpawnAiAircraft, m._pending) if s.kind == "parked_atc"]
+    assert ask.airport == "KTST"
+    m.on_assigned(AiObjectAssigned(t=0.0, request_id=ask.request_id, object_id=777), NOW + 1)
+    out = _parked_by_sim(m, 777, GATES[2])
+    [teleport] = of(AiTrack, out)
+    assert teleport.object_id == 777 and teleport.blend_s == 0.0 and abs(teleport.lon - plane.sent[1]) < 1e-9
+    assert plane.twin_stand == 2 and (GATES[2].lat, GATES[2].lon) in m._taken("KTST")
+    mirrored = m._mirrored([AiTrack(object_id=plane.object_id, lat=0.0, lon=0.011)])
+    assert [c.object_id for c in mirrored] == [plane.object_id, 777]  # the two shown as one
+    first = plane.object_id
+    out = m._twins_due(NOW + 2 + TWIN_LOAD_S)
+    assert out == [RemoveAiAircraft(object_id=first)] and plane.object_id == 777 and plane.jetway
+    assert m.by_object[777] is plane and first not in m.by_object
+    # Its stand still kept for it once the copy's taken its place (AAL1872 went to B20 with A23's jetway waiting)
+    assert plane.jetway_stand == 2 and (GATES[2].lat, GATES[2].lon) in m._taken("KTST")
+
+
+def test_an_arrivals_copy_the_sim_parks_on_the_users_gate_is_taken_away():
+    from localtc.traffic.manager import Local
+
+    m = manager(jetways=True)
+    m.on_feed([flight(lat=0.0, lon=0.01, alt=200, gs=140)], "adsb.lol", NOW)
+    assign(m, m.tick(NOW))
+    plane = m.planes["live:a1"]
+    plane.mode = "landing"
+    plane.local = Local(0.0, 0.01, 100.0, 90.0, 120.0, 0.0, True, runway=("KTST", "09"), owned=True)
+    m._ask_jetway_in(plane, m._geo("KTST"), NOW)
+    [ask] = [s for s in of(SpawnAiAircraft, m._pending) if s.kind == "parked_atc"]
+    m.on_assigned(AiObjectAssigned(t=0.0, request_id=ask.request_id, object_id=777), NOW + 1)
+    m.atc.reserved = lambda: [(GATES[1].lat, GATES[1].lon)]  # the user's gate
+    assert _parked_by_sim(m, 777, GATES[1]) == [RemoveAiAircraft(object_id=777)]
+    assert plane.jetway_tried and not plane.twin_kind and plane.twin_stand is None
+
+
+def test_a_new_layout_keeps_localtcs_aircraft_on_their_stands():
+    """Flightbeam's Phoenix installed after the default one was cached: the same stands, numbered differently."""
+    from msgspec.structs import replace as struct_replace
+
+    from localtc.traffic.manager import Plane
+
+    m = manager()
+    plane = Plane("parked:KTST:1", 1, "FSLTL_B738_ZZZZ", "", spot=("KTST", 1), mode="parked")
+    m.planes[plane.key] = plane
+    swapped = tuple(struct_replace(g, index=3 - g.index) for g in reversed(GATES)) + (RAMP,)
+    m.on_airport(struct_replace(APT, parking=swapped))
+    assert m.airports["KTST"].parking[plane.spot[1]].name == "GATE A 2"

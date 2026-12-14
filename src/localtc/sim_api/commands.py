@@ -134,11 +134,13 @@ class SetAiVar(SimCommand, tag="set_ai_var"):
 
 class SpawnAiAircraft(SimCommand, tag="spawn_ai_aircraft"):
     """Put an aircraft in the sim (LocalTC's traffic). ``kind`` "parked": a non-ATC aircraft where it's put, still
-    until ``AiTrack`` moves it; "enroute": flying ``plan`` (a .PLN path, without the extension) under the sim's own
-    AI. The sim answers with ``AiObjectAssigned``."""
+    until ``AiTrack`` moves it; "parked_atc": parked by the sim's own ATC at ``airport``, on a stand the sim picks, so
+    the stand's jetway comes to it (MSFS 2024: the bridge says where with ``AiParkedBySim``; elsewhere it's "parked" at
+    ``lat``/``lon``); "enroute": flying ``plan`` (a .PLN path, without the extension) under the sim's own AI. The sim
+    answers with ``AiObjectAssigned``."""
 
     request_id: int
-    kind: str  # parked, enroute
+    kind: str  # parked, parked_atc, enroute
     title: str
     livery: str = ""
     tail: str = ""
@@ -151,6 +153,7 @@ class SpawnAiAircraft(SimCommand, tag="spawn_ai_aircraft"):
     airspeed_kt: float = 0.0
     plan: str = ""
     plan_position: float = 0.0
+    airport: str = ""  # parked_atc: the airport (ICAO)
 
 
 class SpawnVehicle(SimCommand, tag="spawn_vehicle"):

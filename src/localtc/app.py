@@ -329,7 +329,8 @@ def start_traffic(cfg: Config, engine, source: SimSource, bus):
     settings = TrafficSettings(radius_nm=t.radius_nm, max_live=t.max_live, parked=t.parked, max_parked=t.max_parked,
                                parked_fill=t.parked_fill,
                                atc_control=t.atc_control and engine is not None, gates=t.gates, max_gates=t.max_gates,
-                               ground_vehicles=t.ground_vehicles, replay_departures=t.replay_departures,
+                               ground_vehicles=t.ground_vehicles, jetways=t.jetways,
+                               replay_departures=t.replay_departures,
                                live_delay_s=t.live_delay_s, yield_to_me=t.yield_to_me, standoff_s=t.standoff_s,
                                gap_m=t.gap_m)
     manager = TrafficManager(settings, traffic_atc(engine) if engine is not None else AtcLink(), seed=cfg.atc.seed)

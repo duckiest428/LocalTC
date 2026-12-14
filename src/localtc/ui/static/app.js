@@ -2342,7 +2342,9 @@ const Settings = {
               ["on", "On: at every airport"], ["off", "Off"]].map(([v, label]) =>
               `<option value="${v}" ${v === (t.replay_departures || "auto") ? "selected" : ""}>${label}</option>`).join("")}</select></label></div>
             <span class="hint">Most airports' receivers don't hear the aircraft on the ground, so nothing pushes back or taxis out there. There, the flights that really left the airport today come back 75 minutes later: at a gate 45 minutes before their push, with their own callsign, aircraft, livery and destination, then pushed back, taxied and flown out on their real track. From OpenSky and the live feed, no account.</span>
-            <label class="check-row"><input type="checkbox" id="s-traffic-vehicles" ${t.ground_vehicles ? "checked" : ""}> Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)</label>`;
+            <label class="check-row"><input type="checkbox" id="s-traffic-vehicles" ${t.ground_vehicles ? "checked" : ""}> Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)</label>
+            <label class="check-row"><input type="checkbox" id="s-traffic-jetways" ${t.jetways ? "checked" : ""}> Jetways for the traffic at the gates (experimental, MSFS 2024)</label>
+            <span class="hint">Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.</span>`;
           })()}
         </div>
       </div>
@@ -2563,6 +2565,7 @@ const Settings = {
     on("#s-traffic-gates", "change", (e) => { parkedLimit(); this.save("traffic", "gates", e.target.value); });
     on("#s-traffic-max-gates", "change", () => this.save("traffic", "max_gates", Number(val("#s-traffic-max-gates"))));
     on("#s-traffic-vehicles", "change", (e) => this.save("traffic", "ground_vehicles", e.target.checked));
+    on("#s-traffic-jetways", "change", (e) => this.save("traffic", "jetways", e.target.checked));
     on("#s-traffic-replay", "change", (e) => this.save("traffic", "replay_departures", e.target.value));
     parkedLimit();
     on("#s-traffic-parked", "change", (e) => {

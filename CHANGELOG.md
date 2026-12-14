@@ -7,6 +7,11 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **Jetways for the traffic (experimental, MSFS 2024):** Settings > Traffic > "Jetways for the traffic at the gates".
+  Each of LocalTC's airliners at a gate, parked or a live flight, is parked by the sim's own ATC, so the gate's jetway
+  docks to it. The sim picks the gate; where it picks one LocalTC can't use (another of LocalTC's there, your gate,
+  beside you) it's asked again. A departure's jetway goes back before its push. An arrival LocalTC lands near you
+  taxies in to the gate the sim gives it, and the jetway docks as it stops.
 - **"Set managed":** the copilot pushes an Airbus's altitude knob for "set managed", "start the descent" or "push the
   altitude", and on the Fenix too. Cleared to "descend via" at your cruise level it sets the altitude and leaves the
   knob until the top of descent; still level two minutes past it, the copilot starts you down.
@@ -57,6 +62,9 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Add-on airports:** an airport fetched once kept its old layout for good, so a scenery installed since (Flightbeam's
+  Phoenix, with 249 stands where the default had 183) went unseen by ATC and the traffic. It's now read from the sim
+  again once each session, and LocalTC's aircraft there keep their stands.
 - **The sim's toolbar window:** its text now grows and shrinks with the window, so a larger window is easier to read
   (in VR too) and a small one still fits.
 - **The Fenix's FCU:** "5,000 set" left the window at 100 ft. The copilot now reads the Fenix's own altitude, speed and

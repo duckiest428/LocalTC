@@ -1649,5 +1649,7 @@
 "Taxiing to runway {0}": "正滑行至 {0} 号跑道",
 "{0} ft · {1} kt": "{0} 英尺 · {1} 节",
 "LocalTC traffic": "LocalTC 交通",
-"MSFS traffic": "MSFS 交通"
+"MSFS traffic": "MSFS 交通",
+"Jetways for the traffic at the gates (experimental, MSFS 2024)": "停机位交通的廊桥（实验性，MSFS 2024）",
+"Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "停在登机口的每架客机都由模拟器自己的 ATC 停放，这样登机口的廊桥会接上它，登机口由模拟器选择。LocalTC 降落的到达航班会滑行到模拟器给它们的登机口，离港航班的廊桥会在推出前撤回。从下一架生成的飞机开始。"
 }

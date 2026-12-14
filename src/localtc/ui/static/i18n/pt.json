@@ -1649,5 +1649,7 @@
 "Taxiing to runway {0}": "Taxiando para a pista {0}",
 "{0} ft · {1} kt": "{0} ft · {1} kt",
 "LocalTC traffic": "Tráfego do LocalTC",
-"MSFS traffic": "Tráfego do MSFS"
+"MSFS traffic": "Tráfego do MSFS",
+"Jetways for the traffic at the gates (experimental, MSFS 2024)": "Mangas para o tráfego nos portões (experimental, MSFS 2024)",
+"Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Cada avião comercial num portão é estacionado pelo próprio ATC do simulador, para que a manga do portão venha até ele, e é o simulador que escolhe o portão. As chegadas que o LocalTC aterra rolam até ao portão que o simulador lhes dá, e a manga de uma partida recolhe antes do pushback. A partir do próximo avião criado."
 }

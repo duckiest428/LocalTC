@@ -1649,5 +1649,7 @@
 "Taxiing to runway {0}": "Roule vers la piste {0}",
 "{0} ft · {1} kt": "{0} ft · {1} kt",
 "LocalTC traffic": "Trafic LocalTC",
-"MSFS traffic": "Trafic MSFS"
+"MSFS traffic": "Trafic MSFS",
+"Jetways for the traffic at the gates (experimental, MSFS 2024)": "Passerelles pour le trafic aux portes (expérimental, MSFS 2024)",
+"Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Chaque avion de ligne à une porte est stationné par l'ATC du simulateur lui-même, pour que la passerelle de la porte vienne à lui, et c'est le simulateur qui choisit la porte. Les arrivées que LocalTC pose roulent jusqu'à la porte que le simulateur leur donne, et la passerelle d'un départ se retire avant le repoussage. À partir du prochain avion créé."
 }

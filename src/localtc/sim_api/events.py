@@ -801,6 +801,19 @@ class AiObjectAssigned(Event, tag="ai_object_assigned"):
     object_id: int
 
 
+class AiParkedBySim(Event, tag="ai_parked_by_sim"):
+    """Where the sim's ATC parked one of LocalTC's aircraft (``SpawnAiAircraft`` kind "parked_atc", MSFS 2024): the
+    stand it picked, whose jetway comes to it there. ``by_sim`` False: the sim couldn't (MSFS 2020: it's "parked" where
+    LocalTC meant it to be, with no jetway)."""
+
+    request_id: int
+    object_id: int
+    lat: float
+    lon: float
+    hdg: float
+    by_sim: bool = True
+
+
 class ModelList(Event, tag="model_list"):
     """The aircraft models and liveries installed (MSFS 2024's EnumerateSimObjectsAndLiveries; MSFS 2020's titles
     from its packages, the livery empty): (title, livery)."""
@@ -849,7 +862,7 @@ class TrafficControlStatus(Event, tag="traffic_control_status"):
 
 
 SimEvent = Union[OwnshipState, AircraftIdentity, TrafficSnapshot, TrafficDetails, SimLifecycle, ConnectionStatus, AirportData,
-                 NearbyAirports, AircraftSystems, ArrivalData, DeparturesData, ApproachesData, TrafficIdentity, AiObjectAssigned, ModelList,
+                 NearbyAirports, AircraftSystems, ArrivalData, DeparturesData, ApproachesData, TrafficIdentity, AiObjectAssigned, AiParkedBySim, ModelList,
                  TrafficControlStatus, LocalTrafficFlights, AircraftInputEvents, WeatherReport, PilotReports, AtisReport, AircraftVars, NoticesReport,
                  OpsSnapshot, TerrainGrid, SimFrameRate, OnlineAtc]
 RadioEvent = Union[PttPressed, PttReleased, Transcript, AtcTransmission]

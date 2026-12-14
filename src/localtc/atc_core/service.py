@@ -58,6 +58,7 @@ class AtcService:
         self.source = source
         self.cache = cache
         self.copilot = copilot
+        self._refreshed: set[str] = set()  # airports asked of the sim again this session (the cache may be old scenery)
         self.deck = None  # the flight deck the copilot shares with the intercom copilot (set by the app)
         # The flight's airports' real weather reports (the app's ``MetarStore.get``), or None: none.
         self.weather_source: Callable[[str], WeatherReport | None] | None = None
@@ -145,6 +146,11 @@ class AtcService:
                     # The cache has the layout, not the SIDs: Paris's clearance gave "radar vectors" and no SID, its
                     # departures from the sim coming half an hour later.
                     await self.source.send(RequestDepartures(icao=icao))
+                if self.source is not None and icao.upper() not in self._refreshed:
+                    # ... and it's the scenery as it was: asked of the sim again once a session, the new layout
+                    # replacing it (Phoenix's cached 183 stands stayed when Flightbeam's, with 249, was installed).
+                    self._refreshed.add(icao.upper())
+                    await self.source.send(RequestAirportData(icao=icao))
             elif self.source is not None:
                 await self.source.send(RequestAirportData(icao=icao))
             else:

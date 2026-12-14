@@ -1649,5 +1649,7 @@
 "Taxiing to runway {0}": "Rollt zur Piste {0}",
 "{0} ft · {1} kt": "{0} ft · {1} kt",
 "LocalTC traffic": "LocalTC-Verkehr",
-"MSFS traffic": "MSFS-Verkehr"
+"MSFS traffic": "MSFS-Verkehr",
+"Jetways for the traffic at the gates (experimental, MSFS 2024)": "Fluggastbrücken für den Verkehr an den Gates (experimentell, MSFS 2024)",
+"Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Jedes Verkehrsflugzeug an einem Gate wird von der ATC des Simulators selbst geparkt, damit die Fluggastbrücke des Gates zu ihm kommt, und der Simulator wählt das Gate. Die Ankünfte, die LocalTC landet, rollen zu dem Gate, das der Simulator ihnen gibt, und die Brücke eines Abflugs fährt vor dem Pushback zurück. Ab dem nächsten erzeugten Flugzeug."
 }

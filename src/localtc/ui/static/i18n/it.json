@@ -1649,5 +1649,7 @@
 "Taxiing to runway {0}": "Rulla verso la pista {0}",
 "{0} ft · {1} kt": "{0} ft · {1} kt",
 "LocalTC traffic": "Traffico LocalTC",
-"MSFS traffic": "Traffico MSFS"
+"MSFS traffic": "Traffico MSFS",
+"Jetways for the traffic at the gates (experimental, MSFS 2024)": "Pontili d'imbarco per il traffico ai gate (sperimentale, MSFS 2024)",
+"Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Ogni aereo di linea a un gate viene parcheggiato dall'ATC del simulatore stesso, così il pontile del gate arriva fino a lui, ed è il simulatore a scegliere il gate. Gli arrivi che LocalTC fa atterrare rullano fino al gate che il simulatore assegna loro, e il pontile di una partenza si ritira prima del pushback. Dal prossimo aereo creato."
 }

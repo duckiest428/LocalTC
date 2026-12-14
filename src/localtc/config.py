@@ -340,6 +340,10 @@ class TrafficConfig(_Section):
     # The sim's own ground vehicles driving between the stands at the airport you're on the ground at, as many as it's
     # big; one crossing a runway asks the tower first, and never crosses with anyone landing or taking off on it
     ground_vehicles: bool = False
+    # EXPERIMENTAL (MSFS 2024): jetways to LocalTC's airliners at the gates. Each one there is parked by the sim's own
+    # ATC, so the jetway docks, on the stand the sim picks for it: the parked ones, the departures until their push (the
+    # jetway goes back first), and the arrivals LocalTC lands, which taxi in to the stand the sim gives them.
+    jetways: bool = False
     live_delay_s: float = 30.0  # each real flight shown this far behind, between two positions known
     # Where the live feed has nobody moving on the airport's ground (most airports: the receivers don't hear that low),
     # today's real departures from it are replayed 75 minutes late: each at a gate 45 minutes before its push, then

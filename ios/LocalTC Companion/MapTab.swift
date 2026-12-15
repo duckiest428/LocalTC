@@ -260,10 +260,6 @@ enum Zone {
     }
 }
 
-/// The ATC layer on the map, as the desktop's Live Map draws it: the centres on the route (the one the aircraft
-/// is in highlighted), the departure and approach areas, the stretch of final, each tower's control zone, the
-/// taxi route and the gate, and each airport's controllers as badges. On the VFR map, the airspace classes.
-@MainActor
 /// An aircraft's outline (``AircraftKind.outline``), nose up in its frame; a helicopter's rotor across it.
 struct AircraftShape: Shape {
     let kind: AircraftKind
@@ -284,6 +280,10 @@ struct AircraftShape: Shape {
     }
 }
 
+/// The ATC layer on the map, as the desktop's Live Map draws it: the centres on the route (the one the aircraft
+/// is in highlighted), the departure and approach areas, the stretch of final, each tower's control zone, the
+/// taxi route and the gate, and each airport's controllers as badges. On the VFR map, the airspace classes.
+@MainActor
 struct ZoneLayers {
     let zones: AtcZones
     let vfr: Bool

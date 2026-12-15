@@ -342,3 +342,15 @@ def test_the_clearance_names_a_destination_taken_from_the_request_before_its_sce
     clearance = next(o for o in out if o.instruction_id.startswith("clearance.ifr"))
     assert engine.state.flight.destination == "CYYZ" and "CYYZ" not in clearance.text
     assert "Toronto Pearson International" in clearance.text and "Airport airport" not in clearance.text
+
+
+def test_x_plane_is_reached_on_127_0_0_1_never_localhost():
+    """X-Plane's web server listens on IPv4 alone; Windows tries "localhost" as ::1 first: 2 s lost per request on the
+    user's PC (12 s to connect), and testers whose firewall drops ::1 never connected ("can't start a flight in
+    X-Plane")."""
+    import inspect
+
+    from localtc.sim_bridge.xplane import api
+
+    assert api.XPlaneApi().host == "127.0.0.1" and api.HOST == "127.0.0.1"
+    assert "localhost" not in inspect.getsource(api.running_here)

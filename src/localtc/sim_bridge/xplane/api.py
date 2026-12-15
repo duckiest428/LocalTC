@@ -1,4 +1,4 @@
-"""X-Plane 12's own web API on this PC (``http://localhost:8086/api``): REST to find datarefs and commands by name, and
+"""X-Plane 12's own web API on this PC (``http://127.0.0.1:8086/api``): REST to find datarefs and commands by name, and
 one WebSocket for everything after (the values pushed about ten times a second as they change, writes, commands).
 
 The API comes with X-Plane 12.1.1 (v1: datarefs), 12.1.4 (v2: commands) and 12.4.0 (v3). LocalTC needs v2: the
@@ -23,6 +23,10 @@ from localtc.ground.ws import WebSocket, WebSocketClosed
 log = logging.getLogger(__name__)
 
 DEFAULT_PORT = 8086
+# X-Plane's web server listens on IPv4's 127.0.0.1 alone. "localhost" is ::1 first on Windows: refused only after 2 s
+# of retries on this PC (every request 2 s slower), and where a firewall drops it instead, the web socket's 5 s were
+# gone before 127.0.0.1 was tried and LocalTC waited at "Connecting to the simulator" for good.
+HOST = "127.0.0.1"
 MIN_API = "v2"  # X-Plane 12.1.4: commands
 NAMES_PER_REQUEST = 40  # names asked for at once (a URL has its limits)
 TIMEOUT_S = 5.0
@@ -66,7 +70,7 @@ def data_values(ref: Ref, value: Any, width: int) -> list[str]:
 
 
 class XPlaneApi:
-    def __init__(self, host: str = "localhost", port: int = DEFAULT_PORT) -> None:
+    def __init__(self, host: str = HOST, port: int = DEFAULT_PORT) -> None:
         self.host, self.port = host, port
         self.version = ""  # X-Plane's own ("12.4.0")
         self.api = ""  # the newest API it has ("v3")
@@ -227,7 +231,7 @@ def decoded(ref: Ref, value: Any) -> Any:
 def running_here(port: int = DEFAULT_PORT, timeout_s: float = 1.0) -> bool:
     """X-Plane's web API answers on this PC (for telling which sim is running)."""
     try:
-        with urllib.request.urlopen(f"http://localhost:{port}/api/capabilities", timeout=timeout_s) as r:
+        with urllib.request.urlopen(f"http://{HOST}:{port}/api/capabilities", timeout=timeout_s) as r:
             return r.status == 200
     except urllib.error.HTTPError as exc:
         return exc.code in (403, 404)  # (it's there: refusing, or older than the capabilities endpoint)

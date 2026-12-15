@@ -65,6 +65,10 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **X-Plane connects:** LocalTC reached X-Plane's web API as "localhost", which Windows tries as IPv6 first, and X-Plane
+  only listens on IPv4. Every request lost 2 seconds (12 seconds to connect), and where a firewall drops IPv6 instead of
+  refusing it, the connection never opened and LocalTC stayed at "Connecting to the simulator". It now goes straight to
+  127.0.0.1: connected in a fraction of a second.
 - **Aircraft types said as people say them:** the copilot's "in the A350" was "in the alpha three five zero", and the
   cabin's "A350-1000" "A three hundred fifty dash one thousand". Now: "A three fifty", "A three twenty-one neo", "seven
   thirty-seven eight hundred", "triple seven", "E one seventy-five", "C R J nine hundred".

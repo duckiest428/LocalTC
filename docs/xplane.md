@@ -6,10 +6,10 @@ companion app, from the same events. Only the bridge differs: `localtc.sim_bridg
 
 ## How it connects
 
-- **X-Plane's web API**, built into X-Plane 12 on this PC: `http://localhost:8086/api`. v1 came with 12.1.1 (datarefs),
+- **X-Plane's web API**, built into X-Plane 12 on this PC: `http://127.0.0.1:8086/api` (never "localhost": on Windows that is IPv6 first, which X-Plane doesn't listen on). v1 came with 12.1.1 (datarefs),
   v2 with 12.1.4 (commands), v3 with 12.4.0. **LocalTC needs 12.1.4 or later** (the copilot's hands are commands as
   often as datarefs). REST finds the datarefs and commands by name (ids hold for one run of X-Plane, and there are none
-  until a flight is loaded); one WebSocket (`ws://localhost:8086/api/v3`) does the rest: the values pushed about ten
+  until a flight is loaded); one WebSocket (`ws://127.0.0.1:8086/api/v3`) does the rest: the values pushed about ten
   times a second as they change, writes, and commands.
 - **No UDP fallback** for 12.0.x: the web API needs nothing switched on, UDP needs "Accept incoming connections" and its
   RREF/DREF can't press commands; 12.0 is two years old and free to update.

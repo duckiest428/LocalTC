@@ -146,6 +146,18 @@ START_BOARDING = re.compile(r"\b(?:start|begin|commence)\s+(?:the\s+|our\s+)?(de
 AGREED = re.compile(r"^\W*(?:yes|yeah|yep|sure|ok(?:ay)?|alright|go\s+ahead|please\s+do|do\s+it|let'?s\s+do\s+it|"
                     r"(?:please\s+)?(?:start|begin)\s+(?:it|them|now))\b", re.I)
 OFFER_S = 90.0  # their word about boarding answered this soon after: the answer's to it
+OFFERS = re.compile(r"\b(?:ready|shall|should|would you|want|like|go ahead)\b|\?", re.I)
+
+
+def _yes_to_boarding(low: str, offered: str) -> bool:
+    """A plain yes to their offer about boarding ("Yes please start it" to "We're ready for boarding"), not a request of
+    its own that starts with one: "Yeah, can we speed up boarding just a tad bit?" to "we're still boarding, about six
+    minutes more" was taken as "start boarding" ("boarding's starting right away")."""
+    if not AGREED.match(low) or not re.search(r"\bboard", offered, re.I) or not OFFERS.search(offered):
+        return False
+    if START_BOARDING.search(low) or SPEED_UP.search(low):
+        return False
+    return len(re.findall(r"[a-z']+", AGREED.sub("", low, count=1))) <= 3
 # Whisper's spellings of it ("Can we get the deborings started please?").
 DEBOARDING_HEARD = re.compile(r"\bde-?\s?bor(?:d)?ings?\b|\b(?:deep|dee|d)[\s-]boarding\b"  # ("deep boarding")
                               r"|\bdeport(?:ing|ation)\b"  # ("let's get deporting started")
@@ -1571,8 +1583,7 @@ class CabinCrew:
         reply = self.reply
         low = PLEASE_TYPED.sub("please", low)  # (typed "deboarding pls" went to the model: "All passengers are off")
         last = self._last_said
-        if last is not None and t - last[0] <= OFFER_S and AGREED.match(low) and re.search(r"\bboard", last[1], re.I) \
-                and not START_BOARDING.search(low):
+        if last is not None and t - last[0] <= OFFER_S and _yes_to_boarding(low, last[1]):
             # "Yes please start it" to their "We're ready for boarding": went to the copilot ("Copy."), nobody boarded.
             low = "start deboarding" if re.search(r"\bde-?\s?board", last[1], re.I) else "start boarding"
         if (said := self._incident_answer(body, t)) is not None:

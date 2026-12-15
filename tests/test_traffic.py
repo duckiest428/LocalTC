@@ -1225,3 +1225,23 @@ def test_a_new_layout_keeps_localtcs_aircraft_on_their_stands():
     swapped = tuple(struct_replace(g, index=3 - g.index) for g in reversed(GATES)) + (RAMP,)
     m.on_airport(struct_replace(APT, parking=swapped))
     assert m.airports["KTST"].parking[plane.spot[1]].name == "GATE A 2"
+
+
+def test_auto_keeps_some_of_each_size_of_gate_free():
+    """Helsinki: filled nearest the user first, 13 of the 14 heavy gates round the user's A350 were taken ("where do
+    the live planes even taxi to?"). Each size keeps a quarter free, two at least."""
+    from msgspec.structs import replace as struct_replace
+
+    from localtc.traffic.manager import GATES_FREE_EACH
+
+    heavy = tuple(ParkingSpot(index=i, name=f"GATE S {i}", kind="gate_heavy", lat=0.006, lon=-0.004 + i * 0.001,
+                              heading_true=180.0, radius_m=35.0) for i in range(6))
+    medium = tuple(ParkingSpot(index=6 + i, name=f"GATE {i}", kind="gate_medium", lat=0.008, lon=-0.004 + i * 0.001,
+                               heading_true=180.0, radius_m=22.0) for i in range(20))
+    m = manager(gates="auto", max_gates=80)
+    m.on_airport(struct_replace(APT, parking=heavy + medium))
+    m.on_own(own(zulu_h=8.0))  # a busy morning
+    for i in range(3):
+        m.tick(NOW + i * PARKED_EVERY_S)
+    planned = [p.spot[1] for p in m.planes.values() if p.key.startswith("parked:")]
+    assert planned and sum(1 for i in planned if i < 6) <= 6 - GATES_FREE_EACH

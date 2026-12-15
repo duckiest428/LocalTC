@@ -178,3 +178,21 @@ def test_resampling_keeps_the_voice_band_limited_and_its_length():
     f = np.fft.rfftfreq(len(y) - 2000, 1 / 16000)
     assert spectrum[np.abs(f - 6000) < 50].max() < spectrum[np.abs(f - 1000) < 50].max() * 0.01  # (6 kHz: 10 kHz folded)
     assert len(resample(np.zeros(0, np.float32), rate, 48000)) == 0 and resample(x, rate, rate) is not None
+
+
+def test_other_flights_pilots_dont_use_up_the_voices_nor_sound_alike():
+    """Helsinki, two hours in: every voice had gone to a pilot met once, and three pilots in a row on the tower had
+    bm_fable, bm_fable+bm_george and bm_george+bm_fable@75 ("hearing multiple of the same voices, it's rough")."""
+    from localtc.tts.accents import ACCENTS
+    from localtc.tts.library import parts, voices_for
+    from localtc.tts.persona import CHATTER_KEPT, Casting, Persona
+
+    pool = list(voices_for(ACCENTS["fi"], "M"))
+    casting = Casting()
+    tower = casting.cast(Persona("Helsinki Tower 118.600", role="atc"), pool)
+    voices = [casting.cast(Persona(f"Finnair {n}", role="chatter"), pool) for n in range(60)]
+    main = [parts(v)[0][0] for v in voices]
+    for i in range(1, len(voices)):
+        assert main[i] != main[i - 1], (i, voices[i - 1], voices[i])  # never the same main voice twice running
+        assert main[i] != parts(tower)[0][0], (i, voices[i], tower)
+    assert sum(1 for who in casting.roles.values() if who == "chatter") <= CHATTER_KEPT

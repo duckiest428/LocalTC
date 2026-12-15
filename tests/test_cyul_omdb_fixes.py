@@ -70,6 +70,17 @@ def test_off_a_stand_gsx_de_icing_is_its_menu_row_never_its_eighth():
     assert not said(out)  # the page isn't read out over the radio
 
 
+def test_at_the_pinned_pad_de_icing_is_the_menu_row_though_gsx_still_says_the_gate():
+    """Helsinki: GSX still said "Gate S 45" at the pad, so its own DeIce call was used, and its "Select Position" page
+    went to "All Ramp positions? 1: Ramp 1 - Ramp Mil Combat", read out to the pilot."""
+    c, _ = pad_crew([False])
+    c._pad = c._pad or object()
+    c.state = state_with(c, parking="Gate S 45")
+    c._queue.append("DeIce")
+    out = c.tick(1.0)
+    assert not [o for o in out if isinstance(o, Send)] and any(isinstance(o, Open) for o in out)
+
+
 def test_de_iced_on_the_pad_already_isnt_called_again_there():
     due = [False]
     c, done = pad_crew(due)

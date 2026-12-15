@@ -37,6 +37,9 @@ TAXI_S = 15 * 60.0  # ... pushing back this long before that
 LOAD_BEFORE_S = 45 * 60.0  # ... and at its gate this long before its push
 LATE_S = 5 * 60.0  # one whose push went by this long ago isn't loaded any more (the app started late)
 DETECT_S = 150.0  # the feed's first this long at an airport, nobody taxiing out: no ground coverage there
+# ... and this long with nobody on its ground at all, not even standing: the receivers don't hear it (Helsinki at night,
+# the replays came at two and a half minutes: "no live flights on the ground. isn't this due for the replay?")
+DETECT_EMPTY_S = 60.0
 # Some ground in the feed, but far from all of it (Dubai at night: one taxiing, a dozen climbing out): replayed still, unless
 # it has at least this many seen taxiing out, or as many taxiing out as half those climbing out once enough have climbed.
 GOOD_GROUND = 6
@@ -116,6 +119,7 @@ class Watch:
     moving: int = 0  # live aircraft seen moving on its ground meanwhile
     out: set[str] = field(default_factory=set)  # ... which ones (taxiing out)
     climbs: set[str] = field(default_factory=set)  # live ones seen climbing out of it
+    ground: bool = False  # anyone at all seen on its ground in the feed (standing too)
     asked_t: float = -1e9  # OpenSky last asked
 
 
@@ -195,6 +199,8 @@ class Replays:
                and not arriving(f) and aircraft(f)]
         w.moving += len(out)
         w.out.update(f.hex for f in out)
+        w.ground = w.ground or any(f.on_ground and not f.hex.startswith(HEX_PREFIX) and aircraft(f)
+                                   and haversine_nm(f.lat, f.lon, lat, lon) <= GROUND_NM for f in flights.values())
         w.climbs.update(f.hex for f in flights.values() if not f.on_ground and f.vs_fpm > 300 and aircraft(f)
                         and not f.hex.startswith(HEX_PREFIX) and haversine_nm(f.lat, f.lon, lat, lon) <= CLIMB_OUT_NM
                         and (f.alt_ft or 0.0) - elev_ft <= CLIMB_OUT_AGL and f.hex not in w.out)
@@ -211,7 +217,7 @@ class Replays:
                 self._note(icao, True)
                 log.info("Traffic: the live feed has only some of %s's ground (%d taxiing out, %d climbing out): its real "
                          "departures replayed %d min late as well", icao, len(w.out), len(w.climbs), REPLAY_S / 60)
-        elif now - w.since >= DETECT_S:
+        elif now - w.since >= (DETECT_S if w.ground else DETECT_EMPTY_S):
             w.on = True
             self._note(icao, True)
             log.info("Traffic: nobody moving on %s's ground in the live feed: its real departures replayed %d min late",

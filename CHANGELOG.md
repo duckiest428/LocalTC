@@ -62,6 +62,28 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Aircraft types said as people say them:** the copilot's "in the A350" was "in the alpha three five zero", and the
+  cabin's "A350-1000" "A three hundred fifty dash one thousand". Now: "A three fifty", "A three twenty-one neo", "seven
+  thirty-seven eight hundred", "triple seven", "E one seventy-five", "C R J nine hundred".
+- **Nothing a voice reads wrongly:** GSX's menus read out without their snowflake and brackets, a language model's
+  *emphasis* and emoji left out, "8:47 pm" said "eight forty-seven", "66°F" "sixty-six degrees Fahrenheit", "1+F" "one
+  plus F", "TA/RA", "&", "%" and "Ft Lauderdale" as they're said.
+- **Accents:** "hotel", "tango" and "zero" have one pure "o" in the accents that had split it in two (heard as "Houtel");
+  "one" is never "von"; the Finnish accent hardens b and g only at the end of a word ("gate one four" was "Kate von
+  for").
+- **Other flights' pilots:** a voice given to a pilot heard once is free again once six others have spoken since (on a
+  long flight every voice had gone, and three pilots in a row on one frequency shared one), and each new pilot is
+  given the voice least like the controllers' and the pilots' just heard.
+- **"Can we speed up boarding?":** a request that starts with "yeah" just after the cabin mentioned boarding was taken
+  as "yes, start boarding" ("boarding's starting right away"). Only a plain yes to their offer starts it now.
+- **De-icing at a pinned pad with GSX:** GSX still gave the gate you'd left as your stand, so LocalTC called its
+  de-icing directly and GSX's position page went to its military ramps, read out to you. At the pad it's now always
+  GSX's own "Request De-icing service here" row.
+- **The gates:** "auto" keeps a quarter of each size of gate free (two at least), so a widebody arriving finds a heavy
+  gate (at Helsinki 13 of the 14 round your A350 were filled). With jetways, a remote stand the sim picks is taken (no
+  more asking again for each Finnair), and a flight the sim couldn't park isn't asked again every few minutes.
+- **Replayed departures** start after a minute, not two and a half, where the live feed has nobody on the airport's
+  ground at all.
 - **Add-on airports:** an airport fetched once kept its old layout for good, so a scenery installed since (Flightbeam's
   Phoenix, with 249 stands where the default had 183) went unseen by ATC and the traffic. It's now read from the sim
   again once each session, and LocalTC's aircraft there keep their stands.

@@ -40,7 +40,7 @@ from localtc.sim_api import (
     RadioTuned,
     Transcript,
 )
-from localtc.tts.aviation import said_thousands, speakable
+from localtc.tts.aviation import plain_words, said_thousands, speakable, tidy
 from localtc.tts.persona import Persona, persona_for
 from localtc.tts.player import Clip
 from localtc.tts.providers import PiperVoices, VoiceChain
@@ -437,7 +437,7 @@ class VoiceOut:
         who = self._ramp_voice(ev)
         kept: list[Any] = []
         rate = 0
-        for sentence in sentences(ev.spoken or ev.text):
+        for sentence in sentences(tidy(ev.spoken or ev.text) if who.foreign else plain_words(ev.spoken or ev.text)):
             async with self._lock:
                 speech = await asyncio.to_thread(self.voices.speak, sentence, who, local=True)
             if speech is None:
@@ -457,7 +457,8 @@ class VoiceOut:
             self.player.play(Clip(chime(rate, ev.chime), rate, "chime"))
         kind = {"pa": "pa", "interphone": "interphone"}.get(ev.channel, "deck")
         kept: list[Any] = []
-        for sentence in sentences(ev.spoken or ev.text):
+        # (GSX's "❄" and a model's "*huge*" never read out; its "A350" "A-three fifty", not "A three hundred fifty")
+        for sentence in sentences(tidy(ev.spoken or ev.text) if who.foreign else plain_words(ev.spoken or ev.text)):
             async with self._lock:
                 speech = await asyncio.to_thread(self.voices.speak, sentence, who, local=True)
             if speech is None:

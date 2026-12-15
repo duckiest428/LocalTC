@@ -181,6 +181,7 @@ JETWAY_NEAR_NM = 10.0  # an arrival given a jetway landing this close to the use
 JETWAY_TRIES = 4
 LIVE_PER_TICK = 2
 GATES_SLOW_MAX = 18  # parked at the gates at most while the sim is under LOW_FPS
+GATES_FREE_EACH = 2  # ... and at least this many of each size of gate (heavy, medium, small) left for the arrivals
 GATES_AUTO_MAX = 0.75  # "auto" leaves a quarter of the gates free at least (the real arrivals, the user's)
 PARKED_MODELS = 10  # an airport's parked aircraft drawn with this many models at most (each one more is memory)
 STATUS_EVERY_S = 5.0
@@ -626,6 +627,7 @@ class TrafficManager:
         self.by_request: dict[int, Plane] = {}
         self.by_object: dict[int, Plane] = {}
         self._twins: dict[int, Plane] = {}  # jetways: a copy being made, by its request
+        self._no_jetway: set[str] = set()  # flights the sim's ATC couldn't park: not asked again (UPS291, every few minutes)
         self._twin_objects: dict[int, Plane] = {}  # ... made, by its object id
         self._pending: list[Any] = []  # commands made outside a tick's own lists, sent with the next tick
         from localtc.traffic.vehicles import VehicleFleet
@@ -842,7 +844,8 @@ class TrafficManager:
     def _wants_jetway(self, plane: Plane, icao: str, index: int) -> bool:
         """At a jetway gate, an airliner: parked by the sim's ATC so the jetway docks (``[traffic] jetways``)."""
         airport = self.airports.get(icao)
-        if not self.s.jetways or plane.jetway_tried or airport is None or not 0 <= index < len(airport.parking):
+        if not self.s.jetways or plane.jetway_tried or plane.key in self._no_jetway or airport is None \
+                or not 0 <= index < len(airport.parking):
             return False
         return (airport.parking[index].kind.startswith("gate") or index in self._gate_like(icao)) and _airliner(plane)
 
@@ -884,8 +887,11 @@ class TrafficManager:
         """Nobody else of LocalTC's on it or kept for it (made, or about to be), nor the user's gate, the user's way in,
         or by the user."""
         lat, lon = self._spot_latlon((icao, index))
-        gate = self.airports[icao].parking[index].kind.startswith("gate") or index in self._gate_like(icao)
-        if not gate or self._spot_wanted_now((icao, index)):  # (Phoenix's GATE B 1A is a "GA ramp" by its type)
+        # Any stand the sim's ATC picks that takes it, a gate or not: Helsinki's remote PARKING 804 and 801 came first
+        # for every Finnair, and turning them down cost two more of it each time (at a remote stand: no jetway, as real)
+        stand = self.airports[icao].parking[index]
+        if not stand.kind.startswith(("gate", "ramp")) or not fits_stand(stand.radius_m, self._span(plane)) \
+                or self._spot_wanted_now((icao, index)):
             return False
         if self.own is not None and haversine_nm(lat, lon, self.own.lat, self.own.lon) * M_PER_NM < CLEAR_OF_USER_M:
             return False
@@ -951,6 +957,7 @@ class TrafficManager:
         self.by_request.pop(plane.request_id, None)
         plane.object_id, plane.jetway, plane.located, plane.jetway_tried = None, False, True, True
         plane.sim_at, plane.lights, plane.squawk_sent = None, (), ""
+        self._no_jetway.add(plane.key)
         if plane.spot is None or plane.spot[0] not in self.airports or plane.key.startswith("parked:"):
             # (one made to fill the gates: none without its jetway, nor in the sim's way for the next)
             self.planes.pop(plane.key, None)
@@ -2339,12 +2346,29 @@ class TrafficManager:
             used: dict[tuple[str, str], list[tuple[str, str]]] = {}  # (size, airline) -> the models drawn with
             n = 0
             radii = geo.stand_radii if (geo := self._geo(icao)) is not None else ()
-            for i in spots[:max(0, count)]:
+
+            def size_of(i: int) -> str:
                 spot = airport.parking[i]
                 radius = radii[i] if i < len(radii) else spot.radius_m
                 kind = "gate_medium" if radius > spot.radius_m and radius >= MEDIUM_STAND_M else spot.kind
                 if at_gate and not kind.startswith("gate"):  # (a gate the scenery typed as a GA ramp: by its size)
                     kind = "gate_heavy" if radius >= 30 else "gate_medium" if radius >= MEDIUM_STAND_M else "gate_small"
+                return kind
+
+            # Each size of gate keeps some free for the arrivals: filled nearest the user first, Helsinki's S and W
+            # gates round the user's A350 had 13 of their 14 heavy stands taken ("where do the live planes even taxi to?")
+            left = Counter(size_of(i) for i in spots) if at_gate and fill == "auto" else Counter()
+            keep = {k: max(GATES_FREE_EACH, math.ceil(v * (1 - GATES_AUTO_MAX))) for k, v in left.items()}
+            for i in spots:
+                if n >= max(0, count):
+                    break
+                spot = airport.parking[i]
+                radius = radii[i] if i < len(radii) else spot.radius_m
+                kind = size_of(i)
+                if keep:
+                    if left[kind] <= keep[kind]:
+                        continue
+                    left[kind] -= 1
                 model = self._parked_model(kind, radius, airlines, rng, used, seed=f"{icao}{i}")
                 if model is None:
                     continue

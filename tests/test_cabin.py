@@ -646,3 +646,16 @@ def test_doors_to_manual_is_said_once_not_in_both_languages():
     out = flown(CabinCrew(CabinSettings(crew="claire"), lambda: facts(), seed=3))
     doors = [s for s in said(out, "pa") if "manual" in s.text.lower() or "manuel" in s.text.lower()]
     assert len(doors) == 1 and not doors[0].language, [s.text for s in doors]
+
+
+def test_a_yes_answers_their_boarding_offer_but_not_a_request_that_starts_with_one():
+    """"Yeah, can we speed up boarding just a tad bit?" to "we're still boarding, about six minutes more" was taken as
+    "start boarding": "boarding's starting right away"."""
+    from localtc.crew.cabin import _yes_to_boarding
+
+    offer = "Captain, we're ready for boarding whenever you are."
+    status = "Captain, it's Grace. We've reached our off-block time and we're still boarding, about six minutes more."
+    assert _yes_to_boarding("yes please start it", offer) and _yes_to_boarding("yeah go ahead", offer)
+    assert not _yes_to_boarding("yeah, can we speed up boarding just a tad bit?", status)
+    assert not _yes_to_boarding("yeah, can we speed up boarding just a tad bit?", offer)
+    assert not _yes_to_boarding("yes", status)  # (not an offer: nothing to say yes to)

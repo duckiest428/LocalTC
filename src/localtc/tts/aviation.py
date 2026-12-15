@@ -68,10 +68,116 @@ def spell(code: str) -> str:
     return " ".join(out)
 
 
+# --- aircraft types, as pilots and crews say them ---------------------------------------------------------------------
+# "A350" is "A-three fifty" (Kokoro wrote "A" alone as "uh", "A-three" as "ay-three"), never "alpha three five zero"
+# (the copilot's "in the A350") nor "A three hundred fifty" (the cabin's, read as written); "737-800" is "seven
+# thirty-seven eight hundred"; "E175" "E-one seventy-five"; "CRJ900" "C R J nine hundred".
+_VARIANT = r"(?:-(\d{1,2}00|1000)(ER|LR|XLR|F|ERF)?)?"
+AIRBUS = re.compile(r"\bA([23]\d\d)(?:\s?(neo|NEO|ceo))?" + _VARIANT + r"\b")
+AIRBUS_NEO = re.compile(r"\bA(19|20|21)N\b")
+AIRBUS_K = re.compile(r"\bA35K\b")
+BOEING_CODE = re.compile(r"\bB7([0-8])([0-9LWXR])\b")
+BOEING_MAX = re.compile(r"\bB3([789])M\b")
+BOEING = re.compile(r"\b(Boeing|the|a|an|our|this|that|in)\s+7([0-8])7\b" + _VARIANT)
+EMBRAER = re.compile(r"\bE(1[4-9]\d|2[0-9]\d)\b|\bE(75)[LS]\b")
+CESSNA = re.compile(r"\bC(1[5-8]\d|2[0-1]\d)\b")
+CRJ = re.compile(r"\bCRJ-?(\d)(00|000)?\b")
+ATR = re.compile(r"\b(?:ATR[- ]?|AT)(4[2-5]|7[2-6])\b")
+DASH8 = re.compile(r"\bDH8[A-D]\b|\bQ400\b")
+
+
+def _model(n: int) -> str:
+    """320 "three twenty", 321 "three twenty-one", 350 "three fifty", 175 "one seventy-five", 900 "nine hundred"."""
+    head, rest = divmod(n, 100)
+    if rest == 0:
+        return f"{_ONES[head]} hundred"
+    return f"{_ONES[head]} oh {_ONES[rest]}" if rest < 10 else f"{_ONES[head]} {_words(rest)}"
+
+
+def _variant(number: str | None, suffix: str | None) -> str:
+    if not number:
+        return ""
+    said = "one thousand" if number == "1000" else _model(int(number))
+    return f" {said}" + (f" {' '.join(suffix)}" if suffix else "")
+
+
+def _airbus(m: re.Match) -> str:
+    n, neo = int(m.group(1)), (m.group(2) or "").lower()
+    if not m.group(3) and not neo and n // 10 in (33, 34, 35, 38) and n % 10:
+        neo = "neo" if n in (338, 339) else ""
+        n = n // 10 * 10  # an ICAO code: A359 is an A350, A333 an A330
+    return f"A-{_model(n)}" + (f" {neo}" if neo else "") + _variant(m.group(3), m.group(4))
+
+
+def said_types(text: str) -> str:
+    """Aircraft types in ``text`` as people say them (see above); the rest as it is."""
+    if not re.search(r"[ABCEQ]\d|\b7[0-8]7\b|CRJ|ATR|AT[47]|DH8", text):
+        return text
+    text = AIRBUS_K.sub("A-three fifty one thousand", text)
+    text = AIRBUS_NEO.sub(lambda m: f"A-three {_words(int(m.group(1)))} neo", text)
+    text = AIRBUS.sub(_airbus, text)
+    text = BOEING_MAX.sub(lambda m: f"seven thirty-seven MAX {_ONES[int(m.group(1))]}", text)
+    text = BOEING_CODE.sub(lambda m: "triple seven" if m.group(1) == "7" else _model(707 + 10 * int(m.group(1))), text)
+    text = BOEING.sub(lambda m: f"{m.group(1)} " + ("triple seven" if m.group(2) == "7" else _model(707 + 10 * int(m.group(2))))
+                      + _variant(m.group(3), m.group(4)), text)
+    text = EMBRAER.sub(lambda m: f"E-{_model(int(m.group(1) or '175'))}", text)
+    text = CESSNA.sub(lambda m: f"Cessna {_model(int(m.group(1)))}", text)
+    text = CRJ.sub(lambda m: "C-R-J " + ("one thousand" if m.group(1) == "1" and m.group(2) == "000"
+                                         else f"{_ONES[int(m.group(1))]} hundred"), text)
+    text = ATR.sub(lambda m: f"A-T-R {_words(int(m.group(1)))}", text)
+    return DASH8.sub("Dash eight", text)
+
+
+# --- what no voice should be given as it is -------------------------------------------------------------------------
+QUOTES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"'})
+EMPHASIS = re.compile(r"(?<!\w)[*_]{1,2}([^*_\n]+?)[*_]{1,2}(?!\w)")  # a model's *huge*
+# Anything that isn't a word, a number or punctuation: GSX's "❄ Request De-icing service here", "✈", a model's emoji
+SYMBOL = re.compile(r"[^\w\s,.'?!:;\-()\"\u2014\u2013\u2026/&@|+%°\[\]]")
+CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})\b")
+DEGREES = re.compile(r"(\d)\s?°\s?([CF])\b")
+
+
+def _clock(m: re.Match) -> str:
+    """"8:47" "eight forty-seven", "8:05" "eight oh five", "20:00" "twenty hundred"."""
+    hours, minutes = int(m.group(1)), int(m.group(2))
+    if hours > 23 or minutes > 59:
+        return m.group(0)
+    if minutes == 0:
+        return f"{_words(hours)} hundred" if hours > 12 else f"{_words(hours)} o'clock"
+    return f"{_words(hours)} " + (f"oh {_ONES[minutes]}" if minutes < 10 else _words(minutes))
+
+
+def tidy(text: str) -> str:
+    """``text`` without what a voice reads wrongly or not at all: curly quotes, emphasis marks, symbols and emoji,
+    GSX's brackets and bars; "8:47 pm" "8 47 pm", "66°F" "66 degrees Fahrenheit", "250@4" "250 at 4", "TA/RA" "TA RA",
+    "CYUL/Montreal" "CYUL, Montreal", "&" "and", "+" "plus", "%" "percent", "Ft" "Fort", "Int'l" "International"."""
+    text = EMPHASIS.sub(r"\1", text.translate(QUOTES))
+    text = SYMBOL.sub("", text)
+    text = re.sub(r"\[([^\]]*)\]", r"\1", text).replace("|", ", ")
+    text = CLOCK.sub(_clock, text)
+    text = DEGREES.sub(lambda m: f"{m.group(1)} degrees {'Celsius' if m.group(2) == 'C' else 'Fahrenheit'}", text)
+    text = re.sub(r"(\d)\s?°", r"\1 degrees", text)
+    text = re.sub(r"(\d)\s?@\s?(\d)", r"\1 at \2", text)
+    text = re.sub(r"\b([A-Z]{1,2})/([A-Z]{1,2})\b", r"\1 \2", text)  # TA/RA
+    text = re.sub(r"(\w)\s?/\s?(?=[A-Za-z])", r"\1, ", text)  # CYUL/Montreal, Cincinnati / Covington
+    text = re.sub(r"(\d)\s?%", r"\1 percent", text).replace(" & ", " and ")
+    text = re.sub(r"\b(\d)\+F\b", r"\1 plus eff", text)  # flaps "1+F" (never "one plus foxtrot")
+    text = re.sub(r"(\w)\+(\w)", r"\1 plus \2", text)
+    text = re.sub(r"\bFt\.? (?=[A-Z])", "Fort ", text).replace("Int'l", "International")
+    return re.sub(r" +([,.?!])", r"\1", re.sub(r"[ \t]{2,}", " ", text)).strip()
+
+
+def plain_words(text: str) -> str:
+    """A crew's or the ramp's free text for a voice that reads numbers itself (the cabin's "140 passengers"): tidied, the
+    aircraft types as they're said."""
+    return said_types(tidy(text))
+
+
 def speakable(text: str) -> str:
     """``text`` with nothing left for a synthesizer to read its own way: numbers digit by digit ("one five zero
     zero", "two niner point niner two"), runways ("three four left"), flight levels, codes and lone letters
-    phonetically. Words are left as they are."""
+    phonetically, aircraft types as they're said ("A-three fifty"). Words are left as they are."""
+    text = said_types(tidy(text))
     text = THOUSANDS.sub(r"\1\2", text)
     text = ACRONYM.sub(lambda m: m.group(1).replace(" ", ""), text)
     text = FLIGHT_LEVEL.sub(lambda m: "flight level " + spell(m.group(1)), text)

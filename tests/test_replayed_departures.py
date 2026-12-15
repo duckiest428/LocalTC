@@ -21,10 +21,16 @@ def ground_mover(hex_="g1"):
 
 
 def test_nobody_moving_on_the_ground_for_a_while_turns_it_on_anyone_moving_keeps_it_off():
+    from localtc.traffic.replayed import DETECT_EMPTY_S
+
+    standing = {"s1": flight(hex_="s1", callsign="SWA2", lat=0.004, lon=0.0, ground=True, gs=0.0)}
     r = Replays("auto")
-    assert not r.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW)
-    assert not r.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW + DETECT_S - 1)  # (not yet decided)
-    assert r.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW + DETECT_S) and r.active == "KTST"
+    assert not r.at("KTST", 100.0, 0.0, 0.0, standing, True, NOW)
+    assert not r.at("KTST", 100.0, 0.0, 0.0, standing, True, NOW + DETECT_S - 1)  # (not yet decided)
+    assert r.at("KTST", 100.0, 0.0, 0.0, standing, True, NOW + DETECT_S) and r.active == "KTST"
+    empty = Replays("auto")  # nobody on its ground at all: the receivers don't hear it, decided sooner
+    assert not empty.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW)
+    assert empty.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW + DETECT_EMPTY_S) and DETECT_EMPTY_S < DETECT_S
     busy = Replays("auto")
     busy.at("KTST", 100.0, 0.0, 0.0, {}, True, NOW)
     assert not busy.at("KTST", 100.0, 0.0, 0.0, {"g1": ground_mover()}, True, NOW + 10)

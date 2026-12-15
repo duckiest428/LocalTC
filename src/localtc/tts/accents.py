@@ -23,10 +23,14 @@ VOWEL = "aeiouæɑɒɔəɚɛɜɪʊʌøœɐɤɯyᵻ"
 END = r"(?=[\s,.!?;:—]|$)"  # the end of a word
 START = r"(?:^|(?<=[\s,.!?;:—]))"  # the start of one
 STRESS = "[ˈˌ]?"
-FULL = [("ɪ", "i"), ("ʊ", "u"), ("ᵻ", "i")]  # no lax vowels: the five or seven vowels of most languages
+# No lax vowels: the five or seven vowels of most languages. The "oh" of "hotel", "tango", "zero" is one pure o in
+# them, not its two halves: "əʊ" made "əu", and "hotel" was heard "Houtel" ("Oscar Hare").
+FULL = [("əʊ", "o"), ("oʊ", "o"), ("ɪ", "i"), ("ʊ", "u"), ("ᵻ", "i")]
 DEVOICE = [(r"b" + END, "p"), (r"d" + END, "t"), (r"ɡ" + END, "k"), (r"z" + END, "s"), (r"v" + END, "f"),
            (r"dʒ" + END, "tʃ")]
 NO_TH = [("θ", "s"), ("ð", "z")]
+# "v" for "w", but never in "one": "one four" said "von for" was heard "info" (numbers come through the radio first)
+W_V = (r"w(?!" + STRESS + r"[ɒʌ]n" + END + ")", "v")
 TH_TD = [("θ", "t"), ("ð", "d")]
 S_CLUSTER = START + r"(?=" + STRESS + r"s[ptkmnlw])"  # "speed": a vowel before it in Spanish, Persian, Arabic, Turkish
 
@@ -55,20 +59,21 @@ ACCENTS: dict[str, Accent] = {a.id: a for a in (
     _a("za", "South African", "gb", [("ɹ", "r"), ("æ", "ɛ"), ("ɪ", "ə"), ("eɪ", "eː"), ("əʊ", "œː")]),
     _a("in", "Indian", "us", [("θ", "tʰ"), ("ð", "d"), ("w", "ʋ"), ("v", "ʋ"), ("t", "ʈ"), ("d", "ɖ"),
                               ("ɹ", "ɾ"), ("ɚ", "əɾ"), ("ɜː", "əɾ"), ("æ", "ɛ"), ("oʊ", "oː"), ("eɪ", "eː")], "hi"),
-    _a("sg", "Singaporean and Malaysian", "gb", [*TH_TD, ("æ", "ɛ"), *FULL[:2], ("ː", "")], "ms"),
-    _a("ph", "Filipino", "us", [("v", "b"), *TH_TD, ("z", "s"), ("ɹ", "ɾ"), ("æ", "a"), *FULL[:2]], "tl"),
+    _a("sg", "Singaporean and Malaysian", "gb", [*TH_TD, ("æ", "ɛ"), *FULL[:4], ("ː", "")], "ms"),
+    _a("ph", "Filipino", "us", [("v", "b"), *TH_TD, ("z", "s"), ("ɹ", "ɾ"), ("æ", "a"), *FULL[:4]], "tl"),
     _a("eaf", "East African", "gb", [("ɹ", "r"), ("æ", "a"), ("ʌ", "a"), ("ɜː", "ɛ"), ("ə" + END, "a"), *FULL,
                                      ("ː", "")], "sw"),
     _a("waf", "West African", "gb", [*TH_TD, ("ɹ", "r"), ("ɜː", "ɛ"), ("ʌ", "ɔ"), ("æ", "a"), ("ə" + END, "a"),
                                      *FULL, ("ː", "")], "yo"),
     # Europe.
-    _a("fr", "French", "gb", [("h", ""), *NO_TH, ("ɹ", "ʁ"), *FULL[:2], ("ˌ", "")], "fr"),
-    _a("de", "German", "gb", [("w", "v"), *NO_TH, ("dʒ", "tʃ"), ("ɹ", "ʁ"), *DEVOICE,
+    _a("fr", "French", "gb", [("h", ""), *NO_TH, ("ɹ", "ʁ"), *FULL[:4], ("ˌ", "")], "fr"),
+    _a("de", "German", "gb", [W_V, *NO_TH, ("dʒ", "tʃ"), ("ɹ", "ʁ"), *DEVOICE,
                               (START + r"s(?=" + STRESS + "[" + VOWEL + "])", "z"), ("æ", "ɛ")], "de"),
     _a("nl", "Dutch", "gb", [*TH_TD, ("ɹ", "r"), ("w", "ʋ"), ("ɡ", "ɣ"), *DEVOICE, ("æ", "ɛ")], "nl"),
-    _a("nordic", "Scandinavian", "gb", [("z", "s"), ("dʒ", "j"), ("w", "v"), ("ð", "d"), ("ɹ", "r"),
+    _a("nordic", "Scandinavian", "gb", [("z", "s"), ("dʒ", "j"), W_V, ("ð", "d"), ("ɹ", "r"),
                                         ("ʃ", "ʂ")], "sv"),
-    _a("fi", "Finnish", "gb", [("b", "p"), ("ɡ", "k"), *TH_TD, ("z", "s"), ("ʃ", "s"), ("ɹ", "r"), ("w", "v"),
+    # (b and g hardened at a word's end only: everywhere, "gate one four" was "Kate von for", "bravo" "pravo")
+    _a("fi", "Finnish", "gb", [*DEVOICE[:3], *TH_TD, ("z", "s"), ("ʃ", "s"), ("ɹ", "r"), W_V,
                                ("dʒ", "j"), *FULL], "fi"),
     _a("es", "Spanish", "gb", [*TH_TD, ("v", "b"), ("z", "s"), ("ɹ", "ɾ"), *FULL, ("æ", "a"), ("ʌ", "a"),
                                ("h", "x"), (S_CLUSTER, "e")], "es"),
@@ -79,36 +84,36 @@ ACCENTS: dict[str, Accent] = {a.id: a for a in (
     _a("carib", "Caribbean", "us", [*TH_TD, ("v", "b"), ("z", "s"),
                                     (r"(?<=[" + VOWEL + r"ː])s(?=[ptkfmnl])", "h"), (r"ɹ(?=[ptkbdɡmnfsʃ])", "l"),
                                     ("ɹ", "ɾ"), ("ɚ", "eɾ"), *FULL, ("æ", "a"), ("ʌ", "a"), (S_CLUSTER, "e")], "es"),
-    _a("pt", "Portuguese", "gb", [*TH_TD, ("ɹ", "ʁ"), *FULL[:2], ("æ", "ɛ")], "pt"),
-    _a("br", "Brazilian", "us", [*TH_TD, (START + r"([ˈˌ]?)ɹ", r"\1h"), ("ɹ", "ɾ"), *FULL[:2], ("æ", "ɛ")], "pt"),
-    _a("it", "Italian", "gb", [("h", ""), *TH_TD, ("ɹ", "r"), *FULL[:2], ("æ", "ɛ"), (r"([dɡ])" + END, r"\1ə")],
+    _a("pt", "Portuguese", "gb", [*TH_TD, ("ɹ", "ʁ"), *FULL[:4], ("æ", "ɛ")], "pt"),
+    _a("br", "Brazilian", "us", [*TH_TD, (START + r"([ˈˌ]?)ɹ", r"\1h"), ("ɹ", "ɾ"), *FULL[:4], ("æ", "ɛ")], "pt"),
+    _a("it", "Italian", "gb", [("h", ""), *TH_TD, ("ɹ", "r"), *FULL[:4], ("æ", "ɛ"), (r"([dɡ])" + END, r"\1ə")],
        "it"),
-    _a("ru", "Russian", "gb", [("w", "v"), *NO_TH, ("h", "x"), ("ɹ", "r"), ("æ", "ɛ"), ("ʌ", "a"), *FULL,
+    _a("ru", "Russian", "gb", [W_V, *NO_TH, ("h", "x"), ("ɹ", "r"), ("æ", "ɛ"), ("ʌ", "a"), *FULL,
                                (r"ŋ" + END, "nk"), *DEVOICE, (r"([tdnl])(?=i)", r"\1ʲ")], "ru"),
-    _a("cee", "Central and Eastern European", "gb", [("w", "v"), ("θ", "t"), ("ð", "d"), ("h", "x"), ("ɹ", "r"),
+    _a("cee", "Central and Eastern European", "gb", [W_V, ("θ", "t"), ("ð", "d"), ("h", "x"), ("ɹ", "r"),
                                                      ("æ", "ɛ"), *FULL, (r"ŋ" + END, "nk"), *DEVOICE], "pl"),
     _a("gr", "Greek", "gb", [("ɹ", "ɾ"), ("h", "x"), *FULL, ("æ", "e"), ("ʌ", "a"), ("ʃ", "s"), ("ʒ", "z"),
                              ("dʒ", "dz"), ("tʃ", "ts"), ("ː", "")], "el"),
-    _a("tr", "Turkish", "gb", [("w", "v"), *TH_TD, ("æ", "e"), ("ɹ", "ɾ"), *FULL, (S_CLUSTER, "i"),
+    _a("tr", "Turkish", "gb", [W_V, *TH_TD, ("æ", "e"), ("ɹ", "ɾ"), *FULL, (S_CLUSTER, "i"),
                                (r"ŋ" + END, "nɡ")], "tr"),
     # The Middle East and North Africa.
     _a("me", "Arabic", "gb", [("p", "b"), ("v", "f"), ("ɹ", "r"), ("æ", "a"), ("ʌ", "a"), *FULL, ("eɪ", "eː"),
                               ("əʊ", "oː"), (r"ŋ" + END, "nɡ"), (S_CLUSTER, "i")], "ar"),
-    _a("fa", "Persian", "gb", [("w", "v"), *NO_TH, ("ɹ", "ɾ"), ("æ", "a"), *FULL, (S_CLUSTER, "e")], "fa"),
-    _a("il", "Israeli", "gb", [("ɹ", "ʁ"), *TH_TD, ("w", "v"), *FULL[:2], ("æ", "ɛ")], "he"),
+    _a("fa", "Persian", "gb", [W_V, *NO_TH, ("ɹ", "ɾ"), ("æ", "a"), *FULL, (S_CLUSTER, "e")], "fa"),
+    _a("il", "Israeli", "gb", [("ɹ", "ʁ"), *TH_TD, W_V, *FULL[:4], ("æ", "ɛ")], "he"),
     # Asia.
     # (Kokoro's Mandarin voices have a Chinese accent of their own: the rules only finish it.)
     _a("zh", "Chinese", "us", [*NO_TH[:1], ("ð", "d"), ("v", "w")], "zh"),
     _a("ja", "Japanese", "us", [("θ", "s"), ("ð", "z"), ("v", "b"), ("ɹ", "ɾ"), ("ɪ", "i"), ("æ", "a"),
                                 (r"d" + END, "do")], "ja"),
-    _a("ko", "Korean", "us", [("f", "p"), ("v", "b"), *NO_TH[:1], ("ð", "d"), ("ɹ", "ɾ"), *FULL[:2], ("æ", "ɛ"),
+    _a("ko", "Korean", "us", [("f", "p"), ("v", "b"), *NO_TH[:1], ("ð", "d"), ("ɹ", "ɾ"), *FULL[:4], ("æ", "ɛ"),
                               (r"(ʃ|tʃ|dʒ)" + END, r"\1ɯ")], "ko"),
-    _a("sea", "Southeast Asian", "gb", [*TH_TD, ("v", "w"), ("z", "s"), *FULL[:2], ("ː", "")], "vi"),
+    _a("sea", "Southeast Asian", "gb", [*TH_TD, ("v", "w"), ("z", "s"), *FULL[:4], ("ː", "")], "vi"),
     # Thai: "w" for "v", "ch" for "sh" and "j", a word ending in l ending in n, a tapped r, no long vowels. (Every r
     # said l, as many do, made "runway" "memory" through the radio: half the words lost.)
     _a("th", "Thai", "gb", [*TH_TD, ("v", "w"), ("z", "s"), ("ɹ", "ɾ"), ("ʃ", "tʃ"), ("dʒ", "tʃ"), (r"l" + END, "n"),
-                            *FULL[:2], ("ː", "")], "th"),
-    _a("id", "Indonesian", "gb", [*TH_TD, ("z", "s"), ("ɹ", "r"), *FULL[:2], ("æ", "e"), ("ː", "")], "id"),
+                            *FULL[:4], ("ː", "")], "th"),
+    _a("id", "Indonesian", "gb", [*TH_TD, ("z", "s"), ("ɹ", "r"), *FULL[:4], ("æ", "e"), ("ː", "")], "id"),
 )}
 
 # A locale's language (or an English locale) to its accent. Those not here: the region's English as before.

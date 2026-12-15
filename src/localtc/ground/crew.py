@@ -1413,7 +1413,9 @@ class RampCrew:
         self._called_again = False
         self._menu_tried = False
         self._ours[service] = t
-        if service in BY_MENU_OFF_STAND and not self.state.parking:
+        # (At the pinned pad it's off a stand whatever GSX says: Helsinki's still said "Gate S 45" at the pad, its own
+        # call took the page's wrong row and the pilot was read "All Ramp positions? 1: Ramp Mil Combat")
+        if service in BY_MENU_OFF_STAND and (not self.state.parking or self._pad is not None):
             # Off GSX's stands (the de-icing pad): GSX's own call picks its menu's eighth row whatever page is up, and
             # on its "Select Position" page that was "Gate W", its ramp's gates read out twice at Montreal. The row
             # itself instead: "Request De-icing service here".

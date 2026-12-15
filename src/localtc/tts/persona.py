@@ -12,7 +12,7 @@ import zlib
 from dataclasses import dataclass
 from typing import Any
 
-from localtc.tts.library import alike
+from localtc.tts.library import alike, parts
 from localtc.tts.voices import SPEAKERS, delivery_for, sex_of, speaker_for
 
 ROLES = ("atc", "atis", "chatter", "copilot", "cabin", "ground_crew")
@@ -92,6 +92,9 @@ def persona_for(key: str, role: str = "atc", *, manner: str = "", locale: str = 
 KEPT_PEOPLE = 400  # the people whose voices are kept between flights (the last met)
 
 
+CHATTER_KEPT = 6  # other flights' pilots that keep the voice they were given (the ones heard last)
+
+
 class Casting:
     """A provider's voices handed out to the people of a flight: each person keeps theirs, and no two share one while
     the provider has another free. Each person's first choice is decided by their name, the next free one after it
@@ -108,6 +111,7 @@ class Casting:
         self.before: dict[str, str] = {}  # person -> the voice they had on the last flights (``remember``)
         self.locks: set[str] = locks if locks is not None else set()  # the crew's voices
         self._path: Any = None
+        self._chatter: list[str] = []  # other flights' pilots holding a voice, oldest first (CHATTER_KEPT of them)
 
     def remember(self, path) -> None:
         """Where the voices people had are kept: a controller met again on another flight has the same voice, even
@@ -151,16 +155,45 @@ class Casting:
         bare = _bare(voice)
         return any(alike(bare, locked) for locked in self.locks)
 
-    def _speaking(self, voice: str) -> bool:
-        """Someone not just another flight's pilot already speaks with a voice like ``voice``."""
+    def _speaking(self, voice: str, pilots: bool = False) -> bool:
+        """Someone not just another flight's pilot (``pilots``: or one of them too) already speaks with a voice like
+        ``voice``."""
         bare = _bare(voice)
-        return any(self.roles.get(who) != "chatter" and alike(bare, _bare(v)) for v, who in self.taken.items())
+        return any((pilots or self.roles.get(who) != "chatter") and alike(bare, _bare(v)) for v, who in self.taken.items())
+
+    def _likeness(self, voice: str) -> float:
+        """How like ``voice`` is to the voices speaking: a controller's counts most, then the other flights' pilots, the
+        last heard most (the share of a voice they have in common, 0 to 1 each)."""
+        mine = dict(parts(_bare(voice)))
+        controllers = [v for v, who in self.taken.items() if self.roles.get(who) != "chatter"]
+        score = 3.0 * max((_overlap(mine, v) for v in controllers), default=0.0)
+        recent = [self.given[k] for k in self._chatter if k in self.given]
+        for age, v in enumerate(reversed(recent)):
+            score += _overlap(mine, v) * (1.0 - age / (len(recent) + 1))
+        return score
+
+    def _chatter_heard(self, key: str) -> None:
+        """Another flight's pilot given a voice: the ones heard longest ago give theirs back (they've gone on), so the
+        pool isn't used up. Over a long flight every voice had gone to a pilot met once, and Helsinki's tower had three
+        pilots in a row with one voice and its blends ("hearing multiple of the same voices, it's rough")."""
+        if key in self._chatter:
+            self._chatter.remove(key)
+        self._chatter.append(key)
+        while len(self._chatter) > CHATTER_KEPT:
+            old = self._chatter.pop(0)
+            if self.roles.get(old) == "chatter":
+                voice = self.given.pop(old, None)
+                self.roles.pop(old, None)
+                if voice is not None and self.taken.get(voice) == old:
+                    self.taken.pop(voice)
 
     def cast(self, persona: Persona, pool: list[str], first: int | None = None) -> str:
         """``persona``'s voice from ``pool``; its first choice by its name among the first ``first`` (all: None)."""
         if persona.key in self.given:
             held = self.given[persona.key]
             if not (persona.crew and persona.pick is not None and pool and held != pool[persona.pick % (first or len(pool))]):
+                if persona.role == "chatter":
+                    self._chatter_heard(persona.key)  # (heard again: one of the last few still)
                 return held
             self.release(persona.key)  # the copilot's voice was chosen anew
         if not pool:
@@ -177,9 +210,13 @@ class Casting:
         voice = pool[start]
         if persona.pick is None and not again:  # the pilot's own pick stands (a controller never has it: ``locks``)
             order = [pool[(start + i) % len(pool)] for i in range(len(pool))]
-            voice = next((v for v in order if v not in self.taken and not self._speaking(v)), None) \
-                or next((v for v in order if v not in self.taken), None) \
-                or next((v for v in order if self.roles.get(self.taken[v]) == "chatter"), voice)
+            free = [v for v in order if v not in self.taken]
+            if free:
+                # The one least like the controllers', then least like the pilots' heard last: a region's pool is
+                # blends of a few voices (Finland's 24 of nine), so nothing is unlike everyone on the air
+                voice = min(free, key=lambda v: (self._likeness(v), free.index(v)))
+            else:
+                voice = next((v for v in order if self.roles.get(self.taken[v]) == "chatter"), voice)
             # (None free: shared with another flight's pilot, then with a controller, never with the crew: the purser
             # and Zurich Ground were one voice; Roma Radar and the pilot of KNE 660 too)
         self.given[persona.key] = voice
@@ -189,12 +226,18 @@ class Casting:
         self.taken.setdefault(voice, persona.key)
         if persona.crew:
             self.locks.add(_bare(voice))
+        if persona.role == "chatter":
+            self._chatter_heard(persona.key)
         self._keep(persona, voice)
         return voice
 
     def reserve(self, persona: Persona, pool: list[str], first: int | None = None) -> str:
         """The copilot's voice first, before any controller can take it."""
         return self.cast(persona, pool, first)
+
+
+def _overlap(mine: dict[str, float], voice: str) -> float:
+    return sum(min(share, mine.get(name, 0.0)) for name, share in parts(_bare(voice)))
 
 
 def _bare(voice: str) -> str:

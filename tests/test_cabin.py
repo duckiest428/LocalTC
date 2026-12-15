@@ -331,9 +331,11 @@ def test_the_chime_and_the_music_are_the_real_recordings():
     from localtc.dsp.cabin import music_tracks
 
     tracks = music_tracks()
-    assert len(tracks) == 5 and "boarding.ogg" in tracks  # "Airport Lounge" and four more, one a flight
-    lengths = {round(len(music := boarding_music(rate, seed=i)) / rate) for i in range(len(tracks))}
-    assert len(lengths) == len(tracks) and min(lengths) > 100 and np.max(np.abs(music)) <= 0.51  # each a different one
+    assert len(tracks) == 11 and "boarding.ogg" in tracks  # "Airport Lounge" and ten more, one a flight
+    heard = [boarding_music(rate, seed=i) for i in range(len(tracks))]
+    # each a different one (two of the eleven are the same length to the second: told apart by what they play)
+    assert len({(len(m), round(float(np.abs(m[rate * 30: rate * 31]).sum()), 1)) for m in heard}) == len(tracks)
+    assert min(len(m) for m in heard) / rate > 100 and max(float(np.max(np.abs(m))) for m in heard) <= 0.51
 
 
 def test_no_clock_at_the_gate_nothing_happens_until_the_door_or_gsx_says():

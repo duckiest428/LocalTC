@@ -4,8 +4,9 @@
   Wikimedia Commons). Kept as it is.
 - boarding*.ogg: the boarding music, a different track each flight. All by Kevin MacLeod (incompetech.com), licensed
   under Creative Commons: By Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/), from Wikimedia Commons:
-  "Airport Lounge" (boarding.ogg), "Lobby Time", "Bossa Antigua", "Smooth Lovin" and
-  "Easy Lemon". Made mono and smaller (Opus: 48 kbit/s for the first, 32 for the rest; the cabin's speakers don't need more).
+  "Airport Lounge" (boarding.ogg), "Lobby Time", "Bossa Antigua", "Smooth Lovin", "Easy Lemon", "Jazz Brunch",
+  "George Street Shuffle", "Laid Back Guitars", "Cool Vibes", "Breaktime" and "Gymnopedie No. 1" (Erik Satie's,
+  performed by Kevin MacLeod). Made mono and smaller (Opus: 48 kbit/s for the first, 32 for the rest; the cabin's speakers don't need more).
 
     python tools/make_cabin_sounds.py            # everything
     python tools/make_cabin_sounds.py --music    # the music only (the tracks not made yet; --force for all)
@@ -31,6 +32,12 @@ MUSIC = (
     ("boarding-bossa-antigua.ogg", COMMONS + "6/60/Bossa_Antigua_%28ISRC_USUAN1700069%29.mp3", 32000),
     ("boarding-smooth-lovin.ogg", COMMONS + "9/99/Smooth_Lovin_%28ISRC_USUAN1700077%29.mp3", 32000),
     ("boarding-easy-lemon.ogg", COMMONS + "0/0c/Easy_Lemon_%28ISRC_USUAN1200076%29.mp3", 32000),
+    ("boarding-jazz-brunch.ogg", COMMONS + "9/9b/Jazz_Brunch_%28ISRC_USUAN1700074%29.mp3", 32000),
+    ("boarding-george-street-shuffle.ogg", COMMONS + "d/df/George_Street_Shuffle_%28ISRC_USUAN1300035%29.mp3", 32000),
+    ("boarding-laid-back-guitars.ogg", COMMONS + "b/bd/Laid_Back_Guitars_%28ISRC_USUAN1100181%29.mp3", 32000),
+    ("boarding-cool-vibes.ogg", COMMONS + "6/68/Cool_Vibes_%28ISRC_USUAN1100863%29.mp3", 32000),
+    ("boarding-breaktime.ogg", COMMONS + "8/88/Breaktime_%28ISRC_USUAN1100302%29.mp3", 32000),
+    ("boarding-gymnopedie.ogg", COMMONS + "2/2a/Gymnopedie_No._1_%28ISRC_USUAN1100787%29.mp3", 32000),
 )
 RATE = 48000  # (Opus works at 48 kHz)
 

@@ -704,6 +704,7 @@ table.flights tr.picked td { background: rgba(233, 120, 214, .08); }
 .tracker { padding: 18px 20px; }
 .tr-conn { font-size: 12.5px; color: var(--text-3); font-family: var(--mono); }
 .tr-conn.on { color: var(--green); }
+.tr-resume { margin-left: 8px; }
 .tr-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 15px; }
 .tr-phase { color: var(--text-2); }
 .tr-rules { font: 600 11px var(--mono); padding: 2px 8px; border-radius: 999px; background: rgba(108, 201, 232, .12); color: var(--cyan); }

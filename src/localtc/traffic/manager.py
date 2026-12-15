@@ -887,11 +887,12 @@ class TrafficManager:
         """Nobody else of LocalTC's on it or kept for it (made, or about to be), nor the user's gate, the user's way in,
         or by the user."""
         lat, lon = self._spot_latlon((icao, index))
-        # Any stand the sim's ATC picks that takes it, a gate or not: Helsinki's remote PARKING 804 and 801 came first
-        # for every Finnair, and turning them down cost two more of it each time (at a remote stand: no jetway, as real)
+        # Any stand the sim's ATC picks, a gate or not: Helsinki's remote PARKING 804 and 801 came first for every
+        # Finnair, and turning them down cost two more of it each time (at a remote stand: no jetway, as real). Its
+        # own size rules decide what fits: by the scenery's radii LAX's gates 31 to 84 (16 m) took no 737 and its
+        # heavy gates (30 m) no A350, and every one of them was turned down five times.
         stand = self.airports[icao].parking[index]
-        if not stand.kind.startswith(("gate", "ramp")) or not fits_stand(stand.radius_m, self._span(plane)) \
-                or self._spot_wanted_now((icao, index)):
+        if not stand.kind.startswith(("gate", "ramp")) or self._spot_wanted_now((icao, index)):
             return False
         if self.own is not None and haversine_nm(lat, lon, self.own.lat, self.own.lon) * M_PER_NM < CLEAR_OF_USER_M:
             return False
@@ -1030,8 +1031,7 @@ class TrafficManager:
         icao = loc.runway[0] if loc is not None and loc.runway else ""
         got = self._sim_stand(icao, ev.lat, ev.lon) if icao and ev.by_sim else None
         if self.planes.get(plane.key) is not plane or plane.twin_kind != "in" or plane.object_id is None or loc is None \
-                or got is None or not self._stand_free_for(plane, icao, got[0]) \
-                or not fits_stand(self.airports[icao].parking[got[0]].radius_m, self._span(plane)):
+                or got is None or not self._stand_free_for(plane, icao, got[0]):
             plane.jetway_tried = True
             return self._twin_clear(plane)
         plane.twin_stand, plane.jetway_stand = got[0], got[0]

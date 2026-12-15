@@ -80,8 +80,9 @@ a new minor version adds features, a patch fixes them.
   de-icing directly and GSX's position page went to its military ramps, read out to you. At the pad it's now always
   GSX's own "Request De-icing service here" row.
 - **The gates:** "auto" keeps a quarter of each size of gate free (two at least), so a widebody arriving finds a heavy
-  gate (at Helsinki 13 of the 14 round your A350 were filled). With jetways, a remote stand the sim picks is taken (no
-  more asking again for each Finnair), and a flight the sim couldn't park isn't asked again every few minutes.
+  gate (at Helsinki 13 of the 14 round your A350 were filled). With jetways, a stand the sim picks is taken whatever
+  the scenery's radius says (at LAX nearly every pick was turned down: 737s at gates 31 to 84, A350s at 150 and 154) and
+  a remote one too, and a flight the sim couldn't park isn't asked again every few minutes.
 - **Replayed departures** start after a minute, not two and a half, where the live feed has nobody on the airport's
   ground at all.
 - **Add-on airports:** an airport fetched once kept its old layout for good, so a scenery installed since (Flightbeam's

@@ -1245,3 +1245,16 @@ def test_auto_keeps_some_of_each_size_of_gate_free():
         m.tick(NOW + i * PARKED_EVERY_S)
     planned = [p.spot[1] for p in m.planes.values() if p.key.startswith("parked:")]
     assert planned and sum(1 for i in planned if i < 6) <= 6 - GATES_FREE_EACH
+
+
+def test_a_stand_the_sim_picks_is_taken_whatever_its_radius_says():
+    """LAX: the scenery's radii (16 m at gates 31 to 84, 30 m at the heavy gates) took no 737 nor A350 by LocalTC's
+    rule, and the sim's every pick there was turned down five times. The sim's own size rules decide its picks."""
+    from localtc.traffic.manager import Plane
+
+    m, _ = _gate_filled()
+    plane = next(p for p in m.planes.values() if p.jetway)
+    plane.title = "FSLTL_FSPXAI_B789_UAL-United_NC"
+    plane.flight = flight(type_="B789", ground=True, gs=0.0)
+    out = _parked_by_sim(m, plane.object_id, GATES[3])  # 22 m: a 787 (60 m) "doesn't fit"
+    assert plane.located and plane.jetway and plane.spot == (APT.icao, 3) and not of(SpawnAiAircraft, out)

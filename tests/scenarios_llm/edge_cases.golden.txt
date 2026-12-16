@@ -33,14 +33,14 @@
 [   490.0] PILOT     124.675: up to five thousand, two lima tango
 [   490.0] READBACK  departure.radar_contact_direct correct
 [   843.0] PHASE     DEPARTURE -> CRUISE (level at 5000 ft)
-[   843.0] ATC       Seattle Departure 124.675: Cessna 2LT, descend at pilot's discretion, maintain 3,000, Boeing altimeter 29.92.
+[   843.0] ATC       Seattle Departure 124.675: Cessna 2LT, descend at your discretion, maintain 3,000, Boeing altimeter 29.92.
 [   845.0] PILOT     124.675: Pilot's discretion, descend and maintain three thousand, Cessna two lima tango.
 [   845.0] READBACK  center.descend_pd correct
 [   935.0] PILOT     124.675: Seattle Center, two lima tango, request a deviation twenty degrees left for weather
 [   938.0] ATC       Seattle Departure 124.675: Cessna 2LT, deviation 20 degrees left approved, advise when back on course.
 [   975.0] PILOT     124.675: any chance of higher, six thousand?
 [   975.0] LLM       understand used: {"kind": "request", "intent": "request_altitude", "altitude": "6000"}
-[   977.0] ATC       Seattle Departure 124.675: Cessna 2LT, climb and maintain 6,000.
+[   977.0] ATC       Seattle Departure 124.675: Cessna 2LT, climb and maintain 6,000, no restrictions.
 [   979.0] PILOT     124.675: Climb and maintain six thousand, Cessna two lima tango.
 [   979.0] READBACK  common.climb correct
 [  1045.0] PILOT     124.675: Seattle Center, confirm the weather at Boeing

@@ -866,7 +866,7 @@ def test_gear_that_should_be_down_and_isnt_is_told_again():
     from localtc.sim_api import AiLights, SetAiVar, TrafficSnapshot, TrafficTarget
     from localtc.traffic.manager import TrafficManager
 
-    plane = SimpleNamespace(object_id=7, lights=(True, False, True, True, False, True, False), gear_told_t=-1e9, callsign="JBU672", title="A320")
+    plane = SimpleNamespace(object_id=7, lights=(True, False, True, True, False, True, False), gear_told_t=-1e9, gear_tries=0, callsign="JBU672", title="A320")
     manager = SimpleNamespace(by_object={7: plane}, _gear_again=[])
 
     def target(gear, on_ground=True):
@@ -885,6 +885,15 @@ def test_gear_that_should_be_down_and_isnt_is_told_again():
     assert not manager._gear_again  # up, climbing away: meant to be
     TrafficManager._gear_seen(manager, TrafficSnapshot(t=40.0, targets=(target(0.0),)))
     assert manager._gear_again == [plane]  # on the ground it's down, whatever it was last told
+    manager._gear_again.clear()
+    for k in range(10):  # not told for ever: four times in all
+        TrafficManager._gear_seen(manager, TrafficSnapshot(t=50.0 + 6 * k, targets=(target(0.0),)))
+    assert len(manager._gear_again) == 2 and plane.gear_tries == 4
+    passive = SimpleNamespace(object_id=7, lights=plane.lights, gear_told_t=-1e9, gear_tries=0, callsign="",
+                              title="Asobo PassiveAircraft Phenom 100")
+    manager = SimpleNamespace(by_object={7: passive}, _gear_again=[])
+    TrafficManager._gear_seen(manager, TrafficSnapshot(t=10.0, targets=(target(0.0),)))
+    assert not manager._gear_again  # (the sim's passive models have no gear to set)
 
 
 def test_taxiing_out_past_a_parked_user_it_doesnt_wait_forever():
@@ -1300,3 +1309,21 @@ def test_one_left_out_of_the_flights_for_a_poll_stays_in_the_sim():
     m.live_limit = 0
     m.tick(NOW + 6)
     assert RemoveAiAircraft(object_id=plane.object_id) in m.tick(NOW + 7 + UNCHOSEN_S)
+
+
+def test_an_arrival_doesnt_circle_on_top_of_another_circling():
+    """Dubai: "look at the holding pattern by the CPU, they are literally colliding": two of LocalTC's arrivals turning
+    round in the same place at the same height."""
+    from localtc.traffic.manager import Local, Plane
+
+    m = manager()
+    m._delay = lambda *a: "UAL1 ahead"
+    m._stretch = lambda *a: False
+    first = Plane("live:x1", 1, "FSLTL_B738_ZZZZ", "", callsign="UAL1", mode="approach")
+    first.local = Local(0.1, 0.1, 5000.0, 270.0, 210.0, 0.0, False)
+    second = Plane("live:x2", 2, "FSLTL_B738_ZZZZ", "", callsign="UAL2", mode="approach")
+    second.local = Local(0.11, 0.1, 5200.0, 270.0, 210.0, 0.0, False)
+    m.planes = {first.key: first, second.key: second}
+    assert m._turned_round(first, first.local, m._geo("KTST"), None, 10.0, 3000.0, 1.0) and first.local.orbit
+    assert m._turned_round(second, second.local, m._geo("KTST"), None, 10.0, 3000.0, 1.0)
+    assert not second.local.orbit and second.local.orbits == 1  # kept on instead, looked at again

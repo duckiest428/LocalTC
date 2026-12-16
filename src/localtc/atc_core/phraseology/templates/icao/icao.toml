@@ -236,14 +236,20 @@ pilot_readback = "Descend to {altitude}, {callsign_short}."
 
 [[template]]
 id = "center.descend_pd"
-text = ["{callsign}, when ready descend to {altitude}, expect {approach} approach."]
+text = [
+    "{callsign}, when ready descend to {altitude}, expect {approach} approach.",
+    "{callsign}, descend to {altitude} at your discretion, expect {approach} approach.",
+]
 pilot_readback = "When ready descend to {altitude}, {callsign_short}."
 
 # An area controller says the approach to expect, as the FAA's centres don't (their approach does).
 [[template]]
 id = "center.maintain"
-text = ["{callsign}, maintain {altitude}, expect {approach} approach.",
-        "{callsign}, maintain {altitude} for now, expect {approach} approach."]
+text = [
+    "{callsign}, maintain {altitude}, expect {approach} approach.",
+    "{callsign}, maintain {altitude} for now, expect {approach} approach.",
+    "{callsign}, continue at {altitude}, expect {approach} approach.",
+]
 
 [[template]]
 id = "center.descend_cross"
@@ -271,6 +277,7 @@ id = "common.climb"
 text = [
     "{callsign}, climb to {altitude}.",
     "{callsign}, climb {altitude}.",
+    "{callsign}, climb to {altitude}, no restriction.",
 ]
 pilot_readback = "Climb to {altitude}, {callsign_short}."
 
@@ -279,6 +286,7 @@ id = "common.descend"
 text = [
     "{callsign}, descend to {altitude}.",
     "{callsign}, descend {altitude}.",
+    "{callsign}, descend to {altitude}, no restriction.",
 ]
 pilot_readback = "Descend to {altitude}, {callsign_short}."
 
@@ -330,7 +338,11 @@ pilot_readback = "Turn {turn} heading {heading}, {callsign_short}."
 
 [[template]]
 id = "approach.turn_descend"
-text = ["{callsign}, turn {turn} heading {heading}, descend to {altitude}."]
+text = [
+    "{callsign}, turn {turn} heading {heading}, descend to {altitude}.",
+    "{callsign}, turn {turn} heading {heading}, descend {altitude}.",
+    "{callsign}, descend to {altitude}, turn {turn} heading {heading}.",
+]
 pilot_readback = "Turn {turn} heading {heading}, descend to {altitude}, {callsign_short}."
 
 [[template]]

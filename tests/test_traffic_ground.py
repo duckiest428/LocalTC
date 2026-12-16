@@ -693,3 +693,50 @@ def test_held_at_its_line_it_stops_there():
     for _ in range(120):
         lat, lon, hdg, gs = follower.step(lat, lon)
     assert gs == 0.0 and _metres(lat, lon, *points[8]) < 3.0
+
+
+def test_a_runway_crossing_is_called_before_it_gets_there_not_on_it():
+    """ "Finnair 5LA, cross runway 04R": "way too late, already did it". Seen only 40 m ahead of its nose (after a turn,
+    at the edge); along its route now: called from up to 200 m, stopped 50 m short if the call hasn't come."""
+    from localtc.sim_api.geo import haversine_nm
+
+    calls: list = []
+    m = manager(calls)
+    m.atc.runway_in_use = lambda icao: "34R"
+    geo = m._geo("RJTT")
+    taxied = [0.0]
+    told_at: list[float] = []
+
+    def call(**kw):
+        calls.append(kw)
+        if kw["kind"] == "cross":
+            told_at.append(taxied[0])
+        return ["said"]
+
+    m.atc.call = call
+    m.atc.say = lambda cs, kind, icao, rwy: ["said"]
+    m.routes = lambda cs: Route("RJTT", "RJCC", "Sapporo")
+    m.on_own(own_at(35.58, 139.80))
+    gate = next(p for p in RJTT.parking if p.kind.startswith("gate"))
+    t = NOW
+    m.on_feed([real("05", "ANA5", gate.lat, gate.lon, t=t)], "test", t)
+    for c in [c for c in m.tick(t) if isinstance(c, SpawnAiAircraft)]:
+        m.on_assigned(AiObjectAssigned(t=0.0, request_id=c.request_id, object_id=700), t)
+    plane = m.planes["live:05"]
+    last, on_at = None, None
+    for k in range(1, 2500):
+        t = NOW + k
+        m.on_feed([real("05", "ANA5", gate.lat - 0.0002, gate.lon, gs=4.0, t=t)], "test", t)
+        m.tick(t)
+        loc = plane.local
+        if loc is None:
+            continue
+        if last is not None:
+            taxied[0] += haversine_nm(*last, loc.lat, loc.lon) * 1852.0
+        last = (loc.lat, loc.lon)
+        if told_at and on_at is None and loc.stage == "taxi" and geo.runway_at(loc.lat, loc.lon, 0.0) is not None:
+            on_at = taxied[0]
+        if loc.stage == "hold_short":
+            break
+    assert told_at and on_at is not None
+    assert on_at - told_at[0] >= 60.0  # told well before it, not at its edge

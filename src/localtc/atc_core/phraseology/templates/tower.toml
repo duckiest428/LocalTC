@@ -214,7 +214,10 @@ pilot_readback = "Hold short runway {hold_short}, {callsign_short}."
 [[template]]
 id = "tower.hold_short_runway"
 controller = "tower"
-text = ["{callsign}, hold short runway {hold_short}."]
+text = [
+    "{callsign}, hold short runway {hold_short}.",
+    "{callsign}, hold short of runway {hold_short}.",
+]
 readback = { required = ["hold_short"] }
 pilot_readback = "Holding short runway {hold_short}, {callsign_short}."
 

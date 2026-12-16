@@ -228,7 +228,14 @@ def test_chatter_is_the_aircraft_in_the_sim():
     # (A heavy is called one: "FedEx 358 heavy" is the sim's FDX358)
     heard_from = {o.callsign.removesuffix(" heavy").removesuffix(" super") for o in result.outputs
                   if isinstance(o, RadioChatter)}
-    assert any(o.callsign == "FedEx 358 heavy" for o in result.outputs if isinstance(o, RadioChatter))
+    # (Which flights talk is drawn: the sim's FDX358 is named a heavy, whether it talks this time or not.)
+    from localtc.atc_core.phraseology import speech
+    from localtc.sim_api import TrafficTarget
+
+    fedex = TrafficTarget(object_id=9358, lat=28.4, lon=-81.3, alt_ft=30000.0, hdg_true=0.0, gs_kt=450.0,
+                          on_ground=False, atc_id="FDX358", atc_model="B77L")
+    assert speech.callsign_display(result.engine._traffic_callsign(fedex)) == "FedEx 358 heavy"
+    assert all(o.callsign != "FedEx 358" for o in result.outputs if isinstance(o, RadioChatter))
 
     def said(cs: Callsign) -> str:
         return f"{cs.telephony} {cs.flight_number}" if cs.is_airline else cs.ident
@@ -291,7 +298,7 @@ def test_an_rnav_sid_is_rnav_to_its_first_fix(recorded):
 def test_a_star_down_the_final_is_flown_and_the_approach_cleared_on_it(copilot):
     arrival = [line for line in atc(copilot.lines) if 7300 < at(line) < 8850]
     assert not [line for line in arrival if "heading" in line], arrival  # no vectors on the GIIBS4
-    cleared = [line for line in arrival if "cleared ILS runway 32 approach" in line]
+    cleared = [line for line in arrival if re.search(r"cleared (?:for the )?ILS runway 32 approach", line)]
     assert len(cleared) == 1 and "Indianapolis Approach" in cleared[0]
     assert any("contact Indy Tower" in line for line in arrival if at(line) > at(cleared[0]))
 

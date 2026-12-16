@@ -169,11 +169,17 @@ FIXUPS: list[tuple[str, str]] = [
     (r"^comment in(?= \d)", "climb and maintain"),  # "Comment in 230"
     (r"\b(\d{3})\.(\d{4})\b", r"\1, \2"),  # "flight level 370.2321": the level, then the flight number; a frequency's never four decimals
     (r"\btengo\b", "tango"),
+    # "cleared" heard as "queer" ("Queer for takeoff, runway 22R": "queer???"), "cleat", "kleared"
+    (r"\b(?:queer|cleat|kleared|cleard|clearing)(?= (?:for take ?-?off|to land|for (?:the )?(?:ils|approach|landing)))",
+     lambda m: "Cleared" if m[0][0].isupper() else "cleared"),
     (r"\b(?:inflammation|in formation|informations)\b", "information"),  # "We have Inflammation Golf"
     (r"\b(via|then) (?:mic|mic's|mics|mikes)\b", r"\1 Mike"),  # "via mic, Sierra Hotel ..."
     (r"(?<=, )(?:mic|mics|mikes)\b(?=,)", "Mike"),
     # Readbacks misheard around their numbers: "squad 4521", "220 nots", "hitting 270", "flight lever 350"
     (r"\bsquad\b(?=,? \d)", "squawk"),
+    # Whisper's commas on the wrong side: "Departure frequency 119.1 squawk, 3633" is "119.1, squawk 3633"
+    (r"\b(squawk)[,.] (?=\d{4}\b)", r"\1 "),
+    (r"(\d) (squawk|climb|descend|expect|contact|heading)\b", r"\1, \2"),
     (r"(\d),? (?:nots|notes|knot's|nuts)\b", r"\1 knots"),
     (r"\b(?:hitting|heating|heeding|heading's)(?=,? \d{3}\b)", "heading"),
     (r"\b(?:flight lever|fly level|flightlevel|flight-level|fight level)\b", "flight level"),

@@ -155,15 +155,20 @@ def test_arrival_demand_holds_the_flight_with_its_place_in_the_sequence():
     engine.handle(TrafficSnapshot(t=99.0, targets=arrivals(6, 0.1)))
     engine._traffic_before = {}
     assert engine._hold_reason(own) is None
-    # Twelve ahead: 24 minutes of the runway's, more than the flight's 17 and the slack. It holds, number 13.
+    # Twelve ahead: 24 minutes of the runway's, two more than the flight's 17 and the slack: slowed down and vectored,
+    # not held (Dubai held one 14 minutes with five ahead: "usually not holding unless really necessary").
     engine.handle(TrafficSnapshot(t=99.5, targets=arrivals(12, 0.05)))
     engine._traffic_before = {}
+    assert engine._hold_reason(own) == ("speed", 13)
+    # Twenty ahead: 40 minutes, more than speed and vectors take up. It holds, number 21.
+    engine.handle(TrafficSnapshot(t=99.7, targets=arrivals(20, 0.03)))
+    engine._traffic_before = {}
     why = engine._hold_reason(own)
-    assert why == ("arrival traffic", 13)
+    assert why == ("arrival traffic", 21)
     assert engine._give_hold(own, CENTER, *why, 100.0)
-    assert engine.hold.position == 13 and engine.hold.delay_min == 24
-    assert "number 13" in engine._hold_message(engine.hold).display
-    assert engine.hold.ahead == frozenset(f"ASA{i}" for i in range(12))
+    assert engine.hold.position == 21 and engine.hold.delay_min == 40
+    assert "number 21" in engine._hold_message(engine.hold).display
+    assert engine.hold.ahead == frozenset(f"ASA{i}" for i in range(20))
 
 
 def test_hold_to_json_for_the_maps():
@@ -503,3 +508,39 @@ def test_a_direct_offered_is_given_when_its_wanted():
     assert engine._scheduled[-1].instruction_id == "common.roger"
     assert not any(a.kind == "shortcut" for a in engine.amendments)
     assert engine._shortcut_offer is None
+
+
+def test_a_delay_short_of_a_hold_is_taken_up_by_slowing_down():
+    """Speed control first, a hold only past what it and the vectors take up: "reduce speed to 250 knots for spacing,
+    number 13 for the approach", once."""
+    import msgspec
+
+    engine = engine_at_kbfi()
+    engine.state.flight.destination = "KBFI"
+    apt = engine.geometry("KBFI").airport
+    own = msgspec.structs.replace(_own(engine, 100.0, lat=apt.lat + 1.2, lon=apt.lon, hdg_true=180.0, on_ground=False,
+                                       alt=12000.0), ias_kt=300.0)
+    before = len(engine._scheduled)
+    assert engine._slow_for_sequence(own, CENTER, 13, 100.0)
+    said = engine._scheduled[before:]
+    assert [s.instruction_id for s in said] == ["common.speed_spacing"] and said[0].slots["speed"] == 250
+    assert "number 13 for the approach" in said[0].slots["message"].display
+    assert not engine._slow_for_sequence(own, CENTER, 12, 130.0)  # (once)
+
+
+def test_a_hold_is_where_the_star_starts_not_at_its_end():
+    """Dubai held the flight at the STAR's last fix, "still far from that waypoint", where the vectors would have been.
+    A holding stack is before the arrival procedure: its first fix still ahead."""
+    from localtc.atc_core.route import RouteFix
+
+    engine = engine_at_kbfi()
+    engine.state.flight.destination = "KBFI"
+    engine.cfg.star = "BLAKO1"
+    apt = engine.geometry("KBFI").airport
+    engine.route = type(engine.route)((
+        RouteFix("ENTRY", apt.lat + 1.0, apt.lon, via="BLAKO1"), RouteFix("MIDDL", apt.lat + 0.7, apt.lon, via="BLAKO1"),
+        RouteFix("LASTF", apt.lat + 0.35, apt.lon, via="BLAKO1")))
+    own = _own(engine, 100.0, lat=apt.lat + 1.4, lon=apt.lon, hdg_true=180.0, on_ground=False, alt=14000.0)
+    assert engine._hold_fix(own)[0] == "ENTRY"
+    passed = _own(engine, 100.0, lat=apt.lat + 0.98, lon=apt.lon, hdg_true=180.0, on_ground=False, alt=12000.0)
+    assert engine._hold_fix(passed)[0] == "MIDDL"  # (the first still ahead)

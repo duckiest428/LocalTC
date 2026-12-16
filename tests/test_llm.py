@@ -566,7 +566,8 @@ def test_altitude_requests_are_decided_by_the_engine():
             engine.handle(event)
             climbing = event if isinstance(event, OwnshipState) else climbing
     assert engine.state.phase == "DEPARTURE" and climbing.alt_indicated_ft > 5000
-    assert atc(say(engine, climbing, text, mhz=120.425)) == ["DP69, climb and maintain FL240."]
+    assert atc(say(engine, climbing, text, mhz=120.425))[0] in (
+        "DP69, climb and maintain FL240.", "DP69, climb maintain FL240.", "DP69, climb and maintain FL240, no restrictions.")
     assert engine.state.pending.expected == {"altitude": 24000}
     assert engine.tracker.detector.cruise_ft == 24000  # cruise is where the pilot now levels off
 

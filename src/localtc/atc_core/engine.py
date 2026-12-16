@@ -2006,7 +2006,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if wind and own is not None:
             parts.append(("wind {wind}", {"wind": self._wind(own)}))
         if info is not None:
-            parts += [(remark, {}) for remark in info.remarks if remark.startswith("caution")]
+            cautions = [remark for remark in info.remarks if remark.startswith("caution")]
+            if len(cautions) > 1:
+                # One caution of several things: "caution low visibility and snow on the runway", not "caution low
+                # visibility, caution snow on the runway" ("is this allergic to say 'and'?")
+                things = [c[len("caution"):].strip() for c in cautions]
+                cautions = ["caution " + ", ".join(things[:-1]) + " and " + things[-1]]
+            parts += [(remark, {}) for remark in cautions]
         return self._phrases(parts) if parts else None
 
     def _altimeter_note(self, icao: str | None) -> Phrase | None:
@@ -9755,7 +9761,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if item.handoff_to is not None:
             self._greeted.add(facility.station)
             # Going around: the flight is back with this tower in a few minutes, no "have a good flight".
-            chance = who.signs_off * (0.5 if busy else 1.0)
+            # (none on a busy frequency: "when a freq is busy they should cut down words, just extra info")
+            chance = 0.0 if busy else who.signs_off
             if "go_around" not in iid and rng.random() < chance:
                 evening = own is not None and personality.part_of_day(own.zulu_s, own.lon) == "evening"
                 words = "good night" if evening and rng.random() < 0.5 else who.sign_off
@@ -9776,7 +9783,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if not first or any(word in iid for word in NO_GREETING):
             return rendered
         when = personality.part_of_day(own.zulu_s, own.lon) if own is not None else None
-        if when is None or rng.random() >= who.greets * (0.3 if busy else 1.0):
+        if when is None or busy or rng.random() >= who.greets:
             return rendered
         pattern = self._persona_rng.choice(traits.greetings) if self.cfg.personalities else "good {when}"
         words = pattern.format(when=when)  # "good evening", the dry controller's "evening"

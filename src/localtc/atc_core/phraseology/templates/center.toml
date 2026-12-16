@@ -55,7 +55,11 @@ text = [
 [[template]]
 id = "center.checkin_descend"
 controller = "center"
-text = ["{callsign}, {station}, radar contact, descend and maintain {altitude}."]
+text = [
+    "{callsign}, {station}, radar contact, descend and maintain {altitude}.",
+    "{callsign}, {station}, descend and maintain {altitude}.",
+    "{callsign}, {station}, roger, descend and maintain {altitude}.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Descend and maintain {altitude}, {callsign_short}."
 
@@ -71,6 +75,8 @@ controller = "center"
 # ICAO's area controllers say what to expect (icao/icao.toml).
 text = [
     "{callsign}, descend and maintain {altitude}.",
+    "{callsign}, descend maintain {altitude}.",
+    "{callsign}, start down, descend and maintain {altitude}.",
 ]
 readback = { required = ["altitude"] }
 pilot_readback = "Descend and maintain {altitude}, {callsign_short}."
@@ -79,7 +85,11 @@ pilot_readback = "Descend and maintain {altitude}, {callsign_short}."
 [[template]]
 id = "center.descend_pd"
 controller = "center"
-text = ["{callsign}, descend at pilot's discretion, maintain {altitude}."]
+text = [
+    "{callsign}, descend at pilot's discretion, maintain {altitude}.",
+    "{callsign}, descend at your discretion, maintain {altitude}.",
+    "{callsign}, descend and maintain {altitude}, pilot's discretion.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Pilot's discretion, descend and maintain {altitude}, {callsign_short}."
 
@@ -88,6 +98,7 @@ id = "center.descend_via"
 controller = "center"
 text = [
     "{callsign}, descend via the {procedure} arrival.",
+    "{callsign}, descend via the {procedure}.",
 ]
 readback = { required = ["descend_via"], optional = ["procedure"] }
 pilot_readback = "Descend via the {procedure} arrival, {callsign_short}."
@@ -112,7 +123,10 @@ pilot_readback = "When ready descend {altitude}, cleared {procedure} arrival, {c
 [[template]]
 id = "center.checkin_descend_star"
 controller = "center"
-text = ["{callsign}, {station}, roger, continue descent {altitude}, {procedure} arrival."]
+text = [
+    "{callsign}, {station}, roger, continue descent {altitude}, {procedure} arrival.",
+    "{callsign}, {station}, continue descent {altitude}, {procedure} arrival.",
+]
 readback = { required = ["altitude"], optional = ["procedure"] }
 pilot_readback = "Continue descent {altitude}, {procedure} arrival, {callsign_short}."
 
@@ -121,6 +135,7 @@ id = "center.maintain"
 controller = "center"
 text = [
     "{callsign}, maintain {altitude}.",
+    "{callsign}, maintain {altitude} for now.",
 ]
 readback = { required = ["altitude"] }
 pilot_readback = "Maintain {altitude}, {callsign_short}."

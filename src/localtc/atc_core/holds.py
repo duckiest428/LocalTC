@@ -9,8 +9,9 @@ A hold is given when there's a reason a controller would give one:
 - **the runways closed** (its NOTAMs);
 - **asked for** ("request holding at BLAKO").
 
-The hold is over the arrival's last fix of the route (the STAR's, else the route's, 15 to 60 miles out), else
-none is given (the controller vectors for spacing instead). It's flown inbound towards the airport, right turns,
+The hold is where the arrival starts (the STAR's first fix still ahead, else the route's last, 15 to 90 miles out),
+else none is given (the controller vectors for spacing instead). A delay short of what speed control and vectors take
+up (``holding.VECTOR_ABSORB_MIN``) gets a speed reduction instead of a hold. It's flown inbound towards the airport, right turns,
 one-minute legs at or below 14,000 ft and a minute and a half above (ICAO), at the altitude the flight is
 cleared to. Its entry (direct, parallel or teardrop) follows from the heading the aircraft has to the fix.
 
@@ -28,7 +29,7 @@ HIGH_HOLD_FT = 14000
 ARRIVAL_RATE_PER_H = 30.0  # the runway's landings an hour: one every two minutes
 DEMAND_NM = 60.0  # arrivals within this of the destination count for the demand
 HOLD_FROM_NM = 15.0  # a hold fix this far ...
-HOLD_TO_NM = 60.0  # ... to this far from the destination
+HOLD_TO_NM = 90.0  # ... to this far from the destination (a STAR's start is often 60 to 90 out)
 HOLD_DEMAND = 5  # ahead of this flight this many or more, still well out: it holds
 TURN_RATE_DEG_S = 3.0  # standard rate
 EFC_SLACK_MIN = 2

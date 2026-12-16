@@ -75,3 +75,50 @@ def test_the_ramps_calls_in_a_row_dont_each_open_with_ground_to_cockpit():
     assert next_.text == "Brakes released, pushing back."
     plain = _on_the_air(RampSpeech(t=9.0, text="Engine start after the push is complete, please."), talking=True)
     assert plain.text == "Engine start after the push is complete, please."
+
+
+def test_two_cautions_are_one_caution_with_and():
+    """"Caution low visibility, caution snow on the runway": "is this allergic to say 'and'?"."""
+    from types import SimpleNamespace
+
+    engine, _ = parked()
+    engine.current_atis = lambda icao: SimpleNamespace(remarks=["caution low visibility", "caution snow on the runway"])
+    assert engine._caution_note("KPAE").display == "caution low visibility and snow on the runway"
+    engine.current_atis = lambda icao: SimpleNamespace(remarks=["caution gusty winds"])
+    assert engine._caution_note("KPAE").display == "caution gusty winds"
+
+
+def test_cleared_heard_as_queer_is_cleared():
+    """Whisper's "Queer for takeoff, runway 22R": "queer???"."""
+    from localtc.stt.vocabulary import fixup
+
+    assert fixup("Queer for takeoff, runway 22R").startswith("Cleared for takeoff")
+    assert fixup("I have a queer question") == "I have a queer question"
+
+
+def test_whispers_commas_around_squawk_are_put_right():
+    """ "Departure frequency 119.1 squawk, 3633": "punctuation on my transmission is quite off"."""
+    from localtc.stt.vocabulary import fixup
+
+    assert fixup("Departure frequency 119.1 squawk, 3633.") == "Departure frequency 119.1, squawk 3633."
+    assert fixup("heading 270 climb and maintain 5000") == "heading 270, climb and maintain 5000"
+
+
+def test_no_more_than_three_others_are_held_with_the_pilots_flight():
+    """ "This entire frequency is just holding patterns, and that's not how it is in Dubai": eleven held in a row."""
+    from localtc.atc_core.chatter import HOLD_OTHERS_MAX, Chatter, Other, Scene
+    from localtc.atc_core.phraseology import TemplateLibrary
+    from localtc.atc_core.values import Callsign
+
+    chatter = Chatter(TemplateLibrary.load())
+    scene = Scene(controller="approach", station="Dubai Approach",
+                  hold={"fix": "ULDOT", "heading": 299, "turn": "right", "altitude": 7000, "efc": "0200", "position": 4})
+    held = []
+    for i in range(8):
+        other = Other(object_id=i, callsign=Callsign(f"UAE{i}", "Emirates", str(i)), doing="descending",
+                      level_ft=15000, out_nm=50.0)
+        lines = chatter._held(scene, other)
+        if lines:
+            held.append(other)
+            chatter.held[other.callsign.ident] = (len(held), lines[0][2]["number"], lines[0][2]["efc"])
+    assert len(held) == HOLD_OTHERS_MAX == 3

@@ -9,6 +9,8 @@
 - Tower sent the flight off at M2 with the high-speed M4 ahead of it, the one it turned off at.
 """
 
+import re
+
 from pathlib import Path
 
 import pytest
@@ -41,7 +43,7 @@ def at(line: str) -> float:
 
 def test_the_star_ends_where_the_approach_goes_on_and_it_is_cleared_without_vectors(copilot):
     arrival = [line for line in atc(copilot.lines) if 9400 < at(line) < 10700]
-    assert any("cleared ILS runway 17R approach" in line for line in arrival), arrival
+    assert any(re.search(r"cleared (?:for the )?ILS runway 17R approach", line) for line in arrival), arrival
     assert not [line for line in arrival if "heading" in line], arrival
 
 

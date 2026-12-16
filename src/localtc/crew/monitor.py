@@ -86,7 +86,11 @@ STERILE_FT = 10000.0
 ENGINE_OUT_S = 4.0  # an engine fewer for this long in the air is a failure (a second's reading isn't)
 SLEW_GS_KT = 900.0
 SLEWED_S = 12.0  # after it's let go: the speeds settle
-TOD_PAST_MIN = 2.0  # this far past the top of descent and still level: said
+# This far past the top of descent (LocalTC's own reckoning, which can be ahead of the aircraft's FMS) and still level:
+# said; and this far, started down for the pilot ("a bit more leniency since we need to wait for that TOD to descend
+# properly": it was pushed two minutes past)
+TOD_PAST_MIN = 3.0
+TOD_PUSH_MIN = 6.0
 TOD_PAST_EVERY_S = 120.0  # ... and again
 LONG_CRUISE_MIN = 40.0  # a cruise this long before the descent: time for a chatty copilot's offer
 MOMENT_S = 4.0  # a callout of the moment ("seventy knots", "minimums"): said within this, over the radio if need
@@ -1326,8 +1330,10 @@ class Monitor(WatchMixin):
             # flew over its destination at FL350 and on out to sea, with the copilot quiet.)
             # With the copilot's hands on and an Airbus's knob to push, it's started for the pilot: they're asleep, or away.
             # (San Diego, 5,000 set at the cruise level and the knob never pushed: 9,000 ft high at the final.)
-            push = self.hands and "altitude_push" in self.c.profile.actions and "altitude" not in self.c.dead
-            self._call("tod_past", ROUTINE, t, "We're past the top of descent, still level. Starting us down, managed."
+            push = self.hands and "altitude_push" in self.c.profile.actions and "altitude" not in self.c.dead \
+                and minutes <= -TOD_PUSH_MIN
+            self._call("tod_past_push" if push else "tod_past", ROUTINE, t,
+                       "We're well past the top of descent, still level. Starting us down, managed."
                        if push else "We're past the top of descent, and still level. We need to start down.",
                        again_s=TOD_PAST_EVERY_S, commands=(Command("knob", "push", "altitude"),) if push else ())
         if self.personality.offers_weather and self.phase == "CRUISE" and minutes > LONG_CRUISE_MIN                 and t - self.f.said.get("toc", t) > 600 and self.offer is None and self.verbosity != "quiet"                 and self._call("offer_wx", ROUTINE, t, "We've got a while. Want the weather at the destination?"):

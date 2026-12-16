@@ -64,6 +64,26 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Holds only when they're needed:** a delay that speed control and vectors take up (up to 8 minutes beyond the time
+  to the field) gets "reduce speed to 250 knots, number 6 for the approach" instead of a hold. A hold is now at the
+  start of the arrival (the STAR's first fix still ahead, up to 90 nm out), not at its last fix where the vectors
+  should be. No more than three other flights are held with yours on the frequency (Dubai's had eleven), and LocalTC's
+  own arrivals don't circle on top of one already circling.
+- **Fewer words on a busy frequency:** no "now number 6, delay 10 minutes" updates, no greetings and no sign-offs
+  when the frequency is busy; the instruction alone.
+- **More ways to say it:** about 40 more wordings for the calls heard most (climbs, descents, headings, intercepts,
+  speed, approach clearances, hold updates), each a way controllers really say them; each controller still has a
+  habit.
+- **Runway crossings are called before the runway:** LocalTC's departures saw a runway only 40 m ahead of their nose,
+  so after a turn "cross runway 04R" came as one was at its edge. They look along their taxi route now: called from
+  200 m, stopped 50 m short if the call hasn't come.
+- **Two cautions are one:** "caution low visibility and snow on the runway", not "caution ..., caution ...".
+- **What you said, heard better:** "Queer for takeoff" is "Cleared for takeoff"; "119.1 squawk, 3633" is
+  "119.1, squawk 3633".
+- **The copilot waits longer at the top of descent:** it says you're past it after 3 minutes, and starts the descent
+  itself (hands on) only after 6, not 2 (LocalTC's top of descent can be ahead of the aircraft's).
+- **No endless gear commands:** the sim's own parked models (a Phenom 100) have no gear to set; they were told to lower
+  it every six seconds for hours, a SimConnect error each time. Now four tries at most, and none for those models.
 - **LocalTC's traffic on the ground no longer shakes:** between two of LocalTC's moves the sim's own physics sprang an
   aircraft up and down on its gear, a foot at a time (a 767 at Miami read 24.0 and 25.1 ft by turns, twenty times a
   second), worst on the takeoff roll. The sim's physics is switched off for LocalTC's aircraft on the ground (on again

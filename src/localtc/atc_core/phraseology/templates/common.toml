@@ -19,7 +19,12 @@ pilot_readback = "{turn} heading {heading}, {callsign_short}."
 [[template]]
 id = "common.speed_spacing"
 controller = "any"
-text = ["{callsign}, reduce speed to {speed} knots for spacing, {message}."]
+text = [
+    "{callsign}, reduce speed to {speed} knots for spacing, {message}.",
+    "{callsign}, reduce speed {speed} knots, {message}.",
+    "{callsign}, for spacing reduce speed to {speed} knots, {message}.",
+    "{callsign}, slow to {speed} knots, {message}.",
+]
 readback = { required = ["speed"] }
 pilot_readback = "Speed {speed}, {callsign_short}."
 
@@ -33,17 +38,28 @@ pilot_readback = "Speed {speed}, {callsign_short}."
 [[template]]
 id = "common.speed_resume"
 controller = "any"
-text = ["{callsign}, resume normal speed."]
+text = [
+    "{callsign}, resume normal speed.",
+    "{callsign}, resume normal speed, no speed restrictions.",
+    "{callsign}, speed your discretion.",
+]
 
 [[template]]
 id = "common.turn_for_traffic"
 controller = "any"
-text = ["{callsign}, turn {message} for traffic."]
+text = [
+    "{callsign}, turn {message} for traffic.",
+    "{callsign}, for traffic, turn {message}.",
+]
 
 [[template]]
 id = "common.traffic_gone"
 controller = "any"
-text = ["{callsign}, the traffic you were following is no longer a factor."]
+text = [
+    "{callsign}, the traffic you were following is no longer a factor.",
+    "{callsign}, traffic no longer a factor.",
+    "{callsign}, the traffic is no longer a factor.",
+]
 
 [[template]]
 id = "common.cabin_assist"
@@ -146,21 +162,31 @@ text = [
 [[template]]
 id = "common.climb"
 controller = "any"
-text = ["{callsign}, climb and maintain {altitude}."]
+text = [
+    "{callsign}, climb and maintain {altitude}.",
+    "{callsign}, climb maintain {altitude}.",
+    "{callsign}, climb and maintain {altitude}, no restrictions.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Climb and maintain {altitude}, {callsign_short}."
 
 [[template]]
 id = "common.descend"
 controller = "any"
-text = ["{callsign}, descend and maintain {altitude}."]
+text = [
+    "{callsign}, descend and maintain {altitude}.",
+    "{callsign}, descend maintain {altitude}.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Descend and maintain {altitude}, {callsign_short}."
 
 [[template]]
 id = "common.maintain"
 controller = "any"
-text = ["{callsign}, maintain {altitude}."]
+text = [
+    "{callsign}, maintain {altitude}.",
+    "{callsign}, maintain {altitude} for now.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Maintain {altitude}, {callsign_short}."
 
@@ -185,14 +211,22 @@ pilot_readback = "Direct {fix}, {callsign_short}."
 [[template]]
 id = "common.expect_runway"
 controller = "any"
-text = ["{callsign}, roger, expect runway {runway}."]
+text = [
+    "{callsign}, roger, expect runway {runway}.",
+    "{callsign}, expect runway {runway}.",
+    "{callsign}, roger, plan runway {runway}.",
+]
 readback = { required = ["runway"] }
 pilot_readback = "Expect runway {runway}, {callsign_short}."
 
 [[template]]
 id = "common.expect_approach"
 controller = "any"
-text = ["{callsign}, roger, expect {approach} approach."]
+text = [
+    "{callsign}, roger, expect {approach} approach.",
+    "{callsign}, expect the {approach} approach.",
+    "{callsign}, roger, plan the {approach} approach.",
+]
 readback = { required = ["approach"] }
 pilot_readback = "Expect {approach}, {callsign_short}."
 
@@ -449,7 +483,11 @@ pilot_readback = "Hold at {fix}, inbound {heading}, {turn} turns, maintain {alti
 [[template]]
 id = "common.hold_update"
 controller = "any"
-text = ["{callsign}, now {message}, expect further clearance {efc}."]
+text = [
+    "{callsign}, now {message}, expect further clearance {efc}.",
+    "{callsign}, you're {message} now, expect further clearance {efc}.",
+    "{callsign}, update, {message}, expect further clearance {efc}.",
+]
 readback = { required = ["efc"] }
 pilot_readback = "Expect further clearance {efc}, {callsign_short}."
 

@@ -117,21 +117,34 @@ pilot_readback = "Present heading, {callsign_short}."
 [[template]]
 id = "approach.fly_heading"
 controller = "approach"
-text = ["{callsign}, fly heading {heading}."]
+text = [
+    "{callsign}, fly heading {heading}.",
+    "{callsign}, fly heading {heading}, vectors for the approach.",
+    "{callsign}, heading {heading}.",
+]
 readback = { required = ["heading"] }
 pilot_readback = "Heading {heading}, {callsign_short}."
 
 [[template]]
 id = "approach.heading_descend"
 controller = "approach"
-text = ["{callsign}, fly heading {heading}, descend and maintain {altitude}."]
+text = [
+    "{callsign}, fly heading {heading}, descend and maintain {altitude}.",
+    "{callsign}, descend and maintain {altitude}, fly heading {heading}.",
+    "{callsign}, fly heading {heading}, descend maintain {altitude}.",
+]
 readback = { required = ["heading", "altitude"] }
 pilot_readback = "Heading {heading}, descend and maintain {altitude}, {callsign_short}."
 
 [[template]]
 id = "approach.turn_descend"
 controller = "approach"
-text = ["{callsign}, turn {turn} heading {heading}, descend and maintain {altitude}."]
+text = [
+    "{callsign}, turn {turn} heading {heading}, descend and maintain {altitude}.",
+    "{callsign}, descend and maintain {altitude}, turn {turn} heading {heading}.",
+    "{callsign}, turn {turn} heading {heading}, descend maintain {altitude}.",
+    "{callsign}, turn {turn} heading {heading}, and descend and maintain {altitude}.",
+]
 readback = { required = ["heading", "altitude"] }
 pilot_readback = "Turn {turn} heading {heading}, descend and maintain {altitude}, {callsign_short}."
 
@@ -207,7 +220,11 @@ pilot_readback = "{station} {frequency}, {callsign_short}."
 [[template]]
 id = "approach.intercept"
 controller = "approach"
-text = ["{callsign}, turn {turn} heading {heading}, join the final approach course, {approach} approach."]
+text = [
+    "{callsign}, turn {turn} heading {heading}, join the final approach course, {approach} approach.",
+    "{callsign}, turn {turn} heading {heading} to join the final approach course, {approach} approach.",
+    "{callsign}, turn {turn} heading {heading}, join final for the {approach} approach.",
+]
 readback = { required = ["heading"] }
 pilot_readback = "Heading {heading} to join, {callsign_short}."
 
@@ -225,7 +242,10 @@ pilot_readback = "{speed} knots, {callsign_short}."
 [[template]]
 id = "approach.cleared_star"
 controller = "approach"
-text = ["{callsign}, cleared {approach} approach."]
+text = [
+    "{callsign}, cleared {approach} approach.",
+    "{callsign}, cleared for the {approach} approach.",
+]
 readback = { required = ["approach"] }
 pilot_readback = "Cleared {approach} approach, {callsign_short}."
 
@@ -234,7 +254,11 @@ pilot_readback = "Cleared {approach} approach, {callsign_short}."
 [[template]]
 id = "approach.cleared_star_descend"
 controller = "approach"
-text = ["{callsign}, descend {altitude}, cleared {approach} approach."]
+text = [
+    "{callsign}, descend {altitude}, cleared {approach} approach.",
+    "{callsign}, descend and maintain {altitude}, cleared {approach} approach.",
+    "{callsign}, descend {altitude}, cleared for the {approach} approach.",
+]
 readback = { required = ["altitude", "approach"] }
 pilot_readback = "Descend {altitude}, cleared {approach} approach, {callsign_short}."
 
@@ -249,7 +273,11 @@ pilot_readback = "Descend {altitude}, cleared {approach} approach, {station} {fr
 [[template]]
 id = "approach.checkin_descend_star"
 controller = "approach"
-text = ["{callsign}, {station}, continue descent {altitude}, expect {approach} approach."]
+text = [
+    "{callsign}, {station}, continue descent {altitude}, expect {approach} approach.",
+    "{callsign}, {station}, descend {altitude}, expect the {approach} approach.",
+    "{callsign}, {station}, roger, continue descent {altitude}, expect {approach} approach.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Continue descent {altitude}, {callsign_short}."
 

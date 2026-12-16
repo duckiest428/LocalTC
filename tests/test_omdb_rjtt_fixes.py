@@ -1,6 +1,7 @@
 """Fixes from a 777 flight, Dubai to Haneda: the push, the live ground, approach's frequency, the copilot."""
 
 import json
+import re
 from dataclasses import replace
 
 import msgspec
@@ -103,13 +104,14 @@ def test_with_the_pilot_held_the_others_out_there_are_held_behind_it():
     others = [chatter.Other(1, Callsign.named("ANA60"), "descending", 14000, out_nm=40.0, gs_kt=300.0),
               chatter.Other(2, Callsign.named("JAL48"), "level", 11000, out_nm=35.0, gs_kt=280.0)]
     said = []
-    for position in (9, 9, 8, 8):
+    for position in (9, 9, 7, 7):  # (a new number told for two places gained, not each one)
         hold["position"] = position
         scene = chatter.Scene("approach", "Tokyo Approach", runway="34L", others=others, hold=dict(hold))
         said += [(position, line.text) for line in c.exchange(scene) if line.speaker == "atc"]
     holds = [s for _, s in said if "hold at ARLON" in s]
     assert len(holds) == 2 and "maintain 9,000" in holds[0] and "maintain 10,000" in holds[1]
-    numbers = [(position, int(s.split("now number ")[1].split(",")[0])) for position, s in said if "now number" in s]
+    numbers = [(position, int(re.search(r"number (\d+)", s)[1])) for position, s in said
+               if "hold at" not in s and re.search(r"number \d+", s)]
     assert numbers and all(n > position for position, n in numbers)  # behind the pilot's flight, never level with it
 
 

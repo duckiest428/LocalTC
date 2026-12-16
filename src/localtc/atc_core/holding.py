@@ -54,6 +54,12 @@ MISSED_NEAR_NM = 5.0  # this close to the fix, then ...
 MISSED_BEYOND_NM = 4.0  # ... this far beyond the hold's racetrack, going away: it never went in
 HOLD_SLACK_MIN = 5.0  # held only when the ones ahead need this much more runway time than its own minutes to the field
 HOLD_ETA_MIN_KT = 250.0  # ... those minutes at its speed, or this if slower (the arrival speeds up again after)
+# What approach takes up without a hold: delay goes first to speed control on the way in, then to vectors and a
+# stretched path in the terminal area, and only past that to a holding stack (Dubai held a flight 14 minutes at the end
+# of its STAR with five ahead: "it should get traffic flowing, usually not holding unless really necessary").
+VECTOR_ABSORB_MIN = 8.0
+SPEED_ABSORB_KT = 250  # ... the speed a delay short of that is taken up with (220 below 10,000 ft)
+SPEED_ABSORB_LOW_KT = 220
 
 
 class HoldsMixin:
@@ -116,18 +122,23 @@ class HoldsMixin:
             # Lauderdale held a flight 40 miles out as "number 8" with the arrival stream in front of it flowing.
             mine_nm = nm(own.lat, own.lon, geo.airport.lat, geo.airport.lon)
             eta_min = mine_nm / max(own.gs_kt, HOLD_ETA_MIN_KT) * 60.0
-            if delay_minutes(len(ahead) + 1) > eta_min + HOLD_SLACK_MIN:
+            delay = delay_minutes(len(ahead) + 1) - eta_min - HOLD_SLACK_MIN
+            if delay > VECTOR_ABSORB_MIN:
                 return "arrival traffic", len(ahead) + 1
+            if delay > 0:
+                return "speed", len(ahead) + 1  # slowed down, and vectored in: no hold
         return None
 
     def _hold_fix(self, own: OwnshipState) -> tuple[str, float, float] | None:
-        """Where to hold: the STAR's or the route's last fix 15 to 60 miles out, still ahead."""
+        """Where to hold: where the arrival starts, as a holding stack is before the arrival procedure (the STAR's first
+        fix still ahead, 15 to 90 miles out), else the route's last fix in that range. Dubai held at the STAR's last fix,
+        "still far from that waypoint", where the vectors would have been."""
         geo = self.geometry(self.state.flight.destination)
         if geo is None or not self.route:
             return None
         apt = geo.airport
         star = list(self.route.procedure(self.cfg.star, "DSC")) if self.cfg.star else []
-        candidates = list(reversed(star)) + [f for f in reversed(self.route.fixes) if f not in star]
+        candidates = star + [f for f in reversed(self.route.fixes) if f not in star]
         for fix in candidates:
             d = nm(fix.lat, fix.lon, apt.lat, apt.lon)
             ahead = abs(((bearing(own.lat, own.lon, fix.lat, fix.lon) - own.hdg_true + 540) % 360) - 180) < 100
@@ -218,11 +229,28 @@ class HoldsMixin:
         why = self._hold_reason(own)
         if why is None:
             return False
+        if why[0] == "speed":
+            return self._slow_for_sequence(own, facility, why[1], t)
         fix = self._hold_fix(own)
         level = st.assignments.altitude_ft or own.alt_indicated_ft
         if fix is not None and own.vs_fpm > -300 and own.alt_indicated_ft - level > nm(own.lat, own.lon, fix[1], fix[2]) * HOLD_FT_PER_NM:
             return False  # still at the cruise level: "hold at COCUN, maintain 3,000" to a flight at FL350 twenty miles from it
         return self._give_hold(own, facility, why[0], why[1], t, fix=fix)
+
+    def _slow_for_sequence(self, own: OwnshipState, facility: "Facility", position: int, t: float) -> bool:
+        """A delay approach takes up without a hold: slowed down once, told its place ("reduce speed to 250 knots for
+        spacing, number 6 for the approach"); the vectors come in the terminal area (``sequencing``)."""
+        if getattr(self, "_slowed_for_sequence", False) or own.ias_kt <= SPEED_ABSORB_KT + 5:
+            return False
+        speed = SPEED_ABSORB_LOW_KT if own.alt_indicated_ft < 10000 else SPEED_ABSORB_KT
+        if own.ias_kt <= speed + 5:
+            return False
+        self._slowed_for_sequence = True
+        words = f"number {position} for the approach"
+        self._schedule(t, "common.speed_spacing", {"speed": speed, "message": Phrase(
+            words, f"number {speech.number_words(position)} for the approach")}, facility, delay=False,
+            on_issue=lambda: self._assign(speed_kt=speed))
+        return True
 
     def _watch_hold(self, own: OwnshipState, facility: "Facility | None") -> bool:
         hold, t = self.hold, own.t
@@ -267,7 +295,10 @@ class HoldsMixin:
                 hold.position, hold.delay_min = position, delay_minutes(position)
                 self._ops_changed = True
                 said_t = max(hold.issued_t, getattr(self, "_hold_said_t", -1e9))
-                if better and position < hold.last_said_position and t - said_t >= SEQUENCE_SAY_S:
+                # (Not on a busy frequency: the expected further clearance is what holds, and it hasn't changed.
+                # Dubai's was "now number 8 ... 6 ... 4, delay ..., expect further clearance 0206" every few minutes.)
+                if better and position < hold.last_said_position and t - said_t >= SEQUENCE_SAY_S \
+                        and self._workload(facility, t) != "busy":
                     return self._hold_update(own, facility, revise=False)
         elif not still:
             return self._leave_hold(own, facility)  # the weather's up to the minimums, the runway open again

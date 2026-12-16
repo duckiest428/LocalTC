@@ -422,11 +422,12 @@ class Chatter:
         if ident in self.held:
             place, said, efc = self.held[ident]
             number = hold["position"] + place  # behind the pilot's flight, each its place in the stack
-            if number >= said:
-                return []  # (nothing new to tell it)
+            if number >= said - 1:
+                return []  # (nothing new enough to tell it: a number told only every second place gained)
             return [("atc", "common.hold_update", {"efc": efc, "number": number,
                                                     "message": Phrase(f"number {number}", f"number {speech.number_words(number)}")})]
-        if other.final_nm is not None or other.out_nm is None or other.out_nm < HOLD_OTHERS_NM or other.level_ft < hold["altitude"]:
+        if other.final_nm is not None or other.out_nm is None or other.out_nm < HOLD_OTHERS_NM or other.level_ft < hold["altitude"] \
+                or len(self.held) >= HOLD_OTHERS_MAX:
             return None
         k = len(self.held) + 1
         altitude, number = hold["altitude"] + 1000 * k, hold["position"] + k
@@ -439,6 +440,9 @@ class Chatter:
 
 
 HOLD_OTHERS_NM = 25.0  # an arrival still this far out is held with the pilot's flight; nearer, it's vectored in
+# ... and no more than this many: the rest slowed and vectored ("this entire frequency is just holding patterns, and
+# that's not how it is in Dubai", eleven held in a row)
+HOLD_OTHERS_MAX = 3
 
 
 def _later_clock(efc: str, minutes: int) -> str:

@@ -148,7 +148,7 @@ def test_a_climb_is_given_once_not_every_five_minutes():
     chat = Chatter(TemplateLibrary.load(), 3)
     scene = Scene("center", "Denver Center", others=[_climber()])
     first = chat.exchange(scene)
-    assert "climb and maintain" in first[0].text
+    assert "climb" in first[0].text and "maintain" in first[0].text
     assert not [o for _ in range(30) for o in chat._options(scene, _climber()) if o[1] == "common.climb"]
 
 

@@ -40,7 +40,10 @@ pilot_readback = "Runway {runway}, {callsign_short}."
 [[template]]
 id = "ground.hold_position"
 controller = "ground"
-text = ["{callsign}, hold position, taxi clearance required."]
+text = [
+    "{callsign}, hold position, taxi clearance required.",
+    "{callsign}, hold position, you don't have a taxi clearance.",
+]
 readback = { required = ["hold_position"] }
 pilot_readback = "Holding position, {callsign_short}."
 

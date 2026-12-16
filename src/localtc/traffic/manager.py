@@ -157,6 +157,8 @@ CALLS_GAP_S = 20.0  # the controllers' calls to the real flights at one airport 
 # ... and each said within this long of when it was due, or not at all: saved up while the user was on another
 # frequency, four "ready to taxi" came in a row the moment ground was tuned, then nothing for five minutes
 CALL_WINDOW_S = 45.0
+CROSS_LOOK_M = 200.0  # a runway this far along its taxi route is called to be crossed ...
+CROSS_STOP_M = 50.0  # ... and it stops this far short of it until it is
 TOWER_HANDOFF_M = 350.0  # this far from its holding point: ground sends it to the tower
 FINAL_CALL_NM = 6.0  # an arrival is cleared to land this far out
 PARKED_AROUND_NM = 5.0
@@ -185,6 +187,7 @@ GATES_SLOW_MAX = 18  # parked at the gates at most while the sim is under LOW_FP
 # from one source to another every poll ("adsb.lol is busy, asking the others"), Finnair 1077 was out of them, taken
 # away, back in, made again, every two seconds for half a minute (thirteen times through the sim's parking).
 UNCHOSEN_S = 30.0
+ORBIT_CLEAR_NM, ORBIT_CLEAR_FT = 3.0, 1000.0  # an arrival doesn't circle this close to another one circling
 ROOM_EVERY_S = 60.0  # the gates over the hour's fill as real ones come in: one filler out of sight goes this often
 GATES_FREE_EACH = 2  # ... and at least this many of each size of gate (heavy, medium, small) left for the arrivals
 GATES_AUTO_MAX = 0.75  # "auto" leaves a quarter of the gates free at least (the real arrivals, the user's)
@@ -261,6 +264,9 @@ STAND_SLOW_KT = 20.0  # ... at taxi speed or less
 TAXI_IN_MPS = 2.5  # and rolls onto the stand's marker at a walking pace, stopping there
 GEAR_DOWN = 0.9  # the share of the gear out that counts as down
 GEAR_AGAIN_S = 5.0
+# Told no more than this: the sim's own passive models (a Phenom 100 parked at Zurich) have no gear to set, read up,
+# and were told every six seconds for hours, each a SimConnect DATA_ERROR in the log
+GEAR_TRIES = 4
 CATCH_UP = 0.1  # a correction eased out over long enough that it's never more than this share of its speed ...
 BLEND_MIN_S, BLEND_MAX_S = 3.0, 20.0  # ... within these
 # How LocalTC's own landings and takeoffs look (``_attitude``): a rotation, a flare, the nose lowered, spoilers.
@@ -534,6 +540,7 @@ class Plane:
     squawk_sent: str = ""  # the transponder code the sim was last given for it
     spoilers_shown: bool = False  # what the sim was last told of its spoilers
     gear_told_t: float = -1e9  # when it was last told again that its gear should be down
+    gear_tries: int = 0  # ... and how many times
     created_t: float = 0.0
     note: str = ""  # what ATC did with it, said once
     sent: tuple[float, ...] | None = None  # (lat, lon, alt, hdg, gs, vs, turn, when): the last state the bridge has
@@ -1138,7 +1145,10 @@ class TrafficManager:
             plane = self.by_object.get(target.object_id)
             if plane is None or target.gear >= GEAR_DOWN or not (target.on_ground or (plane.lights and plane.lights[0])):
                 continue
+            if "passiveaircraft" in plane.title.lower().replace(" ", "") or plane.gear_tries >= GEAR_TRIES:
+                continue
             if snap.t - plane.gear_told_t >= GEAR_AGAIN_S:
+                plane.gear_tries += 1
                 if plane.gear_told_t < 0:
                     log.info("Traffic: %s (%s) has its gear up on the way down or on the ground: told again", plane.callsign or "An aircraft", plane.title)
                 plane.gear_told_t = snap.t
@@ -3188,6 +3198,14 @@ class TrafficManager:
         loc.checked = False
         if self._stretch(plane, loc, geo, end, why):
             return True
+        circling = next((p for p in self.planes.values() if p is not plane and p.local is not None and p.local.orbit
+                         and haversine_nm(p.local.lat, p.local.lon, loc.lat, loc.lon) < ORBIT_CLEAR_NM
+                         and abs(p.local.alt_ft - loc.alt_ft) < ORBIT_CLEAR_FT), None)
+        if circling is not None:
+            # Another of LocalTC's already circling there: not a second circle on top of it ("look at the holding
+            # pattern by the CPU, they are literally colliding"). On a while longer, and looked at again.
+            loc.orbits += 1
+            return True
         loc.orbit, loc.orbits = 360.0 * (1 if lateral >= 0 else -1), loc.orbits + 1
         self._did(f"{plane.callsign or 'An arrival'} turned round before the final: {why}")
         return True
@@ -3710,7 +3728,7 @@ class TrafficManager:
             out += said
             loc.go_t = max(loc.go_t, self._heard_by(said))
             ahead = advance(loc.lat, loc.lon, loc.hdg, 40.0 / 0.5144, 0.0, 1.0)
-            crossing = self._crossing_ahead(geo, plane, ahead[:2])
+            crossing, cross_m = self._crossing_along(geo, plane, ahead[:2])
             if crossing and crossing not in loc.crossed:
                 said = self._try_call(plane, "cross", icao, crossing, now)
                 out += said
@@ -3720,7 +3738,8 @@ class TrafficManager:
                     plane.said.discard("cross")  # (the next runway on its way gets its own)
                     plane.call_due.pop("cross", None)
             limits: list[float] = []
-            if now < loc.go_t or self._call_waits(plane, "taxi_out", now) or (crossing and crossing not in loc.crossed):
+            if now < loc.go_t or self._call_waits(plane, "taxi_out", now) \
+                    or (crossing and crossing not in loc.crossed and cross_m <= CROSS_STOP_M):
                 limits.append(0.0)  # its clearance first, heard on the frequency, then it moves (Air Canada moved off
                 # before its "ready to taxi", lined up before its takeoff clearance and crossed a runway untold)
             if (yields := self._yields_kt(plane, loc, now)) is not None:
@@ -4763,14 +4782,38 @@ class TrafficManager:
 
     def _crossing_ahead(self, geo: AirportGeometry, plane: Plane, ahead: tuple[float, float]) -> str:
         """The runway just ahead on its way out that isn't its own (to cross it), as said ("09"), or "" for none."""
+        return self._crossing_along(geo, plane, ahead)[0]
+
+    def _crossing_along(self, geo: AirportGeometry, plane: Plane, ahead: tuple[float, float]) -> tuple[str, float]:
+        """The next runway on its way out that isn't its own, as said ("09"), and how far along its route it is (m);
+        ("", inf) for none in ``CROSS_LOOK_M``. Along its taxi route, not straight ahead of its nose: turning onto the
+        crossing it was seen only at the runway's edge, and "cross runway 04R" came as it was on it ("way too late,
+        already did it")."""
         loc = plane.local
-        runway = geo.runway_at(ahead[0], ahead[1], 10.0)
-        if runway is None or geo.runway_at(loc.lat, loc.lon, 10.0) is runway:
-            return ""
-        idents = [e.ident for e in runway.ends]
-        if loc.runway and loc.runway[1] in idents:
-            return ""  # its own: the line-up's, not a crossing
-        return min(idents)
+        here = geo.runway_at(loc.lat, loc.lon, 10.0)
+        points = [(loc.lat, loc.lon)]
+        if loc.follow is not None and not loc.aside and not loc.pull_in:
+            points += [pt[:2] for pt in loc.follow.points[loc.follow.index:]]
+        else:
+            points.append(ahead)
+        gone = 0.0
+        for a, b in zip(points, points[1:]):
+            leg = haversine_nm(*a, *b) * M_PER_NM
+            steps = max(1, int(leg // 10.0))
+            for k in range(1, steps + 1):
+                lat, lon = a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps
+                at = gone + leg * k / steps
+                if at > CROSS_LOOK_M:
+                    return "", math.inf
+                runway = geo.runway_at(lat, lon, 10.0)
+                if runway is None or runway is here:
+                    continue
+                idents = [e.ident for e in runway.ends]
+                if loc.runway and loc.runway[1] in idents:
+                    return "", math.inf  # its own: the line-up's, not a crossing
+                return min(idents), at
+            gone += leg
+        return "", math.inf
 
     def _call_waits(self, plane: Plane, kind: str, now: float) -> bool:
         """The move waits for its call: one tried and not said yet (the frequency busy), still inside its window."""

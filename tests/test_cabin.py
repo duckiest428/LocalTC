@@ -331,7 +331,7 @@ def test_the_chime_and_the_music_are_the_real_recordings():
     from localtc.dsp.cabin import music_tracks
 
     tracks = music_tracks()
-    assert len(tracks) == 11 and "boarding.ogg" in tracks  # "Airport Lounge" and ten more, one a flight
+    assert len(tracks) == 10 and "boarding.ogg" in tracks  # "Airport Lounge" and nine more, one a flight
     heard = [boarding_music(rate, seed=i) for i in range(len(tracks))]
     # each a different one (two of the eleven are the same length to the second: told apart by what they play)
     assert len({(len(m), round(float(np.abs(m[rate * 30: rate * 31]).sum()), 1)) for m in heard}) == len(tracks)

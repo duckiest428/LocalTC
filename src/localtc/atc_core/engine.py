@@ -5731,10 +5731,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # "Vacated off the runway, can we taxi to gate 118?" asks nothing about a runway ("..., runway 27." at the end
             # of the taxi in)
             interp = replace(interp, values={k: v for k, v in interp.values.items() if k != "asks"})
+        replies = self._scheduled[before:]
+        if interp.values.get("asks") == "runway" and any(r.slots.get("runway") for r in replies):
+            # "Can we get a taxi to the runway?": the taxi names it ("taxi holding point WG runway 22R ..., expect
+            # runway 22R for departure" said it twice)
+            interp = replace(interp, values={k: v for k, v in interp.values.items() if k != "asks"})
         if (topic := interp.values.get("asks")) and interp.intent != "question" \
                 and (answer := self._answer_message(topic, interp.text or "")) is not None:
             # "Short final runway 32, and can we also get the altimeter?": the answer rides along with the reply.
-            replies = self._scheduled[before:]
             if replies:
                 replies[-1].note = replies[-1].note + answer if replies[-1].note is not None else answer
             else:

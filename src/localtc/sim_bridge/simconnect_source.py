@@ -355,6 +355,7 @@ class SimConnectSource:
         self._ai_tracks: dict[int, Track] = {}  # LocalTC's traffic, as it's being moved (AiTrack)
         self._ai_engines: dict[int, bool] = {}  # their engines as last started or shut down
         self._ai_spawned: dict[int, SpawnAiAircraft] = {}  # made, not there yet: held where it was made once it is
+        self._ai_physics_off: dict[int, bool] = {}  # LocalTC's traffic: whether the sim's own physics is off for it
         self._ai_atc: dict[int, SpawnAiAircraft] = {}  # asked of the sim's ATC to park (parked_atc), not there yet
         self._ai_stands: dict[int, int] = {}  # ... there: object id -> request id, its stand to be read
         self._ai_stand_asks: list[int] = []  # ... object ids whose place is to be asked for
@@ -687,6 +688,7 @@ class SimConnectSource:
                 self._light_ai(dll, handle, command)
             elif isinstance(command, RemoveAiAircraft):
                 self._ai_tracks.pop(command.object_id, None)
+                self._ai_physics_off.pop(command.object_id, None)
                 self._ai_engines.pop(command.object_id, None)
                 try:
                     dll.ai_remove(handle, command.object_id, REQ_AI_REMOVE)
@@ -908,6 +910,13 @@ class SimConnectSource:
                     dll.request_data_on_sim_object(handle, REQ_AI_GROUND, DEF_AI_GROUND, c.object_id, Period.ONCE)
                 except SimConnectError:
                     pass
+        if self._ai_physics_off.get(c.object_id) != c.on_ground:
+            # On the ground the sim's own physics is switched off for it: between two of LocalTC's writes its gear
+            # sprang it up and down a foot (a 767 read 24.0 and 25.1 ft by turns, twenty times a second: "the takeoff
+            # roll doesn't stick to the ground, the plane becomes shaky"); in the air, back on
+            self._ai_physics_off[c.object_id] = c.on_ground
+            self._set_ai_var(dll, handle, SetAiVar(object_id=c.object_id, name="SIM DISABLED", unit="Bool",
+                                                    value=float(c.on_ground)))
         self._steer_ai(dll, handle, track, c.steer_deg if c.on_ground else 0.0)
 
     def _steer_ai(self, dll: SimConnectApi, handle: int, track: Track, steer_deg: float) -> None:

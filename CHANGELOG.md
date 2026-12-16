@@ -7,9 +7,8 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
-- **More boarding music:** six more tracks, eleven in all, a different one each flight: "Jazz Brunch", "George Street
-  Shuffle", "Laid Back Guitars", "Cool Vibes", "Breaktime" and Satie's "Gymnopedie No. 1" (all Kevin MacLeod,
-  incompetech.com, CC BY 3.0).
+- **More boarding music:** five more tracks, ten in all, a different one each flight: "Jazz Brunch", "George Street
+  Shuffle", "Laid Back Guitars", "Cool Vibes" and "Breaktime" (all Kevin MacLeod, incompetech.com, CC BY 3.0).
 - **Jetways for the traffic (experimental, MSFS 2024):** Settings > Traffic > "Jetways for the traffic at the gates".
   Each of LocalTC's airliners at a gate, parked or a live flight, is parked by the sim's own ATC, so the gate's jetway
   docks to it. The sim picks the gate; where it picks one LocalTC can't use (another of LocalTC's there, your gate,
@@ -65,6 +64,18 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **LocalTC's traffic on the ground no longer shakes:** between two of LocalTC's moves the sim's own physics sprang an
+  aircraft up and down on its gear, a foot at a time (a 767 at Miami read 24.0 and 25.1 ft by turns, twenty times a
+  second), worst on the takeoff roll. The sim's physics is switched off for LocalTC's aircraft on the ground (on again
+  in the air); measured since, one height every time.
+- **The gates make room:** "auto" gates are "up to" the hour's share: as live arrivals and replayed departures take
+  gates, a parked filler out of your sight goes every minute until it's back to that share. Dubai's departures are
+  replayed as well where the feed hears fewer taxiing out than climbing out (2 against 4 was taken for its own), and
+  the same live flight is no longer taken away and made again at a jetway gate every two seconds.
+- **ATC's words:** "follow the Finnair ATR" isn't "alpha tango romeo" (nor "T B M", "M D eleven"); a taxi asked for "to
+  the runway" doesn't add "expect runway 22R for departure" to a clearance that names it; a taxiway the scenery numbers
+  Z10 isn't renamed Z11 from OpenStreetMap (a different letter, as at Des Moines, still is).
+- **The ramp's calls in a row** don't each open with "ground to cockpit": only the first of a conversation does.
 - **X-Plane connects:** LocalTC reached X-Plane's web API as "localhost", which Windows tries as IPv6 first, and X-Plane
   only listens on IPv4. Every request lost 2 seconds (12 seconds to connect), and where a firewall drops IPv6 instead of
   refusing it, the connection never opened and LocalTC stayed at "Connecting to the simulator". It now goes straight to

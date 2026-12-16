@@ -5,8 +5,7 @@
 - boarding*.ogg: the boarding music, a different track each flight. All by Kevin MacLeod (incompetech.com), licensed
   under Creative Commons: By Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/), from Wikimedia Commons:
   "Airport Lounge" (boarding.ogg), "Lobby Time", "Bossa Antigua", "Smooth Lovin", "Easy Lemon", "Jazz Brunch",
-  "George Street Shuffle", "Laid Back Guitars", "Cool Vibes", "Breaktime" and "Gymnopedie No. 1" (Erik Satie's,
-  performed by Kevin MacLeod). Made mono and smaller (Opus: 48 kbit/s for the first, 32 for the rest; the cabin's speakers don't need more).
+  "George Street Shuffle", "Laid Back Guitars", "Cool Vibes" and "Breaktime". ("Gymnopedie No. 1" went: "a meme song".) Made mono and smaller (Opus: 48 kbit/s for the first, 32 for the rest; the cabin's speakers don't need more).
 
     python tools/make_cabin_sounds.py            # everything
     python tools/make_cabin_sounds.py --music    # the music only (the tracks not made yet; --force for all)
@@ -37,7 +36,6 @@ MUSIC = (
     ("boarding-laid-back-guitars.ogg", COMMONS + "b/bd/Laid_Back_Guitars_%28ISRC_USUAN1100181%29.mp3", 32000),
     ("boarding-cool-vibes.ogg", COMMONS + "6/68/Cool_Vibes_%28ISRC_USUAN1100863%29.mp3", 32000),
     ("boarding-breaktime.ogg", COMMONS + "8/88/Breaktime_%28ISRC_USUAN1100302%29.mp3", 32000),
-    ("boarding-gymnopedie.ogg", COMMONS + "2/2a/Gymnopedie_No._1_%28ISRC_USUAN1100787%29.mp3", 32000),
 )
 RATE = 48000  # (Opus works at 48 kHz)
 

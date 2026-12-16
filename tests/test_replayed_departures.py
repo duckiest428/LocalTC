@@ -236,3 +236,16 @@ def test_one_pushed_as_soon_as_it_was_loaded_still_gets_its_track():
     d = r.departures["abc123"]
     d.state = "pushed"  # (its push time gone by when it was loaded: pushed at once)
     assert r.track_due(NOW) == [d]
+
+
+def test_half_the_departures_heard_on_the_ground_gets_replays_as_well():
+    """Dubai: 2 heard taxiing out, 4 climbing out, and it was taken for the feed's own ground ("for how big this airport
+    is, barely any live planes on the ground")."""
+    from localtc.traffic.replayed import JUDGE_MAX_S
+
+    r = Replays("auto")
+    movers = {f"g{i}": ground_mover(f"g{i}") for i in range(2)}
+    climbs = {f"c{i}": flight(hex_=f"c{i}", callsign=f"UAE{i}", lat=0.03, lon=0.0, alt=2000, vs=1500, track=90.0)
+              for i in range(4)}
+    r.at("KTST", 100.0, 0.0, 0.0, movers, True, NOW)
+    assert r.at("KTST", 100.0, 0.0, 0.0, {**movers, **climbs}, True, NOW + JUDGE_MAX_S + 1)

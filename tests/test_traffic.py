@@ -1258,3 +1258,24 @@ def test_a_stand_the_sim_picks_is_taken_whatever_its_radius_says():
     plane.flight = flight(type_="B789", ground=True, gs=0.0)
     out = _parked_by_sim(m, plane.object_id, GATES[3])  # 22 m: a 787 (60 m) "doesn't fit"
     assert plane.located and plane.jetway and plane.spot == (APT.icao, 3) and not of(SpawnAiAircraft, out)
+
+
+def test_parked_fillers_make_room_as_real_ones_take_the_gates():
+    """"The static aircraft should despawn eventually to leave space for live aircraft": the gates' fill is "up to",
+    the hour's share counting the real ones, so as they come in one filler out of sight goes a minute."""
+    from localtc.traffic.manager import ROOM_EVERY_S, Plane
+
+    m = manager(gates="auto", max_gates=80)
+    m.on_own(own(zulu_h=8.0, on_ground=False, lat=1.0))  # far off: everything's out of sight
+    m._gate_share["KTST"], m._gates_here = 0.5, 4  # two of the four gates this hour
+    for i in range(2):
+        m.planes[f"parked:KTST:{i}"] = Plane(f"parked:KTST:{i}", 0, "FSLTL_B738_ZZZZ", "", spot=("KTST", i),
+                                             mode="parked", object_id=300 + i)
+    assert m._make_room("KTST", NOW) == []  # the plan's two, nobody real: as it is
+    for i in (2, 3):
+        m.planes[f"live:r{i}"] = Plane(f"live:r{i}", 0, "FSLTL_B738_ZZZZ", "", callsign=f"UAL{i}", spot=("KTST", i),
+                                       mode="parked", object_id=400 + i)
+    out = m._make_room("KTST", NOW + 1)
+    assert len(of(RemoveAiAircraft, out)) == 1 and m._make_room("KTST", NOW + 2) == []  # one a minute
+    assert len(of(RemoveAiAircraft, m._make_room("KTST", NOW + 2 + ROOM_EVERY_S))) == 1
+    assert m._make_room("KTST", NOW + 3 + 2 * ROOM_EVERY_S) == []  # back to two of four: the real ones

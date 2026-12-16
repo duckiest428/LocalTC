@@ -9,8 +9,8 @@ cabin crew are heard on the flight deck.
   Sharelk, CC0). ``pa`` and ``call`` are its high-low pair, ``seatbelt`` its low note alone, as the sign's is.
 - The **boarding music** (``boarding_music``): a different track each flight, all by Kevin MacLeod (incompetech.com),
   licensed under Creative Commons: By Attribution 3.0: "Airport Lounge", "Lobby Time", "Bossa Antigua", "Smooth Lovin",
-  "Easy Lemon", "Jazz Brunch", "George Street Shuffle", "Laid Back Guitars", "Cool Vibes", "Breaktime" and "Gymnopedie
-  No. 1" (Erik Satie's, performed by Kevin MacLeod) (sounds/boarding*.ogg), through the cabin speakers. ("Local Forecast - Elevator" went: lift music,
+  "Easy Lemon", "Jazz Brunch", "George Street Shuffle", "Laid Back Guitars", "Cool Vibes" and "Breaktime"
+  (sounds/boarding*.ogg), through the cabin speakers. ("Local Forecast - Elevator" went: lift music,
   it didn't suit a cabin.)
 
 Both recordings come from ``tools/make_cabin_sounds.py`` and are decoded with PyAV (Whisper's own dependency); where

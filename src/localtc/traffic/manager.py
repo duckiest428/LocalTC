@@ -181,6 +181,7 @@ JETWAY_NEAR_NM = 10.0  # an arrival given a jetway landing this close to the use
 JETWAY_TRIES = 4
 LIVE_PER_TICK = 2
 GATES_SLOW_MAX = 18  # parked at the gates at most while the sim is under LOW_FPS
+ROOM_EVERY_S = 60.0  # the gates over the hour's fill as real ones come in: one filler out of sight goes this often
 GATES_FREE_EACH = 2  # ... and at least this many of each size of gate (heavy, medium, small) left for the arrivals
 GATES_AUTO_MAX = 0.75  # "auto" leaves a quarter of the gates free at least (the real arrivals, the user's)
 PARKED_MODELS = 10  # an airport's parked aircraft drawn with this many models at most (each one more is memory)
@@ -659,6 +660,8 @@ class TrafficManager:
         self._fps_start: float | None = None
         self._fps_t, self._fps_high = 0.0, 0
         self._gates_here = 0  # the gates at the airport being filled (what kind of airport it is)
+        self._gate_share: dict[str, float] = {}  # by airport: how busy its gates are this hour (``_plan_parked``)
+        self._room_next: dict[str, float] = {}  # by airport: when a filler next gives way to the real ones
         self._ga_standing: Counter = Counter()  # ... and the models on its GA ramps so far
         self._ga_cap = GA_SAME_MODEL  # ... and how many of one model at most
         self._reach = self.s.radius_nm  # how far out the real flights are taken from now (``reach_nm``)
@@ -2257,6 +2260,7 @@ class TrafficManager:
                     out += self._remove(plane)
         made = 0
         for icao in here:
+            out += self._make_room(icao, now)
             airport = self.airports[icao]
             mine = [p for p in self.planes.values() if not p.live and p.spot and p.spot[0] == icao]
             if icao not in self.parked_at:
@@ -2282,11 +2286,33 @@ class TrafficManager:
                     out += self._create_parked(plane, airport, now)
         return out
 
+    def _make_room(self, icao: str, now: float) -> list[Any]:
+        """The gates fuller than the hour's share as real ones come in (live arrivals, replayed departures): one
+        made to fill them, out of the user's sight, goes every ``ROOM_EVERY_S`` until they aren't ("the static aircraft
+        should despawn eventually to leave space for live aircraft": their number is "up to", not always all of it)."""
+        if self.s.gates != "auto" or icao not in self._gate_share or now < self._room_next.get(icao, 0.0):
+            return []
+        gate_like = self._gate_like(icao)
+        at_gates = [p for p in self.planes.values() if p.spot is not None and p.spot[0] == icao
+                    and p.spot[1] in gate_like and p.object_id is not None]
+        wanted = round(self._gates_here * min(self._gate_share[icao], GATES_AUTO_MAX))
+        real = sum(1 for p in at_gates if not self._extra(p))
+        fillers = [p for p in at_gates if self._extra(p) and not self._in_sight_off_it(*self._spot_latlon(p.spot))]
+        if len(at_gates) <= wanted or not real or not fillers:
+            return []  # (as planned, or nobody real there yet: the fill is the hour's)
+        self._room_next[icao] = now + ROOM_EVERY_S
+        own = self.own
+        far = max(fillers, key=lambda p: haversine_nm(*self._spot_latlon(p.spot), own.lat, own.lon) if own else 0.0)
+        self._did(f"A parked {far.title} made room at {self.airports[icao].parking[far.spot[1]].name.title()} for the "
+                  f"real ones ({len(at_gates)} at the gates, {wanted} this hour)")
+        return self._remove(far)
+
     def _plan_parked(self, icao: str, now: float) -> None:
         """Which spots get an aircraft (and which), worked out once per visit: the same every time for the same hour."""
         airport = self.airports[icao]
         live_here = sum(1 for f in self.flights.values() if haversine_nm(f.lat, f.lon, airport.lat, airport.lon) < 8)
         share = self.occupancy(airport, live_here)
+        self._gate_share[icao] = share
         hour = int(self._local_hour(airport.lon))
         rng = random.Random(zlib.crc32(f"{icao}:{hour}:{self.seed}".encode()))
         airlines = self._airlines_at(icao)

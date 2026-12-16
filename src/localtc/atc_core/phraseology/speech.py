@@ -375,7 +375,8 @@ def model_number(n: int) -> str:
 
 
 # ICAO type designators as controllers say them ("give way to the Boeing 737"): maker and model, never the letters
-# spelled out ("bravo seven three seven"). A family's variants are one model to a controller. Boeing, Airbus and
+# spelled out ("bravo seven three seven"). Letters said as letters are joined ("A-T-R"): spaced, the voice's last step
+# read each one alone in the phonetic alphabet ("follow the Finnair alpha tango romeo"). A family's variants are one model to a controller. Boeing, Airbus and
 # Embraer airliners are worked out from the designator (``aircraft_type``); the rest are named here.
 TYPE_NAMES: tuple[tuple[str, str, str], ...] = (  # (designator pattern, display, spoken)
     (r"BCS[13]|A22\d", "Airbus A220", "Airbus two twenty"),
@@ -383,19 +384,19 @@ TYPE_NAMES: tuple[tuple[str, str, str], ...] = (  # (designator pattern, display
     (r"CRJ", "CRJ", "regional jet"),
     (r"CRJ[1-9X]", "CRJ", "regional jet"),
     (r"DH8[A-D]", "Dash 8", "Dash eight"),
-    (r"AT[47]\d", "ATR", "A T R"),
+    (r"AT[47]\d", "ATR", "A-T-R"),
     (r"C1[78]\d", "Cessna", "Cessna"),
     (r"C208", "Caravan", "Caravan"),
     (r"C25[ABC]|C5\d[0-9A-Z]|C68A|C700|C750", "Citation", "Citation"),
     (r"PC12", "Pilatus PC-12", "Pilatus"),
     (r"PC24", "Pilatus PC-24", "Pilatus"),
-    (r"MD1[01]", "MD-11", "M D eleven"),
-    (r"MD8\d|MD90", "MD-80", "M D eighty"),
+    (r"MD1[01]", "MD-11", "M-D eleven"),
+    (r"MD8\d|MD90", "MD-80", "M-D eighty"),
     (r"B190", "Beech 1900", "Beech nineteen hundred"),
     (r"BE\d\d|B350", "Beechcraft", "Beechcraft"),
     (r"P28[A-Z]|PA\d\d", "Piper", "Piper"),
     (r"SR2[02]", "Cirrus", "Cirrus"),
-    (r"TBM\d", "TBM", "T B M"),
+    (r"TBM\d", "TBM", "T-B-M"),
     (r"GLF\d|G[56]\d\d|GLEX", "Gulfstream", "Gulfstream"),
     (r"CL\d\d", "Challenger", "Challenger"),
 )

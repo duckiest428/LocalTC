@@ -154,6 +154,13 @@ def _segment_distance(p: tuple[float, float], a: tuple[float, float], b: tuple[f
     return math.hypot(px - (ax + u * dx), py - (ay + u * dy)), math.degrees(math.atan2(dx, dy)) % 180
 
 
+def _letters(name: str) -> str:
+    """A taxiway's letters: "Z" for Z10 and Z11. Two names with the same letters are one family, numbered differently:
+    the scenery's number is kept, as the signs the pilot sees say it (Dubai's sim and the pilot's tracking software
+    said Z10 where OpenStreetMap had Z11)."""
+    return "".join(c for c in name.upper() if c.isalpha())
+
+
 def name_taxiways(airport: Airport, data: GateData, xy) -> Airport | None:
     """The airport with its taxi paths named after the real taxiway (OSM's) each lies along; None when nothing changes
     (OSM has no taxiways here, or they agree with the scenery). ``xy(lat, lon)`` -> metres.
@@ -162,7 +169,7 @@ def name_taxiways(airport: Airport, data: GateData, xy) -> Airport | None:
       (``UNNAMED_SHARE``): Zurich's names none; Des Moines's names only A and B.
     - A named path lying right on an OSM taxiway of another name (``RENAME_M``), with none of its own name near,
       takes the real name: Des Moines's scenery calls taxiway P "A", and ATC sent a flight "via A" where the charts
-      say P.
+      say P. Not one of its own family numbered differently (``_letters``): Z10 stays Z10.
     """
     if not data.taxiways:
         return None
@@ -194,7 +201,8 @@ def name_taxiways(airport: Airport, data: GateData, xy) -> Airport | None:
         if best is not None and not path.name:
             named.append(msgspec.structs.replace(path, name=best[1]))
             changed = True
-        elif best is not None and path.name and best[1] != path.name and best[0] <= RENAME_M and not own_near:
+        elif best is not None and path.name and best[1] != path.name and best[0] <= RENAME_M and not own_near \
+                and _letters(best[1]) != _letters(path.name):
             named.append(msgspec.structs.replace(path, name=best[1]))
             changed = True
         else:

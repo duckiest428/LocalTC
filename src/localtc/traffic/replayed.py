@@ -206,7 +206,9 @@ class Replays:
                         and (f.alt_ft or 0.0) - elev_ft <= CLIMB_OUT_AGL and f.hex not in w.out)
         if w.out:
             judged = len(w.climbs) >= CLIMBS_TO_JUDGE or now - w.since >= JUDGE_MAX_S
-            if len(w.out) >= GOOD_GROUND or (judged and 2 * len(w.out) >= len(w.climbs)):
+            # Its own where the feed hears as many taxiing out as it hears climbing out: Dubai's 2 against 4 was taken
+            # for its own ("for how big this airport is, barely any live planes on the ground")
+            if len(w.out) >= GOOD_GROUND or (judged and len(w.out) >= len(w.climbs)):
                 w.on = False
                 self._note(icao, False)
                 log.info("Traffic: the live feed has %s's departures taxiing out (%d seen, %d climbing out): its own",

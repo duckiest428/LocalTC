@@ -181,6 +181,10 @@ JETWAY_NEAR_NM = 10.0  # an arrival given a jetway landing this close to the use
 JETWAY_TRIES = 4
 LIVE_PER_TICK = 2
 GATES_SLOW_MAX = 18  # parked at the gates at most while the sim is under LOW_FPS
+# One already in the sim and left out of the flights to show is taken away only after this long: with the feed going
+# from one source to another every poll ("adsb.lol is busy, asking the others"), Finnair 1077 was out of them, taken
+# away, back in, made again, every two seconds for half a minute (thirteen times through the sim's parking).
+UNCHOSEN_S = 30.0
 ROOM_EVERY_S = 60.0  # the gates over the hour's fill as real ones come in: one filler out of sight goes this often
 GATES_FREE_EACH = 2  # ... and at least this many of each size of gate (heavy, medium, small) left for the arrivals
 GATES_AUTO_MAX = 0.75  # "auto" leaves a quarter of the gates free at least (the real arrivals, the user's)
@@ -548,6 +552,7 @@ class Plane:
     stood_t: float = 0.0  # on its stand, when the real one was last seen standing still (its next move is its push)
     push_due: bool = False  # first heard taxiing out: pushed back as soon as it's made
     departed: bool = False  # took off by LocalTC and handed back to the live data: not an arrival where it took off
+    unchosen_t: float | None = None  # since when it's been left out of the flights to show (taken away after a while)
     # Jetways (MSFS 2024): parked by the sim's ATC, whose stand's jetway docks to it; never moved off the place the
     # sim gave it (``sim_at``: lat, lon, heading) but to push, as LocalTC's own copy (``twin_*``) once the jetway's gone
     jetway: bool = False
@@ -1327,6 +1332,9 @@ class TrafficManager:
         wanted.sort(key=lambda x: x[0])
         chosen = self._choose(wanted)
         keep = {f"live:{f.hex}" for _, f, _ in chosen}
+        for key in keep:
+            if (chosen_again := self.planes.get(key)) is not None:
+                chosen_again.unchosen_t = None
         if now - self._counted_t >= COUNTED_EVERY_S:
             self._counted_t = now
             air = [f for _, f in wanted if not f.on_ground]
@@ -1397,7 +1405,7 @@ class TrafficManager:
                     (plane.sent[0], plane.sent[1]) if plane.sent is not None else (self.own.lat, self.own.lon)
                 quiet = f is None or now - f.t > STALE_S  # (a departure still heard at its gate waits for its push)
                 quiet = quiet and self.replays.by_key(key) is None  # (a replayed one waits for its own)
-                if f is not None and key not in keep:
+                if f is not None and key not in keep and self._unchosen_long(plane, now):
                     out += self._remove(plane)  # one too many (or now too far to see)
                 elif (quiet and now - plane.parked_t > PARKED_STAY_S) or self._dist_nm(lat, lon) > self._leave_nm(lat, lon):
                     out += self._remove(plane)
@@ -1408,7 +1416,7 @@ class TrafficManager:
                 plane.mode, plane.parked_t = "parked", now  # its transponder off at the gate: parked there
                 out += self._track(plane, now)
                 continue
-            if far or age > LOST_S or key not in keep:
+            if far or age > LOST_S or (key not in keep and self._unchosen_long(plane, now)):
                 out += self._remove(plane)
         # New ones.
         made = 0
@@ -1637,6 +1645,12 @@ class TrafficManager:
             self.live_limit = min(self.s.max_live, was + LIVE_STEP)
         if self.live_limit != was:
             log.info("Traffic: %.0f frames a second: %d real aircraft at most, was %d", average, self.live_limit, was)
+
+    def _unchosen_long(self, plane: Plane, now: float) -> bool:
+        """Left out of the flights to show for ``UNCHOSEN_S`` (counted from the first time it was)."""
+        if plane.unchosen_t is None:
+            plane.unchosen_t = now
+        return now - plane.unchosen_t >= UNCHOSEN_S
 
     def _kind_of(self, f: Flight, d: float) -> str | None:
         """Which share a flight belongs to; None: not one to make (too far to see on the ground, or taxiing in, which

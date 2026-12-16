@@ -70,8 +70,10 @@ a new minor version adds features, a patch fixes them.
   in the air); measured since, one height every time.
 - **The gates make room:** "auto" gates are "up to" the hour's share: as live arrivals and replayed departures take
   gates, a parked filler out of your sight goes every minute until it's back to that share. Dubai's departures are
-  replayed as well where the feed hears fewer taxiing out than climbing out (2 against 4 was taken for its own), and
-  the same live flight is no longer taken away and made again at a jetway gate every two seconds.
+  replayed as well where the feed hears fewer taxiing out than climbing out (2 against 4 was taken for its own).
+- **No aircraft made again and again:** with the live feed switching sources every poll, a flight dropped out of the ones
+  shown for a moment was taken away and made again every two seconds (Finnair 1077, thirteen times through the sim's
+  jetway parking). One already in the sim now stays until it's been left out for half a minute.
 - **ATC's words:** "follow the Finnair ATR" isn't "alpha tango romeo" (nor "T B M", "M D eleven"); a taxi asked for "to
   the runway" doesn't add "expect runway 22R for departure" to a clearance that names it; a taxiway the scenery numbers
   Z10 isn't renamed Z11 from OpenStreetMap (a different letter, as at Des Moines, still is).

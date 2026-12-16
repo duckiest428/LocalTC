@@ -1279,3 +1279,24 @@ def test_parked_fillers_make_room_as_real_ones_take_the_gates():
     assert len(of(RemoveAiAircraft, out)) == 1 and m._make_room("KTST", NOW + 2) == []  # one a minute
     assert len(of(RemoveAiAircraft, m._make_room("KTST", NOW + 2 + ROOM_EVERY_S))) == 1
     assert m._make_room("KTST", NOW + 3 + 2 * ROOM_EVERY_S) == []  # back to two of four: the real ones
+
+
+def test_one_left_out_of_the_flights_for_a_poll_stays_in_the_sim():
+    """The feed going from source to source every poll ("adsb.lol is busy"): Finnair 1077 was out of the flights to
+    show, taken away, back in and made again every two seconds, thirteen times. It goes after UNCHOSEN_S out."""
+    from localtc.traffic.manager import UNCHOSEN_S
+
+    m = manager()
+    f = flight(lat=0.0, lon=0.01, alt=2000, gs=140)
+    m.on_feed([f], "adsb.lol", NOW)
+    assign(m, m.tick(NOW))
+    plane = m.planes["live:a1"]
+    m.live_limit = 0  # (left out of the ones to show, as a busy poll did)
+    out = m.tick(NOW + 2)
+    assert "live:a1" in m.planes and not of(RemoveAiAircraft, out)
+    m.live_limit = 10  # back in on the next poll: its clock starts again
+    m.tick(NOW + 4)
+    assert plane.unchosen_t is None
+    m.live_limit = 0
+    m.tick(NOW + 6)
+    assert RemoveAiAircraft(object_id=plane.object_id) in m.tick(NOW + 7 + UNCHOSEN_S)

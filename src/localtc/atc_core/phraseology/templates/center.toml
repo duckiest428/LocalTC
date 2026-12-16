@@ -20,13 +20,24 @@ pilot_readback = "Climb and maintain {altitude}, {callsign_short}."
 [[template]]
 id = "center.checkin_level"
 controller = "center"
-text = ["{callsign}, {station}, radar contact, maintain {altitude}.", "{callsign}, {station}, roger, maintain {altitude}."]
+text = [
+    "{callsign}, {station}, radar contact, maintain {altitude}.",
+    "{callsign}, {station}, roger, maintain {altitude}.",
+    "{callsign}, radar contact, maintain {altitude}.",
+    "{callsign}, {station}, maintain {altitude}.",
+]
 
 # Checking in level at what it's had from the last centre, now and then: the acknowledgement alone.
 [[template]]
 id = "center.checkin_ack"
 controller = "center"
-text = ["{callsign}, {station}, radar contact.", "{callsign}, radar contact.", "{callsign}, {station}, roger."]
+text = [
+    "{callsign}, {station}, radar contact.",
+    "{callsign}, radar contact.",
+    "{callsign}, {station}, roger.",
+    "{callsign}, {station}, roger, radar contact.",
+    "{callsign}, {station}.",
+]
 
 # Checking in level below what was assigned: the climb, given again.
 [[template]]
@@ -41,8 +52,12 @@ pilot_readback = "Climb and maintain {altitude}, {callsign_short}."
 [[template]]
 id = "center.checkin_climbing"
 controller = "center"
-text = ["{callsign}, {station}, radar contact, continue climb, maintain {altitude}.",
-        "{callsign}, {station}, roger, continue climb, maintain {altitude}."]
+text = [
+    "{callsign}, {station}, radar contact, continue climb, maintain {altitude}.",
+    "{callsign}, {station}, roger, continue climb, maintain {altitude}.",
+    "{callsign}, {station}, climb and maintain {altitude}.",
+    "{callsign}, radar contact, continue climb, maintain {altitude}.",
+]
 
 [[template]]
 id = "center.checkin_descending"
@@ -50,6 +65,8 @@ controller = "center"
 text = [
     "{callsign}, {station}, roger, continue descent to {altitude}.",
     "{callsign}, {station}, roger, descend and maintain {altitude}.",
+    "{callsign}, {station}, continue descent, maintain {altitude}.",
+    "{callsign}, roger, descend and maintain {altitude}.",
 ]
 
 [[template]]
@@ -147,6 +164,10 @@ text = [
     "{callsign}, contact {station} {frequency}.",
     "{callsign}, contact {station} {frequency}, good day.",
     "{callsign}, contact {station} on {frequency}.",
+    "{callsign}, contact {station} {frequency}, goodbye.",
+    "{callsign}, contact {station} {frequency}, bye bye.",
+    "{callsign}, contact {station} {frequency}, bye.",
+    "{callsign}, contact {station} {frequency}, have a good one.",
 ]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."
@@ -160,6 +181,9 @@ text = [
     "{callsign}, contact {station} on {frequency}, good day.",
     "{callsign}, contact {station} {frequency}, have a good one.",
     "{callsign}, contact {station} {frequency}, so long.",
+    "{callsign}, contact {station} {frequency}, goodbye.",
+    "{callsign}, contact {station} {frequency}, bye bye.",
+    "{callsign}, contact {station} {frequency}, bye.",
 ]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."

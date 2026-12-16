@@ -116,7 +116,8 @@ def test_other_flights_checking_in_with_a_centre_are_answered_like_the_pilot():
     replies = {line.text for _ in range(30) for line in chatter.exchange(scene) if line.speaker == "atc"}
     # Mostly the acknowledgement (its level known from the last controller), now and then the level, or a climb
     assert all("FL370" in r or "FL390" in r for r in replies if "maintain" in r)
-    assert any("roger" in r or "radar contact." in r for r in replies)
+    # (the acknowledgement in this controller's way: "roger", "radar contact", "identified", or the station alone)
+    assert any("Shanwick Oceanic" in r or any(w in r for w in ("roger", "radar contact", "identified")) for r in replies)
 
 
 def test_a_hundred_or_more_said_in_words():

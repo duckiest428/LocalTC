@@ -1,9 +1,12 @@
 [[template]]
 id = "departure.radar_contact"
 controller = "departure"
-text = ["{callsign}, {station}, radar contact, climb and maintain {altitude}.",
-        "{callsign}, {station}, radar contact, climb and maintain {altitude}, proceed on course.",
-        "{callsign}, radar contact, climb and maintain {altitude}."]
+text = [
+    "{callsign}, {station}, radar contact, climb and maintain {altitude}.",
+    "{callsign}, {station}, radar contact, climb and maintain {altitude}, proceed on course.",
+    "{callsign}, radar contact, climb and maintain {altitude}.",
+    "{callsign}, {station}, radar contact, climb maintain {altitude}.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Climb and maintain {altitude}, {callsign_short}."
 
@@ -40,6 +43,9 @@ text = [
     "{callsign}, contact {station} on {frequency}.",
     "{callsign}, contact {station} {frequency}, good day.",
     "{callsign}, contact {station} {frequency}, have a good flight.",
+    "{callsign}, contact {station} {frequency}, goodbye.",
+    "{callsign}, contact {station} {frequency}, bye bye.",
+    "{callsign}, contact {station} {frequency}, bye.",
 ]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."

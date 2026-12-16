@@ -9,6 +9,7 @@ was cleared for the approach on a downwind leg pointing away from the airport.
 
 import gzip
 import json
+import re
 from pathlib import Path
 
 import msgspec
@@ -91,7 +92,7 @@ def test_the_check_in_gets_radar_contact_and_the_climb(replay):
     answer = after(replay, "1300 feet climbing 5000 feet")[0]
     # Still climbing to the clearance's 5,000: radar contact, and the next step as it gets near (not 17,000 at once).
     assert "radar contact" in answer and "climb" not in answer, answer
-    climbs = [line for line in after(replay, "1300 feet climbing 5000 feet", 20) if "Departure" in line and "climb and maintain" in line]
+    climbs = [line for line in after(replay, "1300 feet climbing 5000 feet", 20) if "Departure" in line and re.search(r"climb (?:and )?maintain", line)]
     assert climbs, "departure gives the next step on the way up"
 
 

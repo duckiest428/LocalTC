@@ -5,6 +5,7 @@ round the pattern and wrong for a crossing. It also covers pushback, the SID in 
 taxi to the gate at an airport whose taxiways have two-letter names.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -147,7 +148,7 @@ def test_the_runway_reported_on_final_is_the_one_flown(replay):
     rather than the one ahead leaves tower clearing an aircraft onto a runway it is pointing away from."""
     landed = next(line for line in replay if "-> LANDING" in line).split("runway ")[1].strip(" )")
     cleared = next(line for line in replay if "cleared to land" in line)
-    assert f"runway {landed}," in cleared, (landed, cleared)
+    assert re.search(rf"runway {landed}\b", cleared), (landed, cleared)
 
 
 # --- naming --------------------------------------------------------------------------------------

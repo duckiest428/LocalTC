@@ -4,6 +4,7 @@ cruise, replayed with the pilot's own calls) and what went wrong around it: the 
 ATC's voice on another device after the device list was read again, every device listed four times."""
 
 import asyncio
+import re
 import threading
 import time
 from pathlib import Path
@@ -78,7 +79,7 @@ def test_a_check_in_said_a_moment_before_the_switch_is_answered_by_departure(alo
 def test_a_request_for_more_altitude_gets_a_climb_not_unable_terrain(with_copilot):
     """"You told me to descend to 9,000 ... request altitude increase": the 9,000 is the complaint, not the request."""
     answer = atc(at(with_copilot.lines, 2264.0, 2275.0))
-    assert answer and "climb and maintain 17,000" in answer[0] and "unable" not in answer[0]
+    assert answer and re.search(r"climb (?:and )?maintain 17,000", answer[0]) and "unable" not in answer[0]
 
 
 def test_request_flight_level_290_is_a_request_not_a_check_in(with_copilot):

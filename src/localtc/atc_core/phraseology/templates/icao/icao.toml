@@ -180,6 +180,8 @@ text = [
     "{callsign}, {station}, identified, climb to {altitude}.",
     "{callsign}, {station}, radar contact, climb to {altitude}.",
     "{callsign}, identified, climb {altitude}.",
+    "{callsign}, identified, climb to {altitude}.",
+    "{callsign}, {station}, radar contact, climb {altitude}.",
 ]
 pilot_readback = "Climb to {altitude}, {callsign_short}."
 
@@ -207,11 +209,20 @@ id = "center.checkin_level"
 text = [
     "{callsign}, {station}, identified, maintain {altitude}.",
     "{callsign}, {station}, radar contact, maintain {altitude}.",
+    "{callsign}, identified, maintain {altitude}.",
+    "{callsign}, radar contact, maintain {altitude}.",
 ]
 
 [[template]]
 id = "center.checkin_ack"
-text = ["{callsign}, {station}, identified.", "{callsign}, identified.", "{callsign}, {station}, roger."]
+text = [
+    "{callsign}, {station}, identified.",
+    "{callsign}, identified.",
+    "{callsign}, {station}, roger.",
+    "{callsign}, radar contact.",
+    "{callsign}, {station}, radar contact.",
+    "{callsign}, {station}, identified, maintain present level.",
+]
 
 [[template]]
 id = "center.checkin_climb"
@@ -223,7 +234,12 @@ pilot_readback = "Climb to {altitude}, {callsign_short}."
 
 [[template]]
 id = "center.checkin_climbing"
-text = ["{callsign}, {station}, identified, continue climb to {altitude}."]
+text = [
+    "{callsign}, {station}, identified, continue climb to {altitude}.",
+    "{callsign}, {station}, radar contact, climb to {altitude}.",
+    "{callsign}, identified, climb {altitude}.",
+    "{callsign}, {station}, identified, continue climb {altitude}.",
+]
 
 [[template]]
 id = "center.descend"
@@ -231,6 +247,7 @@ text = [
     "{callsign}, descend to {altitude}, expect {approach} approach.",
     "{callsign}, descend {altitude}, expect {approach} approach.",
     "{callsign}, descend to {altitude}, expect the {approach} approach.",
+    "{callsign}, descend now to {altitude}, expect {approach} approach.",
 ]
 pilot_readback = "Descend to {altitude}, {callsign_short}."
 
@@ -264,6 +281,8 @@ id = "approach.descend"
 text = [
     "{callsign}, {station}, descend to {altitude}, expect {approach} approach.",
     "{callsign}, {station}, descend {altitude}, expect {approach} approach.",
+    "{callsign}, {station}, identified, descend to {altitude}, expect {approach} approach.",
+    "{callsign}, {station}, expect {approach} approach, descend to {altitude}.",
 ]
 pilot_readback = "Descend to {altitude}, expect {approach}, {callsign_short}."
 
@@ -277,7 +296,8 @@ id = "common.climb"
 text = [
     "{callsign}, climb to {altitude}.",
     "{callsign}, climb {altitude}.",
-    "{callsign}, climb to {altitude}, no restriction.",
+    "{callsign}, climb now to {altitude}.",
+    "{callsign}, climb {altitude} now.",
 ]
 pilot_readback = "Climb to {altitude}, {callsign_short}."
 
@@ -286,7 +306,8 @@ id = "common.descend"
 text = [
     "{callsign}, descend to {altitude}.",
     "{callsign}, descend {altitude}.",
-    "{callsign}, descend to {altitude}, no restriction.",
+    "{callsign}, descend now to {altitude}.",
+    "{callsign}, descend {altitude} now.",
 ]
 pilot_readback = "Descend to {altitude}, {callsign_short}."
 
@@ -429,3 +450,27 @@ pilot_readback = "Squawk 7000, frequency change approved, {callsign_short}."
 id = "common.flight_plan_closed"
 text = ["{callsign}, roger, flight plan closed."]
 pilot_readback = "Thank you, {callsign_short}."
+
+[[template]]
+id = "center.checkin_descending"
+text = [
+    "{callsign}, {station}, identified, continue descent to {altitude}.",
+    "{callsign}, {station}, radar contact, descend to {altitude}.",
+    "{callsign}, identified, descend {altitude}.",
+]
+
+[[template]]
+id = "approach.heading"
+text = [
+    "{callsign}, turn {turn} heading {heading}.",
+    "{callsign}, fly heading {heading}.",
+    "{callsign}, turn {turn} heading {heading}, for sequencing.",
+]
+
+[[template]]
+id = "approach.speed"
+text = [
+    "{callsign}, reduce speed to {speed} knots.",
+    "{callsign}, reduce speed {speed} knots.",
+    "{callsign}, speed {speed} knots.",
+]

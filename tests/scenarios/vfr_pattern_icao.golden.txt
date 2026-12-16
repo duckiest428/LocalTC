@@ -30,12 +30,12 @@
 [   939.0] PHASE     CRUISE -> ARRIVAL (within 30 nm of KPAE)
 [   943.0] PHASE     ARRIVAL -> APPROACH (within 15 nm below 4000 AGL)
 [   977.0] PILOT     120.2: Paine Tower, Cessna two lima tango, downwind runway 34L, full stop.
-[   979.0] ATC       Paine Tower 120.2: Cessna 2LT, runway 34L, wind 310 degrees 8 knots, cleared to land.
+[   979.0] ATC       Paine Tower 120.2: Cessna 2LT, wind 310 degrees 8 knots, runway 34L, cleared to land.
 [   981.0] PILOT     120.2: Cleared to land runway three four left, Cessna two lima tango.
 [   981.0] READBACK  tower.land correct
 [  1143.0] PHASE     APPROACH -> LANDING (short final runway 34L)
 [  1234.0] PHASE     LANDING -> TAXI_IN (rollout complete)
-[  1234.0] ATC       Paine Tower 120.2: Cessna 2LT, vacate when able, contact Paine Ground 121.8, good day.
+[  1234.0] ATC       Paine Tower 120.2: Cessna 2LT, vacate when able, contact Paine Ground 121.8, goodbye.
 [  1236.0] PILOT     120.2: Paine Ground one two one point eight, Cessna two lima tango.
 [  1236.0] READBACK  tower.exit_contact_ground correct
 [  1242.0] PILOT     121.8: Paine Ground, Cessna two lima tango, clear of runway 34L, taxi to parking.

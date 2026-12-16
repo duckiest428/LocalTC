@@ -54,6 +54,9 @@ text = [
     "{callsign}, contact {station} {frequency}.",
     "{callsign}, contact {station} on {frequency}.",
     "{callsign}, contact {station} {frequency}, have a good flight.",
+    "{callsign}, contact {station} {frequency}, goodbye.",
+    "{callsign}, contact {station} {frequency}, bye bye.",
+    "{callsign}, contact {station} {frequency}, bye.",
 ]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."

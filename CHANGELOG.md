@@ -71,9 +71,13 @@ a new minor version adds features, a patch fixes them.
   own arrivals don't circle on top of one already circling.
 - **Fewer words on a busy frequency:** no "now number 6, delay 10 minutes" updates, no greetings and no sign-offs
   when the frequency is busy; the instruction alone.
-- **More ways to say it:** about 40 more wordings for the calls heard most (climbs, descents, headings, intercepts,
-  speed, approach clearances, hold updates), each a way controllers really say them; each controller still has a
-  habit.
+- **Everybody sounds different:** each controller has their own way of saying things, and uses it with the other
+  flights as well as with you (the other flights' lines were picked at random, so every controller sounded like every
+  other). Each crew of the other flights reads back its own way too. About 80 more wordings for the calls heard most
+  (handoffs, check-ins, climbs, descents, headings, speeds, directs, approach clearances, hold updates), shaped by
+  about 15,800 real controllers' lines from public research transcripts (UWB-ATCC, ATCOSIM, ATCO2) and the FAA's
+  phraseology; every one still says what must be read back. Outside the US, handoffs end the way real controllers'
+  do: often with nothing, else mostly "goodbye", "bye bye" or "bye", rarely "good day".
 - **Runway crossings are called before the runway:** LocalTC's departures saw a runway only 40 m ahead of their nose,
   so after a turn "cross runway 04R" came as one was at its edge. They look along their taxi route now: called from
   200 m, stopped 50 m short if the call hasn't come.

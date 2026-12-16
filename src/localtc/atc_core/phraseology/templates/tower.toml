@@ -64,8 +64,10 @@ pilot_readback = "Back-taxi runway {runway}, line up and wait, {callsign_short}.
 [[template]]
 id = "tower.luaw"
 controller = "tower"
-text = ["{callsign}, runway {runway}, line up and wait.",
-        "{callsign}, line up and wait runway {runway}."]
+text = [
+    "{callsign}, runway {runway}, line up and wait.",
+    "{callsign}, line up and wait runway {runway}.",
+]
 readback = { required = ["line_up_and_wait"], optional = ["runway"] }
 pilot_readback = "Runway {runway}, line up and wait, {callsign_short}."
 
@@ -93,6 +95,9 @@ text = [
     "{callsign}, contact {station} {frequency}, good day.",
     "{callsign}, contact {station} on {frequency}.",
     "{callsign}, contact {station} {frequency}, have a good flight.",
+    "{callsign}, contact {station} {frequency}, goodbye.",
+    "{callsign}, contact {station} {frequency}, bye bye.",
+    "{callsign}, contact {station} {frequency}, bye.",
 ]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."
@@ -105,6 +110,7 @@ text = [
     "{callsign}, wind {wind}, runway {runway}, cleared to land.",
     "{callsign}, runway {runway}, cleared to land, wind {wind}.",
     "{callsign}, wind {wind}, cleared to land runway {runway}.",
+    "{callsign}, cleared to land runway {runway}, wind {wind}.",
 ]
 readback = { required = ["runway", "cleared_to_land"] }
 pilot_readback = "Cleared to land runway {runway}, {callsign_short}."

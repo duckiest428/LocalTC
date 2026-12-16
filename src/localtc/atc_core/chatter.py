@@ -18,6 +18,7 @@ import zlib
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from localtc.atc_core import personality
 from localtc.atc_core.phraseology import TemplateLibrary, speech
 from localtc.atc_core.values import Callsign, Phrase, Wind
 
@@ -193,7 +194,9 @@ class Chatter:
         slots = {**slots, "callsign": cs}
         shown = cs.telephony + " " + cs.flight_number if cs.is_airline else cs.ident
         shown = f"{shown} {cs.weight}" if cs.weight else shown  # "American 3184 heavy"
-        atc = self.library.render(iid, slots, rng=self.rng)
+        # In this controller's way, as it speaks to the pilot (personality.wording): its habit, now and then another.
+        # (Drawn at random it was every controller sounding like every other, and the same line round and round.)
+        atc = self.library.render(iid, slots, choose=lambda n: personality.wording(scene.station, iid, n, rng=self.rng))
         lines = []
         if kind == "checkin":  # the aircraft calls first: "Montreal Centre, Westjet 452, flight level 350"
             level = slots["level"] // 100
@@ -498,6 +501,8 @@ def readback_words(iid: str, slots: dict[str, Any], cs: Callsign, shown: str, rn
         both(f"{f}, good day, {{cs}}", f"{fs}, good day, {{cs}}")
         both(f"Switching to {last.lower()}, {{cs}}", f"Switching to {last.lower()}, {{cs}}")
         both(f"{f}, {{cs}}, see ya", f"{fs}, {{cs}}, see ya")
+        both(f"{station} {f}, bye bye, {{cs}}", f"{station} {fs}, bye bye, {{cs}}")
+        both(f"{f}, {{cs}}, goodbye", f"{fs}, {{cs}}, goodbye")
     elif iid in ("common.climb", "common.descend") and "altitude" in slots:
         a = int(slots["altitude"])
         ad, as_ = speech.altitude_display(a), speech.altitude(a)
@@ -544,7 +549,8 @@ def readback_words(iid: str, slots: dict[str, Any], cs: Callsign, shown: str, rn
         both(f"Lining up {r}, {{cs}}", f"Lining up {rs}, {{cs}}")
     if not forms:
         return None
-    text, spoken = rng.choice(forms)
+    # Each crew its own way of reading back, most of the time (personality.wording, by the callsign as the station)
+    text, spoken = forms[personality.wording(cs.ident, iid, len(forms), rng=rng)]
     return text.replace("{cs}", shown), spoken.replace("{cs}", said_cs)
 
 

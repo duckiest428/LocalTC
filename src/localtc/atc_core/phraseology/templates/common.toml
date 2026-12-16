@@ -4,8 +4,15 @@
 [[template]]
 id = "common.contact"
 controller = "any"
-text = ["{callsign}, contact {station} {frequency}.", "{callsign}, contact {station} on {frequency}, good day.",
-        "{callsign}, contact {station} {frequency}, so long."]
+text = [
+    "{callsign}, contact {station} {frequency}.",
+    "{callsign}, contact {station} on {frequency}, good day.",
+    "{callsign}, contact {station} {frequency}, so long.",
+    "{callsign}, contact {station} {frequency}, goodbye.",
+    "{callsign}, contact {station} {frequency}, bye bye.",
+    "{callsign}, contact {station} {frequency}, bye.",
+    "{callsign}, contact {station} {frequency}, have a good one.",
+]
 readback = { required = ["frequency"] }
 pilot_readback = "{station} {frequency}, {callsign_short}."
 
@@ -91,7 +98,13 @@ text = ["Station calling {station}, say again your callsign."]
 [[template]]
 id = "common.readback_correct"
 controller = "any"
-text = ["{callsign}, readback correct.", "{callsign}, readback correct.", "{callsign}, that's correct."]
+text = [
+    "{callsign}, readback correct.",
+    "{callsign}, readback correct.",
+    "{callsign}, that's correct.",
+    "{callsign}, correct.",
+    "{callsign}, readback is correct.",
+]
 
 [[template]]
 id = "common.roger"
@@ -165,7 +178,6 @@ controller = "any"
 text = [
     "{callsign}, climb and maintain {altitude}.",
     "{callsign}, climb maintain {altitude}.",
-    "{callsign}, climb and maintain {altitude}, no restrictions.",
 ]
 readback = { required = ["altitude"] }
 pilot_readback = "Climb and maintain {altitude}, {callsign_short}."
@@ -204,6 +216,9 @@ text = [
     "{callsign}, cleared direct {fix}.",
     "{callsign}, proceed direct {fix}.",
     "{callsign}, when able, proceed direct {fix}.",
+    "{callsign}, direct {fix}.",
+    "{callsign}, proceed direct to {fix}.",
+    "{callsign}, cleared direct {fix}, rest of route unchanged.",
 ]
 readback = { required = ["fix"] }
 pilot_readback = "Direct {fix}, {callsign_short}."
@@ -266,7 +281,11 @@ text = ["{callsign}, roger, thanks for the report.", "{callsign}, thank you, I'l
 [[template]]
 id = "common.traffic"
 controller = "any"
-text = ["{callsign}, traffic, {message}.", "{callsign}, traffic {message}."]
+text = [
+    "{callsign}, traffic, {message}.",
+    "{callsign}, traffic {message}.",
+    "{callsign}, traffic information, {message}.",
+]
 
 [[template]]
 id = "common.check_altitude"

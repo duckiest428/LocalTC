@@ -30,7 +30,7 @@
 [   346.3] READBACK  tower.takeoff correct
 [   527.6] PHASE     RUNWAY_HOLD -> TAKEOFF (takeoff roll)
 [   550.4] PHASE     TAKEOFF -> DEPARTURE (airborne)
-[   558.6] ATC       Montreal Tower 119.3: DP69, contact Montreal Departure 120.42, have a good one.
+[   558.6] ATC       Montreal Tower 119.3: DP69, contact Montreal Departure 120.42, bye.
 [   562.4] PILOT     119.3: Montreal Departure one two zero point four two, delta papa six niner.
 [   562.4] READBACK  tower.handoff_departure correct
 [   571.1] TUNE      COM1 120.425

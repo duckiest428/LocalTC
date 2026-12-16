@@ -24,7 +24,7 @@
 [   566.0] ATC       Seattle Departure 124.675: Cessna 2LT, cleared into the Class Bravo airspace, maintain VFR at or below 4,500.
 [   568.0] PILOT     124.675: Cleared into the Bravo, VFR at or below four thousand five hundred, Cessna two lima tango.
 [   568.0] READBACK  vfr.cleared_class_b correct
-[  1071.0] ATC       Seattle Departure 124.675: Cessna 2LT, contact Seattle Center on 125.1, have a good one.
+[  1071.0] ATC       Seattle Departure 124.675: Cessna 2LT, contact Seattle Center 125.1, good day.
 [  1073.0] PILOT     124.675: Seattle Center one two five point one, Cessna two lima tango.
 [  1073.0] READBACK  departure.handoff_center correct
 [  1079.0] PILOT     125.1: Seattle Center, Cessna two lima tango, level 4,500.
@@ -38,7 +38,7 @@
 [  1780.0] ATC       Boeing Tower 120.6: Cessna 2LT, Boeing Tower, enter left downwind runway 14R, report midfield, information Bravo is current, altimeter 29.92.
 [  1782.0] PILOT     120.6: Enter left downwind runway one four right, Cessna two lima tango.
 [  1782.0] READBACK  vfr.enter_downwind correct
-[  2068.0] ATC       Boeing Tower 120.6: Cessna 2LT, runway 14R, wind 130 at 3, cleared to land.
+[  2068.0] ATC       Boeing Tower 120.6: Cessna 2LT, wind 130 at 3, cleared to land runway 14R.
 [  2070.0] PILOT     120.6: Cleared to land runway one four right, Cessna two lima tango.
 [  2070.0] READBACK  tower.land correct
 [  2241.0] PHASE     APPROACH -> LANDING (short final runway 14R)

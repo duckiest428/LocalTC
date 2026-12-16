@@ -6,6 +6,7 @@ because the engine treated the COM TRANSMIT simvar as "mic keyed").
 """
 
 import json
+import re
 from pathlib import Path
 
 import msgspec
@@ -105,7 +106,7 @@ def test_live_recording_gets_an_answer(first_ownship):
             text = "Portland Ground, N738B, IFR to Boeing Field, ready to copy"
             replies += [o for o in engine.handle(Transcript(t=event.t, text=text)) if isinstance(o, AtcTransmission)]
     assert [(r.station, r.instruction_id) for r in replies] == [("Portland Ground", "common.contact")]
-    assert "contact Portland Clearance 120.125" in replies[0].text
+    assert re.search(r"contact Portland Clearance (?:on )?120\.125", replies[0].text)
     assert engine.state.flight.origin == "KPDX"
 
 

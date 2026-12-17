@@ -45,6 +45,9 @@ class _Edge:
 
 
 TURN_AROUND_M = 1500.0  # what starting behind the aircraft costs: a long way round is better than a U-turn
+SHARP_TURN_DEG = 120.0  # a turn sharper than this from one stretch onto the next: as good as a U-turn (it costs one)
+START_FREE_M = 100.0  # the way it faces unknown: turns this near the start aren't counted
+TURN_MEASURE_M = 3.0  # a stretch shorter than this (a join's stub) keeps the way it was facing
 CLOSED_PENALTY = 100.0  # a closed taxiway (the ATIS's notice) is used only where there's no other way
 AVOID_PENALTY_M = 3000.0  # a stretch passing the place to keep clear of (``avoiding``): a long way round is better
 
@@ -80,8 +83,9 @@ class TaxiGraph:
             if vehicles and path.kind in ("taxi", "path", "runway"):
                 cost *= VEHICLE_ON_TAXIWAY  # (a vehicle on the aircraft's taxiways only where its roads don't go)
             runway = path.runway if path.kind == "runway" else ""
-            self.edges[a].append(_Edge(b, cost, length, path.name, runway))
-            self.edges[b].append(_Edge(a, cost, length, path.name, runway))
+            name = sayable(path.name)
+            self.edges[a].append(_Edge(b, cost, length, name, runway))
+            self.edges[b].append(_Edge(a, cost, length, name, runway))
         self._hold_short_runway = {("point", h.point.index): h.runway for h in geometry.hold_shorts}
         # What routes keep clear of meanwhile (``avoiding``): the points, how near, and what passing one costs
         self._avoid: tuple[list[tuple[float, float]], float, float, tuple[float, float, float, float]] | None = None
@@ -129,36 +133,54 @@ class TaxiGraph:
     def shortest_path(self, start: Node, goals: set[Node], *, heading: float | None = None
                       ) -> list[tuple[Node, _Edge | None]] | None:
         """``heading``: the way the aircraft faces at ``start``; the first stretch taken back the other way costs a
-        turn-around (Haneda's taxi in began on T9, behind the aircraft: a U-turn on a taxiway)."""
-        dist: dict[Node, float] = {start: 0.0}
-        prev: dict[Node, tuple[Node, _Edge]] = {}
-        queue: list[tuple[float, int, Node]] = [(0.0, 0, start)]
+        turn-around (Haneda's taxi in began on T9, behind the aircraft: a U-turn on a taxiway). Along the way, a turn
+        sharper than ``SHARP_TURN_DEG`` from one stretch onto the next costs as much: Lisbon's way in turned 173 degrees
+        off H1 onto U ("right on uniform is an illegal turn"). Each place is reached by a way in, the turn onto the next
+        stretch measured from it."""
+        State = tuple[Node, Node | None]
+        first: State = (start, None)
+        dist: dict[State, float] = {first: 0.0}
+        prev: dict[State, tuple[State, _Edge]] = {}
+        came: dict[State, float | None] = {first: heading}  # the way it's facing there (None: any)
+        queue: list[tuple[float, int, State]] = [(0.0, 0, first)]
         counter = 0
         while queue:
-            d, _, node = heapq.heappop(queue)
+            d, _, state = heapq.heappop(queue)
+            node = state[0]
             if node in goals:
                 steps: list[tuple[Node, _Edge | None]] = [(node, None)]
-                while node in prev:
-                    node, edge = prev[node]
-                    steps.append((node, edge))
+                while state in prev:
+                    state, edge = prev[state]
+                    steps.append((state[0], edge))
                 steps.reverse()  # each step carries the edge used to leave it
                 return steps
-            if d > dist.get(node, math.inf):
+            if d > dist.get(state, math.inf):
                 continue
+            facing = came[state]
             for edge in self.edges.get(node, ()):
+                if edge.to == state[1]:
+                    continue  # (straight back the way it came)
                 nd = d + edge.cost
                 if self._avoid is not None and self._passes_avoided(node, edge.to):
                     nd += self._avoid[2]
-                if heading is not None and node == start:
-                    (ax, ay), (bx, by) = self.positions[node], self.positions[edge.to]
-                    bearing = math.degrees(math.atan2(bx - ax, by - ay)) % 360
-                    if abs((bearing - heading + 180) % 360 - 180) > 100:
+                (ax, ay), (bx, by) = self.positions[node], self.positions[edge.to]
+                short = abs(bx - ax) < TURN_MEASURE_M and abs(by - ay) < TURN_MEASURE_M \
+                    and math.hypot(bx - ax, by - ay) < TURN_MEASURE_M
+                bearing = facing if short else math.degrees(math.atan2(bx - ax, by - ay)) % 360
+                # (Where it faces isn't known: near where it starts, a turn is only the way it sets off. Montreal's
+                # route began 168 degrees round, 60 m from the aircraft, as it can.)
+                near_start = heading is None and math.dist(self.positions[node], self.positions[start]) < START_FREE_M
+                if facing is not None and not short and edge.to[0] != "parking" and not near_start:
+                    limit = 100.0 if node == start else SHARP_TURN_DEG
+                    if abs((bearing - facing + 180) % 360 - 180) > limit:
                         nd += TURN_AROUND_M
-                if nd < dist.get(edge.to, math.inf):
-                    dist[edge.to] = nd
-                    prev[edge.to] = (node, edge)
+                nxt: State = (edge.to, node)
+                if nd < dist.get(nxt, math.inf):
+                    dist[nxt] = nd
+                    prev[nxt] = (state, edge)
+                    came[nxt] = bearing
                     counter += 1
-                    heapq.heappush(queue, (nd, counter, edge.to))
+                    heapq.heappush(queue, (nd, counter, nxt))
         return None
 
     def _along(self, path: list) -> list[tuple[float, float]]:
@@ -386,6 +408,16 @@ def _narrow(path, need_m: float) -> float:
 
 UNNAMED_PENALTY = 3.0  # an unnamed lane's length counts this much more than a named taxiway's
 STUB_M = 80.0  # a piece of another taxiway this short between two of the same is that taxiway (a link's stub)
+
+
+TAXIWAY_NAME = re.compile(r"[A-Z]{1,3}\d{0,3}[A-Z]?")  # "B", "M10", "AZ2", "WI6", "B3A": a taxiway's designator
+
+
+def sayable(name: str) -> str:
+    """A scenery's taxiway name as ground says it ("c7" is "C7", "A-1" is "A1"), or "" when it isn't a taxiway's
+    designator: Madrid's apron lanes are "GATE1" to "GATE14", and ground said "via I, GATE4, M10" ("gate4??")."""
+    name = re.sub(r"^TWY\s*", "", (name or "").upper().replace("-", "").replace(" ", ""))
+    return name if TAXIWAY_NAME.fullmatch(name) else ""
 
 
 NUMBERED = re.compile(r"([A-Z]{1,2})(\d{1,3}[A-Z]?)?")  # "G", "G1", "GE", "A12", "B3A": a letter and its numbers

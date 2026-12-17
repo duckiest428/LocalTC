@@ -602,6 +602,11 @@ class Monitor(WatchMixin):
             return False
         return getattr(self.engine, "_via_floor", None) is not None
 
+    def _star_keeps_up(self, own: OwnshipState) -> bool:
+        """The filed arrival's restrictions just ahead keep the aircraft up where it is (``Engine.star_keeps_up``)."""
+        keeps = getattr(self.engine, "star_keeps_up", None)
+        return bool(keeps(own)) if keeps is not None else False
+
     def _on_approach(self) -> bool:
         """Cleared for the approach (or going around): the cleared altitude and heading no longer hold."""
         return self._cleared("approach") or self.phase in ("APPROACH", "LANDING")
@@ -1190,12 +1195,15 @@ class Monitor(WatchMixin):
             via = self._via()
             # Not on the way up out of the departure, low down: a SID's level-offs ("6,000 at DET") are flown there.
             sid_climb = self.phase == "DEPARTURE" and alt < 10000 and alt < target
+            where = "below" if alt < target else "above"
+            # Cleared to FL370 and still level at 350 an hour later (the selected altitude never reached the aircraft):
+            # the pilot monitoring says so. Level for a while, not a moment's level-off in the climb (a TCAS resolution
+            # at 15,700 was "still level at 15,700" the second it levelled); and not held up by the arrival's own
+            # restrictions ahead, the arrival flown.
             if self.captured != target and abs(alt - target) >= 1000 and abs(own.vs_fpm) < 300 and not via and not sid_climb \
-                    and t - self.cleared_alt_t > LEVEL_BELOW_S and t - self.level_t > LEVEL_BELOW_S                     and self.phase in ("DEPARTURE", "CRUISE", "ARRIVAL"):
-                # Cleared to FL370 and still level at 350 an hour later (the selected altitude never reached the
-                # aircraft): the pilot monitoring says so. Level for a while, not a moment's level-off in the climb
-                # (a TCAS resolution at 15,700 was "still level at 15,700" the second it levelled).
-                where = "below" if alt < target else "above"
+                    and t - self.cleared_alt_t > LEVEL_BELOW_S and t - self.level_t > LEVEL_BELOW_S \
+                    and self.phase in ("DEPARTURE", "CRUISE", "ARRIVAL") \
+                    and not (where == "above" and self._star_keeps_up(own)):
                 self._nag(f"level_{where}:{target}", ROUTINE, t, f"We're cleared to {speech.altitude_display(target)}, "
                           f"still level at {speech.altitude_display(int(round(alt, -2)))}.", every_s=600,
                           valid=lambda: st.assignments.altitude_ft == target)

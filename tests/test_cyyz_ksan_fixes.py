@@ -117,7 +117,7 @@ def test_told_to_follow_one_its_turns_ahead_arent_something_new():
     out = engine.handle(msgspec.structs.replace(taxiing(engine), t=901.0))
     engine.ground_priority([], 930.0)
     out += engine.handle(msgspec.structs.replace(taxiing(engine), t=931.0, gs_kt=0.0, ias_kt=0.0))
-    assert not {"ground.give_way", "ground.follow", "ground.continue_taxi"} & set(said(engine, out))
+    assert not {"ground.give_way", "ground.follow", "ground.give_way_follow", "ground.continue_taxi"} & set(said(engine, out))
 
 
 def test_one_going_out_first_to_the_same_runway_is_followed():
@@ -127,7 +127,8 @@ def test_one_going_out_first_to_the_same_runway_is_followed():
     engine.handle(taxiing(engine))
     engine.ground_priority([m], 900.0)
     out = engine.handle(msgspec.structs.replace(taxiing(engine), t=901.0))
-    assert "ground.follow" in said(engine, out) and "ground.give_way" not in said(engine, out)
+    # (Across the way ahead, out to the same runway first: let by, then followed, in one call)
+    assert "ground.give_way_follow" in said(engine, out) and "ground.give_way" not in said(engine, out)
 
 
 @pytest.mark.parametrize("language", ("", *LANGS))

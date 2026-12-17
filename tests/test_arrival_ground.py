@@ -49,7 +49,20 @@ def test_no_hold_short_of_the_runway_just_left_when_the_stand_is_this_side(haned
 def test_a_route_to_the_far_side_still_crosses(haneda):
     lat, lon, heading = STOPPED
     route = TaxiGraph(haneda).parking_route(lat, lon, stands.named(haneda, "58").index, heading=heading)
-    assert route.crossings == ("22/04",)
+    assert "22/04" in route.crossings
+
+
+def test_no_turn_on_the_way_is_sharper_than_an_aircraft_makes(haneda):
+    """Lisbon's way in turned 173 degrees off H1 onto U ("right on uniform is an illegal turn"); Haneda's way to 58
+    turned round on U by three turns of 140 to 154 degrees. Forward and round instead."""
+    from localtc.atc_core.airport.taxi_route import SHARP_TURN_DEG
+    lat, lon, heading = STOPPED
+    graph = TaxiGraph(haneda)
+    route = graph.parking_route(lat, lon, stands.named(haneda, "58").index, heading=heading)
+    xy = [graph.positions[n] for n in route.nodes]
+    legs = [(a, b) for a, b in zip(xy, xy[1:]) if math.dist(a, b) >= 3.0]
+    bearings = [math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) % 360 for a, b in legs]
+    assert all(abs((y - x + 180) % 360 - 180) <= SHARP_TURN_DEG for x, y in zip(bearings, bearings[1:]))
 
 
 def test_narrow_taxiways_are_kept_off_a_big_aircrafts_route(haneda):

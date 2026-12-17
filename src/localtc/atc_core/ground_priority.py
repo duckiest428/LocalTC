@@ -40,6 +40,7 @@ REPLAN_EVERY_S = 30.0  # the traffic waiting for the pilot: another way round lo
 SAME_WAY_DEG = 50.0
 HEAD_ON_DEG = 130.0
 STOP_BEFORE_M = 20.0  # stopping short of a crossing: this far short of the other's wing tip
+HOLD_SHORT_M = 25.0  # head on, a stop this far ahead of it at least: it holds there, short of the pilot's way
 INTO_BY_M = 10.0  # further into a stretch than the other by this much: it's the one going on
 
 
@@ -148,6 +149,16 @@ def _first_near(way: list[tuple[float, float, float]], xy: tuple[float, float], 
     return None
 
 
+def _first_near_way(way: list[tuple[float, float, float]], other: list[tuple[float, float, float]],
+                    within: float) -> int | None:
+    """The first point of ``way`` that comes within ``within`` of any point of ``other``."""
+    for i, (x, y, _) in enumerate(way):
+        if any(abs(x - ox) < within and abs(y - oy) < within and math.dist((x, y), (ox, oy)) < within
+               for ox, oy, _ in other):
+            return i
+    return None
+
+
 def _closest(way: list[tuple[float, float, float]], xy: tuple[float, float]) -> int:
     return min(range(len(way)), key=lambda i: math.dist(way[i][:2], xy))
 
@@ -197,6 +208,12 @@ def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float
         if turned <= SAME_WAY_DEG or pilot.gs_kt < 2 and turned < 90:
             return "traffic_follows", "line", at, max(0.0, mway[at][2] - nose_to_tail), ""
         if turned >= HEAD_ON_DEG:
+            # Short of where its way first meets the pilot's (a junction before the stretch they'd share), holding
+            # there while the pilot comes by, as ground has one of two coming head on hold: never both down the one
+            # taxiway to meet nose to nose and one turn round ("they should usually go the same way but someone holds")
+            join = _first_near_way(mway, pway, clear)
+            if join is not None and join < at:
+                return "traffic_gives_way", "head_on", join, max(0.0, mway[join][2] - clear - STOP_BEFORE_M), ""
             return "traffic_gives_way", "head_on", at, max(0.0, mway[at][2] - nose_to_tail - 20), ""
         # Standing (or turning) across its way: it waits short of the pilot.
         return "traffic_gives_way", "crossing", at, max(0.0, mway[i][2] - STOP_BEFORE_M), _side(pilot.hdg, hdg_m)
@@ -300,7 +317,11 @@ class Arbiter:
             replan = False
             if kind == "traffic_gives_way":
                 last = self._replanned.get(mover.object_id)
-                due = reason == "head_on" or now - since >= REPLAN_EVERY_S
+                # Head on, it holds short of the pilot's way where it can; another way round at once only when it's on
+                # the pilot's way already, with nowhere short of it to hold (Madrid's A330 turned round on the taxiway
+                # and went off across 14R the moment it saw the pilot coming)
+                holds = stop_m is not None and stop_m >= HOLD_SHORT_M
+                due = reason == "head_on" and not holds or now - since >= REPLAN_EVERY_S
                 if due and (last is None or now - last >= REPLAN_EVERY_S):
                     replan, self._replanned[mover.object_id] = True, now
             elif kind == "traffic_follows" and pilot.gs_kt < 2 and now - since >= 4 * REPLAN_EVERY_S:

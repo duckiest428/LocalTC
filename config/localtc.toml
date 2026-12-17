@@ -103,7 +103,7 @@ enabled = false               # on: set MSFS's own air traffic and parked aircra
 radius_nm = 60.0              # the real flights within this of you
 max_live = 120                # never more at once; LocalTC keeps below it by the sim's frame rate
 parked = true                 # aircraft parked on the cargo and GA ramps of the airport you're on the ground at
-max_parked = 12               # more costs frames (each model loads its textures)
+max_parked = 30               # all the static aircraft, the ramps' and the gates' together; more costs frames
 parked_fill = "auto"          # "auto": as full as the airport is at that hour (its size, the local time, how
                               # busy the live traffic shows it), up to max_parked; "fixed": max_parked of them
 gates = "auto"                # the gates filled with the airlines that fly here, as busy as the hour, the real

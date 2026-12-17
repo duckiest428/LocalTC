@@ -28,6 +28,12 @@ class Region:
     def icao(self) -> bool:
         return self.style == "icao"
 
+    @property
+    def levels_from(self) -> int:
+        """The lowest height said as a flight level. ICAO: above the transition altitude, which is itself an altitude
+        (Lisbon's is 4,000 ft: "descend 4,000 feet", never "FL040"); the FAA's 18,000 is FL180 itself."""
+        return self.transition_ft + 1 if self.icao else self.transition_ft
+
 
 FAA = Region("faa", 18000)
 CANADA = Region("faa", 18000, "ca")  # NAV CANADA's wording is close to the FAA's: altimeter in inches, "hold short"

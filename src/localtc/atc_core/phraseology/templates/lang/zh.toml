@@ -921,7 +921,12 @@ pilot_readback = "减速，{callsign_short}。"
 
 [[template]]
 id = "ground.follow"
-text = ["{callsign}, 避让{message}, 然后跟随它。", "{callsign}, 跟随{message}。"]
+text = ["{callsign}, 跟随{message}。", "{callsign}, 跟随前方的{message}。"]
+pilot_readback = "跟随{message}，{callsign_short}。"
+
+[[template]]
+id = "ground.give_way_follow"
+text = ["{callsign}, 避让{message}, 然后跟随它。"]
 pilot_readback = "跟随{message}，{callsign_short}。"
 
 [[template]]

@@ -45,7 +45,8 @@ QUIET_S = 4.0  # radio silence before the copilot starts a call of its own
 READY_AGAIN_S = 300.0  # "ready for departure" said: not said again for this long (tower has it)
 VACATED_WAIT_S = 120.0  # landed and handed to ground: its call waits this long at most for the runway to be left
 # ATC's calls with no readback it waits for that a crew answers anyway
-ACKNOWLEDGED = frozenset({"ground.taxi_amended", "ground.give_way", "ground.follow", "ground.follow_close",
+ACKNOWLEDGED = frozenset({"ground.taxi_amended", "ground.give_way", "ground.follow", "ground.give_way_follow",
+                          "ground.follow_close",
                           "ground.continue_taxi", "ground.traffic_holding", "ground.traffic_rerouting",
                           "ground.traffic_pulling_in", "ground.traffic_pushing_back"})
 AFTER_PUSH_S = 45.0  # pushed back and stopped: this long (engines going) before "ready to taxi"
@@ -179,7 +180,7 @@ class CallWords:
             values = {"where": "", "information": "", "callsign": self._callsign(), **fields}
             if f is not None:
                 values["station"] = tg.station(f.station)
-            transition = regions.CURRENT.get().transition_ft
+            transition = regions.CURRENT.get().levels_from
             values = {k: ((f"{tg.flight_level}{tg.sep or ' '}{v // 100:03d}" if v >= transition else f"{v} {tg.feet}")
                           if k in ("level", "cleared") and isinstance(v, int) else v) for k, v in values.items()}
             return tg.pilot[key].format(**values)

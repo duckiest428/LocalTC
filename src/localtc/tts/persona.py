@@ -211,6 +211,11 @@ class Casting:
         if persona.pick is None and not again:  # the pilot's own pick stands (a controller never has it: ``locks``)
             order = [pool[(start + i) % len(pool)] for i in range(len(pool))]
             free = [v for v in order if v not in self.taken]
+            if not free and not persona.crew and persona.role != "chatter":
+                # Every one of the region's voices taken: a new blend of them for this controller, the least like
+                # everyone on the air (Spain's men are two Kokoro voices: Barajas Tower and Madrid Departure were one
+                # man, "can't this program create blends for the voices?")
+                free = [v for v in _new_blends(pool) if v not in self.taken and not self.crews(v)]
             if free:
                 # The one least like the controllers', then least like the pilots' heard last: a region's pool is
                 # blends of a few voices (Finland's 24 of nine), so nothing is unlike everyone on the air
@@ -234,6 +239,34 @@ class Casting:
     def reserve(self, persona: Persona, pool: list[str], first: int | None = None) -> str:
         """The copilot's voice first, before any controller can take it."""
         return self.cast(persona, pool, first)
+
+
+BLEND_SHARES = (75, 60)  # the shares (percent of the first) a new blend of a region's voices is made at
+
+
+def _new_blends(pool: list[str]) -> list[str]:
+    """Blends of the voices a pool is made of that aren't in it: one of its leading voices (the region's accent) the
+    larger part, with each other voice in the pool, at each of ``BLEND_SHARES``. (Two voices Whisper hears well through
+    the radio make one it hears well too.)"""
+    prefix = "kokoro:" if pool and pool[0].startswith("kokoro:") else ""
+    names: list[str] = []
+    leading: list[str] = []
+    for voice in pool:
+        made = parts(_bare(voice))
+        if made[0][0] not in leading:
+            leading.append(made[0][0])
+        for name, _ in made:
+            if name not in names:
+                names.append(name)
+    have = {_bare(v) for v in pool}
+    out = []
+    for share in BLEND_SHARES:
+        for a in leading:
+            for b in names:
+                blend = f"{a}+{b}" if share == 60 else f"{a}+{b}@{share}"
+                if a != b and blend not in have:
+                    out.append(prefix + blend)
+    return out
 
 
 def _overlap(mine: dict[str, float], voice: str) -> float:

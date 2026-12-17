@@ -414,6 +414,10 @@ GO_AROUND_NM = 1.5  # short final: an aircraft still on the runway means going a
 GO_AROUND_THEN_S = 8.0  # tower's "go around", then this long after, the heading, altitude and frequency
 GO_AROUND_LATE_NM = 0.8  # ... one on it still moving (slowing to turn off) is given until this close in to be off it
 RUNWAY_MOVING_KT = 5.0
+STAR_KEEPS_UP_NM = 25.0  # a restriction on the arrival this far ahead at most keeps the aircraft up where it is
+STAR_LEVEL_SLACK_FT = 300.0  # ... at its level to within this
+TURNING_OFF_DEG = 20.0  # on the runway, its nose this far off the runway's line (and moving): turning off it
+TURNING_OFF_CLEAR_M = 600.0  # ... and off it in time when this far down the runway, or this one this far out
 # Landing traffic this close on final and a departure waits for it: 4 nm (about 90 s at approach speed)
 # with the runway empty, 6 nm when it first has to be vacated, 2.5 nm once lined up and ready to roll.
 DEPARTURE_ARRIVAL_NM, OCCUPIED_ARRIVAL_NM, LINED_UP_ARRIVAL_NM = 4.0, 6.0, 2.5
@@ -4056,8 +4060,10 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 kind = self._aircraft(target) or Phrase("traffic", "traffic")
                 from localtc.atc_core.conditions import Condition
 
-                self.conditions.add(Condition("taxi_follow", t, "ground.follow", oid, kind.display, until_t=t + 900.0))
-                self._schedule(t, "ground.follow", {"message": kind}, tuned, delay=False, expects_readback=False)
+                self.conditions.add(Condition("taxi_follow", t, "ground.give_way_follow", oid, kind.display,
+                                              until_t=t + 900.0))
+                self._schedule(t, "ground.give_way_follow", {"message": kind}, tuned, delay=False,
+                               expects_readback=False)
                 return True
             self._gave_way_t = t
             self._gave_way_to.add(oid)  # once per aircraft: it doesn't come round again
@@ -4130,7 +4136,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             if d.kind == "pilot_gives_way" and moving and P(self.state.phase) is P.TAXI_OUT and self._taxies_out_first(oid):
                 # Out to the same runway, going first: one call for all of it. (Jazz 876 at Toronto: "give way", "traffic's
                 # passed", "follow it", "hold position, give way to it", "traffic's passed", "give way, then follow it".)
-                self._schedule(t, "ground.follow", {"message": self._priority_what(oid, d)}, tuned, delay=False,
+                self._schedule(t, "ground.give_way_follow", {"message": self._priority_what(oid, d)}, tuned,
+                               delay=False,
                                expects_readback=False)
                 self._leaders[oid] = t
             elif d.kind == "pilot_gives_way" and moving:
@@ -4139,7 +4146,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                     what = Phrase(f"{what.display} crossing {d.side}", f"{what.spoken} crossing {d.side}")
                 self._schedule(t, "ground.give_way", {"message": what}, tuned, delay=False, expects_readback=False)
             elif d.kind == "pilot_follows" and moving and d.reason in ("line", "merge"):
-                self._schedule(t, "ground.follow", {"message": self._priority_what(oid, d)}, tuned, delay=False,
+                # Already ahead in line: "follow"; joining the taxiway ahead of the pilot: let by first, then follow
+                self._schedule(t, "ground.follow" if d.reason == "line" else "ground.give_way_follow",
+                               {"message": self._priority_what(oid, d)}, tuned, delay=False,
                                expects_readback=False)
                 self._leaders[oid] = t
             elif d.kind == "traffic_gives_way" and d.reason == "head_on" and moving and t - d.since >= HOLDING_SAID_AFTER_S:
@@ -4645,6 +4654,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 return target
             if target.gs_kt > RUNWAY_CLEAR_KT:
                 continue  # rolling fast this way: airborne or off it before this one is there
+            off_axis = abs(((target.hdg_true - end.heading_true + 540) % 360) - 180)
+            if target.gs_kt >= RUNWAY_MOVING_KT and TURNING_OFF_DEG <= off_axis <= 180 - TURNING_OFF_DEG \
+                    and (along > TURNING_OFF_CLEAR_M or math.hypot(own_xy[0] - end.threshold[0],
+                                                                   own_xy[1] - end.threshold[1]) > TURNING_OFF_CLEAR_M):
+                # Turning off at an exit, its nose already off the runway: off it long before this one gets there.
+                # Lisbon's A320, 2 km down 20 and turning off at 9 knots, its middle just on the edge, had the user sent
+                # around at three quarters of a mile ("traffic was barely on the runway, that isn't a go around").
+                continue
             if along > LANDING_ZONE_M and target.gs_kt >= RUNWAY_VACATING_KT:
                 continue  # rolling out well down the runway (Las Vegas's A321, 2 km on at 40 kt): off it in time
             away = abs(((target.hdg_true - end.heading_true + 540) % 360) - 180) < 45
@@ -6692,6 +6709,27 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         """A restriction still ahead on the arrival that keeps the flight up ("at", "at or above", a "between")."""
         return any(leg.altitude in ("at", "above", "between") and (leg.alt1_ft or leg.alt2_ft)
                    for leg in self._star_ahead(own, runway))
+
+    def star_keeps_up(self, own: OwnshipState) -> bool:
+        """On the filed arrival (not vectored off it), with a published restriction just ahead that keeps the aircraft
+        at or above where it is now: level there is the arrival flown, not a descent forgotten. Lisbon's UPUL2B holds
+        7,000 from DEKKI to PT851 under "descend 4,000 feet, cleared UPUL2B arrival", and the copilot called "We're
+        cleared to 4,000, still level at 7,000" ("altitude constraints bro")."""
+        st = self.state
+        if not self.cfg.star or st.assignments.heading is not None:
+            return False
+        runway = st.assignments.arrival_runway or self.cfg.arr_runway or ""
+        run, at = 0.0, (own.lat, own.lon)
+        for leg in self._star_ahead(own, runway):
+            run += haversine_nm(at[0], at[1], leg.lat, leg.lon)
+            at = (leg.lat, leg.lon)
+            if run > STAR_KEEPS_UP_NM:
+                break
+            lows = [a for a in (leg.alt1_ft, leg.alt2_ft) if a] if leg.altitude == "between" else \
+                [leg.alt1_ft] if leg.altitude in ("at", "above") and leg.alt1_ft else []
+            if lows and min(lows) >= own.alt_indicated_ft - STAR_LEVEL_SLACK_FT:
+                return True
+        return False
 
     def _star_ahead(self, own: OwnshipState, runway: str) -> list:
         """The arrival's legs to ``runway`` still ahead of the aircraft (the sim's navdata)."""

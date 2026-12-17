@@ -118,6 +118,8 @@ DEF_TRAFFIC_FLIGHT, REQ_TRAFFIC_FLIGHT = 16, 16  # what the sim's AI says of eac
 REQ_AI_STAND = 17  # where the sim's ATC parked one of LocalTC's (read through DEF_AI_MOVE)
 TRAFFIC_FLIGHT_EVERY_S = 5.0
 AI_GROUND_EVERY_S = 1.0
+AI_REST_FT = (1.0, 60.0)  # a model's height on its wheels, read as the sim made it: believed in this range
+AI_REST_WAIT_S = 3.0  # ... waited for this long at most before it's moved
 # Its nose wheel turned as it steers (-16383 left to 16383 right, full lock at STEER_LOCK_DEG): the sim's own steering,
 # and the rudder pedals a little with it. ("Does the traffic's nose gear not turn?")
 AI_STEER_EVENTS = (("AXIS_STEERING_SET", 1.0), ("AXIS_RUDDER_SET", 0.3))
@@ -355,6 +357,12 @@ class SimConnectSource:
         self._ai_tracks: dict[int, Track] = {}  # LocalTC's traffic, as it's being moved (AiTrack)
         self._ai_engines: dict[int, bool] = {}  # their engines as last started or shut down
         self._ai_spawned: dict[int, SpawnAiAircraft] = {}  # made, not there yet: held where it was made once it is
+        # How high each model sits on its wheels (its altitude above the ground, as the sim made it on the ground), by
+        # its title: the ground plus this is where it's shown, not the ground plus its centre of gravity's height (an
+        # FSLTL 737 sat 8 ft into the ground at Madrid, an A20N floated 35 ft over it: "that 737 is below the ground")
+        self._ai_rest: dict[str, float] = {}
+        self._ai_titles: dict[int, str] = {}
+        self._ai_rest_wait: dict[int, float] = {}  # made on the ground, its height there being read: not moved yet
         self._ai_physics_off: dict[int, bool] = {}  # LocalTC's traffic: whether the sim's own physics is off for it
         self._ai_atc: dict[int, SpawnAiAircraft] = {}  # asked of the sim's ATC to park (parked_atc), not there yet
         self._ai_stands: dict[int, int] = {}  # ... there: object id -> request id, its stand to be read
@@ -368,7 +376,7 @@ class SimConnectSource:
                            ("PLANE PITCH DEGREES", "degrees"), ("PLANE BANK DEGREES", "degrees"),
                            ("PLANE HEADING DEGREES TRUE", "degrees")):
             dll.add_to_data_definition(handle, DEF_AI_MOVE, name, unit, defs.F64)
-        for name in ("GROUND ALTITUDE", "STATIC CG TO GROUND"):
+        for name in ("GROUND ALTITUDE", "STATIC CG TO GROUND", "PLANE ALTITUDE"):
             dll.add_to_data_definition(handle, DEF_AI_GROUND, name, "feet", defs.F64)
         for define_id, datums in ((DEF_OWNSHIP, defs.OWNSHIP), (DEF_IDENTITY, defs.IDENTITY), (DEF_TRAFFIC, defs.TRAFFIC),
                                   (DEF_AIRCRAFT, defs.AIRCRAFT), (DEF_AIRCRAFT_EXTRA, defs.AIRCRAFT_EXTRA),
@@ -599,6 +607,9 @@ class SimConnectSource:
                 self._ai_stands[msg.object_id] = msg.request_id  # where the sim put it: asked next, then said
                 self._ai_stand_asks.append(msg.object_id)
             if (spawned := self._ai_spawned.pop(msg.request_id, None)) is not None:
+                self._ai_titles[msg.object_id] = spawned.title
+                if spawned.on_ground and spawned.title not in self._ai_rest:
+                    self._ai_rest_wait[msg.object_id] = time.monotonic()
                 # Held where it was made, carried on at its speed, the moment it's there: left to the sim until the
                 # traffic's own word came, it flew off on its own, then slid back.
                 self._commands.put(AiTrack(object_id=msg.object_id, lat=spawned.lat, lon=spawned.lon,
@@ -690,6 +701,8 @@ class SimConnectSource:
                 self._ai_tracks.pop(command.object_id, None)
                 self._ai_physics_off.pop(command.object_id, None)
                 self._ai_engines.pop(command.object_id, None)
+                self._ai_titles.pop(command.object_id, None)
+                self._ai_rest_wait.pop(command.object_id, None)
                 try:
                     dll.ai_remove(handle, command.object_id, REQ_AI_REMOVE)
                 except (SimConnectError, AttributeError) as exc:
@@ -965,6 +978,10 @@ class SimConnectSource:
         for oid, track in list(self._ai_tracks.items()):
             if now < track.next_write:
                 continue
+            if (made := self._ai_rest_wait.get(oid)) is not None:
+                if now - made < AI_REST_WAIT_S:
+                    continue  # (left as the sim made it, on its wheels, until its height there is read)
+                self._ai_rest_wait.pop(oid, None)
             lat, lon, alt, hdg, pitch, bank = track.at(now)
             track.next_write = now + track.interval(self._position, lat, lon)
             try:
@@ -1226,10 +1243,18 @@ class SimConnectSource:
             if (request_id := self._ai_stands.pop(msg.object_id, None)) is not None:
                 lat, lon, _alt, _pitch, _bank, hdg = struct.unpack_from("<6d", msg.payload)
                 self._emit(AiParkedBySim(t=t, request_id=request_id, object_id=msg.object_id, lat=lat, lon=lon, hdg=hdg))
-        elif msg.request_id == REQ_AI_GROUND and msg.define_id == DEF_AI_GROUND and len(msg.payload) >= 16:
+        elif msg.request_id == REQ_AI_GROUND and msg.define_id == DEF_AI_GROUND and len(msg.payload) >= 24:
             if (track := self._ai_tracks.get(msg.object_id)) is not None:
-                ground, cg = struct.unpack_from("<2d", msg.payload)
-                track.ground_ft = ground + cg
+                ground, cg, alt = struct.unpack_from("<3d", msg.payload)
+                title = self._ai_titles.get(msg.object_id, "")
+                if self._ai_rest_wait.pop(msg.object_id, None) is not None and title and title not in self._ai_rest:
+                    rest = alt - ground
+                    if AI_REST_FT[0] <= rest <= AI_REST_FT[1]:
+                        self._ai_rest[title] = rest
+                        if abs(rest - cg) > 3.0:
+                            log.info("Traffic: %s sits %.1f ft up on its wheels (its centre of gravity says %.1f)",
+                                     title, rest, cg)
+                track.ground_ft = ground + self._ai_rest.get(title, cg)
         elif msg.request_id == REQ_WATCH and self._watch:
             n = min(len(self._watch), len(msg.payload) // 8)
             values = struct.unpack_from(f"<{n}d", msg.payload)

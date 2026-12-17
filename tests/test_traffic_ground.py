@@ -536,16 +536,20 @@ def test_a_line_goes_round_one_that_never_moves():
                               stage="hold_short"))
     m.planes[ahead.key] = ahead
     m._released_t = t + 1e6
+    backwards = []
     for k in range(1, int(QUEUE_WAITING_STUCK_S) + 20):
         m.on_feed([real("07", "ANA7", gate.lat, gate.lon, gs=4.0, t=t + k)], "test", t + k)
-        m.tick(t + k)
+        out = m.tick(t + k)
+        backwards += [c for c in out if isinstance(c, AiTrack) and c.object_id == 702 and c.gs_kt < -0.1]
         if k in (30, int(QUEUE_STUCK_S) + 10):
             # in line behind it: one waiting its turn at the holding point is a queue, minutes on (Punta Cana's 787 went
             # round the A330 ahead of it after two, into it)
             assert loc.follow.gs_kt == 0.0
-    # Stood there far longer than any turn: gone round another way, or (the only way round a U-turn on the taxiway,
-    # never taken: "send them on other ways on real taxiways and not an unreasonable U-turn") pushed back and taken away
-    assert "live:07" not in m.planes or loc.follow.gs_kt > 0.0 or bool(loc.clear_path)  # (being pushed back)
+    # Stood there far longer than any turn: gone round another way, or (the only way round a U-turn on the taxiway, never
+    # taken: "send them on other ways on real taxiways and not an unreasonable U-turn") waiting on in the user's sight,
+    # taken away once out of it. Never backed down the taxiway ("you can't just push back like that").
+    assert not backwards
+    assert "live:07" not in m.planes or loc.follow.gs_kt > 0.0 or loc.standoff_t is not None
 
 
 def test_taken_over_rolling_out_it_doesnt_go_back_for_where_it_was():

@@ -237,12 +237,23 @@ pilot_readback = "Slowing down, {callsign_short}."
 id = "ground.follow"
 controller = "ground"
 text = [
-    "{callsign}, give way to the {message}, then follow it.",
     "{callsign}, follow the {message}.",
     "{callsign}, follow the {message} ahead.",
     "{callsign}, you're behind the {message}, follow it.",
 ]
 pilot_readback = "Following the {message}, {callsign_short}."
+
+# ... one to let by first (crossing ahead, or joining the taxiway ahead), then follow: never said of one already ahead in
+# line (Madrid's Ryanair, holding short in front: "give way to the Ryanair, then follow it").
+[[template]]
+id = "ground.give_way_follow"
+controller = "ground"
+text = [
+    "{callsign}, give way to the {message}, then follow it.",
+    "{callsign}, give way to the {message} and follow it.",
+    "{callsign}, let the {message} by, then follow it.",
+]
+pilot_readback = "Giving way, following the {message}, {callsign_short}."
 
 # LocalTC's own traffic on the ground (ground_priority.py): the one ground held this aircraft for is past.
 [[template]]

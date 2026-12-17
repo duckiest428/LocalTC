@@ -28,8 +28,9 @@ a new minor version adds features, a patch fixes them.
 - **Ground sorts out who goes first with LocalTC's traffic:** one of LocalTC's aircraft crossing ahead of you gets you
   "hold position, give way to the Delta Airbus A321 crossing left to right", then "continue taxi" once it's past; if
   you'll be there first, it's the one held ("hold position, traffic crossing ahead"), short of your taxiway. One
-  coming the other way along your taxiway finds another way round at once, or pulls off and waits ("continue taxi, the
-  Airbus A321 is holding for you"); if neither works, ground gives you an amended route round it from where you are.
+  coming the other way holds at the junction short of your taxiway ("continue taxi, the Airbus A321 is holding for
+  you"); only one already on your taxiway goes another way round or pulls off, and if neither works, ground gives you
+  an amended route round it from where you are.
   You never wait more than a minute and a half: after that, the traffic waits instead. In all ten languages.
 - **The sim's own AI aircraft for business jets and light aircraft:** MSFS 2024's Citations, Phenoms, King Airs, PC-12s,
   TBMs and others, in their liveries, fill the GA ramps alongside FSLTL's few, a mix of types with no one model taking
@@ -100,6 +101,40 @@ a new minor version adds features, a patch fixes them.
   and in the other nine languages their calls to the flight deck (boarded, cabin secure, everyone off) and their
   replies have more than one. The ramp's lines in the other nine languages (the tug on its way, each service done,
   the farewell) have two or three wordings each, and the English lines that had one have two.
+- **Head on, one holds:** two aircraft coming at each other on the ground, yours and one of LocalTC's or two of
+  LocalTC's, no longer both carry on until they're nose to nose and one turns round on the taxiway: the one to wait holds
+  at the junction short of the other's taxiway and goes on once the other's by. Another way round only for one already
+  on the other's taxiway, and never one that crosses a runway its own way didn't (an A330 at Madrid went off across
+  14R). Nothing ever backs down a taxiway any more: an aircraft can't reverse, and one was "pushed back" 215 m at
+  2 knots; with no way out at all it waits, and is taken away only where you can't see it go.
+- **Taxi routes an aircraft can follow:** no turn sharper than 120 degrees from one taxiway onto the next (Lisbon's "H1,
+  U" was a 173-degree turn back onto U: now "H1, U, G, T, W"); and the scenery's apron lanes ("GATE4" at Madrid) are
+  no longer named in a clearance.
+- **"Give way, then follow" only when there's something to give way to:** one already ahead of you in line (holding
+  short of the runway) is "follow the Ryanair Boeing 737"; "give way to the ..., then follow it" is for one joining
+  your taxiway ahead of you or crossing ahead, out to the same runway. In all ten languages.
+- **No go-around for one turning off:** an aircraft turning off the runway at an exit, its nose already off it, well
+  down the runway, isn't in the way any more (an A320 2 km down Lisbon's 20, turning off at 9 knots, had you sent
+  around at three quarters of a mile).
+- **Lisbon's 4,000 ft is "4,000 feet":** a transition altitude is itself an altitude, so ATC and the copilot no longer
+  say "FL040" where the transition altitude is 4,000 ft (or "FL060" where it's 6,000); above it, flight levels. The
+  US's 18,000 is still FL180.
+- **The copilot knows the arrival's restrictions:** cleared down to 4,000 on a STAR that holds you at 7,000 for a
+  while, it no longer says "We're cleared to 4,000, still level at 7,000" while you fly the STAR's restriction.
+- **The copilot is one voice:** his readback on the radio waits for what he's saying on the intercom, and the other way
+  round, so you never hear two of him at once.
+- **More voices where a region has few:** when every voice of a region is already talking (Spain's men are two Kokoro
+  voices: Barajas Tower and Madrid Departure were one man), a new controller gets a new blend of that region's own
+  voices, the one least like anybody already on the air.
+- **The traffic on the ground sits on the ground:** some aircraft models sat several feet into the ground (an FSLTL
+  737 at Madrid's holding point) or floated over it. Each model's height on its wheels is now read once from the sim
+  as it's made, and used to place it, instead of its centre of gravity's figure.
+- **The jetway's aircraft rolls to where it parks:** an arrival taxiing in to a jetway gate stops where the sim's ATC
+  parked its copy, a few metres short of the stand's mark, instead of stopping on the mark and rolling back to it.
+- **Less traffic on the ground:** on the ground the live flights come from 25 nm around, not 60 (the ones flying far
+  off are never seen from there, only paid for in frames); in the air, the whole 60 again. And the first "Up to" in
+  Settings > Traffic is now every static aircraft, on the ramps and at the gates together (30 at Kennedy was 30 on the
+  ramps and 30 more at the gates); the second, how many of those at the gates at most. Its default is now 30.
 - **Runway crossings are called before the runway:** LocalTC's departures saw a runway only 40 m ahead of their nose,
   so after a turn "cross runway 04R" came as one was at its edge. They look along their taxi route now: called from
   200 m, stopped 50 m short if the call hasn't come.

@@ -121,9 +121,15 @@ class _Lane:
                     continue
             if (self is self.player.intercom or clip.kind in TO_THE_DECK) and not clip.urgent:
                 waited = 0.0
-                while waited < INTERCOM_WAIT_S and self.player.atc_to_us() and not clip.done.is_set():
+                while waited < INTERCOM_WAIT_S and not clip.done.is_set() and (
+                        self.player.atc_to_us() or self is self.player.intercom and self.player.copilot_on_radio()):
                     time.sleep(BLOCK_S)
                     waited += BLOCK_S
+            # The copilot is one person: on the radio or the intercom, one line at a time. Its readback on the radio
+            # went out over its own intercom callout ("so it doesn't sound like multiple of him is talking").
+            mouth = self.player.copilot_mouth if clip.kind in COPILOT and not clip.urgent else None
+            if mouth is not None and not mouth.acquire(timeout=INTERCOM_WAIT_S):
+                mouth = None  # (never held up for good)
             self.playing, audio = clip, resample(clip.audio, clip.rate, rate)
             self.cut_now.clear()
             try:
@@ -140,9 +146,12 @@ class _Lane:
             finally:
                 self.playing = None
                 clip.done.set()
+                if mouth is not None:
+                    mouth.release()
 
 
 RADIO = ("atc", "pilot")  # what's said on the frequency (the ATIS is cut on its own)
+COPILOT = ("pilot", "intercom")  # the copilot speaking, on the radio or beside you: one at a time
 
 
 class AudioPlayer:
@@ -155,6 +164,9 @@ class AudioPlayer:
         self.mix: dict[str, float] = dict(mix or {})  # each channel's volume (CHANNELS; 1 when not given, 0 muted)
         self.radio = _Lane(self, "radio")
         self.intercom = _Lane(self, "intercom")
+        self.copilot_mouth = threading.Lock()  # held while the copilot says something, on either
+        self._copilot_radio: list[Clip] = []  # the copilot's lines on the radio, played or waiting
+        self.copilot_streaming = 0  # a readback of the copilot's being made a sentence at a time (more to come)
         self.effects = _Lane(self, "effects")
         self.cabin = _Lane(self, "cabin")  # the cabin crew: announcements, calls to the flight deck, the chimes
         self.ambience = _Lane(self, "ambience")  # the boarding music, under the rest
@@ -211,8 +223,14 @@ class AudioPlayer:
         self.start()
         lane = (self.intercom if clip.kind == "intercom" else self.effects if clip.kind == "effect" else
                 self.cabin if clip.kind in CABIN else self.ambience if clip.kind == "ambience" else self.radio)
+        if clip.kind == "pilot":
+            self._copilot_radio = [c for c in self._copilot_radio if not c.done.is_set()] + [clip]
         lane.queue.put(clip)
         return clip
+
+    def copilot_on_radio(self) -> bool:
+        """The copilot reading back on the radio, or about to: its intercom waits (one voice, one line at a time)."""
+        return self.copilot_streaming > 0 or any(not c.done.is_set() for c in self._copilot_radio)
 
     def atc_to_us(self) -> bool:
         """ATC (or the copilot on the radio) talking to this flight now, not another flight's exchange, or the pilot

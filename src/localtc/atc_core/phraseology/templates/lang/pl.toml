@@ -932,7 +932,12 @@ pilot_readback = "Zwalniamy, {callsign_short}."
 
 [[template]]
 id = "ground.follow"
-text = ["{callsign}, ustąp pierwszeństwa {message}, potem podążaj za nim.", "{callsign}, podążaj za {message}."]
+text = ["{callsign}, podążaj za {message}.", "{callsign}, podążaj za {message} przed wami."]
+pilot_readback = "Kołujemy za {message}, {callsign_short}."
+
+[[template]]
+id = "ground.give_way_follow"
+text = ["{callsign}, ustąp pierwszeństwa {message}, potem podążaj za nim."]
 pilot_readback = "Kołujemy za {message}, {callsign_short}."
 
 [[template]]

@@ -1003,8 +1003,12 @@ def test_the_gates_have_their_own_fill_and_limit():
     assert _parked_at(m, gate=False) == 0  # the ramps off
     m = _gates_and_ramps(parked=False, gates="fixed", max_gates=20)
     assert _parked_at(m, gate=True) == 20
+    m = _gates_and_ramps(max_parked=30, parked_fill="fixed", gates="fixed", max_gates=12)
+    assert (_parked_at(m, gate=True), _parked_at(m, gate=False)) == (12, 18)  # the gates' own limit, the rest the ramps'
+    # The first "Up to" is every one of them, the ramps' and the gates' together: Kennedy had 30 on its ramps and 30 at its
+    # gates with 30 chosen ("are you sure the 'up to' static aircraft is actually applying??")
     m = _gates_and_ramps(max_parked=5, parked_fill="fixed", gates="fixed", max_gates=12)
-    assert (_parked_at(m, gate=True), _parked_at(m, gate=False)) == (12, 5)  # each its own limit
+    assert _parked_at(m, gate=True) + _parked_at(m, gate=False) == 5 and _parked_at(m, gate=True) >= 1
     m = _gates_and_ramps(max_parked=5, gates="none")
     assert _parked_at(m, gate=True) == 0
 
@@ -1070,7 +1074,7 @@ def _parked_by_sim(m, object_id, spot, *, by_sim=True, off_m=6.0):
 
 
 def _gate_filled(**settings):
-    m = manager(parked=True, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0, jetways=True, **settings)
+    m = manager(parked=False, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0, jetways=True, **settings)
     m.on_own(own(zulu_h=3.0))
     out = []
     for i in range(3):
@@ -1138,7 +1142,7 @@ def test_an_airliner_flying_under_its_registration_gets_a_jetway_too():
 
 
 def test_the_sim_silent_or_msfs_2020_and_it_is_placed_by_localtc():
-    m = manager(parked=True, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0, jetways=True)
+    m = manager(parked=False, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0, jetways=True)
     m.on_own(own(zulu_h=3.0))
     first = m.tick(NOW) + m.tick(NOW + PARKED_EVERY_S)
     assert [s.kind for s in of(SpawnAiAircraft, first)] == ["parked_atc"]  # never answered
@@ -1152,7 +1156,7 @@ def test_the_sim_silent_or_msfs_2020_and_it_is_placed_by_localtc():
 
 
 def test_without_jetways_the_gates_are_filled_as_before():
-    m = manager(parked=True, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0)
+    m = manager(parked=False, gates="fixed", max_gates=1, parked_fill="fixed", max_parked=0)
     m.on_own(own(zulu_h=3.0))
     assert [s.kind for s in of(SpawnAiAircraft, m.tick(NOW) + m.tick(NOW + PARKED_EVERY_S))] == ["parked"]
 

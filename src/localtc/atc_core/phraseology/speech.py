@@ -122,10 +122,10 @@ def altitude(feet: int) -> str:
     """5000 -> "five thousand", 3500 -> "three thousand five hundred", 12000 -> "one two thousand"; at and
     above the region's transition altitude, a flight level. ICAO says "feet" below it: "six thousand feet"."""
     if (tg := tongues.current()) is not None:
-        return tg.altitude_said(feet, CURRENT.get().transition_ft)
+        return tg.altitude_said(feet, CURRENT.get().levels_from)
     feet = int(round(feet / 100.0) * 100)
     region = CURRENT.get()
-    if feet >= region.transition_ft:
+    if feet >= region.levels_from:
         return "flight level " + digits(str(feet // 100))
     if region.icao:
         return _feet(feet) + " feet"
@@ -144,10 +144,10 @@ def _feet(feet: int) -> str:
 
 def altitude_display(feet: int) -> str:
     if (tg := tongues.current()) is not None:
-        return tg.altitude_shown(feet, CURRENT.get().transition_ft)
+        return tg.altitude_shown(feet, CURRENT.get().levels_from)
     feet = int(round(feet / 100.0) * 100)
     region = CURRENT.get()
-    if feet >= region.transition_ft:
+    if feet >= region.levels_from:
         return f"FL{feet // 100:03d}"
     return f"{feet:,} feet" if region.icao else f"{feet:,}"
 

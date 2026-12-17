@@ -367,6 +367,19 @@ class VoiceOut:
         plays. A 17-second clearance took 10 s to make whole, the pilot waiting 16 s from their call to its first
         word. One transmission still: the squelch opens before the first and closes after the last."""
         played: list[Clip] = []
+        copilot = kind == "pilot" and hasattr(self.player, "copilot_streaming")
+        if copilot:
+            self.player.copilot_streaming += 1  # (its intercom waits for the whole readback, not a gap between two)
+        try:
+            return await self._pieces(pieces, who, kind, manner, local, played, station=station, channel=channel,
+                                      strength=strength, cabin=cabin, urgent=urgent, keep=keep)
+        finally:
+            if copilot:
+                self.player.copilot_streaming -= 1
+
+    async def _pieces(self, pieces: list[str], who: Persona | str, kind: str, manner: str | None, local: bool,
+                      played: list[Clip], *, station: str | None, channel: str, strength: float, cabin: float,
+                      urgent: bool, keep: str) -> Clip | None:
         for i, piece in enumerate(pieces):
             if played and not self.on_air(station):
                 break  # tuned away: the rest isn't heard

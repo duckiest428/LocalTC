@@ -1,6 +1,6 @@
 """No standoffs on the ground: two of LocalTC's own (or one and the pilot) never left nose to nose. One waits before the
 stretch the other is coming down; one already formed is got out of in a bounded time (round another way, into a stand,
-pushed back, at the last taken away); a ring of three waiting on each other is broken; and nothing ever drives into
+the other round instead, at the last taken away out of the user's sight; never backed down the taxiway); a ring of three waiting on each other is broken; and nothing ever drives into
 anything (the last safety net)."""
 
 import math
@@ -17,7 +17,7 @@ from test_traffic_sequencing import ground_engine, said, taxiing  # noqa: E402
 
 from localtc.atc_core.ground_priority import Decision, Mover, goes_first  # noqa: E402
 from localtc.config import FIXED  # noqa: E402
-from localtc.sim_api.geo import haversine_nm  # noqa: E402
+from localtc.sim_api.geo import bearing_deg, haversine_nm  # noqa: E402
 from localtc.traffic.ground import Follower  # noqa: E402
 from localtc.traffic.manager import STANDOFF_SEEN_S, Local, Plane  # noqa: E402
 
@@ -75,18 +75,20 @@ def test_two_of_ours_head_on_never_touch_and_never_stand_there():
         if a.key not in m.planes or b.key not in m.planes:
             break
         closest = min(closest, m_between(a, b))
-        stopped = m._speed(a.local) < 1 and m._speed(b.local) < 1 and a.local.clear_path is None \
-            and b.local.clear_path is None and a.local.stage == "taxi" and b.local.stage == "taxi"
+        stopped = m._speed(a.local) < 1 and m._speed(b.local) < 1 and a.local.stage == "taxi" and b.local.stage == "taxi"
         both_stopped = both_stopped + 1 if stopped else 0
         longest = max(longest, both_stopped)
     assert closest > 30, closest  # wing tips apart, always
     assert longest <= STANDOFF_SEEN_S + m.s.standoff_s + 5, longest  # a standoff, if one forms, is got out of
-    resolved = [p for p in (a, b) if p.key in m.planes and p.local is not None and (p.local.resolve_step or p.local.clear_path
+    resolved = [p for p in (a, b) if p.key in m.planes and p.local is not None and (p.local.resolve_step or p.local.aside
                                                                                      or p.local.pull_in)]
     assert resolved or a.key not in m.planes or b.key not in m.planes or m_between(a, b) > 150
 
 
-def test_nose_to_nose_with_the_pilot_the_traffic_gets_out_of_the_way():
+def test_nose_to_nose_with_the_pilot_the_traffic_holds_short_of_them():
+    """The pilot stopped on its taxiway, facing it: it holds at the junction short of them, well clear, as ground has
+    one of two coming head on hold ("they should usually go the same way but someone holds"), never turning round on
+    the spot nor backing away."""
     m, plane, t = _taxiing_out()
     loc = plane.local
     ahead = loc.follow.points[min(loc.follow.index + 3, len(loc.follow.points) - 1)]
@@ -98,17 +100,17 @@ def test_nose_to_nose_with_the_pilot_the_traffic_gets_out_of_the_way():
         if plane.key not in m.planes:
             break
         loc = plane.local
-        closest = min(closest, haversine_nm(loc.lat, loc.lon, *ahead) * 1852)
-        # (pulled into a stand to let them by, it waits there: not in front of them)
-        stood = stood + 1 if m._speed(loc) < 1 and not loc.clear_path and loc.stage != "stand_wait" else 0
-        assert stood <= STANDOFF_SEEN_S + m.s.standoff_s + 5  # never left standing there in front of them
-        if not loc.clear_path:
-            turned = max(turned, abs((loc.hdg - last + 540) % 360 - 180) if m._speed(loc) < 3 else 0.0)
+        apart = haversine_nm(loc.lat, loc.lon, *ahead) * 1852
+        closest = min(closest, apart)
+        stood = stood + 1 if m._speed(loc) < 1 and loc.stage != "stand_wait" else 0
+        if stood > STANDOFF_SEEN_S + m.s.standoff_s + 5:
+            assert apart > 100  # standing, it's holding short, well off them: not nose to nose in front of them
+            d = m._decisions.get(plane.object_id)
+            assert d is not None and d.kind == "traffic_gives_way" and d.reason == "head_on"  # ground: "it's holding for you"
+        turned = max(turned, abs((loc.hdg - last + 540) % 360 - 180) if m._speed(loc) < 3 else 0.0)
         last = loc.hdg
     assert closest > 30
     assert turned < 60  # never turned round on the spot (an A330 did, its wing over the user 14 m away)
-    # Another way round at once (prevention), or got out of the way once it stood there
-    assert any("taxiing round you" in x or "gives way" in x for x in m.recent), list(m.recent)
 
 
 def test_a_ring_of_three_waiting_on_each_other_is_broken():
@@ -196,16 +198,20 @@ def test_fast_and_far_apart_head_on_one_waits_before_they_meet():
         assert not b.local.aside and m._speed(b.local) > 1 or b.local.stage != "taxi"  # and on its way again
 
 
-def test_pushed_back_clear_the_other_holds_and_the_push_goes_off_its_way():
-    m, a, b, t = _head_on_far(300.0, 10.0)
-    for k in range(1, 400):
-        m.tick(t + k)
-        pushing = next((p for p in (a, b) if p.key in m.planes and p.local is not None and p.local.clear_path), None)
-        if pushing is None:
-            continue
-        other = b if pushing is a else a
-        before = (other.local.lat, other.local.lon)
-        m.tick(t + k + 1)
-        if pushing.local is not None and pushing.local.clear_path:
-            assert haversine_nm(*before, other.local.lat, other.local.lon) * 1852 < 1.0  # it holds meanwhile
-        break
+def test_head_on_nobody_ever_backs_down_the_taxiway():
+    """Madrid's A330 and Lisbon's 777 were pushed back 165 and 215 m down the taxiway at 2 knots, tail first, to clear a
+    standoff: "you can't just push back like that, that isn't how it works"."""
+    for pair in (_head_on_pair, lambda: _head_on_far(300.0, 10.0)):
+        m, a, b, t = pair()
+        last = {p.key: (p.local.lat, p.local.lon) for p in (a, b)}
+        for k in range(1, 400):
+            m.tick(t + k)
+            for p in (a, b):
+                if p.key not in m.planes or p.local is None:
+                    continue
+                here = (p.local.lat, p.local.lon)
+                moved = haversine_nm(*last[p.key], *here) * 1852
+                if moved > 0.5:
+                    way = bearing_deg(*last[p.key], *here)
+                    assert abs((way - p.local.hdg + 540) % 360 - 180) < 100, (p.callsign, moved)  # nose first
+                last[p.key] = here

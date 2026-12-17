@@ -111,15 +111,16 @@ class Tongue:
         text = f"{mhz:.3f}".rstrip("0")
         return self.spell(text + "0" if text.endswith(".") else text)
 
-    def altitude_said(self, feet: int, transition_ft: int) -> str:
+    def altitude_said(self, feet: int, levels_from: int) -> str:
+        """``levels_from``: the lowest said as a flight level (``Region.levels_from``)."""
         feet = int(round(feet / 100.0) * 100)
-        if feet >= transition_ft:
+        if feet >= levels_from:
             return self.level_spoken.format(flight_level=self.flight_level, digits=self.spell(str(feet // 100)))
         return self.feet_spoken.format(n=feet, feet=self.feet)
 
-    def altitude_shown(self, feet: int, transition_ft: int) -> str:
+    def altitude_shown(self, feet: int, levels_from: int) -> str:
         feet = int(round(feet / 100.0) * 100)
-        if feet >= transition_ft:
+        if feet >= levels_from:
             return f"FL{feet // 100:03d}"
         return f"{feet} {self.feet}"
 

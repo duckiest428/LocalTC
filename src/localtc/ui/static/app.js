@@ -2330,13 +2330,14 @@ const Settings = {
             return `<div class="row"><label>Static aircraft on the ramps<select id="s-traffic-parked">${[["auto", "Auto: as busy as the airport is at that hour"],
               ["fixed", "Fixed: always the most below"], ["none", "None"]].map(([v, label]) =>
               `<option value="${v}" ${v === fill ? "selected" : ""}>${label}</option>`).join("")}</select></label>
-              <label>Up to<select id="s-traffic-max-parked">${pick(t.max_parked ?? 12, [5, 12, 20, 30, 40, 60, 80])}</select></label></div>
+              <label>Up to<select id="s-traffic-max-parked">${pick(t.max_parked ?? 30, [5, 12, 20, 30, 40, 60, 80])}</select></label></div>
             <div class="row"><label>Parked airliners at the gates<select id="s-traffic-gates">${[["auto", "Auto: as busy as the airport is at that hour, never every gate"],
               ["fixed", "Fixed: always the most below"], ["none", "None: the real aircraft only"]].map(([v, label]) =>
               `<option value="${v}" ${v === (t.gates || "auto") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
               <label>Up to<select id="s-traffic-max-gates">${pick(t.max_gates ?? 30, [5, 12, 20, 30, 40, 60, 80])}</select></label></div>
             <span class="hint">Auto goes by the airport's size, the local time there (busy mornings and evenings, a quiet night) and how busy the live traffic shows it today.</span>
             <span class="hint">At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.</span>
+            <span class="hint">The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.</span>
             <span class="hint">LocalTC manages the real aircraft itself: how many by the sim's frame rate, and which by where you are, with arrivals, departures and the gates all kept in. Static aircraft cost frames too: fewer if it suffers. From the next flight.</span>
             <div class="row"><label>Today's real departures, replayed<select id="s-traffic-replay">${[["auto", "Auto: where the live feed has nobody moving on the ground"],
               ["on", "On: at every airport"], ["off", "Off"]].map(([v, label]) =>

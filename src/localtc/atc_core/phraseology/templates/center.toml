@@ -5,6 +5,7 @@ text = [
     "{callsign}, {station}, roger.",
     "{callsign}, {station}, good day.",
     "{callsign}, roger.",
+    "{callsign}, {station}, radar contact.",
 ]
 
 # The new controller already has the flight: it reads back what it has rather than starting over.
@@ -43,8 +44,11 @@ text = [
 [[template]]
 id = "center.checkin_climb"
 controller = "center"
-text = ["{callsign}, {station}, radar contact, climb and maintain {altitude}.",
-        "{callsign}, {station}, roger, climb and maintain {altitude}."]
+text = [
+    "{callsign}, {station}, radar contact, climb and maintain {altitude}.",
+    "{callsign}, {station}, roger, climb and maintain {altitude}.",
+    "{callsign}, {station}, climb and maintain {altitude}.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Climb and maintain {altitude}, {callsign_short}."
 
@@ -143,6 +147,7 @@ controller = "center"
 text = [
     "{callsign}, {station}, roger, continue descent {altitude}, {procedure} arrival.",
     "{callsign}, {station}, continue descent {altitude}, {procedure} arrival.",
+    "{callsign}, {station}, radar contact, continue descent {altitude}, {procedure} arrival.",
 ]
 readback = { required = ["altitude"], optional = ["procedure"] }
 pilot_readback = "Continue descent {altitude}, {procedure} arrival, {callsign_short}."
@@ -194,7 +199,10 @@ pilot_readback = "{station} {frequency}, {callsign_short}."
 [[template]]
 id = "center.reroute"
 controller = "center"
-text = ["{callsign}, turn {turn} heading {heading}, {message}, when able proceed direct {fix}."]
+text = [
+    "{callsign}, turn {turn} heading {heading}, {message}, when able proceed direct {fix}.",
+    "{callsign}, turn {turn} heading {heading}, {message}, when able direct {fix}.",
+]
 readback = { required = ["heading"], optional = ["fix"] }
 pilot_readback = "Turn {turn} heading {heading}, then direct {fix}, {callsign_short}."
 

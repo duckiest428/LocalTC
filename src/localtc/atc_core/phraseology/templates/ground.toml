@@ -43,6 +43,7 @@ controller = "ground"
 text = [
     "{callsign}, hold position, taxi clearance required.",
     "{callsign}, hold position, you don't have a taxi clearance.",
+    "{callsign}, hold position, you're not cleared to taxi.",
 ]
 readback = { required = ["hold_position"] }
 pilot_readback = "Holding position, {callsign_short}."
@@ -85,7 +86,10 @@ pilot_readback = "Taxi to the GA ramp via {taxi_route}, {callsign_short}."
 [[template]]
 id = "ground.taxi_in_ramp_hold_short"
 controller = "ground"
-text = ["{callsign}, taxi to the general aviation ramp via {taxi_route}, hold short runway {hold_short}."]
+text = [
+    "{callsign}, taxi to the general aviation ramp via {taxi_route}, hold short runway {hold_short}.",
+    "{callsign}, taxi via {taxi_route} to the general aviation ramp, hold short runway {hold_short}.",
+]
 readback = { required = ["hold_short"], optional = ["taxi_route"] }
 pilot_readback = "Taxi to the GA ramp via {taxi_route}, hold short runway {hold_short}, {callsign_short}."
 
@@ -96,6 +100,7 @@ text = [
     "{callsign}, taxi to {gate} via {taxi_route}.",
     "{callsign}, {gate}, taxi via {taxi_route}.",
     "{callsign}, taxi to {gate} via {taxi_route}, welcome in.",
+    "{callsign}, taxi via {taxi_route} to {gate}.",
 ]
 readback = { optional = ["taxi_route"] }
 pilot_readback = "Taxi to {gate} via {taxi_route}, {callsign_short}."
@@ -112,14 +117,21 @@ pilot_readback = "Taxi to {gate} via {taxi_route}, hold short runway {hold_short
 [[template]]
 id = "ground.taxi_in_hold_short"
 controller = "ground"
-text = ["{callsign}, taxi to parking via {taxi_route}, hold short runway {hold_short}."]
+text = [
+    "{callsign}, taxi to parking via {taxi_route}, hold short runway {hold_short}.",
+    "{callsign}, taxi via {taxi_route} to parking, hold short runway {hold_short}.",
+]
 readback = { required = ["hold_short"], optional = ["taxi_route"] }
 pilot_readback = "Taxi to parking via {taxi_route}, hold short runway {hold_short}, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_cancelled"
 controller = "ground"
-text = ["{callsign}, roger, taxi clearance cancelled, hold position.", "{callsign}, roger, hold position."]
+text = [
+    "{callsign}, roger, taxi clearance cancelled, hold position.",
+    "{callsign}, roger, hold position.",
+    "{callsign}, hold position, taxi clearance cancelled.",
+]
 
 # Still at the gate, not ready after all: nothing to hold.
 [[template]]
@@ -130,13 +142,21 @@ text = ["{callsign}, roger, taxi clearance cancelled, advise when ready.", "{cal
 [[template]]
 id = "ground.taxi_to_gate_no_route"
 controller = "ground"
-text = ["{callsign}, taxi to {gate}.", "{callsign}, {gate}, taxi via the apron."]
+text = [
+    "{callsign}, taxi to {gate}.",
+    "{callsign}, {gate}, taxi via the apron.",
+    "{callsign}, taxi to {gate}, welcome in.",
+]
 pilot_readback = "Taxi to {gate}, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_in_no_route"
 controller = "ground"
-text = ["{callsign}, taxi to parking."]
+text = [
+    "{callsign}, taxi to parking.",
+    "{callsign}, taxi to parking, welcome in.",
+    "{callsign}, continue to parking.",
+]
 
 # Push and start. The tail goes the way the aircraft will taxi, so the nose comes round facing it.
 [[template]]
@@ -175,6 +195,7 @@ text = [
     "{callsign}, cross runway {runway}.",
     "{callsign}, cross runway {runway}, remain this frequency.",
     "{callsign}, cross runway {runway}, continue as cleared.",
+    "{callsign}, cleared to cross runway {runway}.",
 ]
 readback = { required = ["runway"] }
 pilot_readback = "Cross runway {runway}, {callsign_short}."
@@ -184,32 +205,55 @@ pilot_readback = "Cross runway {runway}, {callsign_short}."
 [[template]]
 id = "ground.stopped_ahead"
 controller = "ground"
-text = ["{callsign}, caution, {message} stopped on the taxiway ahead of you.", "{callsign}, caution, there's {message} stopped ahead of you on the taxiway."]
+text = [
+    "{callsign}, caution, {message} stopped on the taxiway ahead of you.",
+    "{callsign}, caution, there's {message} stopped ahead of you on the taxiway.",
+    "{callsign}, be advised, {message} stopped on the taxiway ahead.",
+]
 
 [[template]]
 id = "ground.give_way"
 controller = "ground"
-text = ["{callsign}, hold position, give way to the {message}.", "{callsign}, give way to the {message}, then continue taxi."]
+text = [
+    "{callsign}, hold position, give way to the {message}.",
+    "{callsign}, give way to the {message}, then continue taxi.",
+    "{callsign}, give way to the {message}.",
+    "{callsign}, hold position for the {message}.",
+]
 pilot_readback = "Giving way, {callsign_short}."
 
 # Traffic taxiing to the same runway, joining the way ahead: one call, not a caution for each aircraft in the line.
 [[template]]
 id = "ground.follow_close"
 controller = "ground"
-text = ["{callsign}, slow down, you're closing on the traffic ahead."]
+text = [
+    "{callsign}, slow down, you're closing on the traffic ahead.",
+    "{callsign}, slow down, you're getting close to the traffic ahead.",
+    "{callsign}, reduce taxi speed, traffic ahead.",
+]
 pilot_readback = "Slowing down, {callsign_short}."
 
 [[template]]
 id = "ground.follow"
 controller = "ground"
-text = ["{callsign}, give way to the {message}, then follow it.", "{callsign}, follow the {message}."]
+text = [
+    "{callsign}, give way to the {message}, then follow it.",
+    "{callsign}, follow the {message}.",
+    "{callsign}, follow the {message} ahead.",
+    "{callsign}, you're behind the {message}, follow it.",
+]
 pilot_readback = "Following the {message}, {callsign_short}."
 
 # LocalTC's own traffic on the ground (ground_priority.py): the one ground held this aircraft for is past.
 [[template]]
 id = "ground.continue_taxi"
 controller = "ground"
-text = ["{callsign}, continue taxi.", "{callsign}, traffic's passed, continue taxi."]
+text = [
+    "{callsign}, continue taxi.",
+    "{callsign}, traffic's passed, continue taxi.",
+    "{callsign}, continue taxi as cleared.",
+    "{callsign}, continue taxiing.",
+]
 pilot_readback = "Continuing taxi, {callsign_short}."
 
 # ... one coming the other way, told to hold for this aircraft (it pulls off or waits): on you go.
@@ -224,7 +268,12 @@ pilot_readback = "Continuing taxi, {callsign_short}."
 [[template]]
 id = "ground.taxi_amended"
 controller = "ground"
-text = ["{callsign}, amended routing, taxi via {taxi_route}.", "{callsign}, new route, taxi via {taxi_route}."]
+text = [
+    "{callsign}, amended routing, taxi via {taxi_route}.",
+    "{callsign}, new route, taxi via {taxi_route}.",
+    "{callsign}, change of routing, taxi via {taxi_route}.",
+    "{callsign}, correction, taxi via {taxi_route}.",
+]
 # (Read back, not checked word by word: a route said with a callsign of letters after it runs on into them. Expected,
 # though: with nothing pending, the copilot's "taxi via L, D, D8 ..." after ground's next call was a new request for
 # taxi, and ground gave the whole route again.)
@@ -258,7 +307,11 @@ pilot_readback = "Continuing taxi, {callsign_short}."
 [[template]]
 id = "ground.traffic_give_way"
 controller = "ground"
-text = ["{callsign}, hold position, traffic crossing ahead.", "{callsign}, hold position, give way to the traffic crossing ahead."]
+text = [
+    "{callsign}, hold position, traffic crossing ahead.",
+    "{callsign}, hold position, give way to the traffic crossing ahead.",
+    "{callsign}, hold position, traffic crossing in front of you.",
+]
 pilot_readback = "Holding position, {callsign_short}."
 
 # --- runway crossings with landing traffic (atc_core/conditions.py) --------------------------------------------
@@ -267,7 +320,10 @@ pilot_readback = "Holding position, {callsign_short}."
 [[template]]
 id = "ground.cross_behind"
 controller = "ground"
-text = ["{callsign}, behind {message}, cross runway {runway} behind."]
+text = [
+    "{callsign}, behind {message}, cross runway {runway} behind.",
+    "{callsign}, behind {message}, cross runway {runway}.",
+]
 readback = { required = ["behind", "runway"] }
 pilot_readback = "Behind the landing traffic, cross runway {runway} behind, {callsign_short}."
 
@@ -275,7 +331,10 @@ pilot_readback = "Behind the landing traffic, cross runway {runway} behind, {cal
 [[template]]
 id = "ground.hold_short_landing"
 controller = "ground"
-text = ["{callsign}, hold short runway {hold_short}, {message}."]
+text = [
+    "{callsign}, hold short runway {hold_short}, {message}.",
+    "{callsign}, {message}, hold short runway {hold_short}.",
+]
 readback = { required = ["hold_short"] }
 pilot_readback = "Holding short runway {hold_short}, {callsign_short}."
 
@@ -291,15 +350,21 @@ pilot_readback = "Cross runway {runway}, expediting, {callsign_short}."
 [[template]]
 id = "ground.push_hold_traffic"
 controller = "ground"
-text = ["{callsign}, hold your push, {message}, I'll call you.",
-        "{callsign}, standby for push, {message}, expect it in a minute or two."]
+text = [
+    "{callsign}, hold your push, {message}, I'll call you.",
+    "{callsign}, standby for push, {message}, expect it in a minute or two.",
+    "{callsign}, hold the push, {message}, I'll call you back.",
+]
 pilot_readback = "Holding the push, {callsign_short}."
 
 [[template]]
 id = "ground.push_hold_queue"
 controller = "ground"
-text = ["{callsign}, expect about a {minutes} minute delay at the gate, {message}, I'll call you for push.",
-        "{callsign}, hold at the gate, {message}, about {minutes} minutes, I'll call you back."]
+text = [
+    "{callsign}, expect about a {minutes} minute delay at the gate, {message}, I'll call you for push.",
+    "{callsign}, hold at the gate, {message}, about {minutes} minutes, I'll call you back.",
+    "{callsign}, {message}, expect push in about {minutes} minutes, I'll call you.",
+]
 pilot_readback = "Holding at the gate, {callsign_short}."
 
 # A de-icing spot the pilot pinned on the EFB's gate map: ground sends the aircraft there first, and to the runway when
@@ -325,5 +390,8 @@ pilot_readback = "Taxi to the de-icing pad via {taxi_route}, hold short runway {
 [[template]]
 id = "ground.taxi_deice_direct"
 controller = "ground"
-text = ["{callsign}, taxi to the de-icing pad, report de-icing complete."]
+text = [
+    "{callsign}, taxi to the de-icing pad, report de-icing complete.",
+    "{callsign}, taxi to the de-icing pad, advise when de-icing is complete.",
+]
 pilot_readback = "Taxi to the de-icing pad, {callsign_short}."

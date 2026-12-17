@@ -7,6 +7,7 @@ Scottish handing the flight back and forth, an A321 the sim put on the final aft
 crossed on the way in with no hold short, and a gate taken on arrival.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -127,7 +128,7 @@ def test_the_taxi_in_is_to_a_stand_the_a350_fits(replay):
     """Gate 403 (a 26 m stand) was given to this A350-1000 (65 m across): a stand its wings fit instead. (Gate 403
     was across 09R: the hold short and the crossing timed as the runway is reached are kept by the KLAX tests' and
     test_taxi_route's crossings.)"""
-    taxi_in = next(line for line in replay if "ATC       Heathrow Ground" in line and "taxi to" in line)
+    taxi_in = next(line for line in replay if "ATC       Heathrow Ground" in line and re.search(r"taxi (?:to|via)", line))
     assert "Gate 403" not in taxi_in and "Gate 534" in taxi_in, taxi_in
     assert "hold short" not in taxi_in  # T5's stands: on this side of 27L, nothing to cross
 

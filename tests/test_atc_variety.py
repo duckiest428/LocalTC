@@ -75,3 +75,68 @@ def test_each_crew_reads_back_its_own_way():
         assert times >= 10
         ways[ident] = way
     assert len(set(ways.values())) >= 3
+
+
+# --- the crew's own language (local_words) ----------------------------------------------------------------------------
+
+from localtc.atc_core import local_words  # noqa: E402
+
+
+def test_a_crew_from_home_is_sometimes_signed_off_in_its_own_language():
+    """In European controllers' transcripts Lufthansa got "tschüss", Air France "au revoir", Alitalia "ciao"."""
+    rng = random.Random(1)
+    said = [local_words.goodbye("EDDF", "DLH400", rng) for _ in range(400)]
+    words = [s for s in said if s is not None]
+    assert 0.25 < len(words) / 400 < 0.45  # now and then, not every time
+    assert {w for w, _ in words} <= {"tschüss", "auf Wiederhören"}
+    french = {s[0] for s in (local_words.goodbye("LFPG", "AFR22", rng) for _ in range(200)) if s}
+    assert french and french <= {"au revoir", "bonne journée"}
+    assert local_words.greeting("LIRF", "ITY3", "morning", random.Random(3)) in local_words.WORDS["it"]["hello"]
+
+
+def test_never_where_english_is_the_language_or_the_crew_isnt_from_there():
+    rng = random.Random(2)
+    for place, ident in (("KJFK", "DLH400"), ("EGLL", "DLH400"), ("EDDF", "BAW12"), ("EDDF", "N172LT"), ("OMDB", "AFR1")):
+        assert all(local_words.goodbye(place, ident, rng) is None for _ in range(200)), (place, ident)
+        assert local_words.chance(place, ident) == 0.0
+
+
+def test_nothing_drawn_where_it_can_never_be_so():
+    """A US flight hears what it always did: the controller's random stream isn't touched."""
+    rng = random.Random(5)
+    before = rng.getstate()
+    local_words.goodbye("KJFK", "DLH400", rng)
+    local_words.greeting("KJFK", "DLH400", "morning", rng)
+    assert rng.getstate() == before
+
+
+def test_the_word_takes_the_english_sign_offs_place_and_has_a_spoken_form():
+    assert local_words.with_sign_off("Lufthansa 400, contact Rhein 120.92, goodbye.", "tschüss") == \
+        "Lufthansa 400, contact Rhein 120.92, tschüss."
+    assert local_words.with_sign_off("Lufthansa 400, contact Rhein 120.92.", "tschüss") == \
+        "Lufthansa 400, contact Rhein 120.92, tschüss."
+    for words in local_words.WORDS.values():
+        for pairs in words.values():
+            for written, spoken in pairs:
+                assert written and spoken.isascii(), (written, spoken)  # the English voices read it as it's said
+
+
+def test_the_radio_languages_say_the_common_calls_more_than_one_way():
+    for code in ("de", "fr", "es", "it", "nl", "pl", "pt", "ru", "sv", "zh"):
+        lib = TemplateLibrary.load(style="icao", language=code)
+        for iid in ("common.climb", "common.descend", "common.contact", "tower.land", "ground.taxi_out", "common.direct",
+                    "approach.heading", "tower.takeoff_sid", "common.readback_correct"):
+            assert len(lib.templates[iid].text) >= 2, (code, iid)
+        assert len(lib.templates["common.contact"].text) >= 4, code
+
+
+def test_some_controllers_name_the_next_centre_by_its_place_alone():
+    """ "contact Rhein 120.92", "contact Reims": in the transcripts the unit's word was often left off. Only a centre's or a
+    radar unit's (an approach or a tower named by its place is the field's other frequencies too), never in the US."""
+    stations = ("Langen Radar", "Praha Radar", "Reims Control", "Bahrain Control", "Zurich Radar", "Rhein Radar",
+                "Maastricht Upper", "Tehran Control", "Muscat Control", "Bremen Radar")
+    named = [personality.short_station(s, "Rhein Radar", icao=True) for s in stations]
+    assert "Rhein" in named and "Rhein Radar" in named  # some do, some don't
+    assert all(personality.short_station(s, "Dubai Approach", icao=True) == "Dubai Approach" for s in stations)
+    assert all(personality.short_station(s, "Denver Center", icao=False) == "Denver Center" for s in stations)
+    assert named == [personality.short_station(s, "Rhein Radar", icao=True) for s in stations]  # a habit, every time

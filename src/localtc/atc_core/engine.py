@@ -25,7 +25,7 @@ from localtc.sim_api.geo import bearing_deg, haversine_nm
 from localtc.sim_api.geo import dlon as geo_dlon
 from localtc.sim_api.ramp import on_ramp
 from localtc.airports.world import world_airport
-from localtc.atc_core import chatter, disfluency, personality, procedures, radio_range, vectors
+from localtc.atc_core import chatter, disfluency, local_words, personality, procedures, radio_range, vectors
 from localtc.atc_core import region as regions
 from localtc.atc_core import online as online_atc
 from localtc.atc_core.airport import (
@@ -3501,7 +3501,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                              approach=plan["approach"] if plan is not None else None,
                              approach_alt=plan["approach_alt"] if plan is not None else 3000,
                              atis=atis.letter if plan is not None and (atis := self.current_atis(facility.airport)) else "",
-                             hold=self._hold_for_others(facility))
+                             hold=self._hold_for_others(facility), place=self._place_of(facility))
 
     def _hold_for_others(self, facility: Facility) -> dict[str, Any] | None:
         """The pilot's own hold for the arrival traffic, for the others approach (or the centre) holds with it."""
@@ -9760,6 +9760,12 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 return rendered
         if item.handoff_to is not None:
             self._greeted.add(facility.station)
+            if self.cfg.personalities and (short := personality.short_station(facility.station, item.handoff_to.station,
+                                                                              icao=who.icao)) != item.handoff_to.station:
+                # "contact Rhein 120.92": the next centre by its name alone, as many European controllers say it
+                full = item.handoff_to.station
+                rendered = replace(rendered, text=rendered.text.replace(f"{full} ", f"{short} ", 1),
+                                   spoken=rendered.spoken.replace(f"{full} ", f"{short} ", 1))
             # Going around: the flight is back with this tower in a few minutes, no "have a good flight".
             # (none on a busy frequency: "when a freq is busy they should cut down words, just extra info")
             chance = 0.0 if busy else who.signs_off
@@ -9773,6 +9779,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                     # Landed, or on the way down to land: the flight's over, not about to start ("turn left onto B,
                     # contact ground, have a good flight" on the rollout)
                     words = "good night" if evening else "good day"
+                if self.cfg.personalities and (local := local_words.goodbye(self._place_of(facility), callsign.ident,
+                                                                            self._persona_rng)) is not None:
+                    # In the crew's own language, as European controllers often do ("..., contact Rhein 120.92, tschüss")
+                    return replace(rendered, text=local_words.with_sign_off(rendered.text, local[0]),
+                                   spoken=local_words.with_sign_off(rendered.spoken, local[1]))
                 return replace(rendered, text=personality.sign_off(rendered.text, words),
                                spoken=personality.sign_off(rendered.spoken, words))
             return rendered
@@ -9787,9 +9798,24 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return rendered
         pattern = self._persona_rng.choice(traits.greetings) if self.cfg.personalities else "good {when}"
         words = pattern.format(when=when)  # "good evening", the dry controller's "evening"
+        said = words
+        if self.cfg.personalities and (local := local_words.greeting(self._place_of(facility), callsign.ident, when,
+                                                                     self._persona_rng)) is not None:
+            words, said = local  # "Lufthansa 400, Rhein Radar, guten Tag, identified"
         return replace(rendered,
                        text=personality.greet(rendered.text, shown_cs, facility.station, words),
-                       spoken=personality.greet(rendered.spoken, said_cs, facility.station, words))
+                       spoken=personality.greet(rendered.spoken, said_cs, facility.station, said))
+
+    def _place_of(self, facility: Facility) -> str:
+        """Where a controller is: its airport, or for a centre the FIR the aircraft is in (else the flight's airport)."""
+        if facility.airport:
+            return facility.airport
+        own = self.state.aircraft
+        area = self.center_area(own) if own is not None and not own.on_ground else None
+        if area is not None:
+            return area.id
+        st = self.state.flight
+        return (st.destination if self._arriving else st.origin) or st.origin or st.destination or ""
 
     def _random(self) -> random.Random:
         if self._rng is None:

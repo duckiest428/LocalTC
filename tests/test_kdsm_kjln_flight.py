@@ -265,7 +265,7 @@ def test_asking_for_the_tower_is_a_frequency_change():
 
 def test_the_exit_is_said_as_a_taxiway(flight):
     vacate = next(line for line in flight if " ATC " in line and ("vacate" in line or "onto C1" in line))
-    assert "vacate right C1," in vacate or "turn right onto C1" in vacate, vacate  # (either of tower's ways to say it)
+    assert re.search(r"(?:vacate|turn) right (?:onto |via )?C1\b", vacate), vacate  # (each of tower's ways to say it)
     readback = next(line for line in flight if " PILOT " in line and "Vacate" in line)
     assert "charlie one" in readback and "hotel alpha romeo" not in readback, readback
 
@@ -284,7 +284,7 @@ def test_the_first_call_to_ground_gets_the_taxi(flight):
 
 def test_asked_again_the_taxi_is_repeated_without_a_new_readback(flight):
     after = atc(flight, 4418.0, 4545.0)
-    assert after and "taxi to the general aviation ramp" in after[0], after
+    assert after and "the general aviation ramp" in after[0] and "taxi" in after[0], after
     assert not [line for line in after if "how do you read" in line or "say again" in line], after
 
 

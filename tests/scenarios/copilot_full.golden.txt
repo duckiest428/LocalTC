@@ -61,7 +61,7 @@
 [  1903.0] READBACK  approach.cleared correct
 [  1914.0] TUNE      COM1 120.6
 [  1921.0] PILOT     120.6: Boeing Tower, N172LT, 9 mile final runway 14R
-[  1923.0] ATC       Boeing Tower 120.6: Cessna 2LT, runway 14R, continue, I'll call your clearance.
+[  1923.0] ATC       Boeing Tower 120.6: Cessna 2LT, continue approach runway 14R.
 [  2068.0] ATC       Boeing Tower 120.6: Cessna 2LT, wind 130 at 3, cleared to land runway 14R.
 [  2071.0] PILOT     120.6: Cleared to land runway one four right, Cessna two lima tango.
 [  2071.0] READBACK  tower.land correct

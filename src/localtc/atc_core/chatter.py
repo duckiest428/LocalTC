@@ -18,7 +18,7 @@ import zlib
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from localtc.atc_core import personality
+from localtc.atc_core import local_words, personality
 from localtc.atc_core.phraseology import TemplateLibrary, speech
 from localtc.atc_core.values import Callsign, Phrase, Wind
 
@@ -145,6 +145,7 @@ class Scene:
     # The pilot's own flight held for the arrival traffic: {"fix", "heading", "turn", "altitude", "efc", "position"}.
     # The others still well out are held there too, stacked above it, as the pilot's flight was told.
     hold: dict[str, Any] | None = None
+    place: str = ""  # where the controller is (an airport's or FIR's identifier): a crew's word in its own language
 
 
 class Chatter:
@@ -192,11 +193,19 @@ class Chatter:
             self.held[other.callsign.ident] = (place, slots["number"], efc)
         cs = other.callsign
         slots = {**slots, "callsign": cs}
+        if iid in SENDS_ON and isinstance(slots.get("station"), str) and not self.library.language:
+            # "contact Rhein 120.92": as this controller names the next centre, to the pilot and to everyone
+            slots["station"] = personality.short_station(scene.station, slots["station"], icao=scene.icao_region)
         shown = cs.telephony + " " + cs.flight_number if cs.is_airline else cs.ident
         shown = f"{shown} {cs.weight}" if cs.weight else shown  # "American 3184 heavy"
         # In this controller's way, as it speaks to the pilot (personality.wording): its habit, now and then another.
         # (Drawn at random it was every controller sounding like every other, and the same line round and round.)
         atc = self.library.render(iid, slots, choose=lambda n: personality.wording(scene.station, iid, n, rng=self.rng))
+        if not self.library.language and iid in SENDS_ON and \
+                (local := local_words.goodbye(scene.place, cs.ident, self.rng)) is not None:
+            # "Lufthansa 400, contact Rhein 120.92, tschüss": the crew's own language, as European controllers often do
+            atc = replace(atc, text=local_words.with_sign_off(atc.text, local[0]),
+                          spoken=local_words.with_sign_off(atc.spoken, local[1]))
         lines = []
         if kind == "checkin":  # the aircraft calls first: "Montreal Centre, Westjet 452, flight level 350"
             level = slots["level"] // 100

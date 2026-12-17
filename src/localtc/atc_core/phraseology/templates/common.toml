@@ -57,6 +57,7 @@ controller = "any"
 text = [
     "{callsign}, turn {message} for traffic.",
     "{callsign}, for traffic, turn {message}.",
+    "{callsign}, due traffic, turn {message}.",
 ]
 
 [[template]]
@@ -135,7 +136,11 @@ text = ["{callsign}, roger, advise if you need any assistance.", "{callsign}, ro
 [[template]]
 id = "common.affirmative"
 controller = "any"
-text = ["{callsign}, affirmative.", "{callsign}, affirm."]
+text = [
+    "{callsign}, affirmative.",
+    "{callsign}, affirm.",
+    "{callsign}, that's affirm.",
+]
 
 [[template]]
 id = "common.confirm"
@@ -198,6 +203,7 @@ controller = "any"
 text = [
     "{callsign}, maintain {altitude}.",
     "{callsign}, maintain {altitude} for now.",
+    "{callsign}, maintain {altitude} until advised.",
 ]
 readback = { required = ["altitude"] }
 pilot_readback = "Maintain {altitude}, {callsign_short}."
@@ -290,14 +296,21 @@ text = [
 [[template]]
 id = "common.check_altitude"
 controller = "any"
-text = ["{callsign}, check altitude, maintain {altitude}."]
+text = [
+    "{callsign}, check altitude, maintain {altitude}.",
+    "{callsign}, verify altitude, maintain {altitude}.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Maintain {altitude}, {callsign_short}."
 
 [[template]]
 id = "common.check_heading"
 controller = "any"
-text = ["{callsign}, check heading, fly heading {heading}.", "{callsign}, verify heading, fly heading {heading}."]
+text = [
+    "{callsign}, check heading, fly heading {heading}.",
+    "{callsign}, verify heading, fly heading {heading}.",
+    "{callsign}, check your heading, heading {heading}.",
+]
 readback = { required = ["heading"] }
 pilot_readback = "Heading {heading}, {callsign_short}."
 
@@ -316,7 +329,11 @@ text = ["{callsign}, read back hold short instructions.", "{callsign}, I need a 
 [[template]]
 id = "common.stand_by"
 controller = "any"
-text = ["{callsign}, stand by.", "{callsign}, stand by one."]
+text = [
+    "{callsign}, stand by.",
+    "{callsign}, stand by one.",
+    "{callsign}, standby.",
+]
 
 # "How are you doing today?": a word back.
 [[template]]
@@ -387,7 +404,12 @@ rejected_vacate_runway = "roger, vacate the runway when able, advise when ready 
 [[template]]
 id = "common.radio_check"
 controller = "any"
-text = ["{callsign}, {station}, read you five by five.", "{callsign}, {station}, loud and clear."]
+text = [
+    "{callsign}, {station}, read you five by five.",
+    "{callsign}, {station}, loud and clear.",
+    "{callsign}, {station}, reading you five.",
+    "{callsign}, {station}, readability five.",
+]
 
 # --- an emergency: priority, then the shortest way to the ground ------------------------------------
 
@@ -526,7 +548,11 @@ text = ["{callsign}, {message}, expect further clearance in {minutes} minutes."]
 [[template]]
 id = "common.leave_hold"
 controller = "any"
-text = ["{callsign}, leave the hold, proceed direct {fix}.", "{callsign}, cleared out of the hold, proceed direct {fix}."]
+text = [
+    "{callsign}, leave the hold, proceed direct {fix}.",
+    "{callsign}, cleared out of the hold, proceed direct {fix}.",
+    "{callsign}, exit the hold, proceed direct {fix}.",
+]
 readback = { required = ["fix"] }
 pilot_readback = "Leaving the hold, direct {fix}, {callsign_short}."
 

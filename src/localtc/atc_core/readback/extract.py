@@ -190,7 +190,8 @@ def altitudes(tokens: list[Token], expected: Any = None) -> list[int]:
     found = []
     starts = _find_phrase(tokens, ("maintain",)) + _find_phrase(tokens, ("maintaining",)) + [
         i for word in ("climb", "descend", "descent")  # "climb to 3,200", "descend 3,000" (not "climbing 5,000": a check-in)
-        for i in _find_phrase(tokens, (word, "to")) + _find_phrase(tokens, (word,))
+        for i in _find_phrase(tokens, (word, "to")) + _find_phrase(tokens, (word,)) + _find_phrase(tokens, (word, "now", "to"))
+        + _find_phrase(tokens, (word, "now"))  # "descend now to FL110", "climb now FL240"
     ] + [  # "climbing to 8,000", "descending to 6,000", "down to 4,000": the readback as pilots say it
         i for phrase in (("climbing", "to"), ("descending", "to"), ("down", "to")) for i in _find_phrase(tokens, phrase)
     ] + [  # VFR limits: "at or below 4,500" (FAA), "not above 3,000 feet" (ICAO); China's "initial altitude 6,000"
@@ -928,6 +929,25 @@ def clearance(*phrases: tuple[str, ...]) -> Extractor:
     return extract
 
 
+_LINE_UP = phrase(("line", "up", "and", "wait"), ("line", "up", "wait"), ("lineup", "and", "wait"),
+                  ("lining", "up", "and", "wait"), ("lining", "up", "and", "waiting"),
+                  ("line", "up", "and", "waiting"), ("lining", "up", "wait"), ("lining", "up"),
+                  ("lined", "up", "and", "wait"), ("position", "and", "hold"))
+
+
+def line_up_and_wait(tokens: list[Token], expected: Any = None) -> list[bool]:
+    """ "Line up and wait", and the runway said in the middle of it as European controllers and crews do: "line up
+    runway 24 and wait", "lining up 24 and waiting"."""
+    if _LINE_UP(tokens, expected):
+        return [True]
+    words = _words(tokens)
+    for i in range(len(words) - 1):
+        if words[i] in ("line", "lining", "lined", "lineup") and (words[i + 1] == "up" or words[i] == "lineup"):
+            if {"wait", "waiting"} & set(words[i + 2:i + 8]):
+                return [True]
+    return []
+
+
 def destination(tokens: list[Token], expected: Any = None) -> list[str]:
     if not isinstance(expected, str):
         return []
@@ -1036,10 +1056,7 @@ ELEMENTS: dict[str, Extractor] = {
                                  ("clear", "for", "takeoff"), ("clear", "takeoff"), ("clear", "for", "take", "off"),
                                  ("great", "for", "takeoff"), ("clean", "for", "takeoff"), ("cleat", "for", "takeoff"),
                                  ("cleared", "for", "departure")),
-    "line_up_and_wait": phrase(("line", "up", "and", "wait"), ("line", "up", "wait"), ("lineup", "and", "wait"),
-                               ("lining", "up", "and", "wait"), ("lining", "up", "and", "waiting"),
-                               ("line", "up", "and", "waiting"), ("lining", "up", "wait"), ("lining", "up"),
-                               ("lined", "up", "and", "wait"), ("position", "and", "hold")),
+    "line_up_and_wait": line_up_and_wait,
     "cleared_to_land": clearance(("cleared", "to", "land"), ("cleared", "land"), ("clear", "to", "land"), ("cut", "to", "land"),
                               ("great", "to", "land"), ("clean", "to", "land"), ("cleat", "to", "land"), ("clear", "land"),
                               ("cleared", "for", "landing"), ("clear", "for", "landing")),

@@ -12,8 +12,11 @@ pilot_readback = "Descend and maintain {altitude}, expect {approach}, {callsign_
 [[template]]
 id = "approach.checkin_descend_via"
 controller = "approach"
-text = ["{callsign}, {station}, expect {approach} approach.",
-        "{callsign}, {station}, roger, expect {approach} approach."]
+text = [
+    "{callsign}, {station}, expect {approach} approach.",
+    "{callsign}, {station}, roger, expect {approach} approach.",
+    "{callsign}, {station}, radar contact, expect {approach} approach.",
+]
 
 [[template]]
 id = "approach.checkin_roger"
@@ -24,8 +27,11 @@ text = ["{callsign}, {station}, roger.", "{callsign}, roger.", "{callsign}, {sta
 [[template]]
 id = "approach.checkin_vectors"
 controller = "approach"
-text = ["{callsign}, {station}, roger, expect vectors for the {approach} approach.",
-        "{callsign}, {station}, expect vectors for the {approach} approach."]
+text = [
+    "{callsign}, {station}, roger, expect vectors for the {approach} approach.",
+    "{callsign}, {station}, expect vectors for the {approach} approach.",
+    "{callsign}, {station}, radar contact, expect vectors {approach} approach.",
+]
 
 [[template]]
 id = "approach.maintain"
@@ -33,6 +39,7 @@ controller = "approach"
 text = [
     "{callsign}, {station}, maintain {altitude}, expect {approach} approach.",
     "{callsign}, {station}, maintain {altitude}, expect the {approach} approach.",
+    "{callsign}, {station}, radar contact, maintain {altitude}, expect {approach} approach.",
 ]
 readback = { required = ["altitude"] }
 pilot_readback = "Maintain {altitude}, expect {approach}, {callsign_short}."
@@ -72,6 +79,8 @@ controller = "approach"
 text = [
     "{callsign}, fly heading {heading}, vectors for the {approach} approach.",
     "{callsign}, fly heading {heading}, vector for the {approach} approach.",
+    "{callsign}, heading {heading}, vectors {approach} approach.",
+    "{callsign}, fly heading {heading}, radar vectors {approach} approach.",
 ]
 readback = { required = ["heading"] }
 pilot_readback = "Heading {heading}, {callsign_short}."
@@ -79,7 +88,10 @@ pilot_readback = "Heading {heading}, {callsign_short}."
 [[template]]
 id = "approach.missed"
 controller = "approach"
-text = ["{callsign}, roger, fly runway heading, climb and maintain {altitude}."]
+text = [
+    "{callsign}, roger, fly runway heading, climb and maintain {altitude}.",
+    "{callsign}, roger, climb and maintain {altitude}, fly runway heading.",
+]
 readback = { required = ["altitude"] }
 pilot_readback = "Runway heading, climb and maintain {altitude}, {callsign_short}."
 
@@ -121,8 +133,12 @@ text = ["{callsign}, roger, expect the visual approach runway {runway}, vectors 
 id = "approach.present_heading"
 controller = "approach"
 # Already pointing the right way: "fly present heading", not its number read out as if it were a turn
-text = ["{callsign}, fly present heading, vectors {approach} approach.",
-        "{callsign}, continue present heading, vectors {approach} approach."]
+text = [
+    "{callsign}, fly present heading, vectors {approach} approach.",
+    "{callsign}, continue present heading, vectors {approach} approach.",
+    "{callsign}, maintain present heading, vectors {approach} approach.",
+    "{callsign}, continue present heading until advised.",
+]
 readback = { optional = ["heading"] }
 pilot_readback = "Present heading, {callsign_short}."
 
@@ -165,14 +181,23 @@ pilot_readback = "Turn {turn} heading {heading}, descend and maintain {altitude}
 [[template]]
 id = "approach.downwind"
 controller = "approach"
-text = ["{callsign}, turn {turn} heading {heading}, vectors {approach} approach.", "{callsign}, turn {turn} heading {heading}, vectors for runway {runway}."]
+text = [
+    "{callsign}, turn {turn} heading {heading}, vectors {approach} approach.",
+    "{callsign}, turn {turn} heading {heading}, vectors for runway {runway}.",
+    "{callsign}, turn {turn} heading {heading}, downwind.",
+]
 readback = { required = ["heading"] }
 pilot_readback = "Heading {heading}, {callsign_short}."
 
 [[template]]
 id = "approach.base"
 controller = "approach"
-text = ["{callsign}, turn {turn} heading {heading}.", "{callsign}, turn {turn} heading {heading}, vectors to final."]
+text = [
+    "{callsign}, turn {turn} heading {heading}.",
+    "{callsign}, turn {turn} heading {heading}, vectors to final.",
+    "{callsign}, turn {turn} heading {heading}, base leg.",
+    "{callsign}, turn {turn} now, heading {heading}.",
+]
 readback = { required = ["heading"] }
 pilot_readback = "Turn {turn} heading {heading}, {callsign_short}."
 
@@ -268,6 +293,7 @@ controller = "approach"
 text = [
     "{callsign}, cleared {approach} approach.",
     "{callsign}, cleared for the {approach} approach.",
+    "{callsign}, you're cleared {approach} approach.",
 ]
 readback = { required = ["approach"] }
 pilot_readback = "Cleared {approach} approach, {callsign_short}."

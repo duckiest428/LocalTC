@@ -1,6 +1,7 @@
 """Unscripted moments: requests off the standard flow, and things ATC starts on its own."""
 
 import math
+import re
 from pathlib import Path
 
 import msgspec
@@ -112,7 +113,7 @@ def test_altitude_check_after_drifting_off_the_assigned_altitude():
     drifting = [msgspec.structs.replace(own, t=own.t + 50 + i, alt_indicated_ft=5450.0, alt_msl_ft=5450.0) for i in range(20)]
     out = transmissions(engine, level + drifting)
     checks = [o.text for o in out if o.instruction_id == "common.check_altitude"]
-    assert len(checks) == 1 and checks[0].endswith("check altitude, maintain 5,000.")
+    assert len(checks) == 1 and re.search(r"(?:check|verify) altitude, maintain 5,000\.$", checks[0]), checks
 
 
 def test_quiet_after_switching_the_new_controller_calls_first():

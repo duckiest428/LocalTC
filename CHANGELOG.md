@@ -78,6 +78,21 @@ a new minor version adds features, a patch fixes them.
   about 15,800 real controllers' lines from public research transcripts (UWB-ATCC, ATCOSIM, ATCO2) and the FAA's
   phraseology; every one still says what must be read back. Outside the US, handoffs end the way real controllers'
   do: often with nothing, else mostly "goodbye", "bye bye" or "bye", rarely "good day".
+- **More ways to say it, on the ground and in the tower too:** about 110 more English wordings for taxi clearances
+  ("taxi to holding point runway 24 via B", "runway 24, taxi via B"), push and start, runway crossings, line-up,
+  vacating ("vacate via B, contact ground 121.9", "when vacated, contact ground"), the approach clearance and
+  intercept, check-ins and holds. ATC in the other nine languages has about 55 more wordings in each, for the 35 calls
+  heard most (they were said one or two ways): each country's own wording and sign-offs ("auf Wiederhören", "bonne journée",
+  "hasta luego", "do widzenia", "до свидания"). Outside the US some controllers name the next centre by its place
+  alone, as in the transcripts: "contact Rhein 120.92", "contact Reims 134.4" (never a tower or an approach), and
+  none says "so long" or "have a good one", which are American.
+- **A word in the crew's own language:** European controllers often greet or sign off a crew of their own language in
+  it, and LocalTC's do too, now and then: a Lufthansa crew in Germany may hear "contact Langen Radar 128.95, tschüss",
+  an Austrian one "servus", Air France "bonjour" and "au revoir", Alitalia and ITA "buongiorno" and "ciao", Iberia
+  "adiós". The instruction stays in English, and the voices say the word as it's said. Never in the UK, Ireland or
+  the US, and never to a crew from elsewhere outside the multilingual centres (Switzerland, Belgium, Luxembourg).
+- **"Line up runway 24 and wait" and "descend now to FL110" are understood** when read back that way (European crews
+  do), so ATC can say them that way too.
 - **Runway crossings are called before the runway:** LocalTC's departures saw a runway only 40 m ahead of their nose,
   so after a turn "cross runway 04R" came as one was at its edge. They look along their taxi route now: called from
   200 m, stopped 50 m short if the call hasn't come.

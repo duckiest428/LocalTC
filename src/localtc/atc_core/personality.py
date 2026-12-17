@@ -175,6 +175,23 @@ def wording(station: str, instruction_id: str, n: int, rng=None, *, seed: int | 
     return habit
 
 
+# The units named by their place alone on a handoff ("contact Rhein", "contact Reims", "call Milan" in European
+# controllers' transcripts); never a tower, ground or approach (the place alone is the field's other frequencies too).
+SHORTENED_UNITS = ("Radar", "Control", "Centre", "Center")
+SHORTENS = 0.4  # how many controllers outside the US have the habit
+
+
+def short_station(station: str, next_station: str, *, icao: bool) -> str:
+    """``next_station`` as the controller at ``station`` names it on a handoff: "Rhein" for "Rhein Radar" if it's
+    their habit (outside the US, a centre or radar unit), else as it is. The same every time for the same two."""
+    words = next_station.split()
+    if not icao or len(words) < 2 or words[-1] not in SHORTENED_UNITS:
+        return next_station
+    if zlib.crc32(f"{station.lower()}|short".encode()) % 100 >= SHORTENS * 100:
+        return next_station
+    return " ".join(words[:-1])
+
+
 def part_of_day(zulu_s: float | None, lon: float) -> str | None:
     """ "morning", "afternoon" or "evening" by the sun where the aircraft is (None without a time)."""
     if zulu_s is None:

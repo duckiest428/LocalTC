@@ -5,8 +5,12 @@
 
 [[template]]
 id = "approach.descend"
-text = ["{callsign}, {station}, descendez et maintenez {altitude}, prévoyez une approche {approach}.",
-        "{callsign}, {station}, prévoyez une approche {approach}, descendez {altitude}."]
+text = [
+    "{callsign}, {station}, descendez et maintenez {altitude}, prévoyez une approche {approach}.",
+    "{callsign}, {station}, prévoyez une approche {approach}, descendez {altitude}.",
+    "{callsign}, {station}, identifié, descendez {altitude}, prévoyez une approche {approach}.",
+    "{callsign}, {station}, descendez {altitude}, approche {approach} prévue.",
+]
 pilot_readback = "Descendons et maintenons {altitude}, prévoyons approche {approach}, {callsign_short}."
 
 [[template]]
@@ -15,7 +19,11 @@ text = ["{callsign}, {station}, prévoyez une approche {approach}."]
 
 [[template]]
 id = "approach.checkin_roger"
-text = ["{callsign}, {station}, bien reçu.", "{callsign}, {station}, bonjour."]
+text = [
+    "{callsign}, {station}, bien reçu.",
+    "{callsign}, {station}, bonjour.",
+    "{callsign}, {station}, bonjour, identifié.",
+]
 
 [[template]]
 id = "approach.checkin_vectors"
@@ -23,12 +31,18 @@ text = ["{callsign}, {station}, bien reçu, prévoyez un guidage pour l'approche
 
 [[template]]
 id = "approach.maintain"
-text = ["{callsign}, {station}, maintenez {altitude}, prévoyez une approche {approach}."]
+text = [
+    "{callsign}, {station}, maintenez {altitude}, prévoyez une approche {approach}.",
+    "{callsign}, {station}, identifié, maintenez {altitude}, prévoyez une approche {approach}.",
+]
 pilot_readback = "Maintenons {altitude}, prévoyons approche {approach}, {callsign_short}."
 
 [[template]]
 id = "approach.cleared"
-text = ["{callsign}, autorisé approche {approach}, contactez {station} {frequency}."]
+text = [
+    "{callsign}, autorisé approche {approach}, contactez {station} {frequency}.",
+    "{callsign}, autorisé approche {approach}, rappelez {station} {frequency}.",
+]
 pilot_readback = "Autorisés approche {approach}, {station} {frequency}, {callsign_short}."
 
 [[template]]
@@ -53,12 +67,21 @@ pilot_readback = "Cap de la piste, montons et maintenons {altitude}, {callsign_s
 
 [[template]]
 id = "approach.turn"
-text = ["{callsign}, virez à {turn} cap {heading}, guidage pour l'approche {approach}."]
+text = [
+    "{callsign}, virez à {turn} cap {heading}, guidage pour l'approche {approach}.",
+    "{callsign}, cap {heading}, guidage pour l'approche {approach}.",
+    "{callsign}, virez à {turn} au cap {heading}, guidage approche {approach}.",
+]
 pilot_readback = "Cap {heading}, {callsign_short}."
 
 [[template]]
 id = "approach.heading"
-text = ["{callsign}, virez à {turn} cap {heading}.", "{callsign}, prenez le cap {heading}."]
+text = [
+    "{callsign}, virez à {turn} cap {heading}.",
+    "{callsign}, prenez le cap {heading}.",
+    "{callsign}, virez à {turn} au cap {heading}.",
+    "{callsign}, cap {heading}.",
+]
 pilot_readback = "Cap {heading}, {callsign_short}."
 
 [[template]]
@@ -72,7 +95,11 @@ pilot_readback = "Cap actuel, {callsign_short}."
 
 [[template]]
 id = "approach.fly_heading"
-text = ["{callsign}, prenez le cap {heading}."]
+text = [
+    "{callsign}, prenez le cap {heading}.",
+    "{callsign}, cap {heading}.",
+    "{callsign}, maintenez le cap {heading}.",
+]
 pilot_readback = "Cap {heading}, {callsign_short}."
 
 [[template]]
@@ -122,7 +149,12 @@ pilot_readback = "{station} {frequency}, {callsign_short}."
 
 [[template]]
 id = "approach.handoff_tower"
-text = ["{callsign}, contactez {station} {frequency}.", "{callsign}, contactez {station} sur {frequency}, au revoir."]
+text = [
+    "{callsign}, contactez {station} {frequency}.",
+    "{callsign}, contactez {station} sur {frequency}, au revoir.",
+    "{callsign}, contactez {station} {frequency}, bonne journée.",
+    "{callsign}, {station} {frequency}, au revoir.",
+]
 pilot_readback = "{station} {frequency}, {callsign_short}."
 
 [[template]]
@@ -132,7 +164,11 @@ pilot_readback = "Cap {heading} pour intercepter, {callsign_short}."
 
 [[template]]
 id = "approach.speed"
-text = ["{callsign}, réduisez vitesse {speed} nœuds."]
+text = [
+    "{callsign}, réduisez vitesse {speed} nœuds.",
+    "{callsign}, vitesse {speed} nœuds.",
+    "{callsign}, réduisez à {speed} nœuds.",
+]
 pilot_readback = "Vitesse {speed} nœuds, {callsign_short}."
 
 [[template]]
@@ -186,7 +222,11 @@ pilot_readback = "Prévoyons approche {approach}, {callsign_short}."
 
 [[template]]
 id = "center.checkin"
-text = ["{callsign}, {station}, bonjour."]
+text = [
+    "{callsign}, {station}, bonjour.",
+    "{callsign}, {station}, identifié.",
+    "{callsign}, {station}, bonjour, identifié radar.",
+]
 
 [[template]]
 id = "center.radar_contact"
@@ -196,7 +236,10 @@ pilot_readback = "Montons et maintenons {altitude}, {callsign_short}."
 
 [[template]]
 id = "center.checkin_level"
-text = ["{callsign}, {station}, identifié radar, maintenez {altitude}."]
+text = [
+    "{callsign}, {station}, identifié radar, maintenez {altitude}.",
+    "{callsign}, {station}, bonjour, identifié, maintenez {altitude}.",
+]
 
 [[template]]
 id = "center.checkin_ack"
@@ -226,7 +269,10 @@ text = ["{callsign}, {station}, bien reçu, descendez selon l'arrivée {procedur
 
 [[template]]
 id = "center.descend"
-text = ["{callsign}, descendez et maintenez {altitude}, prévoyez une approche {approach}."]
+text = [
+    "{callsign}, descendez et maintenez {altitude}, prévoyez une approche {approach}.",
+    "{callsign}, descendez {altitude}, approche {approach} prévue.",
+]
 pilot_readback = "Descendons et maintenons {altitude}, {callsign_short}."
 
 [[template]]
@@ -349,7 +395,13 @@ text = ["{callsign}, numéro {message} pour la clairance, restez à l'écoute."]
 
 [[template]]
 id = "common.contact"
-text = ["{callsign}, contactez {station} {frequency}.", "{callsign}, contactez {station} sur {frequency}, au revoir."]
+text = [
+    "{callsign}, contactez {station} {frequency}.",
+    "{callsign}, contactez {station} sur {frequency}, au revoir.",
+    "{callsign}, contactez {station} {frequency}, bonne journée.",
+    "{callsign}, {station} {frequency}, au revoir.",
+    "{callsign}, contactez maintenant {station} {frequency}.",
+]
 pilot_readback = "{station} {frequency}, {callsign_short}."
 
 [[template]]
@@ -401,11 +453,20 @@ text = ["Station appelant {station}, répétez votre indicatif."]
 
 [[template]]
 id = "common.readback_correct"
-text = ["{callsign}, collationnement correct.", "{callsign}, c'est correct."]
+text = [
+    "{callsign}, collationnement correct.",
+    "{callsign}, c'est correct.",
+    "{callsign}, correct.",
+    "{callsign}, collationnement correct, merci.",
+]
 
 [[template]]
 id = "common.roger"
-text = ["{callsign}, bien reçu.", "{callsign}, reçu."]
+text = [
+    "{callsign}, bien reçu.",
+    "{callsign}, reçu.",
+    "{callsign}, copié.",
+]
 
 [[template]]
 id = "common.negative"
@@ -449,17 +510,29 @@ text = ["{callsign}, impossible."]
 
 [[template]]
 id = "common.climb"
-text = ["{callsign}, montez et maintenez {altitude}.", "{callsign}, montez {altitude}."]
+text = [
+    "{callsign}, montez et maintenez {altitude}.",
+    "{callsign}, montez {altitude}.",
+    "{callsign}, montez maintenant {altitude}.",
+]
 pilot_readback = "Montons et maintenons {altitude}, {callsign_short}."
 
 [[template]]
 id = "common.descend"
-text = ["{callsign}, descendez et maintenez {altitude}.", "{callsign}, descendez {altitude}."]
+text = [
+    "{callsign}, descendez et maintenez {altitude}.",
+    "{callsign}, descendez {altitude}.",
+    "{callsign}, descendez maintenant {altitude}.",
+    "{callsign}, descendez vers {altitude}.",
+]
 pilot_readback = "Descendons et maintenons {altitude}, {callsign_short}."
 
 [[template]]
 id = "common.maintain"
-text = ["{callsign}, maintenez {altitude}."]
+text = [
+    "{callsign}, maintenez {altitude}.",
+    "{callsign}, maintenez {altitude} pour l'instant.",
+]
 pilot_readback = "Maintenons {altitude}, {callsign_short}."
 
 [[template]]
@@ -468,7 +541,12 @@ text = ["{callsign}, indiquez le niveau demandé."]
 
 [[template]]
 id = "common.direct"
-text = ["{callsign}, autorisé direct {fix}.", "{callsign}, procédez direct {fix}."]
+text = [
+    "{callsign}, autorisé direct {fix}.",
+    "{callsign}, procédez direct {fix}.",
+    "{callsign}, direct {fix}.",
+    "{callsign}, procédez maintenant direct {fix}.",
+]
 pilot_readback = "Direct {fix}, {callsign_short}."
 
 [[template]]
@@ -505,7 +583,10 @@ text = ["{callsign}, bien reçu, merci pour le compte rendu.", "{callsign}, merc
 
 [[template]]
 id = "common.traffic"
-text = ["{callsign}, trafic, {message}."]
+text = [
+    "{callsign}, trafic, {message}.",
+    "{callsign}, information de trafic, {message}.",
+]
 
 [[template]]
 id = "common.check_altitude"
@@ -679,8 +760,12 @@ text = ["{callsign}, affirme, {message}.", "{callsign}, vous êtes {message}."]
 
 [[template]]
 id = "departure.radar_contact"
-text = ["{callsign}, {station}, identifié radar, montez et maintenez {altitude}.",
-        "{callsign}, {station}, identifié radar, montez {altitude}, route directe autorisée."]
+text = [
+    "{callsign}, {station}, identifié radar, montez et maintenez {altitude}.",
+    "{callsign}, {station}, identifié radar, montez {altitude}, route directe autorisée.",
+    "{callsign}, {station}, identifié, montez {altitude}.",
+    "{callsign}, identifié radar, montez {altitude}.",
+]
 pilot_readback = "Montons et maintenons {altitude}, {callsign_short}."
 
 [[template]]
@@ -707,7 +792,11 @@ pilot_readback = "{station} {frequency}, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_out"
-text = ["{callsign}, roulez point d'arrêt piste {runway} via {taxi_route}."]
+text = [
+    "{callsign}, roulez point d'arrêt piste {runway} via {taxi_route}.",
+    "{callsign}, roulez via {taxi_route} point d'arrêt piste {runway}.",
+    "{callsign}, piste {runway}, roulez point d'arrêt via {taxi_route}.",
+]
 pilot_readback = "Roulons point d'arrêt piste {runway} via {taxi_route}, {callsign_short}."
 
 [[template]]
@@ -732,12 +821,21 @@ pilot_readback = "Maintenons position, {callsign_short}."
 
 [[template]]
 id = "ground.handoff_tower"
-text = ["{callsign}, contactez {station} {frequency}.", "{callsign}, contactez {station} sur {frequency}."]
+text = [
+    "{callsign}, contactez {station} {frequency}.",
+    "{callsign}, contactez {station} sur {frequency}.",
+    "{callsign}, contactez {station} {frequency}, bon vol.",
+    "{callsign}, {station} {frequency}, au revoir.",
+]
 pilot_readback = "{station} {frequency}, {callsign_short}."
 
 [[template]]
 id = "ground.taxi_in"
-text = ["{callsign}, roulez vers le parking via {taxi_route}."]
+text = [
+    "{callsign}, roulez vers le parking via {taxi_route}.",
+    "{callsign}, roulez via {taxi_route} vers le parking.",
+    "{callsign}, via {taxi_route}, roulez au parking, bienvenue.",
+]
 pilot_readback = "Roulons vers le parking via {taxi_route}, {callsign_short}."
 
 [[template]]
@@ -752,7 +850,11 @@ pilot_readback = "Roulons vers l'aviation générale via {taxi_route}, maintenon
 
 [[template]]
 id = "ground.taxi_to_gate"
-text = ["{callsign}, roulez {gate} via {taxi_route}.", "{callsign}, {gate}, roulez via {taxi_route}."]
+text = [
+    "{callsign}, roulez {gate} via {taxi_route}.",
+    "{callsign}, {gate}, roulez via {taxi_route}.",
+    "{callsign}, roulez via {taxi_route} {gate}.",
+]
 pilot_readback = "Roulons {gate} via {taxi_route}, {callsign_short}."
 
 [[template]]
@@ -784,15 +886,28 @@ text = ["{callsign}, roulez vers le parking."]
 
 [[template]]
 id = "ground.pushback"
-text = ["{callsign}, repoussage et mise en route approuvés, queue à {turn}.", "{callsign}, repoussage et mise en route à votre discrétion, queue à {turn}."]
+text = [
+    "{callsign}, repoussage et mise en route approuvés, queue à {turn}.",
+    "{callsign}, repoussage et mise en route à votre discrétion, queue à {turn}.",
+    "{callsign}, mise en route et repoussage approuvés, queue à {turn}.",
+]
 
 [[template]]
 id = "ground.pushback_straight"
-text = ["{callsign}, repoussage et mise en route approuvés.", "{callsign}, repoussage et mise en route à votre discrétion."]
+text = [
+    "{callsign}, repoussage et mise en route approuvés.",
+    "{callsign}, repoussage et mise en route à votre discrétion.",
+    "{callsign}, mise en route et repoussage approuvés.",
+]
 
 [[template]]
 id = "ground.startup"
-text = ["{callsign}, mise en route approuvée, rappelez prêt à rouler.", "{callsign}, mise en route à votre discrétion, rappelez prêt à rouler."]
+text = [
+    "{callsign}, mise en route approuvée, rappelez prêt à rouler.",
+    "{callsign}, mise en route à votre discrétion, rappelez prêt à rouler.",
+    "{callsign}, mise en route approuvée.",
+    "{callsign}, mise en route approuvée, rappelez pour le roulage.",
+]
 
 [[template]]
 id = "ground.cross_runway"
@@ -892,7 +1007,12 @@ pilot_readback = "RNAV vers {fix}, piste {runway}, autorisés décollage, {calls
 
 [[template]]
 id = "tower.takeoff_sid"
-text = ["{callsign}, piste {runway}, autorisé décollage.", "{callsign}, piste {runway}, vous êtes autorisé au décollage."]
+text = [
+    "{callsign}, piste {runway}, autorisé décollage.",
+    "{callsign}, piste {runway}, vous êtes autorisé au décollage.",
+    "{callsign}, autorisé décollage piste {runway}.",
+    "{callsign}, piste {runway}, autorisé au décollage.",
+]
 pilot_readback = "Piste {runway}, autorisés décollage, {callsign_short}."
 
 [[template]]
@@ -912,7 +1032,11 @@ pilot_readback = "On remonte la piste {runway}, on s'aligne et on attend, {calls
 
 [[template]]
 id = "tower.luaw"
-text = ["{callsign}, piste {runway}, alignez-vous et attendez.", "{callsign}, alignez-vous piste {runway} et attendez."]
+text = [
+    "{callsign}, piste {runway}, alignez-vous et attendez.",
+    "{callsign}, alignez-vous piste {runway} et attendez.",
+    "{callsign}, alignez-vous et attendez piste {runway}.",
+]
 pilot_readback = "On s'aligne piste {runway} et on attend, {callsign_short}."
 
 [[template]]
@@ -927,12 +1051,22 @@ pilot_readback = "Maintenons avant la piste {hold_short}, numéro {message}, {ca
 
 [[template]]
 id = "tower.handoff_departure"
-text = ["{callsign}, contactez {station} {frequency}.", "{callsign}, contactez {station} {frequency}, au revoir."]
+text = [
+    "{callsign}, contactez {station} {frequency}.",
+    "{callsign}, contactez {station} {frequency}, au revoir.",
+    "{callsign}, contactez {station} {frequency}, bon vol.",
+    "{callsign}, {station} {frequency}, au revoir.",
+]
 pilot_readback = "{station} {frequency}, {callsign_short}."
 
 [[template]]
 id = "tower.land"
-text = ["{callsign}, piste {runway}, autorisé atterrissage, vent {wind}.", "{callsign}, vent {wind}, piste {runway}, autorisé atterrissage."]
+text = [
+    "{callsign}, piste {runway}, autorisé atterrissage, vent {wind}.",
+    "{callsign}, vent {wind}, piste {runway}, autorisé atterrissage.",
+    "{callsign}, autorisé atterrissage piste {runway}, vent {wind}.",
+    "{callsign}, vent {wind}, autorisé atterrissage piste {runway}.",
+]
 pilot_readback = "Autorisés atterrissage piste {runway}, {callsign_short}."
 
 [[template]]
@@ -941,7 +1075,10 @@ text = ["{callsign}, continuez l'approche piste {runway}.", "{callsign}, piste {
 
 [[template]]
 id = "tower.exit_vacate"
-text = ["{callsign}, dégagez à {side} par {exit}, contactez {station} {frequency}."]
+text = [
+    "{callsign}, dégagez à {side} par {exit}, contactez {station} {frequency}.",
+    "{callsign}, dégagez par {exit}, {station} {frequency}.",
+]
 pilot_readback = "Dégageons à {side} par {exit}, {station} {frequency}, {callsign_short}."
 
 [[template]]
@@ -1003,7 +1140,10 @@ pilot_readback = "Maintenons avant la piste {hold_short}, {callsign_short}."
 
 [[template]]
 id = "tower.hold_short_runway"
-text = ["{callsign}, maintenez avant la piste {hold_short}."]
+text = [
+    "{callsign}, maintenez avant la piste {hold_short}.",
+    "{callsign}, maintenez avant la piste {hold_short}, je vous rappelle.",
+]
 pilot_readback = "Maintenons avant la piste {hold_short}, {callsign_short}."
 
 [[template]]

@@ -130,6 +130,32 @@ def test_the_radio_languages_say_the_common_calls_more_than_one_way():
         assert len(lib.templates["common.contact"].text) >= 4, code
 
 
+# --- the cabin crew and the ramp, in English and in the pilot's language ------------------------------------------------
+
+def test_the_cabin_and_the_ramp_have_more_than_one_way_in_every_language():
+    from localtc.crew import cabin_lines, cabin_more, cabin_words
+    from localtc.ground import lines as ramp_lines
+    from localtc.ground import words as ramp_words
+    from localtc.ground.words_more import MORE
+
+    assert all(len(ways) >= 2 for key, ways in cabin_lines.REPLIES.items() if key not in ("who", "landing_feedback"))
+    for code in ("de", "fr", "es", "it", "nl", "pl", "pt", "ru", "sv", "zh"):
+        for key in ("boarded", "secure_takeoff", "secure_landing", "deboarded"):
+            assert key in cabin_words.CALLS[code] and cabin_more.CALLS[code][key], (code, key)
+        for key, ways in MORE[code].items():
+            assert key in ramp_words.LINES[code] and key not in ramp_lines.FIXED, (code, key)
+            for way in ways:  # the same values as the line it stands beside
+                assert set(slots_of(way.replace("{List}", "{list}"))) == set(slots_of(ramp_words.LINES[code][key].replace("{List}", "{list}"))), (code, key, way)
+    said = {ramp_lines.Words(seed=s, language="de").line("push_ack") for s in range(30)}
+    assert len(said) >= 3
+
+
+def slots_of(text: str) -> set[str]:
+    import string
+
+    return {name for _, name, _, _ in string.Formatter().parse(text) if name}
+
+
 def test_some_controllers_name_the_next_centre_by_its_place_alone():
     """ "contact Rhein 120.92", "contact Reims": in the transcripts the unit's word was often left off. Only a centre's or a
     radar unit's (an approach or a tower named by its place is the field's other frequencies too), never in the US."""

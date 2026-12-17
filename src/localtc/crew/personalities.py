@@ -30,7 +30,8 @@ EXTRAS_AFTER_STANDARD = {"lined_up", "positive_rate"}
 AFTER_STERILE = {"after_landing", "summary", "park_brake", "1000"}
 
 
-# The routine calls in more than one wording, for everyone (Neutral too), where a personality has none of its own:
+# The routine calls in more than one wording, for everyone (Neutral too), where a personality has none of its own (never a
+# call that switches something: if the switch doesn't move, its words become the pilot's to do):
 # the same meaning, the value kept ({1}: what the call carries; {l1}: the same, lower case first). "Before start
 # checklist when you're ready" word for word, every flight, in the same order, was a recording, not a person.
 VARIANTS: tuple[tuple[re.Pattern, tuple[str, ...]], ...] = tuple((re.compile(p), ways) for p, ways in (
@@ -55,7 +56,48 @@ VARIANTS: tuple[tuple[re.Pattern, tuple[str, ...]], ...] = tuple((re.compile(p),
     (r"^Parking brake\?$", ("Parking brake?", "Parking brake on?", "Brakes set?")),
     (r"^Moderate turbulence\.$", ("Moderate turbulence.", "Bit of moderate turbulence.", "Moderate turbulence here.")),
     (r"^That's smoothed out\.$", ("That's smoothed out.", "Smoother now.", "That's better, smooth again.")),
+    (r"^Smooth again\.$", ("Smooth again.", "Back to smooth air.", "And it's smooth again.")),
+    (r"^Getting bumpy, moderate turbulence\.$", ("Getting bumpy, moderate turbulence.", "Bit of a ride, moderate turbulence.",
+                                                  "Moderate turbulence, here we go.")),
+    (r"^(.+) checklist\?$", ("{1} checklist?", "Ready for the {l1} checklist?", "{1} checklist, when you're ready.",
+                             "Time for the {l1} checklist.")),
+    (r"^Level at (.+)\.$", ("Level at {1}.", "That's us level, {1}.", "Level, {1}.")),
+    (r"^Speed checked for flaps (.+)\.$", ("Speed checked for flaps {1}.", "Speed's good for flaps {1}.",
+                                            "Flaps {1} speed, checked.", "Speed checks, flaps {1}.")),
+    (r"^Two thousand\. Gear down\?$", ("Two thousand. Gear down?", "Two thousand feet. Gear down?", "Two thousand, gear?")),
+    (r"^Flaps are still out\.$", ("Flaps are still out.", "We've still got flaps out.", "Flaps are still extended.")),
+    (r"^Gear's still down\.$", ("Gear's still down.", "We've still got the gear down.", "Gear's still out.")),
+    (r"^Autopilot's off\.$", ("Autopilot's off.", "Autopilot off.", "That's the autopilot off.")),
+    (r"^Autobrake set to (.+)\.$", ("Autobrake set to {1}.", "Autobrake {1}.", "Autobrake's at {1}.")),
+    (r"^Off blocks, right on time\.$", ("Off blocks, right on time.", "Off blocks, on time.", "On time off the blocks.")),
+    (r"^Off blocks, (\d+) minutes late\.$", ("Off blocks, {1} minutes late.", "{1} minutes late off blocks.",
+                                              "Off blocks, {1} minutes behind.")),
+    (r"^That's our off-block time\.$", ("That's our off-block time.", "Off-block time.", "That's off-block time now.")),
+    (r"^We still need our clearance\.$", ("We still need our clearance.", "Still no clearance.",
+                                          "We haven't got our clearance yet.")),
+    (r"^Picking up ice\.(.*)$", ("Picking up ice.{1}", "We're picking up some ice.{1}", "Ice on the wipers.{1}")),
+    (r"^Watch the speed, (\d+) knots\.$", ("Watch the speed, {1} knots.", "{1} knots, bit fast.",
+                                            "Easy on the speed, {1} knots.")),
+    # Last: any other "<value> set." (an altitude, a frequency, the QNH), its value kept as said.
+    (r"^(?!Heading )(.+) set\.$", ("{1} set.", "{1}, set.", "Set, {l1}.", "{1}, it's set.")),
 ))
+
+
+# The neutral copilot's short replies in English, mostly as they were (a personality has its own: ``acks``).
+SHORT_WAYS = {
+    "Check.": ("Check.", "Check.", "Checked."),
+    "Copy.": ("Copy.", "Copy.", "Copy that.", "Roger."),
+    "Asking.": ("Asking.", "I'll ask.", "Asking now.", "Okay, asking."),
+    "Say again?": ("Say again?", "Sorry, say again?", "Didn't catch that, say again?"),
+    "Copy, leaving it.": ("Copy, leaving it.", "Okay, leaving it.", "Copy, I'll leave it."),
+    "Copy, later then.": ("Copy, later then.", "Okay, later.", "Sure, later then."),
+    "Which one?": ("Which one?", "Which one do you mean?"),
+}
+
+
+def _lower(value: str) -> str:
+    """ "Before start" -> "before start" mid-sentence; "FL240", "QNH 1013" kept as written."""
+    return value[:1].lower() + value[1:] if value[1:2].islower() else value
 
 
 def ways_of(text: str) -> tuple[str, ...]:
@@ -63,7 +105,7 @@ def ways_of(text: str) -> tuple[str, ...]:
     for pattern, ways in VARIANTS:
         if (m := pattern.match(text)) is not None:
             value = m.group(1) if m.groups() else ""
-            return (text, *(w.replace("{l1}", value[:1].lower() + value[1:]).replace("{1}", value) for w in ways))
+            return (text, *(w.replace("{l1}", _lower(value)).replace("{1}", value) for w in ways))
     return (text,)
 
 
@@ -72,7 +114,7 @@ def varied(text: str, rng: random.Random) -> str:
     for pattern, ways in VARIANTS:
         if (m := pattern.match(text)) is not None:
             value = m.group(1) if m.groups() else ""
-            return rng.choice(ways).replace("{l1}", value[:1].lower() + value[1:]).replace("{1}", value)
+            return rng.choice(ways).replace("{l1}", _lower(value)).replace("{1}", value)
     return text
 
 

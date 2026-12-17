@@ -59,7 +59,7 @@ from localtc.crew.commands import parse as copilot_command
 from localtc.crew import sights
 from localtc.ground import words as ramp_words
 from localtc.crew.turnaround import off_block_in
-from localtc.crew import cabin_incident_words, cabin_words, foreign
+from localtc.crew import cabin_incident_words, cabin_more, cabin_words, foreign
 from localtc.crew.cabin_foreign_more import LANDING as LANDING_IN, NOT_LANDED, SAME_AS
 from localtc.crew.cabin_incidents import PLAYS, IncidentDirector, Inputs as IncidentInputs, decision_in
 from localtc.crew.cabin_lines import BY_ID, FOREIGN, LANDING_WORDS, LINES, PEOPLE, REPLIES, WHEN, Person
@@ -804,6 +804,8 @@ class CabinCrew:
         """An answer to the pilot (``REPLIES``), on the interphone (or in person: ``channel`` "deck")."""
         extra = extra or {}
         if (own := cabin_words.REPLIES.get(self.talks_in, {}).get(key)) is not None:
+            if (more := cabin_more.FOREIGN_REPLIES.get(self.talks_in, {}).get(key)):
+                own = self._rng.choice((own, *more))
             # In the captain's language. (Their drink too: "coffee, black" said back in English isn't what was asked for.)
             text_values, _ = self._values()
             # (A number as digits: "twenty-two" isn't German.)
@@ -826,7 +828,10 @@ class CabinCrew:
             return None
         values, _ = self._values()
         values.update({k: _digits(v) for k, v in extra.items() if k != "plain"})
-        words = fill(table[key], values)
+        # One of its ways in that language (cabin_more), as in English: not the same words every flight.
+        ways = (table[key], *cabin_more.CALLS.get(self.talks_in, {}).get(key, ()))
+        words = fill(self._rng.choice(ways), values) if len(ways) > 1 else None
+        words = words if words is not None else fill(table[key], values)
         return None if words is None else foreign.said_by(cabin_words.counted(words, self.talks_in), self.talks_in, self.crew()[3])
 
     def _reply(self, key: str, extra: dict[str, str]) -> tuple[str, str] | None:

@@ -55,6 +55,7 @@ markers = [
     "ollama: needs a running Ollama with the configured model (skipped otherwise)",
     "whisper: needs the Whisper base.en model (localtc setup); skipped otherwise",
     "voices: needs the downloaded Piper and Kokoro voices (localtc setup, localtc tts kokoro); skipped otherwise",
+    "short_ways: the copilot's short replies in all their wordings (elsewhere their one standard wording)",
 ]
 
 # Architecture rules. Run with `lint-imports`; tests/test_architecture.py checks the same rules.

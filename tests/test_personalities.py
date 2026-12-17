@@ -90,3 +90,21 @@ def test_its_check_is_its_own():
     pm = crew(personality="jake")
     assert personalities.ack(pm.personality, random.Random(0)) in ("Check.", "Yep.", "Got it.")
     assert personalities.ack(get("neutral"), random.Random(0)) == "Check."
+
+
+@pytest.mark.short_ways
+def test_the_copilots_short_replies_and_routine_calls_arent_the_same_every_time():
+    """ "Asking." to every request and "FL240 set." word for word every time was a recording, not a person."""
+    import random
+
+    from localtc.crew import personalities
+
+    rng = random.Random(3)
+    for text in ("Check.", "Copy.", "Asking.", "Say again?"):
+        assert text in personalities.SHORT_WAYS[text] and len(set(personalities.SHORT_WAYS[text])) >= 2
+    said = {personalities.varied("FL240 set.", rng) for _ in range(60)}
+    assert len(said) >= 3 and all("FL240" in s for s in said)  # the value as said, every time
+    said = {personalities.varied("Speed checked for flaps 2.", rng) for _ in range(60)}
+    assert len(said) >= 3 and all("flaps 2" in s.lower() for s in said)
+    # a call that switches something keeps its words (if the switch doesn't move, they become the pilot's to do)
+    assert personalities.ways_of("Ten thousand. Seatbelt sign off.") == ("Ten thousand. Seatbelt sign off.",)

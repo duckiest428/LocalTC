@@ -6,6 +6,7 @@ is an aircraft rolling with a tug under it.
 import random
 
 from localtc.ground.words import LINES as FOREIGN
+from localtc.ground.words_more import ENGLISH, MORE
 
 # How each service is spoken of.
 SPOKEN = {"GPU": "the GPU", "OperateJetways": "the jetway", "OperateStairs": "the stairs", "Deboarding": "deboarding",
@@ -144,7 +145,8 @@ class Words:
         return key in FOREIGN.get(self.language, {}) and key not in FIXED
 
     def line(self, key: str, **values: str) -> str:
-        options = FIXED.get(key) or ((FOREIGN[self.language][key],) if self.in_language(key) else LINES[key])
+        options = FIXED.get(key) or ((FOREIGN[self.language][key], *MORE.get(self.language, {}).get(key, ()))
+                                     if self.in_language(key) else (*LINES[key], *ENGLISH.get(key, ())))
         pick = options[0] if len(options) == 1 else self.rng.choice([o for o in options if o != self.last.get(key)])
         self.last[key] = pick
         capitalised = {k[0].upper() + k[1:]: v[0].upper() + v[1:] if v else v for k, v in values.items()}

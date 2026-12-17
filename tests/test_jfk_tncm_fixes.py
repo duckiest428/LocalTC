@@ -74,7 +74,7 @@ def test_the_ramp_says_goodbye_with_the_destination():
     assert "Sint Maarten" in words.line("farewell", place="Sint Maarten")
     assert words.line("farewell_no_place")
     german = Words(seed=1, language="de")
-    assert "Sint Maarten" in german.line("farewell", place="Sint Maarten") and "Reise" in german.line("farewell", place="X")
+    assert "Sint Maarten" in german.line("farewell", place="Sint Maarten") and "nach X" in german.line("farewell", place="X")  # (in German, one of its ways)
 
 
 def test_the_backtrack_is_said_in_every_language():

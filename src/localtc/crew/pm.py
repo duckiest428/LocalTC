@@ -1401,6 +1401,9 @@ class PilotMonitoring:
             said = personalities.ack(self.personality, self.monitor.rng) if text in ("Check.", "Copy.") else                 personalities.chat(self.personality, text, self.monitor.rng)
             if said != text:
                 text, spoken = said, ""
+        elif kind == "reply" and not self.language and text in personalities.SHORT_WAYS:
+            # Its few short words not the same every time ("Asking." to every request, "Check." to every switch)
+            text, spoken = self.monitor.rng.choice(personalities.SHORT_WAYS[text]), ""
         if self.model is not None and kind != "reply":  # its replies the model remembers itself
             self.model.heard("You", text)
         return self._line(CrewSpeech(t=t, text=text, spoken=spoken, kind=kind))

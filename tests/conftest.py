@@ -26,3 +26,14 @@ def _whisper_fresh():
     yield
     whisper._LOADED.clear()
     whisper._CARD_FAILED = ""
+
+
+@pytest.fixture(autouse=True)
+def _copilot_short_words_plain(request, monkeypatch):
+    """The copilot's short replies ("Check.", "Asking.") in their one standard wording, so a test reads what it decided
+    and not which way it said it; tests/test_personalities.py checks the other ways (marked ``short_ways``)."""
+    if request.node.get_closest_marker("short_ways") is None:
+        from localtc.crew import personalities
+
+        monkeypatch.setattr(personalities, "SHORT_WAYS", {})
+    yield

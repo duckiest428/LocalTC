@@ -244,7 +244,7 @@ def test_autobrake_confirmed_before_landing_and_the_reversers_after():
     pm.observe(systems(0.6, autobrake=2, jet=True))
     words = said(fly(pm, [air(1.0 + 2 * i, alt_agl_ft=2600 - 150 * i, alt_indicated_ft=2600 - 150 * i, ias_kt=160, gs_kt=160,
                               vs_fpm=-700, flaps_index=3, gear_down=True) for i in range(10)]))
-    assert "Autobrake set to medium." in words
+    assert set(ways_of("Autobrake set to medium.")) & set(words)
     pm.observe(PhaseChanged(t=3.0, previous="APPROACH", phase="LANDING"))
     pm.monitor.f.said.update({"no_landing_clearance:1": 0, "1000:1": 0, "greeting": 0})
     pm.monitor.f.takeoff_t = 0.0

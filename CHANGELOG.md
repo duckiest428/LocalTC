@@ -93,6 +93,13 @@ a new minor version adds features, a patch fixes them.
   the US, and never to a crew from elsewhere outside the multilingual centres (Switzerland, Belgium, Luxembourg).
 - **"Line up runway 24 and wait" and "descend now to FL110" are understood** when read back that way (European crews
   do), so ATC can say them that way too.
+- **The copilot, the cabin crew and the ramp say things more than one way:** the copilot's routine calls ("FL240
+  set.", "Speed checked for flaps 2.", "Level at FL350.", a checklist's prompt, off blocks, the gear prompt) and its
+  short replies ("Asking.", "Copy.", "Say again?") have several wordings each; the calls that switch something and
+  every safety callout keep their standard words. The cabin crew's replies to you have three or more wordings each,
+  and in the other nine languages their calls to the flight deck (boarded, cabin secure, everyone off) and their
+  replies have more than one. The ramp's lines in the other nine languages (the tug on its way, each service done,
+  the farewell) have two or three wordings each, and the English lines that had one have two.
 - **Runway crossings are called before the runway:** LocalTC's departures saw a runway only 40 m ahead of their nose,
   so after a turn "cross runway 04R" came as one was at its edge. They look along their taxi route now: called from
   200 m, stopped 50 m short if the call hasn't come.

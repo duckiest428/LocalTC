@@ -8,6 +8,9 @@
    server's memory and are never stored. atcmap.js draws the route, the zones and the traffic, as in the app; api.js
    has the account calls. */
 
+// What counts as somebody at the page (Tracker.IDLE_MS).
+const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"];
+
 const Tracker = {
   ws: null, retry: 0, timer: null, ping: null, map: null, plane: null, trail: null, path: AtcMap.track(), tfc: new Map(),
   status: { active: false }, gotOwn: false, follow: true, wanted: false,
@@ -18,19 +21,55 @@ const Tracker = {
   start() {
     if (this.wanted) return;
     this.wanted = true;
+    this.held = null;
+    this.active = Date.now();
     this.connect();
     document.addEventListener("visibilitychange", this.onVisibility);
+    for (const e of ACTIVITY) document.addEventListener(e, this.touched, { passive: true });
+    this.idleTimer = setInterval(() => this.idleCheck(), 60 * 1000);
   },
   stop() {
     this.wanted = false;
     document.removeEventListener("visibilitychange", this.onVisibility);
+    for (const e of ACTIVITY) document.removeEventListener(e, this.touched);
+    clearInterval(this.idleTimer);
     this.close();
   },
   // Hidden tab: let go, so the app stops sending the position for nobody.
-  onVisibility: () => (document.hidden ? Tracker.close() : Tracker.wanted && Tracker.connect()),
+  onVisibility: () => (document.hidden ? Tracker.close() : Tracker.wanted && !Tracker.held && Tracker.connect()),
+
+  // Nobody at the page for IDLE_MS (no mouse, touch or key): paused until they say they're there, so a tracker left
+  // open on a screen doesn't keep the app sending its position all flight. "held" is why it's paused, if it is.
+  IDLE_MS: 30 * 60 * 1000, active: Date.now(), held: null, idleTimer: null,
+  touched: () => { Tracker.active = Date.now(); },
+  idleCheck() {
+    if (this.ws && !document.hidden && Date.now() - this.active >= this.IDLE_MS) this.hold("Paused: still watching?");
+  },
+  hold(text) {
+    this.held = text;
+    this.close(text);
+    let b = $("#tr-resume");
+    if (!b) {
+      b = document.createElement("button");
+      b.id = "tr-resume";
+      b.type = "button";
+      b.className = "btn btn-ghost btn-sm tr-resume";
+      b.textContent = "Resume";
+      b.onclick = () => this.resume();
+      $("#tr-conn").after(b);
+    }
+    b.hidden = false;
+  },
+  resume() {
+    this.held = null;
+    this.active = Date.now();
+    const b = $("#tr-resume");
+    if (b) b.hidden = true;
+    this.connect();
+  },
 
   connect() {
-    if (this.ws || !this.wanted) return;
+    if (this.ws || !this.wanted || this.held) return;
     clearTimeout(this.timer);
     this.conn("Connecting ...");
     const ws = new WebSocket(`${API.replace(/^http/, "ws")}/v1/live/ws`);
@@ -44,20 +83,22 @@ const Tracker = {
       if (e.data === "pong") return;
       try { const m = JSON.parse(e.data); this.handle(m.type, m.data); } catch { /* not ours */ }
     };
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       clearInterval(this.ping);
       this.ws = null;
+      // Three others watch this flight now: this one, the oldest, made way. Back only when asked.
+      if (e.code === 4001) { this.hold("Opened on another device"); return; }
       if (!this.wanted || document.hidden) return;
       this.retry = Math.min(this.retry + 1, 6);
       this.conn("Reconnecting ...");
       this.timer = setTimeout(() => this.connect(), 1000 * 2 ** this.retry);
     };
   },
-  close() {
+  close(text = "Paused") {
     clearTimeout(this.timer);
     clearInterval(this.ping);
     if (this.ws) { const ws = this.ws; this.ws = null; ws.onclose = null; ws.close(); }
-    this.conn("Paused");
+    this.conn(text);
   },
   conn(text, cls = "") {
     const c = $("#tr-conn");

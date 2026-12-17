@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cleanStatus, pushFor } from "../src/live";
+import { MAX_VIEWERS, REPLACED, cleanStatus, pushFor } from "../src/live";
 import { env, evictDurableObject } from "cloudflare:test";
 import worker from "../src/index";
 import { API, bearer, call, data, signIn } from "./helpers";
@@ -352,8 +352,10 @@ describe("the desktop's one connection for the flight", () => {
     const got: any[] = [];
     socket.accept();
     socket.addEventListener("message", (e) => got.push(e.data === "pong" ? "pong" : JSON.parse(e.data as string)));
+    const closed: number[] = [];
+    socket.addEventListener("close", (e) => closed.push(e.code));
     await soon(() => expect(got[0]?.type).toBe("hello"));
-    return { socket, got, of: (type: string) => got.filter((m) => m.type === type).map((m) => m.data),
+    return { socket, got, closed, of: (type: string) => got.filter((m) => m.type === type).map((m) => m.data),
       send: (type: string, data: unknown) => socket.send(JSON.stringify({ type, data })) };
   }
   const desktop = (token: string) => open(token, "/v1/live/desktop");
@@ -491,6 +493,19 @@ describe("the desktop's one connection for the flight", () => {
     await soon(() => expect(pc.got).toContain("pong"));
     await soon(async () => expect((await data(await call("GET", "/v1/live", undefined, bearer(token)))).active).toBe(true));
     pc.socket.close();
+  });
+
+  it("lets three watch a flight at once: a fourth closes the one opened longest ago", async () => {
+    const { token } = await signIn();
+    const pc = await desktop(token);
+    const views: Awaited<ReturnType<typeof viewer>>[] = [];
+    for (let i = 0; i < MAX_VIEWERS; i++) views.push(await viewer(token));
+    await soon(() => expect(pc.of("watchers").at(-1).watchers).toBe(MAX_VIEWERS));
+    const late = await viewer(token);
+    await soon(() => expect(views[0].closed).toEqual([REPLACED]));
+    await soon(() => expect(pc.of("watchers").at(-1).watchers).toBe(MAX_VIEWERS));
+    expect(views.slice(1).every((v) => v.closed.length === 0) && late.closed.length === 0).toBe(true);
+    for (const s of [pc, late, ...views.slice(1)]) s.socket.close();
   });
 
   it("takes nothing from a viewer's socket", async () => {

@@ -319,6 +319,10 @@ const DESKTOP = "desktop"; // the tag on a desktop's socket; every other one is 
 const UID_HEADER = "X-LocalTC-Uid"; // the account, from the Worker to its room
 /** What a socket carries through the room's hibernation: a desktop's account, or that a viewer still needs the radio log. */
 interface Tag { uid?: string; since?: number; fresh?: boolean }
+/** Trackers open on one flight at once (the phone, the website's, ...); one more closes the oldest with REPLACED. */
+export const MAX_VIEWERS = 3;
+export const REPLACED = 4001;
+
 const tagOf = (ws: WebSocket): Tag => (ws.deserializeAttachment() as Tag | null) ?? {};
 /** The most one message of each kind may be, as over HTTP. */
 const MAX_MESSAGE: Record<string, number> = {
@@ -403,12 +407,18 @@ export class LiveRoom extends DurableObject<Env> {
       }
       case "GET /ws": {
         if (request.headers.get("Upgrade") !== "websocket") return json({ error: "Expected a WebSocket." }, 426);
+        // At most MAX_VIEWERS watch one flight: the one opened longest ago makes way (a tab left open somewhere), so
+        // the one in your hand always gets in. Refused, a phone would only knock again every few seconds.
+        const open = this.viewers().sort((a, b) => (tagOf(a).since ?? 0) - (tagOf(b).since ?? 0));
+        for (const old of open.slice(0, Math.max(0, open.length - MAX_VIEWERS + 1))) {
+          try { old.close(REPLACED, "Opened on another device"); } catch { /* already closing */ }
+        }
         const pair = new WebSocketPair();
         // The first one to watch, or one opening the view after the room slept: the desktop, when it's connected, is
         // asked for the whole picture. Its radio log then comes from there, not twice.
         const fresh = this.desktops().length > 0 && (watchers() === 0 || !this.whole);
         this.ctx.acceptWebSocket(pair[1]);
-        pair[1].serializeAttachment({ fresh } satisfies Tag);
+        pair[1].serializeAttachment({ fresh, since: Date.now() } satisfies Tag);
         post(pair[1], "hello", { protocol: 1, status: await this.current(), own: this.own,
           traffic: this.traffic, radio: fresh ? [] : this.radio, airports: this.airports, trail: this.trail, route: this.route,
           zones: this.zones, efb: this.efb });
@@ -515,7 +525,7 @@ export class LiveRoom extends DurableObject<Env> {
     for (const ws of this.viewers()) {
       const fresh = tagOf(ws).fresh === true;
       for (const line of fresh ? lines : missed) post(ws, "radio", line);
-      if (fresh) ws.serializeAttachment({} satisfies Tag);
+      if (fresh) ws.serializeAttachment({ since: tagOf(ws).since } satisfies Tag);
     }
     this.radio = lines.slice(-RADIO_KEEP);
     this.whole = true;

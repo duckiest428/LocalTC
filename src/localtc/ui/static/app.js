@@ -1930,7 +1930,7 @@ const Settings = {
             <label class="chatgpt-effort">ATC effort<select id="chatgpt-atc-effort">${effortOptions(cloud.chatgpt_atc_effort)}</select></label>
             <label class="chatgpt-effort">Copilot / crew effort<select id="chatgpt-crew-effort">${effortOptions(cloud.chatgpt_crew_effort)}</select></label>
             <button type="submit" class="btn small">Save settings</button>
-            ${ready ? '<button type="button" id="chatgpt-load-models" class="btn small">Load available models</button>' : ""}
+            ${ready ? '<button type="button" id="chatgpt-load-models" class="btn small" aria-controls="chatgpt-model-picker" aria-expanded="false">Load available models</button>' : ""}
           </div>
           <label class="chatgpt-model-picker" id="chatgpt-model-picker" hidden>Available models<select id="chatgpt-models" size="6"></select></label>
         </form>
@@ -2111,6 +2111,8 @@ const Settings = {
   },
   bindCloud() {
     const on = (id, ev, fn) => $(id)?.addEventListener(ev, fn);
+    this.chatgptPickerEvents?.abort();
+    this.chatgptPickerEvents = null;
     on("#s-cloud", "change", (e) => this.save("cloud", "enabled", e.target.checked));
     on("#chatgpt-model-settings", "submit", async (event) => {
       event.preventDefault();
@@ -2132,22 +2134,64 @@ const Settings = {
       }
       button.disabled = false;
     });
-    on("#chatgpt-load-models", "click", async (event) => {
-      const button = event.currentTarget, status = $("#chatgpt-model-status"), list = $("#chatgpt-models");
+    const picker = $("#chatgpt-model-picker"), modelsButton = $("#chatgpt-load-models");
+    const list = $("#chatgpt-models"), modelStatus = $("#chatgpt-model-status");
+    const closePicker = (message = "Save to apply from the next flight. Test connection uses the saved settings.") => {
+      this.chatgptPickerEvents?.abort();
+      this.chatgptPickerEvents = null;
+      picker.hidden = true;
+      modelsButton.setAttribute("aria-expanded", "false");
+      modelStatus.textContent = message;
+    };
+    const chooseModel = () => {
+      if (!list.value) return;
+      const input = $("#chatgpt-model");
+      input.value = list.value;
+      closePicker("Model selected. Save settings to apply it.");
+      input.focus();
+    };
+    on("#chatgpt-models", "click", (event) => {
+      // Native listboxes can dispatch clicks to the select itself. Leave its scrollbar alone.
+      if (event.target.tagName === "OPTION" || event.clientX < list.getBoundingClientRect().left + list.clientLeft + list.clientWidth) {
+        chooseModel();
+      }
+    });
+    on("#chatgpt-models", "keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        chooseModel();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        closePicker();
+        modelsButton.focus();
+      }
+    });
+    on("#chatgpt-load-models", "click", async () => {
+      if (!picker.hidden) { closePicker(); return; }
+      const button = modelsButton, status = modelStatus;
       button.disabled = true;
       status.textContent = "Loading models…";
       try {
         const { models } = await api("cloud/chatgpt/models", {});
+        if (!list.isConnected) return;
         list.replaceChildren(...models.map(({ label, slug }) => new Option(label === slug ? slug : `${label} (${slug})`, slug)));
         list.selectedIndex = -1;
         list.size = Math.max(2, Math.min(6, models.length));
-        $("#chatgpt-model-picker").hidden = !models.length;
         status.textContent = models.length ? `${models.length} available. Choose a model or enter its name.` : "No models were listed for this account.";
-        if (models.length) list.focus();
+        if (models.length) {
+          picker.hidden = false;
+          button.setAttribute("aria-expanded", "true");
+          this.chatgptPickerEvents = new AbortController();
+          const dismissOutside = (event) => {
+            if (!picker.contains(event.target) && !button.contains(event.target)) closePicker();
+          };
+          document.addEventListener("click", dismissOutside, { signal: this.chatgptPickerEvents.signal });
+          document.addEventListener("focusin", dismissOutside, { signal: this.chatgptPickerEvents.signal });
+          list.focus();
+        }
       } catch (err) { status.textContent = err.message; }
       finally { button.disabled = false; }
     });
-    on("#chatgpt-models", "change", (event) => { $("#chatgpt-model").value = event.currentTarget.value; });
     const renderCloud = () => {
       if ($("#cloud-card")) {
         const restart = $("#restart-bar")?.hidden === false;

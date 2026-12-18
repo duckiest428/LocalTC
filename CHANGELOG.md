@@ -7,6 +7,7 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **ChatGPT plan backend on Windows:** ATC, the copilot, and ground and cabin crews can use the signed-in ChatGPT plan.
 - **More boarding music:** five more tracks, ten in all, a different one each flight: "Jazz Brunch", "George Street
   Shuffle", "Laid Back Guitars", "Cool Vibes" and "Breaktime" (all Kevin MacLeod, incompetech.com, CC BY 3.0).
 - **Jetways for the traffic (experimental, MSFS 2024):** Settings > Traffic > "Jetways for the traffic at the gates".

@@ -51,6 +51,7 @@ def test_saved_sign_in_does_not_override_existing_settings(profile, tmp_path, mo
     assert backend.effort == "none"
     assert [r.provider.id for r in backend.routes] == [CHATGPT_SERVICE] + ["mistral"] * len(cloud.BY_ID["mistral"].models)
     assert app.copilot_model(cfg, backend).session is backend.session
+    assert app.copilot_model(cfg, backend).effort == "low"
     assert app.cabin_model(cfg, backend).session is backend.session
 
 
@@ -103,7 +104,8 @@ def test_migrate_exclusive_selection_without_enabling_fallbacks(tmp_path):
     assert app.cloud_service_order(cfg) == [CHATGPT_SERVICE]
 
 
-def test_test_connection_sends_only_a_test_prompt(profile, tmp_path, monkeypatch):
+@pytest.mark.parametrize(("effort", "reasoning"), [("high", {"effort": "high"}), ("model", None)])
+def test_test_connection_uses_saved_model_and_effort(profile, tmp_path, monkeypatch, effort, reasoning):
     requests = []
 
     def respond(url, **request):
@@ -113,14 +115,49 @@ def test_test_connection_sends_only_a_test_prompt(profile, tmp_path, monkeypatch
         return nullcontext([b"data: " + json.dumps(event).encode()])
 
     monkeypatch.setattr(plan, "open_request", respond)
-    controller = AppController(Config(), plan_path=tmp_path / "plan.json")
+    cfg = Config()
+    cfg.cloud.chatgpt_model = "subscription-test-model"
+    cfg.cloud.chatgpt_effort = effort
+    controller = AppController(cfg, plan_path=tmp_path / "plan.json")
     result = asyncio.run(controller.api_chatgpt_test({}))["results"][0]
     assert result["ok"]
     assert len(requests) == 1
     url, request = requests[0]
     assert url == plan.RESOURCE + "/responses"
     assert request["payload"]["input"] == [{"role": "user", "content": 'Answer {"ok": true}'}]
+    assert request["payload"]["model"] == "subscription-test-model"
+    assert request["payload"].get("reasoning") == reasoning
     assert "access" not in result
+
+
+def test_saved_subscription_settings_are_shared_by_atc_and_crew(profile, tmp_path, monkeypatch):
+    settings = tmp_path / "settings.toml"
+    monkeypatch.setenv("LOCALTC_SETTINGS", str(settings))
+    monkeypatch.setattr(cloud, "discover", lambda routes: routes)
+    controller = AppController(Config(), plan_path=tmp_path / "plan.json")
+    changes = {"disabled": ["custom", *Config().cloud.order], "chatgpt_model": "new-model", "chatgpt_effort": "medium"}
+    asyncio.run(controller.api_save_settings({"settings": {"cloud": changes}}))
+    cfg = load_config(settings=settings)
+    backend = asyncio.run(app.cloud_model(cfg, None))
+    crew = app.copilot_model(cfg, backend)
+    assert backend.effort == crew.effort == "medium"
+    assert backend.routes[0].model == crew.routes[0].model == "new-model"
+    with pytest.raises(HttpError, match="setting not valid"):
+        asyncio.run(controller.api_save_settings({"settings": {"cloud": {"chatgpt_model": "  "}}}))
+
+
+def test_model_catalog_lists_only_selectable_models(profile, tmp_path, monkeypatch):
+    def read(url, *, access, timeout):
+        assert url == plan.RESOURCE + "/models" and access == "access"
+        return {"models": [{"slug": "hidden", "visibility": "hidden"},
+                           {"slug": "new-model", "visibility": "list", "display_name": "New model"},
+                           {"slug": "new-model", "visibility": "list", "display_name": "Duplicate"},
+                           {"slug": "another", "visibility": "list"}]}
+
+    monkeypatch.setattr(plan, "read_json", read)
+    controller = AppController(Config(), plan_path=tmp_path / "plan.json")
+    assert asyncio.run(controller.api_chatgpt_models({})) == {
+        "models": [{"slug": "new-model", "label": "New model"}, {"slug": "another", "label": "another"}]}
 
 
 def test_refresh_rotation_and_disconnect_apply_to_all_flight_sessions(profile, monkeypatch):

@@ -239,6 +239,7 @@ class AppController:
             (get, "cloud/chatgpt"): self.api_chatgpt_status,
             (post, "cloud/chatgpt"): self.api_chatgpt_action,
             (post, "cloud/chatgpt/test"): self.api_chatgpt_test,
+            (post, "cloud/chatgpt/models"): self.api_chatgpt_models,
             (get, "tts"): self.api_tts,
             (post, "models/install"): self.api_install,
             (post, "models/profile"): self.api_profile,
@@ -1572,17 +1573,18 @@ class AppController:
         """The cloud services: which there are, which have a key (never the key itself), and how each is doing in
         this flight."""
         from localtc.app import cloud_keys
-        from localtc.llm.chatgpt_plan import PROVIDER as CHATGPT
+        from localtc.llm.chatgpt_plan import subscription_provider
         from localtc.llm.cloud import CUSTOM, CUSTOM_NAME, PROVIDERS, custom_provider
 
         keys = await asyncio.to_thread(lambda: cloud_keys().all())
         c = self.cfg.cloud
+        chatgpt_provider = subscription_provider(c.chatgpt_model)
         own = custom_provider(c.custom_url, c.custom_models, c.custom_name)
         backend = getattr(getattr(self.live.engine, "phraser", None) or getattr(self.live.engine, "interpreter", None),
                           "backend", None) if self.live is not None else None
         live = backend.status() if getattr(backend, "rich", False) else []
-        return {"providers": [{"id": CHATGPT.id, "name": CHATGPT.name, "subscription": True,
-                               "models": list(CHATGPT.models)}]
+        return {"providers": [{"id": chatgpt_provider.id, "name": chatgpt_provider.name, "subscription": True,
+                               "models": list(chatgpt_provider.models)}]
                 + [{"id": p.id, "name": p.name, "key": p.key, "has_key": p.id in keys, "signup": p.signup,
                                "note": p.note, "models": list(self.cfg.cloud.models.get(p.id) or p.models)} for p in PROVIDERS]
                 + [{"id": CUSTOM, "name": c.custom_name.strip() or CUSTOM_NAME, "key": "optional", "has_key": CUSTOM in keys,
@@ -1658,15 +1660,28 @@ class AppController:
         from localtc.llm.chatgpt_plan import ChatGPTBackend, Session, sign_in_problem
         from localtc.llm.cloud import TestResult, check
 
+        config = self.cfg.cloud
+
         def test_chatgpt():
             try:
-                backend = ChatGPTBackend(Session(), "none")
+                backend = ChatGPTBackend(Session(), config.chatgpt_effort, model=config.chatgpt_model)
             except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
                 return [TestResult("ChatGPT subscription", False, detail=sign_in_problem(exc))]
             return check(backend.routes, timeout_s=15.0, backend=backend)
 
         results = await asyncio.to_thread(test_chatgpt)
         return {"results": [r.__dict__ for r in results]}
+
+    async def api_chatgpt_models(self, args: dict) -> dict:
+        from localtc.llm.chatgpt_plan import Session, available_models, sign_in_problem
+
+        def list_models():
+            return available_models(Session())
+
+        try:
+            return {"models": await asyncio.to_thread(list_models)}
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            raise HttpError(400, sign_in_problem(exc)) from None
 
     async def api_cloud_test(self, args: dict) -> dict:
         """Each service asked once, now: which answer, how fast, and why not."""

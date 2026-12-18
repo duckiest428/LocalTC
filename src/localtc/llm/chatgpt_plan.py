@@ -3,6 +3,7 @@ import argparse
 import base64
 import ctypes
 from ctypes import wintypes
+from dataclasses import replace
 import hashlib
 import json
 import os
@@ -19,15 +20,14 @@ import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from localtc.config import CHATGPT_SERVICE, data_dir
+from localtc.config import CHATGPT_DEFAULT_MODEL, CHATGPT_SERVICE, ChatGPTEffort, data_dir
 from localtc.llm.cloud import CLOUD_TOKENS, CloudBackend, CloudError, Provider, Route, extract_json, system_prompt
 
 AUTH = "https://auth.openai.com"
 RESOURCE = "https://api.openai.com/v1"
 TOKEN = AUTH + "/api/accounts/oauth/token"
 PLAN_SCOPE = "chatgpt.tokens.use.direct"
-MODEL = "gpt-6-luna"
-PROVIDER = Provider(CHATGPT_SERVICE, "ChatGPT subscription", RESOURCE, (MODEL,), key="none")
+PROVIDER = Provider(CHATGPT_SERVICE, "ChatGPT subscription", RESOURCE, (CHATGPT_DEFAULT_MODEL,), key="none")
 LOCK = threading.Lock()
 PROFILE = "chatgpt-plan.dpapi"
 
@@ -290,23 +290,60 @@ class Session:
             return profile["access_token"]
 
 
+def subscription_provider(model: str) -> Provider:
+    return replace(PROVIDER, models=(model,))
+
+
+def available_models(session: Session) -> list[dict[str, str]]:
+    """List selectable slugs for the current account using its subscription token."""
+    deadline = time.monotonic() + 15
+    access = session.access(deadline)
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError
+    catalog = read_json(RESOURCE + "/models", access=access, timeout=remaining)["models"]
+    if not isinstance(catalog, list):
+        raise SignInError("OpenAI returned an unreadable model list.")
+    models = {}
+    for item in catalog:
+        if not isinstance(item, dict) or item.get("visibility") != "list":
+            continue
+        slug = item.get("slug")
+        if not isinstance(slug, str) or not slug:
+            continue
+        label = item.get("display_name")
+        models.setdefault(slug, label if isinstance(label, str) and label else slug)
+    return [{"slug": slug, "label": label} for slug, label in models.items()]
+
+
 class ChatGPTBackend(CloudBackend):
     """The standard provider chain with Responses API routing for the subscription service."""
 
-    def __init__(self, session, effort, fallback=None, *, routes=None):
-        super().__init__([Route(PROVIDER, MODEL)] if routes is None else routes, fallback=fallback)
+    def __init__(self, session, effort: ChatGPTEffort, fallback=None, *, routes=None,
+                 model: str = CHATGPT_DEFAULT_MODEL, crew: bool = False):
+        super().__init__([Route(subscription_provider(model), model)] if routes is None else routes, fallback=fallback)
         self.session = session
-        self.effort = effort
+        self.configured_effort = effort
+        if effort == "localtc":
+            self.effort = "low" if crew else "none"
+        else:
+            self.effort = None if effort == "model" else effort
 
     def _ask(self, route, request, timeout_s):
         if route.provider.id != CHATGPT_SERVICE:
             return super()._ask(route, request, timeout_s)
         deadline = time.monotonic() + timeout_s
+        token_budget = CLOUD_TOKENS
+        if self.effort in ("high", "xhigh", "max"):
+            token_budget = 25000
+        elif self.effort in (None, "medium"):
+            token_budget = 8192
         body = dict(model=route.model, store=False, stream=True,
-                    reasoning={"effort": self.effort},
                     instructions=system_prompt(request),
                     input=[{"role": role, "content": text} for role, text in request.messages],
-                    max_output_tokens=max(CLOUD_TOKENS, request.max_tokens))
+                    max_output_tokens=max(token_budget, request.max_tokens))
+        if self.effort is not None:
+            body["reasoning"] = {"effort": self.effort}
         try:
             access = self.session.access(deadline)
             remaining = deadline - time.monotonic()
@@ -319,6 +356,10 @@ class ChatGPTBackend(CloudBackend):
             detail = {"auth": "ChatGPT authorization failed. Sign in again and check plan access.",
                       "model": f"{route.model} is unavailable with this ChatGPT plan.",
                       "limit": "ChatGPT plan limit reached. Check ChatGPT usage settings."}
+            if exc.code == 400:
+                effort = self.effort if self.effort is not None else "model default"
+                raise CloudError("down", f"OpenAI rejected {route.model} with effort {effort} (HTTP 400). "
+                                         "Check the model and effort settings.") from None
             raise CloudError(kind, detail.get(kind, f"ChatGPT plan HTTP {exc.code}")) from None
         except SignInError as exc:
             raise CloudError("auth", str(exc)) from None

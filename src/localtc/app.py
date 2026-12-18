@@ -177,7 +177,7 @@ def cloud_routes(cfg: Config, keys: dict[str, str] | None = None, *, subscriptio
 
 async def cloud_model(cfg: Config, source: SimSource):
     from localtc.config import CHATGPT_SERVICE
-    from localtc.llm.chatgpt_plan import PROVIDER, ChatGPTBackend, Session, sign_in_problem
+    from localtc.llm.chatgpt_plan import ChatGPTBackend, Session, sign_in_problem, subscription_provider
     from localtc.llm.cloud import CloudBackend, discover
 
     local = await local_model(cfg, source, behind_cloud=True) if cfg.cloud.local_fallback and cfg.llm.enabled else None
@@ -188,7 +188,7 @@ async def cloud_model(cfg: Config, source: SimSource):
         except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             log.warning("ChatGPT subscription unavailable: %s", sign_in_problem(exc))
 
-    subscription = PROVIDER if session is not None else None
+    subscription = subscription_provider(cfg.cloud.chatgpt_model) if session is not None else None
     found = await asyncio.to_thread(lambda: discover(cloud_routes(cfg, subscription=subscription)))
     if not found:
         log.warning("Cloud language models are on, but no service can be used (each needs a key in Settings > Cloud)%s",
@@ -203,7 +203,7 @@ async def cloud_model(cfg: Config, source: SimSource):
                     "go to the %s. A free Mistral key (Settings > Cloud, no card needed) answers every call.",
                     "local model instead, on this PC" if local is not None else "script instead", extra=CONSOLE)
     if session is not None:
-        return ChatGPTBackend(session, "none", fallback=local, routes=found)
+        return ChatGPTBackend(session, cfg.cloud.chatgpt_effort, fallback=local, routes=found)
     return CloudBackend(found, fallback=local)
 
 
@@ -392,7 +392,7 @@ def crew_cloud_model(backend, fallback=None):
 
     own = [Route(r.provider, r.model, r.key, json_mode=r.json_mode, dead=r.dead) for r in backend.routes]
     if isinstance(backend, ChatGPTBackend):
-        return ChatGPTBackend(backend.session, "low", fallback=fallback, routes=own)
+        return ChatGPTBackend(backend.session, backend.configured_effort, fallback=fallback, routes=own, crew=True)
     return CloudBackend(own, fallback=fallback)
 
 

@@ -112,7 +112,7 @@ class AppServer:
                 if path == "/api/events":
                     await self._events(writer)
                     return
-                if method == "POST" and path in ("/api/cloud/chatgpt", "/api/cloud/chatgpt/test"):
+                if method == "POST" and (path == "/api/cloud/chatgpt" or path.startswith("/api/cloud/chatgpt/")):
                     hosts = {f"127.0.0.1:{self.port}", f"localhost:{self.port}"}
                     origin = headers.get("origin")
                     json_body = headers.get("content-type", "").partition(";")[0].strip().lower() == "application/json"

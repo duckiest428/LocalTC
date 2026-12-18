@@ -40,6 +40,7 @@ from localtc.sim_api import (
     SimLifecycle,
     Transcript,
 )
+from localtc.sim_api.continuity import FlightContinuity
 
 KINDS = ("readback", "call", "checkin", "request", "tune", "cockpit")
 RADIO_KINDS = ("readback", "call", "checkin", "request")
@@ -143,6 +144,7 @@ class FlightDeck:
         self._sent: deque[tuple[float, str]] = deque(maxlen=12)  # (t, words) said on the radio lately
         self._tunes: deque[tuple[float, int]] = deque(maxlen=6)  # (t, kHz) dialled by the copilot
         self._com1_khz: int | None = None
+        self.continuity = FlightContinuity()
         self._connected: bool | None = None
         self._seen: deque[Any] = deque(maxlen=64)  # the last events observed (each is handled once)
         self._next = 0
@@ -298,6 +300,18 @@ class FlightDeck:
         if any(seen is ev for seen in self._seen):
             return
         self._seen.append(ev)
+        # The sim loading the flight again in the air is the same flight carrying on, not a new one (``FlightContinuity``)
+        if isinstance(ev, ConnectionStatus) and not ev.connected:
+            self.cancel(ev.t, "the sim went")  # whatever was waiting isn't done to the sim that comes back
+        events, resumed = self.continuity.see(ev)
+        if resumed:
+            self._connected = True
+            self._com1_khz = None
+            self.note("resumed", ev.t, "the sim loaded the flight again: the same one carries on")
+        for e in events:
+            self._happened(e)
+
+    def _happened(self, ev: Any) -> None:
         t = ev.t
         self.t = max(self.t, t)
         if isinstance(ev, ConnectionStatus):
@@ -350,7 +364,8 @@ class FlightDeck:
                                     ("com1", round(ev.tx_mhz, 3)))
             khz = round(ev.tx_mhz * 1000)
             if self._com1_khz is not None and khz != self._com1_khz:
-                ours = any(abs(k - khz) <= 5 and t - when <= TUNE_EXPECTED_S for when, k in self._tunes)
+                ours = any(abs(k - khz) <= 5 and t - when <= TUNE_EXPECTED_S for when, k in self._tunes) \
+                    or self.continuity.settling(t)  # (the sim's own doing, as it loads)
                 if not ours:
                     self.cancel(t, f"the pilot tuned {ev.tx_mhz:.3f}", kinds=("call", "checkin", "request", "tune"),
                                 before=t)

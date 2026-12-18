@@ -1149,10 +1149,8 @@
 "{0} nm, {1}°": "{0} nm, {1}°",
 "{0} of {1} airport{2} known on this computer (every airport a flight visits is saved). Any other ICAO is fetched from the sim during a flight.": "这台电脑上已知 {1} 个机场中的 {0} 个（飞行到过的每个机场都会保存）。其他任何 ICAO 会在飞行时从模拟器获取。",
 "{0} of {1} ready": "{1} 个中的 {0} 个就绪",
-"{0} parked": "{0} 架停放",
 "{0} parking spots": "{0} 个停机位",
 "{0} readbacks.": "{0} 次复诵。",
-"{0} real flights": "{0} 个真实航班",
 "{0} runway {1} closed (NOTAM)": "{0} 跑道 {1} 关闭（NOTAM）",
 "{0} times.": "{0} 次。",
 "{0} to {1}.": "{0} 至 {1}。",
@@ -1652,5 +1650,7 @@
 "MSFS traffic": "MSFS 交通",
 "Jetways for the traffic at the gates (experimental, MSFS 2024)": "停机位交通的廊桥（实验性，MSFS 2024）",
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "停在登机口的每架客机都由模拟器自己的 ATC 停放，这样登机口的廊桥会接上它，登机口由模拟器选择。LocalTC 降落的到达航班会滑行到模拟器给它们的登机口，离港航班的廊桥会在推出前撤回。从下一架生成的飞机开始。",
-"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.": "第一个“最多”是所有静态飞机的总数，停机坪和登机口合计；第二个是其中最多有多少架在登机口。"
+"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "第一个“最多”是所有静态飞机的总数，停机坪和登机口合计；第二个是其中最多有多少架在登机口。停在登机口的真实航班从不计入其中。",
+"{0} real flights ({1} at their gates)": "{0} 架真实航班（{1} 架停在登机口）",
+"{0} static": "{0} 架静态飞机"
 }

@@ -1149,10 +1149,8 @@
 "{0} nm, {1}°": "{0} nm, {1}°",
 "{0} of {1} airport{2} known on this computer (every airport a flight visits is saved). Any other ICAO is fetched from the sim during a flight.": "{0} de {1} aeropuertos conocidos en este ordenador (se guarda cada aeropuerto que visita un vuelo). Cualquier otro OACI se obtiene del simulador durante un vuelo.",
 "{0} of {1} ready": "{0} de {1} listos",
-"{0} parked": "{0} estacionados",
 "{0} parking spots": "{0} puestos de estacionamiento",
 "{0} readbacks.": "{0} colaciones.",
-"{0} real flights": "{0} vuelos reales",
 "{0} runway {1} closed (NOTAM)": "{0} pista {1} cerrada (NOTAM)",
 "{0} times.": "{0} veces.",
 "{0} to {1}.": "{0} a {1}.",
@@ -1652,5 +1650,7 @@
 "MSFS traffic": "Tráfico de MSFS",
 "Jetways for the traffic at the gates (experimental, MSFS 2024)": "Pasarelas para el tráfico en las puertas (experimental, MSFS 2024)",
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Cada avión de línea en una puerta lo estaciona el propio ATC del simulador, así la pasarela de la puerta llega hasta él, y el simulador elige la puerta. Las llegadas que aterriza LocalTC ruedan hasta la puerta que les da el simulador, y la pasarela de una salida se retira antes del remolque. A partir del próximo avión creado.",
-"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.": "El primer «Hasta» cuenta todos los aviones estáticos, en las plataformas y en las puertas juntos; el segundo, cuántos de ellos como mucho en las puertas."
+"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "El primer «Hasta» cuenta todos los aviones estáticos, en las plataformas y en las puertas juntos; el segundo, cuántos de ellos como mucho en las puertas. Los vuelos reales en sus puertas nunca cuentan.",
+"{0} real flights ({1} at their gates)": "{0} vuelos reales ({1} en sus puertas)",
+"{0} static": "{0} estáticos"
 }

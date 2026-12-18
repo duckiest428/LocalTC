@@ -1149,10 +1149,8 @@
 "{0} nm, {1}°": "{0} nm, {1}°",
 "{0} of {1} airport{2} known on this computer (every airport a flight visits is saved). Any other ICAO is fetched from the sim during a flight.": "{0} von {1} Flughäfen auf diesem Computer bekannt (jeder Flughafen, den ein Flug besucht, wird gespeichert). Jeder andere ICAO-Code wird während eines Flugs aus dem Simulator geholt.",
 "{0} of {1} ready": "{0} von {1} bereit",
-"{0} parked": "{0} geparkt",
 "{0} parking spots": "{0} Parkpositionen",
 "{0} readbacks.": "{0} Readbacks.",
-"{0} real flights": "{0} echte Flüge",
 "{0} runway {1} closed (NOTAM)": "{0} Piste {1} gesperrt (NOTAM)",
 "{0} times.": "{0}-mal.",
 "{0} to {1}.": "{0} nach {1}.",
@@ -1652,5 +1650,7 @@
 "MSFS traffic": "MSFS-Verkehr",
 "Jetways for the traffic at the gates (experimental, MSFS 2024)": "Fluggastbrücken für den Verkehr an den Gates (experimentell, MSFS 2024)",
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Jedes Verkehrsflugzeug an einem Gate wird von der ATC des Simulators selbst geparkt, damit die Fluggastbrücke des Gates zu ihm kommt, und der Simulator wählt das Gate. Die Ankünfte, die LocalTC landet, rollen zu dem Gate, das der Simulator ihnen gibt, und die Brücke eines Abflugs fährt vor dem Pushback zurück. Ab dem nächsten erzeugten Flugzeug.",
-"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.": "Das erste „Bis zu“ zählt alle statischen Flugzeuge, auf den Vorfeldern und an den Gates zusammen; das zweite, wie viele davon höchstens an den Gates stehen."
+"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "Das erste „Bis zu“ zählt alle statischen Flugzeuge, auf den Vorfeldern und an den Gates zusammen; das zweite, wie viele davon höchstens an den Gates stehen. Echte Flüge an ihren Gates zählen nie dazu.",
+"{0} real flights ({1} at their gates)": "{0} echte Flüge ({1} an ihren Gates)",
+"{0} static": "{0} statisch"
 }

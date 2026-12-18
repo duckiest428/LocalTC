@@ -58,7 +58,7 @@ class Traits:
 # (UWB-ATCC, ATCOSIM) half had none, then "goodbye" (20%), "bye bye" (7%), "bye" (6%); "good day" only 3%.
 TRAITS: dict[str, Traits] = {
     "calm": Traits(("roger",), ("say again",), ("good {when}",), ("good day", "have a good flight"), ("goodbye", "good day", "bye bye"),
-                   0.6, 0.7, "medium", 1, "plain", 3, 0.96, 0.0, ("no rush", "when able"),
+                   0.6, 0.7, "medium", 1, "plain", 3, 0.96, 0.0, (),
                    "unhurried and steady, an even voice that never sounds rushed"),
     "formal": Traits(("roger",), ("say again your last transmission", "say again"), ("good {when}",), ("good day",),
                      ("goodbye", "good day"), 0.75, 0.8, "medium", 0, "firm", 2, 0.98, -0.05, (),

@@ -1149,10 +1149,8 @@
 "{0} nm, {1}°": "{0} nm, {1}°",
 "{0} of {1} airport{2} known on this computer (every airport a flight visits is saved). Any other ICAO is fetched from the sim during a flight.": "Известно аэропортов на этом компьютере: {0} из {1} (каждый аэропорт, где побывал полёт, сохраняется). Любой другой код ИКАО загружается из симулятора во время полёта.",
 "{0} of {1} ready": "{0} из {1} готовы",
-"{0} parked": "На стоянке: {0}",
 "{0} parking spots": "Стоянок: {0}",
 "{0} readbacks.": "Повторов: {0}.",
-"{0} real flights": "Реальных рейсов: {0}",
 "{0} runway {1} closed (NOTAM)": "{0}: полоса {1} закрыта (NOTAM)",
 "{0} times.": "{0} раз.",
 "{0} to {1}.": "{0} — {1}.",
@@ -1652,5 +1650,7 @@
 "MSFS traffic": "Трафик MSFS",
 "Jetways for the traffic at the gates (experimental, MSFS 2024)": "Телетрапы для трафика у гейтов (экспериментально, MSFS 2024)",
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Каждый авиалайнер у гейта ставит на стоянку сам УВД симулятора, поэтому телетрап гейта подъезжает к нему, а гейт выбирает симулятор. Прибывающие, которых сажает LocalTC, рулят к гейту, который им даёт симулятор, а телетрап вылетающего отъезжает перед буксировкой. Со следующего созданного самолёта.",
-"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.": "Первое «До» — все статичные самолёты вместе, на перронах и у гейтов; второе — сколько из них самое большее у гейтов."
+"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "Первое «До» — все статичные самолёты вместе, на перронах и у гейтов; второе — сколько из них самое большее у гейтов. Реальные рейсы у своих выходов никогда не учитываются.",
+"{0} real flights ({1} at their gates)": "Реальных рейсов: {0} (у своих выходов: {1})",
+"{0} static": "Статичных: {0}"
 }

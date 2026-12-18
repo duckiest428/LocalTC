@@ -32,10 +32,14 @@ from localtc.tts.player import AudioPlayer, Clip  # noqa: E402
 def test_on_the_ground_the_live_flights_come_from_near_the_field():
     """ "This range for live flights is still a little crazy... it doesn't make an impact at all since we are just on
     the ground"; in the air, "this range rn is great"."""
-    from localtc.traffic.manager import GROUND_REACH_NM
+    from localtc.traffic.manager import GATE_REACH_NM, GROUND_REACH_NM
     m = manager()
     m.on_own(own_at())
-    assert m.reach_nm() == min(m.s.radius_nm, GROUND_REACH_NM) < m.s.radius_nm
+    # At the gate the airport's own count; more from further out as the user sets off ("it should increase when we are
+    # starting to leave"), and in the air the whole radius.
+    assert m.reach_nm() == GATE_REACH_NM < GROUND_REACH_NM < m.s.radius_nm
+    m.atc.user_departure = lambda: ("RJTT", "34R")
+    assert m.reach_nm() == GROUND_REACH_NM
     m.on_own(msgspec.structs.replace(own_at(), on_ground=False, alt_agl_ft=6000.0, alt_msl_ft=6000.0, vs_fpm=1500.0))
     assert m.reach_nm() == m.s.radius_nm
 

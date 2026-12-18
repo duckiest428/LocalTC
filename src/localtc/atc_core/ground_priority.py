@@ -29,6 +29,7 @@ M_PER_NM = 1852.0
 KT_MPS = 0.5144
 NEAR_M = 400.0  # one this close to the pilot is looked at
 AHEAD_M = 400.0  # each one's way this far ahead
+HEAD_ON_NEAR_M = 900.0  # ... coming head on, this far: there's still a junction to turn off at
 TRAFFIC_NEAR_M = 1300.0  # ... two of LocalTC's own: this far (taxiing fast, the one to wait has to know in time)
 STEP_M = 5.0
 MARGIN_M = 7.5  # wing tip to wing tip, besides half of each span
@@ -283,17 +284,26 @@ class Arbiter:
         frame = _Frame(pilot.lat, pilot.lon)
         for mover in movers:
             got = assess(pilot, mover, pilot_first=self.yield_to_me, gap_m=self.gap_m)
+            if got is None and (far := assess(pilot, mover, pilot_first=self.yield_to_me, gap_m=self.gap_m,
+                                              near_m=HEAD_ON_NEAR_M, ahead_m=HEAD_ON_NEAR_M)) is not None \
+                    and far[:2] == ("traffic_gives_way", "head_on"):
+                got = far  # (400 m apart and closing at 30 knots, there was nowhere left for it to go)
             if mover.resolving and got is not None and got[0] not in ("traffic_gives_way", "traffic_follows"):
                 # Getting out of their way (round another way, into a stand, pushed back): the pilot's to wait, and the
                 # traffic goes on doing it, never stopped where it is. Stopped (its stop "here"), Los Angeles' A319
                 # "taking another way round" stood on the pilot's taxiway a minute and a half.
                 got = ("traffic_gives_way", "head_on", got[2], None, got[4])
+            elif mover.resolving == "reroute" and got is not None and got[:2] == ("traffic_gives_way", "head_on") \
+                    and got[2] == 0:
+                # Standing on the pilot's way with its way off it found: on along that now. (Told to stop "here" every
+                # second, Calgary's Dash 8 stood on B until the pilot had taxied through it.)
+                got = (*got[:3], None, got[4])
             prev = self.decisions.get(mover.object_id)
             if got is None:
                 self._swapped.discard(mover.object_id)
                 continue
             kind, reason, at, stop_m, side = got
-            mway = _way(frame.xy(mover.lat, mover.lon), [frame.xy(*p) for p in mover.path], AHEAD_M)
+            mway = _way(frame.xy(mover.lat, mover.lon), [frame.xy(*p) for p in mover.path], HEAD_ON_NEAR_M)
             meet = frame.latlon(*mway[at][:2]) if at is not None and at < len(mway) else None
             if prev is not None and prev.reason == "crossing" and reason == "crossing" and prev.kind != kind:
                 # Who goes first stays as it was decided: only where the waiting one stops changes.

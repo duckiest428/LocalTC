@@ -1149,10 +1149,8 @@
 "{0} nm, {1}°": "{0} nm, {1}°",
 "{0} of {1} airport{2} known on this computer (every airport a flight visits is saved). Any other ICAO is fetched from the sim during a flight.": "{0} z {1} lotnisk znanych na tym komputerze (każde lotnisko odwiedzone w locie jest zapisywane). Każdy inny kod ICAO jest pobierany z symulatora w trakcie lotu.",
 "{0} of {1} ready": "{0} z {1} gotowych",
-"{0} parked": "Zaparkowane: {0}",
 "{0} parking spots": "Stanowiska postojowe: {0}",
 "{0} readbacks.": "Readbacki: {0}.",
-"{0} real flights": "Prawdziwe loty: {0}",
 "{0} runway {1} closed (NOTAM)": "{0} pas {1} zamknięty (NOTAM)",
 "{0} times.": "{0} razy.",
 "{0} to {1}.": "{0} do {1}.",
@@ -1652,5 +1650,7 @@
 "MSFS traffic": "Ruch MSFS",
 "Jetways for the traffic at the gates (experimental, MSFS 2024)": "Rękawy dla ruchu przy bramkach (eksperymentalne, MSFS 2024)",
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Każdy samolot pasażerski przy bramce parkuje sama kontrola ATC symulatora, więc rękaw bramki do niego podjeżdża, a bramkę wybiera symulator. Przyloty, które ląduje LocalTC, kołują do bramki wskazanej przez symulator, a rękaw odlotu odjeżdża przed wypychaniem. Od następnego utworzonego samolotu.",
-"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.": "Pierwsze „Do” liczy wszystkie statyczne samoloty, na płytach i przy bramkach razem; drugie, ile z nich najwyżej przy bramkach."
+"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "Pierwsze „Do” liczy wszystkie statyczne samoloty, na płytach i przy bramkach razem; drugie, ile z nich najwyżej przy bramkach. Prawdziwe loty przy swoich bramkach nigdy się nie wliczają.",
+"{0} real flights ({1} at their gates)": "Prawdziwe loty: {0} (przy bramkach: {1})",
+"{0} static": "Statyczne: {0}"
 }

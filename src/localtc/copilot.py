@@ -41,6 +41,7 @@ from localtc.sim_api import (
 )
 
 CopilotMode = Literal["assist", "full"]
+RETUNE_S, RETUNE_EVERY_S = 120.0, 15.0  # the sim loaded the flight again: COM1 looked after this long, put back this often
 QUIET_S = 4.0  # radio silence before the copilot starts a call of its own
 READY_AGAIN_S = 300.0  # "ready for departure" said: not said again for this long (tower has it)
 VACATED_WAIT_S = 120.0  # landed and handed to ground: its call waits this long at most for the runway to be left
@@ -330,6 +331,7 @@ class Copilot(CallWords):
         self._checked_in: tuple[float, Facility, int] | None = None  # a check-in waiting for ATC's word, and the tries
         self._last_tuned: Facility | None = None  # the frequency before the last handoff (to go back to)
         self._assigned: tuple[int | None, float] = (None, 0.0)  # the cleared altitude, and since when
+        self._retuned_t = -math.inf  # when COM1 was last put back after the sim loaded the flight again
         self._joined_called: Facility | None = None  # LocalTC started in the air: the controller already called
         self._alts: list[tuple[float, float]] = []  # the last TREND_S of altitude: climbing or descending, overall
         self._when_established: tuple[Facility, float] | None = None  # "contact tower when established": who, since when
@@ -466,6 +468,13 @@ class Copilot(CallWords):
             self._push("say", max(tx.t, self.engine.radio_busy_until),
                        text=self.engine.library.pilot_readback(tx.instruction_id, issued.slots))
             return
+        if tx.instruction_id == "center.off_course" and self.mode == "full" \
+                and getattr(self.engine, "radio_language", "") in ("", "en"):
+            # "Say intentions", and the copilot has the radios: answered, not left to be asked again every ten minutes
+            # (nine times over Canada, a direct flown in the aircraft's own route)
+            self._push("say", max(tx.t, self.engine.radio_busy_until),
+                       text=f"We're following the route in our flight management, {self._callsign()}")
+            return
         if tx.instruction_id == "common.how_read":
             # Asked after a handoff nobody read back: the readback is the answer (it went out along with "loud and
             # clear", both at once, over each other).
@@ -551,11 +560,22 @@ class Copilot(CallWords):
         tuned = st.comms.tuned
         phase = st.phase
         joined = getattr(engine, "joined_to", None)
+        if joined is not None and joined is self._joined_called and self.mode == "full" and phase != "PARKED" \
+                and self.deck.continuity.settling(t, RETUNE_S) and st.comms.expected is joined \
+                and (tuned is None or tuned.station != joined.station) \
+                and t - self._retuned_t >= RETUNE_EVERY_S:
+            # The sim and the aircraft set COM1 again as they finish loading (twice, 5 and 36 s after): put back
+            self._retuned_t = t
+            self._push("tune", t, facility=joined)
+            return
         if joined is not None and joined is not self._joined_called and self.mode == "full":
+            self._retuned_t = t
             # LocalTC started in the air: over to the controller the flight is with now, and the check-in there.
             self._joined_called = joined
             here = tuned is not None and tuned.station == joined.station
             after = None if here else self._push("tune", t, facility=joined).due
+            if getattr(engine, "joined_back", False):
+                return  # (the sim loaded the flight again, still with them: the frequency put back, no new check-in)
             self._push("checkin", t, facility=joined, after=after, pause=self._rng.uniform(*CHECKIN_AFTER_S))
             return
         if phase == "PARKED" and getattr(engine, "_landed", False):

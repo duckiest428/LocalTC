@@ -76,6 +76,7 @@ TAXI_END_M = 150.0  # this close to the route's end, nothing said about being of
 TAXI_OFF_S = 6.0
 DIVERT_NM = 150.0
 DIVERT_WAIT_S = 15.0
+WEATHER_PAST_NM = 60.0  # ... nor once it's this much further off than it has been: flown past, or turned away
 WEATHER_WITHIN_NM = 300.0  # the destination's weather said only this close to it (about the last 40 minutes)
 WEATHER_ABOVE_FT = 10000.0  # climbing out, the weather ahead said once above this (the sterile cockpit)
 SHORT_RUNWAY_FT = 7000
@@ -228,6 +229,7 @@ class WatchMixin:
         self.divert_due: tuple[float, str] | None = None  # (offer by then, why)
         self.divert_offered: list[Any] = []
         self.weather_said: dict[str, tuple[str, ...]] = {}
+        self.dest_nearest = ("", math.inf)  # the destination, and the nearest the flight has been to it
         self.autobrake_seen: bool = False
 
     # --- events ------------------------------------------------------------------------------------------------------
@@ -705,9 +707,17 @@ class WatchMixin:
             return
         if self.phase == "DEPARTURE" and own.alt_indicated_ft < WEATHER_ABOVE_FT:
             return
-        if self.phase != "ARRIVAL" and (dest := world_airport(st.flight.destination or "")) is not None \
+        dest = world_airport(st.flight.destination or "")
+        if self.phase != "ARRIVAL" and dest is not None \
                 and haversine_nm(own.lat, own.lon, dest.lat, dest.lon) > WEATHER_WITHIN_NM:
             return  # (Haneda's ceiling, six times over China: "why would I need to know that"; said when it's near)
+        if dest is not None and self.phase != "DEPARTURE":
+            # Flown past it and going away (the pilot asleep: Heathrow's ceiling, over Sardinia and on to Libya): not news
+            miles = haversine_nm(own.lat, own.lon, dest.lat, dest.lon)
+            icao = st.flight.destination
+            self.dest_nearest = icao, min(self.dest_nearest[1], miles) if self.dest_nearest[0] == icao else miles
+            if miles > self.dest_nearest[1] + WEATHER_PAST_NM:
+                return
         for icao, role in ((st.flight.destination, "destination"), (self.alternate, "alternate")):
             info = self._atis(icao) if icao else None
             if info is None:

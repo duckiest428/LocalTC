@@ -1833,7 +1833,8 @@ $("#wrapped-back").onclick = () => {
 /** LocalTC's traffic now, in a line or two (Settings). */
 function trafficStatus(s) {
   if (!s || s.mode === "off") return "";
-  const parts = [`${s.live} real flights`, `${s.parked} parked`];
+  const still = s.static ?? 0, gates = Math.max(0, s.parked - still);  // (only there to fill a stand, and real ones at theirs)
+  const parts = [`${s.live + gates} real flights (${gates} at their gates)`, `${still} static`];
   if (s.source) parts.push(`positions from ${s.source}`);
   parts.push(s.fsltl ? "FSLTL models" : "the sim's models (FSLTL isn't installed)");
   if (s.light_models === 0) parts.push("no light aircraft or business jet models installed, so the GA ramps stay empty");
@@ -2337,7 +2338,7 @@ const Settings = {
               <label>Up to<select id="s-traffic-max-gates">${pick(t.max_gates ?? 30, [5, 12, 20, 30, 40, 60, 80])}</select></label></div>
             <span class="hint">Auto goes by the airport's size, the local time there (busy mornings and evenings, a quiet night) and how busy the live traffic shows it today.</span>
             <span class="hint">At the gates, Auto counts the real aircraft already there and always leaves a quarter of the gates free for the arrivals and you.</span>
-            <span class="hint">The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.</span>
+            <span class="hint">The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.</span>
             <span class="hint">LocalTC manages the real aircraft itself: how many by the sim's frame rate, and which by where you are, with arrivals, departures and the gates all kept in. Static aircraft cost frames too: fewer if it suffers. From the next flight.</span>
             <div class="row"><label>Today's real departures, replayed<select id="s-traffic-replay">${[["auto", "Auto: where the live feed has nobody moving on the ground"],
               ["on", "On: at every airport"], ["off", "Off"]].map(([v, label]) =>

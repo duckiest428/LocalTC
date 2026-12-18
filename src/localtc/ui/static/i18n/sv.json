@@ -1149,10 +1149,8 @@
 "{0} nm, {1}°": "{0} nm, {1}°",
 "{0} of {1} airport{2} known on this computer (every airport a flight visits is saved). Any other ICAO is fetched from the sim during a flight.": "{0} av {1} flygplatser kända på den här datorn (varje flygplats en flygning besöker sparas). Alla andra ICAO hämtas från simulatorn under en flygning.",
 "{0} of {1} ready": "{0} av {1} redo",
-"{0} parked": "{0} parkerade",
 "{0} parking spots": "{0} uppställningsplatser",
 "{0} readbacks.": "{0} kollationeringar.",
-"{0} real flights": "{0} verkliga flygningar",
 "{0} runway {1} closed (NOTAM)": "{0} bana {1} stängd (NOTAM)",
 "{0} times.": "{0} gånger.",
 "{0} to {1}.": "{0} till {1}.",
@@ -1652,5 +1650,7 @@
 "MSFS traffic": "MSFS-trafik",
 "Jetways for the traffic at the gates (experimental, MSFS 2024)": "Flygbryggor för trafiken vid gaterna (experimentellt, MSFS 2024)",
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Varje trafikflygplan vid en gate parkeras av simulatorns egen ATC, så att gatens flygbrygga kommer till det, och simulatorn väljer gaten. Ankomsterna som LocalTC landar taxar in till den gate simulatorn ger dem, och en avgångs brygga dras tillbaka före pushbacken. Från nästa flygplan som skapas.",
-"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.": "Det första ”Upp till” räknar alla statiska flygplan, på plattorna och vid gaterna tillsammans; det andra, hur många av dem som mest vid gaterna."
+"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "Det första ”Upp till” räknar alla statiska flygplan, på plattorna och vid gaterna tillsammans; det andra, hur många av dem som mest vid gaterna. Riktiga flygningar vid sina gater räknas aldrig med.",
+"{0} real flights ({1} at their gates)": "{0} riktiga flygningar ({1} vid sina gater)",
+"{0} static": "{0} statiska"
 }

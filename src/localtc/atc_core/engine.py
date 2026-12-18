@@ -21,6 +21,8 @@ from typing import Any
 
 import msgspec
 
+from localtc.sim_api.continuity import FlightContinuity
+from localtc.sim_api.continuity import nowhere as menu_position
 from localtc.sim_api.geo import bearing_deg, haversine_nm
 from localtc.sim_api.geo import dlon as geo_dlon
 from localtc.sim_api.ramp import on_ramp
@@ -117,7 +119,7 @@ from localtc.atc_core.conditions import BEHIND_LANDING_NM, CROSS_HOLD_NM, EXPEDI
 from localtc.atc_core.holding import HoldsMixin
 from localtc.atc_core.gate_requests import GateRequestsMixin
 from localtc.atc_core.ground_priority import Arbiter, Decision, Mover, Pilot
-from localtc.atc_core.routing import OFFER_HOLD_S, Amendment, RoutingMixin, hazards_from
+from localtc.atc_core.routing import OFF_COURSE_MAX, OFFER_HOLD_S, Amendment, RoutingMixin, hazards_from
 from localtc.atc_core.terrain import TerrainModel
 from localtc.atc_core.weather import (
     AtisBoard,
@@ -315,6 +317,7 @@ REGISTRATION = re.compile(r"N\d[0-9A-Z]{1,4}|[A-Z]{1,2}-?[A-Z]{3,4}|C-?[FG][A-Z]
 PRIORITY_RELEASE_S = 300.0
 RESOLVING_SAID = {"stand": "ground.traffic_pulling_in", "push": "ground.traffic_pushing_back",
                   "reroute": "ground.traffic_rerouting"}  # "continue taxi" said for a give way at most this long after it
+PRIORITY_SAY_M = 500.0  # LocalTC's aircraft giving way to the pilot: ground says so this close
 HOLDING_SAID_AFTER_S = 3.0
 RESOLVING_ONCE_S = 600.0  # what one of LocalTC's is doing to get out of the pilot's way: said once in this long
 DETOUR_GRACE_S = 60.0  # going round LocalTC's traffic (or giving way to it): no "off the route" for this long after
@@ -450,12 +453,8 @@ def _vehicle_callsign(ident: str) -> Callsign:
     return Callsign(ident=f"{telephony.upper().replace(' ', '')}{number}", telephony=telephony, flight_number=number)
 
 
-def menu_position(own: OwnshipState) -> bool:
-    """The sim's placeholder position, not an aircraft: 0 N 0 E while it loads, 0 N 90 E in its menu."""
-    return abs(own.lat) < 0.01 and (abs(own.lon) < 0.01 or abs(own.lon - 90.0) < 0.01)
-
-
 JOIN_PHASES = (P.DEPARTURE, P.CRUISE, P.ARRIVAL, P.APPROACH, P.LANDING, P.TAXI_IN)  # LocalTC started with these
+JOIN_SETTLE_S = 20.0  # joined in flight: the level it's at read again this much later (the altimeter settles as it loads)
 JOIN_TERMINAL_NM = 40.0  # joined in flight this close to an airport, and below JOIN_TERMINAL_FT: its departure/approach
 JOIN_TERMINAL_FT = 18000.0
 JOIN_TOWER_NM = 12.0  # ... this close on its final: its tower
@@ -955,6 +954,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         # replay, nothing is coming, and the sim's is used straight away).
         self.real_weather_coming = False
         self._joining: P | None = None  # started with the flight already under way: its controller still to work out
+        self.continuity = FlightContinuity()
+        self._join_level_t: tuple[float, int] | None = None  # joined level: the level read again then, and the one taken
+        self.joined_back = False  # ... the controller it was with already (the sim loaded the flight again): no check-in
         self.joined_to: Facility | None = None  # ... and the controller it's with, once worked out (the copilot calls it)  # every radar controller the flight has had, by station
         self._approach_routes: dict[str, tuple] = {}  # each airport's approaches with their transitions (ApproachesData)
         self.approach_requests: list[str] = []  # airports whose approaches the engine needs; the service asks the sim
@@ -1062,7 +1064,19 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if isinstance(event, Transcript) and event.text.strip():
             event = self._heard_in(event)
         with regions.speaking(self.region), tongues.speaking(self.radio_language or "en"):
-            out = self._handle(event)
+            # A flight the sim loaded again half way: the same one carries on (``FlightContinuity``)
+            was_with = self.state.comms.tuned or self.state.comms.expected
+            events, resumed = self.continuity.see(event)
+            out = []
+            if resumed:
+                self.tracker.detector.resume()  # (the jump to where it was loaded isn't the phase's)
+                self._area_cache.clear()  # (whose airspace: where it is now)
+                self.tracker.paused = False
+                self._off_course_t = event.t  # (not "say intentions" the second it's back)
+            for e in events:
+                out += self._handle(e)
+            if resumed:
+                out += self._resumed(event, was_with)
         if self._online_after_readback:
             out += self._online_reminders(event, out)
         if self.online_muted:
@@ -2154,6 +2168,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             out += self._on_phase_change(change, own)
         if self._joining is not None:
             out += self._joined_with(own)
+        self._join_level(own)
         if not self.tracker.paused and not self.online_muted:
             out += self._monitor(own)  # paused, the world stands still: no calls of ATC's own (online: none of LocalTC's)
         out += self._arrived_at_gate(own)
@@ -2465,13 +2480,49 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             self._assign(cruise_ft=cruise)
         if not own.on_ground and abs(own.vs_fpm) < 300:
             self._assign(altitude_ft=int(round(own.alt_indicated_ft, -2)))
+            self._join_level_t = t + JOIN_SETTLE_S, int(round(own.alt_indicated_ft, -2))
         if own.squawk and own.squawk not in RESERVED_SQUAWKS and own.squawk not in ("7000", "7500", "7600", "7700"):
             self._assign(squawk=own.squawk)
+
+    def _join_level(self, own: OwnshipState) -> None:
+        """Joined level, a little later: the level it's really at. The sim's altimeter reads the true altitude for the
+        first second after a flight loads (36,990 ft at FL390), and the flight was "2,000 high, we're cleared FL371"."""
+        if self._join_level_t is None or own.t < self._join_level_t[0]:
+            return
+        taken, self._join_level_t = self._join_level_t[1], None
+        st = self.state
+        if not own.on_ground and abs(own.vs_fpm) < 300 and st.assignments.altitude_ft == taken:  # (nothing given since)
+            level = int(round(own.alt_indicated_ft, -2))
+            cruise = st.assignments.cruise_ft or st.flight.cruise_ft
+            self._assign(altitude_ft=cruise if cruise and abs(level - cruise) <= 300 else level)
+
+    def _resumed(self, own: OwnshipState, was_with: Facility | None) -> list[BusEvent]:
+        """The sim loaded the flight again in the air: everything stays as it was. The radios came back on whatever the sim
+        sets them to: the controller it was with (or the one for where it is now, picked up further on) is where it
+        should be, the copilot tunes it, and the pilot's told."""
+        st = self.state
+        self._place_on_route(own)
+        phase = P(st.phase) if st.phase else None
+        there = self._join_target(own, phase) if phase in JOIN_PHASES and phase is not P.TAXI_IN else None
+        to = there if there is not None and (was_with is None or was_with.controller == there.controller) else was_with
+        logging.getLogger(__name__).info("ATC: the sim loaded the flight again, the same one carries on (%s)",
+                                         to.station if to is not None else "no controller")
+        if to is None:
+            return []
+        self.joined_back = was_with is not None and was_with.station == to.station
+        self.joined_to, self._joining = to, None
+        st.comms.expected = to
+        if to.controller == "center":
+            self._sector, self._sector_since = to, own.t
+            self._radar_seen.setdefault(to.station, to)
+        return [self._alert(own.t, "resumed", f"The sim loaded the flight again: carrying on with {to.station} on "
+                                              f"{to.mhz:.3f}, your clearances as they were.")]
 
     def _joined_with(self, own: OwnshipState) -> list[BusEvent]:
         """Joined in flight: the controller the flight should be talking to, once the airports are known. It's where
         the pilot is sent (``comms.expected``), its first call there the check-in; the pilot is told where that is."""
         st, phase = self.state, self._joining
+        self._place_on_route(own)
         to = self.online_back_to or self._join_target(own, phase)
         if to is None:
             return []  # (its airport not loaded yet: asked again next second)
@@ -2480,7 +2531,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             self._sector, self._sector_since = to, own.t
             self._radar_seen.setdefault(to.station, to)
         st.comms.expected = to
-        self.joined_to = to
+        self.joined_to, self.joined_back = to, False
         return [self._alert(own.t, "joined", f"Joined in flight, {phase.value.lower()}: call {to.station} on "
                                              f"{to.mhz:.3f}. Your clearance, takeoff and squawk are taken as given.")]
 
@@ -4117,6 +4168,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             d = decisions[oid]
             if oid in self._priority_said:
                 continue
+            if d.kind == "traffic_gives_way" and (x := self._traffic.get(oid)) is not None \
+                    and _distance_nm(own.lat, own.lon, x.lat, x.lon) * 1852.0 > PRIORITY_SAY_M:
+                continue  # (seen to from further off than that; the pilot's told once it's one they can see)
             if d.kind == "traffic_gives_way" and d.resolving in RESOLVING_SAID:
                 # Out of a standoff with this aircraft: what the traffic's doing about it, and the pilot's part (hold
                 # while it pulls in or is pushed back; carry on while it goes round). "Continue taxi" once it's done.
@@ -5778,6 +5832,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 or not re.search(r"\b(?:course|route|routing|track|deviat\w*|weather|intentions|rejoin\w*)\b", text):
             return False
         self._off_course_t = t  # (the next "say intentions" waits its full time from the answer)
+        self.__dict__.setdefault("_off_course_told", {})[facility.station] = OFF_COURSE_MAX  # (answered: not asked again here)
         self._schedule(t, "common.roger", {}, facility, expects_readback=False)
         return True
 

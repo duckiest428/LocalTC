@@ -121,9 +121,9 @@ def test_routes_go_round_the_users_way():
     graph = TaxiGraph(geo)
     a, b = geo.xy(41.80, 12.25), geo.xy(41.80 - 1200 / 111_120.0, 12.25)
     with graph.avoiding([a, b], 30.0, penalty_m=400.0):
-        assert graph._passes_avoided(("point", 1), ("point", 2))  # along the user's way: costs more
-        assert not graph._passes_avoided(("point", 0), ("point", 3))  # well off it
-    assert graph._avoid is None
+        assert graph._avoided_cost(("point", 1), ("point", 2)) > 0  # along the user's way: costs more
+        assert not graph._avoided_cost(("point", 0), ("point", 3))  # well off it
+    assert not graph._avoid
 
 
 def test_push_anyway_answered_yes_or_asked_again_is_the_push():

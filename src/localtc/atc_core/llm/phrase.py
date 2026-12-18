@@ -97,7 +97,8 @@ THANKS = re.compile(r",?\s*\b(?:thanks(?: a lot| very much)?|thank you(?: very m
 # "When able" the model tacks on ("push back and start up approved, tail left when able", "cross runway 09 when able",
 # "descend via OLAHS3 ... when able", "roger, no rush, when able"): the pilot's own time given where the controller gave
 # none. Taken out of an instruction that didn't have it.
-WHEN_ABLE = re.compile(r",?\s*\bwhen (?:able|ready)\b", re.IGNORECASE)
+# ("No rush" with it: "altimeter 29.90, no rush", to a pilot who'd asked for the altimeter.)
+WHEN_ABLE = re.compile(r",?\s*\b(?:no rush\b(?:,?\s*when (?:able|ready)\b)?|when (?:able|ready)\b)", re.IGNORECASE)
 
 
 def without_when_able(text: str) -> str:

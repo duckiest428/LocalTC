@@ -78,6 +78,7 @@ from localtc.sim_api import (
     SimLifecycle,
     WeatherReport,
 )
+from localtc.sim_api.continuity import FlightContinuity
 from localtc.sim_api.events import REPEATED
 from localtc.sim_api.geo import haversine_nm
 from localtc.markup import unmarked
@@ -415,6 +416,7 @@ class CabinCrew:
         self._to_word: set[str] = set()  # the announcements it may word
         self._rolling_since: float | None = None
         self.model_wait_s = 10.0
+        self._continuity = FlightContinuity()
         self._said_path: Any = None  # where the wordings said on the last flights are kept (``remember``)
         self._said_before: dict[str, list[str]] = {}  # key -> the wordings said last, newest last
         self._new_flight()
@@ -863,6 +865,12 @@ class CabinCrew:
         return out
 
     def _happened(self, ev: Any) -> list[Any]:
+        out: list[Any] = []
+        for e in self._continuity.see(ev)[0]:  # (the flight loaded again in the air: the cabin carries on)
+            out += self._event(e)
+        return out
+
+    def _event(self, ev: Any) -> list[Any]:
         self._t = max(self._t, ev.t)
         out: list[Any] = []
         if isinstance(ev, SimLifecycle) and ev.kind in ("flight_loaded", "aircraft_loaded"):

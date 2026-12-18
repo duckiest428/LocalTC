@@ -843,13 +843,14 @@ class SimFrameRate(Event, tag="sim_frame_rate"):
 
 class TrafficControlStatus(Event, tag="traffic_control_status"):
     """What LocalTC's traffic is doing, for the app and the log: the real flights it's flying in the sim (``live``),
-    the aircraft it parked at the gates (``parked``), and the sim's own traffic still around (``native``: it should be
-    off while LocalTC's is on)."""
+    the aircraft it parked at the gates (``parked``, ``static`` of them only there to fill a stand, the rest real ones
+    at their gates), and the sim's own traffic still around (``native``: it should be off while LocalTC's is on)."""
 
     mode: str  # off, on
     source: str = ""  # where the live positions come from ("adsb.lol"), "" while none has answered
     live: int = 0
     parked: int = 0
+    static: int = 0
     native: int = 0
     fsltl: bool = False
     # How many light aircraft, turboprop and business jet types anything installed draws: 0, the GA ramps stay empty

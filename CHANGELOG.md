@@ -65,6 +65,37 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **The sim loading your flight again no longer starts LocalTC over:** after a crash of the aircraft's own systems, or of
+  the sim, load the flight again in the air and it's the same flight: your clearances, level and squawk, the controller
+  you're with, the copilot and the cabin all carry on. It works when you pick it up further along the route too. The
+  copilot puts COM1 back on the controller's frequency (the sim resets it as it loads, which used to count as you
+  tuning away, and nobody called ATC again) and dials the squawk back in. No "Altitude! 1,900 high" while the
+  altimeter settles.
+- **A taxi route from every gate:** where the scenery leaves a gate's lane short of the taxiways (gate 74 at Calgary,
+  by 29 m), ground said only "runway 35R, taxi to the runway", and LocalTC's own traffic could never leave it. The lane
+  is now joined to the nearest taxiway, so you get the whole route.
+- **Nobody stands on your taxiway waiting for you:** one of LocalTC's that found another way round you was still told
+  to stop where it was every second, and stood there until you'd taxied through it. It turns off at the junction and
+  goes. It's seen coming from 900 m, not 400, and when ground gives you your route, anything that would come down it
+  the other way is sent another way at once. It no longer goes round in a circle to come back at a junction it has just
+  passed, turns round on a taxiway after pulling aside, or takes a three-kilometre way round to let another by.
+- **The real flights on the ground come first:** at the gate the live flights come from 15 nm around, from 25 once you've
+  got your taxi clearance, and from 60 in the air. Those only flying by are left out on the ground beyond 8 nm, and any
+  places left go to the ones on the ground. With the sim short of frames, static aircraft out of your sight go first,
+  down to ten, before any real flight does. Those beside your gate are there in the first minute and a half, and no
+  more are made behind you as you taxi off. Settings > Traffic counts them apart: real flights, how many of those are at
+  their gates, and static ones (the "Up to" is for static ones only).
+- **Fewer go-arounds for LocalTC's traffic:** an arrival was sent around at three quarters of a mile with a departure
+  still on the runway, even one at 110 knots, 1,700 m down it. Now only if the runway's still not going to be clear.
+- **The copilot starts the descent properly:** past the top of descent with the cruise level still in the window, it
+  sets the altitude you're cleared to before it pushes the knob (it pushed at 39,000 ft, seven times over, and nothing
+  happened). If the aircraft still isn't going down after two tries, it tells you.
+- **The copilot answers "say intentions"** when it has the radios ("we're following the route in our flight
+  management"), and that controller doesn't ask again. The weather at a destination you've flown past isn't read out
+  any more.
+- **Directs count from where you are:** flying past a fix of your route some way off it counts as passing it, so a
+  centre doesn't offer you a "shortcut" to one behind you, and LocalTC started (or loaded again) half way is on the
+  right leg from the start.
 - **Holds only when they're needed:** a delay that speed control and vectors take up (up to 8 minutes beyond the time
   to the field) gets "reduce speed to 250 knots, number 6 for the approach" instead of a hold. A hold is now at the
   start of the arrival (the STAR's first fix still ahead, up to 90 nm out), not at its last fix where the vectors
@@ -131,8 +162,7 @@ a new minor version adds features, a patch fixes them.
   as it's made, and used to place it, instead of its centre of gravity's figure.
 - **The jetway's aircraft rolls to where it parks:** an arrival taxiing in to a jetway gate stops where the sim's ATC
   parked its copy, a few metres short of the stand's mark, instead of stopping on the mark and rolling back to it.
-- **Less traffic on the ground:** on the ground the live flights come from 25 nm around, not 60 (the ones flying far
-  off are never seen from there, only paid for in frames); in the air, the whole 60 again. And the first "Up to" in
+- **Static aircraft have one limit:** the first "Up to" in
   Settings > Traffic is now every static aircraft, on the ramps and at the gates together (30 at Kennedy was 30 on the
   ramps and 30 more at the gates); the second, how many of those at the gates at most. Its default is now 30.
 - **Runway crossings are called before the runway:** LocalTC's departures saw a runway only 40 m ahead of their nose,

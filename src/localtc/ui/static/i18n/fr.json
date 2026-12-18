@@ -1149,10 +1149,8 @@
 "{0} nm, {1}°": "{0} nm, {1}°",
 "{0} of {1} airport{2} known on this computer (every airport a flight visits is saved). Any other ICAO is fetched from the sim during a flight.": "{0} aéroports sur {1} connus sur cet ordinateur (chaque aéroport visité par un vol est enregistré). Tout autre code OACI est récupéré dans le simulateur pendant un vol.",
 "{0} of {1} ready": "{0} sur {1} prêts",
-"{0} parked": "{0} au parking",
 "{0} parking spots": "{0} postes de stationnement",
 "{0} readbacks.": "{0} collationnements.",
-"{0} real flights": "{0} vrais vols",
 "{0} runway {1} closed (NOTAM)": "{0} piste {1} fermée (NOTAM)",
 "{0} times.": "{0} fois.",
 "{0} to {1}.": "{0} vers {1}.",
@@ -1652,5 +1650,7 @@
 "MSFS traffic": "Trafic MSFS",
 "Jetways for the traffic at the gates (experimental, MSFS 2024)": "Passerelles pour le trafic aux portes (expérimental, MSFS 2024)",
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Chaque avion de ligne à une porte est stationné par l'ATC du simulateur lui-même, pour que la passerelle de la porte vienne à lui, et c'est le simulateur qui choisit la porte. Les arrivées que LocalTC pose roulent jusqu'à la porte que le simulateur leur donne, et la passerelle d'un départ se retire avant le repoussage. À partir du prochain avion créé.",
-"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.": "Le premier « Jusqu'à » compte tous les avions statiques, sur les aires de trafic et aux portes ensemble ; le second, combien d’entre eux aux portes au plus."
+"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "Le premier « Jusqu'à » compte tous les avions statiques, sur les aires de trafic et aux portes ensemble ; le second, combien d’entre eux aux portes au plus. Les vrais vols à leurs portes n'y comptent jamais.",
+"{0} real flights ({1} at their gates)": "{0} vrais vols ({1} à leurs portes)",
+"{0} static": "{0} statiques"
 }

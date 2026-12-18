@@ -1,0 +1,349 @@
+{
+ "source": "simbrief",
+ "callsign": "ACA850",
+ "origin": "CYYC",
+ "destination": "EGLL",
+ "alternate": "EGCC",
+ "cruise_ft": 39000,
+ "route": "DCT LOMLO Q961 TULOV DCT IMOTA DCT 54N100W 56N090W 58N080W DCT TUNNI DCT MIBNO DCT PIDSO DCT 60N050W 5930N04000W 58N030W 5630N02000W DCT ETARI DCT MOGLO DCT OLAPO DCT BOFUM Q37 MALUD Q38 NUGRA NUGR1H",
+ "aircraft": "A333",
+ "registration": "G-CCCR",
+ "sid": "",
+ "star": "NUGR1H",
+ "dep_runway": "35R",
+ "arr_runway": "27L",
+ "origin_name": "YYC CALGARY INTL",
+ "destination_name": "HEATHROW",
+ "fixes": [
+  {
+   "ident": "LOMLO",
+   "lat": 51.069722,
+   "lon": -113.386667,
+   "alt_ft": 16600,
+   "via": "DCT",
+   "kind": "wpt",
+   "stage": "CLB",
+   "time_s": 407
+  },
+  {
+   "ident": "PERTU",
+   "lat": 51.059722,
+   "lon": -113.218611,
+   "alt_ft": 18500,
+   "via": "Q961",
+   "kind": "wpt",
+   "stage": "CLB",
+   "time_s": 462
+  },
+  {
+   "ident": "TULOV",
+   "lat": 50.926389,
+   "lon": -111.475556,
+   "alt_ft": 31200,
+   "via": "Q961",
+   "kind": "wpt",
+   "stage": "CLB",
+   "time_s": 920
+  },
+  {
+   "ident": "TOC",
+   "lat": 51.437675,
+   "lon": -109.74503,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "ltlg",
+   "stage": "CLB",
+   "time_s": 1366
+  },
+  {
+   "ident": "IMOTA",
+   "lat": 51.916667,
+   "lon": -108.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 1899
+  },
+  {
+   "ident": "54N100W",
+   "lat": 54.0,
+   "lon": -100.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "ltlg",
+   "stage": "CRZ",
+   "time_s": 4271
+  },
+  {
+   "ident": "56N090W",
+   "lat": 56.0,
+   "lon": -90.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "ltlg",
+   "stage": "CRZ",
+   "time_s": 7006
+  },
+  {
+   "ident": "58N080W",
+   "lat": 58.0,
+   "lon": -80.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "ltlg",
+   "stage": "CRZ",
+   "time_s": 9552
+  },
+  {
+   "ident": "TUNNI",
+   "lat": 60.0,
+   "lon": -70.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 11911
+  },
+  {
+   "ident": "MIBNO",
+   "lat": 60.583333,
+   "lon": -62.533333,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 13496
+  },
+  {
+   "ident": "PIDSO",
+   "lat": 60.466667,
+   "lon": -58.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 14436
+  },
+  {
+   "ident": "60N050W",
+   "lat": 60.0,
+   "lon": -50.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "ltlg",
+   "stage": "CRZ",
+   "time_s": 16116
+  },
+  {
+   "ident": "5930N04000W",
+   "lat": 59.5,
+   "lon": -40.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "ltlg",
+   "stage": "CRZ",
+   "time_s": 18249
+  },
+  {
+   "ident": "58N030W",
+   "lat": 58.0,
+   "lon": -30.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "ltlg",
+   "stage": "CRZ",
+   "time_s": 20492
+  },
+  {
+   "ident": "5630N02000W",
+   "lat": 56.5,
+   "lon": -20.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "ltlg",
+   "stage": "CRZ",
+   "time_s": 22693
+  },
+  {
+   "ident": "ETARI",
+   "lat": 55.5,
+   "lon": -15.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 23839
+  },
+  {
+   "ident": "MOGLO",
+   "lat": 55.5,
+   "lon": -14.0,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 24069
+  },
+  {
+   "ident": "OLAPO",
+   "lat": 53.780278,
+   "lon": -7.294611,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 25775
+  },
+  {
+   "ident": "BOFUM",
+   "lat": 53.537222,
+   "lon": -5.5,
+   "alt_ft": 39000,
+   "via": "DCT",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 26233
+  },
+  {
+   "ident": "BAKOX",
+   "lat": 53.528722,
+   "lon": -5.159175,
+   "alt_ft": 39000,
+   "via": "Q37",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 26319
+  },
+  {
+   "ident": "BAVUD",
+   "lat": 53.518972,
+   "lon": -4.852539,
+   "alt_ft": 39000,
+   "via": "Q37",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 26397
+  },
+  {
+   "ident": "DONAX",
+   "lat": 53.486483,
+   "lon": -3.961178,
+   "alt_ft": 39000,
+   "via": "Q37",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 26627
+  },
+  {
+   "ident": "MALUD",
+   "lat": 53.413381,
+   "lon": -3.608417,
+   "alt_ft": 39000,
+   "via": "Q37",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 26720
+  },
+  {
+   "ident": "VOLFI",
+   "lat": 53.343092,
+   "lon": -3.364031,
+   "alt_ft": 39000,
+   "via": "Q38",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 26792
+  },
+  {
+   "ident": "NUGRA",
+   "lat": 53.029564,
+   "lon": -2.303756,
+   "alt_ft": 39000,
+   "via": "Q38",
+   "kind": "wpt",
+   "stage": "CRZ",
+   "time_s": 27107
+  },
+  {
+   "ident": "TOD",
+   "lat": 53.00142,
+   "lon": -2.274136,
+   "alt_ft": 39000,
+   "via": "NUGR1H",
+   "kind": "ltlg",
+   "stage": "CRZ",
+   "time_s": 27122
+  },
+  {
+   "ident": "TOBID",
+   "lat": 52.216667,
+   "lon": -1.466389,
+   "alt_ft": 20000,
+   "via": "NUGR1H",
+   "kind": "wpt",
+   "stage": "DSC",
+   "time_s": 27781
+  },
+  {
+   "ident": "SOPIT",
+   "lat": 51.958289,
+   "lon": -1.107319,
+   "alt_ft": 15000,
+   "via": "NUGR1H",
+   "kind": "wpt",
+   "stage": "DSC",
+   "time_s": 28005
+  },
+  {
+   "ident": "WCO",
+   "lat": 51.852919,
+   "lon": -0.962408,
+   "alt_ft": 12300,
+   "via": "NUGR1H",
+   "kind": "ndb",
+   "stage": "DSC",
+   "time_s": 28099
+  },
+  {
+   "ident": "BNN",
+   "lat": 51.726164,
+   "lon": -0.54975,
+   "alt_ft": 7000,
+   "via": "NUGR1H",
+   "kind": "vor",
+   "stage": "DSC",
+   "time_s": 28299
+  },
+  {
+   "ident": "EGLL",
+   "lat": 51.4775,
+   "lon": -0.461389,
+   "alt_ft": 2600,
+   "via": "NUGR1H",
+   "kind": "apt",
+   "stage": "DSC",
+   "time_s": 28914
+  }
+ ],
+ "simbrief_id": "1797540347",
+ "rules": "IFR",
+ "perf": {
+  "units": "kgs",
+  "block_fuel_lb": 114351.0,
+  "takeoff_fuel_lb": 113152.0,
+  "landing_fuel_lb": 19423.0,
+  "reserve_fuel_lb": 4581.0,
+  "zfw_lb": 320869.0,
+  "v1": 148,
+  "vr": 153,
+  "v2": 159,
+  "takeoff_flaps": "1",
+  "vref": 126,
+  "landing_flaps": "FULL",
+  "sched_out_s": 1797542100,
+  "sched_off_s": 1797543300,
+  "pax": 236,
+  "sched_in_s": 1797572700
+ }
+}

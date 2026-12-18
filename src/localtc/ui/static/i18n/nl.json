@@ -1149,10 +1149,8 @@
 "{0} nm, {1}°": "{0} nm, {1}°",
 "{0} of {1} airport{2} known on this computer (every airport a flight visits is saved). Any other ICAO is fetched from the sim during a flight.": "{0} van de {1} luchthavens bekend op deze computer (elke luchthaven die een vlucht aandoet, wordt opgeslagen). Elke andere ICAO wordt tijdens een vlucht uit de simulator gehaald.",
 "{0} of {1} ready": "{0} van {1} klaar",
-"{0} parked": "{0} geparkeerd",
 "{0} parking spots": "{0} parkeerplaatsen",
 "{0} readbacks.": "{0} readbacks.",
-"{0} real flights": "{0} echte vluchten",
 "{0} runway {1} closed (NOTAM)": "{0} baan {1} gesloten (NOTAM)",
 "{0} times.": "{0} keer.",
 "{0} to {1}.": "{0} naar {1}.",
@@ -1652,5 +1650,7 @@
 "MSFS traffic": "MSFS-verkeer",
 "Jetways for the traffic at the gates (experimental, MSFS 2024)": "Vliegtuigslurven voor het verkeer bij de gates (experimenteel, MSFS 2024)",
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Elk verkeersvliegtuig bij een gate wordt door de eigen ATC van de simulator geparkeerd, zodat de slurf van de gate naar het toestel komt, en de simulator kiest de gate. De aankomsten die LocalTC laat landen taxiën naar de gate die de simulator ze geeft, en de slurf van een vertrek gaat terug voor de pushback. Vanaf het volgende gemaakte vliegtuig.",
-"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.": "De eerste „Tot” telt alle statische vliegtuigen, op de platforms en bij de gates samen; de tweede, hoeveel daarvan hoogstens bij de gates."
+"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "De eerste „Tot” telt alle statische vliegtuigen, op de platforms en bij de gates samen; de tweede, hoeveel daarvan hoogstens bij de gates. Echte vluchten aan hun gate tellen nooit mee.",
+"{0} real flights ({1} at their gates)": "{0} echte vluchten ({1} aan hun gate)",
+"{0} static": "{0} statisch"
 }

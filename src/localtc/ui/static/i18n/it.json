@@ -1149,10 +1149,8 @@
 "{0} nm, {1}°": "{0} nm, {1}°",
 "{0} of {1} airport{2} known on this computer (every airport a flight visits is saved). Any other ICAO is fetched from the sim during a flight.": "{0} di {1} aeroporti noti su questo computer (ogni aeroporto visitato da un volo viene salvato). Ogni altro ICAO viene preso dal simulatore durante un volo.",
 "{0} of {1} ready": "{0} di {1} pronti",
-"{0} parked": "{0} parcheggiati",
 "{0} parking spots": "{0} piazzole",
 "{0} readbacks.": "{0} readback.",
-"{0} real flights": "{0} voli reali",
 "{0} runway {1} closed (NOTAM)": "{0} pista {1} chiusa (NOTAM)",
 "{0} times.": "{0} volte.",
 "{0} to {1}.": "{0} a {1}.",
@@ -1652,5 +1650,7 @@
 "MSFS traffic": "Traffico MSFS",
 "Jetways for the traffic at the gates (experimental, MSFS 2024)": "Pontili d'imbarco per il traffico ai gate (sperimentale, MSFS 2024)",
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Ogni aereo di linea a un gate viene parcheggiato dall'ATC del simulatore stesso, così il pontile del gate arriva fino a lui, ed è il simulatore a scegliere il gate. Gli arrivi che LocalTC fa atterrare rullano fino al gate che il simulatore assegna loro, e il pontile di una partenza si ritira prima del pushback. Dal prossimo aereo creato.",
-"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most.": "Il primo «Fino a» conta tutti gli aerei statici, sui piazzali e ai gate insieme; il secondo, quanti di loro al massimo ai gate."
+"The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "Il primo «Fino a» conta tutti gli aerei statici, sui piazzali e ai gate insieme; il secondo, quanti di loro al massimo ai gate. I voli reali ai loro gate non contano mai.",
+"{0} real flights ({1} at their gates)": "{0} voli reali ({1} ai loro gate)",
+"{0} static": "{0} statici"
 }

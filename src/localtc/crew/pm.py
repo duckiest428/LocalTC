@@ -55,6 +55,7 @@ from localtc.sim_api import (
     AircraftSystems,
     AircraftVars,
     AtcTransmission,
+    ConnectionStatus,
     CopilotEvent,
     GroundStatus,
     CrewAction,
@@ -301,6 +302,8 @@ class PilotMonitoring:
     def _observe(self, ev: Any) -> list[Any]:
         out: list[Any] = []
         self.deck.observe(ev)
+        if isinstance(ev, ConnectionStatus) and not ev.connected:
+            self.intent = None  # (a "confirm" after the sim's back isn't for what was asked before it went)
         if self.deck.generation != self._generation:  # a new flight, or the sim back after a disconnect
             self._generation = self.deck.generation
             self._start()

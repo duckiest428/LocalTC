@@ -308,16 +308,21 @@ def test_the_same_words_twice_are_not_said_again():
     assert deck.check(on_purpose, 6.0) is None  # answering "say again"
 
 
-def test_a_reconnect_starts_a_new_flight_and_drops_everything():
+@pytest.mark.parametrize("flying", [False, True])
+def test_a_reconnect_drops_everything_and_starts_a_new_flight_unless_still_flying(flying):
+    """The sim back with the aircraft on the ground: a new flight. Back in the air near where it was: the same one, what
+    was waiting still dropped (a "confirm" isn't for what was asked before the sim went)."""
+    where = dict(on_ground=not flying, alt_agl_ft=30000.0 if flying else 0.0)
     deck = FlightDeck()
     pm = PilotMonitoring(FakeEngine(), profiles=PROFILES, deck=deck)
     pm.observe(AircraftIdentity(t=0.0, title="Airbus A320neo", atc_model="A20N"))
-    pm.observe(own(0.5))
+    pm.observe(own(0.5, **where))
     heard(pm, 1.0, "squawk 7700")
     queued = deck.submit("radio", "checkin", "checkin:X", 1.0, text="X")
     pm.observe(ConnectionStatus(t=2.0, connected=False))
     pm.observe(ConnectionStatus(t=30.0, connected=True))
-    assert deck.generation == 2 and queued.cancelled and pm.intent is None
+    pm.observe(own(30.5, **where))
+    assert deck.generation == (1 if flying else 2) and queued.cancelled and pm.intent is None
     assert not sent(heard(pm, 31.0, "confirm"))
 
 

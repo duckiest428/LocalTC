@@ -92,6 +92,8 @@ SLEWED_S = 12.0  # after it's let go: the speeds settle
 TOD_PAST_MIN = 3.0
 TOD_PUSH_MIN = 6.0
 TOD_PAST_EVERY_S = 120.0  # ... and again
+TOD_PUSHES = 2  # the knob pushed this often, and still level: it isn't answering, said once and left to the captain
+RESUMED_QUIET_S = 60.0  # the sim loaded the flight again: its instruments settle this long before they're gone by
 LONG_CRUISE_MIN = 40.0  # a cruise this long before the descent: time for a chatty copilot's offer
 MOMENT_S = 4.0  # a callout of the moment ("seventy knots", "minimums"): said within this, over the radio if need
 # be, or not at all (38 seconds late behind a go-around call, "seventy knots" was worse than nothing)
@@ -238,6 +240,8 @@ class Monitor(WatchMixin):
         self.ias_history: list[tuple[float, float]] = []  # (t, IAS) over the last SPEED_TREND_S
         self.perf = perf or PlanPerf()
         self._slewed_t = -math.inf
+        self._resumed_t = math.inf  # the sim loaded the flight again then, and it carries on
+        self._tod_pushes = 0  # the descent started for the captain, and it didn't start
         self.to_tod_min: float | None = None  # minutes to the top of descent, in the cruise
         self.vars: dict[str, float] = {}  # the sim's values watched for the cabin (GSX's boarding)
         self.plan_source = plan_source
@@ -365,6 +369,13 @@ class Monitor(WatchMixin):
             told = self._online_told_to
             if told is None or told[1] != to.station or t - told[0] > 15.0:
                 self._call("joined", ROUTINE, t, f"We should be with {to.station}, {speech.frequency_display(to.mhz)}.")
+        elif isinstance(ev, AtcAlert) and ev.kind == "resumed" and self.engine is not None \
+                and (to := getattr(self.engine, "joined_to", None)) is not None:
+            # The sim loaded the flight again, half way: nothing starts over, and the radios need putting back
+            self._resumed_t = t
+            self._call("resumed", ROUTINE, t, f"We're back, carrying on. Putting {to.station} back on the radio, "
+                                              f"{speech.frequency_display(to.mhz)}." if self.radio_mode() == "full" else
+                       f"We're back, carrying on. We're with {to.station}, {speech.frequency_display(to.mhz)}.", again_s=120.0)
         elif isinstance(ev, AtcAlert) and ev.kind in AIRSPACE_ALERTS:
             # A VFR flight and the airspace (ATC's watch, ``atc_core.vfr``): the zone ahead and who to call, or gone in
             # without it, said by the copilot as a crew member would.
@@ -756,6 +767,15 @@ class Monitor(WatchMixin):
             self._slewed_t = t
         if t - self._slewed_t < SLEWED_S:
             return
+        if 0.0 <= t - self._resumed_t:
+            if t - self._resumed_t < RESUMED_QUIET_S:
+                return  # ("Altitude! 1,900 high": the altimeter reading as the flight loaded)
+            self._resumed_t = math.inf
+            squawk = self.engine.state.assignments.squawk if self.engine is not None else None
+            if squawk and own.squawk and own.squawk != squawk:
+                self._call("resumed_squawk", ROUTINE, t, f"Squawk {squawk} back in." if self.hands
+                           else f"The transponder went back to {own.squawk}, we're {squawk}.", again_s=120.0,
+                           commands=(Command("squawk", squawk),))
         with regions.speaking(self._region()):
             self._always(own, prev, t)
             if own.on_ground:
@@ -1340,10 +1360,23 @@ class Monitor(WatchMixin):
             # (San Diego, 5,000 set at the cruise level and the knob never pushed: 9,000 ft high at the final.)
             push = self.hands and "altitude_push" in self.c.profile.actions and "altitude" not in self.c.dead \
                 and minutes <= -TOD_PUSH_MIN
-            self._call("tod_past_push" if push else "tod_past", ROUTINE, t,
-                       "We're well past the top of descent, still level. Starting us down, managed."
-                       if push else "We're past the top of descent, and still level. We need to start down.",
-                       again_s=TOD_PAST_EVERY_S, commands=(Command("knob", "push", "altitude"),) if push else ())
+            commands: tuple[Command, ...] = ()
+            if push and self._tod_pushes < TOD_PUSHES:
+                # The cleared altitude set first, where the window still has the cruise level: pushed at 39,000 the knob
+                # has nowhere to go (an A330 was "starting us down, managed" seven times, from Birmingham to the Channel)
+                target, window = st.assignments.altitude_ft, self.c.systems
+                if window is not None and window.ap_altitude_sel > own.alt_indicated_ft - 300:
+                    commands = (Command("altitude", str(target)),)
+                commands += (Command("knob", "push", "altitude"),)
+            if push and not commands:
+                self._call("tod_stuck", SAFETY, t, "It isn't starting down, Captain. We need the descent, your controls.")
+            elif self._call("tod_past_push" if push else "tod_past", ROUTINE, t,
+                            "We're well past the top of descent, still level. Starting us down, managed."
+                            if push else "We're past the top of descent, and still level. We need to start down.",
+                            again_s=TOD_PAST_EVERY_S, commands=commands) and push:
+                self._tod_pushes += 1
+        elif not level_now:
+            self._tod_pushes = 0
         if self.personality.offers_weather and self.phase == "CRUISE" and minutes > LONG_CRUISE_MIN                 and t - self.f.said.get("toc", t) > 600 and self.offer is None and self.verbosity != "quiet"                 and self._call("offer_wx", ROUTINE, t, "We've got a while. Want the weather at the destination?"):
             self.offer = Offer("weather", st.flight.destination or "", t + 45.0)  # a chatty companion's question
         # Fuel against the plan and the reserve: only from a steady cruise burn, measured over minutes. The burn in

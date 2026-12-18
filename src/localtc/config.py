@@ -300,6 +300,7 @@ class CloudConfig(_Section):
     here."""
 
     enabled: bool = False
+    backend: Literal["providers", "chatgpt"] = "providers"
     # The services to try, first to last: Mistral (the most generous free limits), then the one needing no key. A service that needs a key and has none is skipped.
     order: list[str] = msgspec.field(default_factory=lambda: list(CLOUD_ORDER))
     models: dict[str, list[str]] = msgspec.field(default_factory=dict)  # a service's models, replacing its own list

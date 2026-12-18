@@ -112,6 +112,14 @@ class AppServer:
                 if path == "/api/events":
                     await self._events(writer)
                     return
+                if method == "POST" and path in ("/api/cloud/chatgpt", "/api/cloud/chatgpt/test"):
+                    hosts = {f"127.0.0.1:{self.port}", f"localhost:{self.port}"}
+                    origin = headers.get("origin")
+                    json_body = headers.get("content-type", "").partition(";")[0].strip().lower() == "application/json"
+                    if headers.get("host") not in hosts or (origin and origin not in {f"http://{h}" for h in hosts}) or not json_body:
+                        _write_response(writer, 403, "application/json", b'{"error":"Use the LocalTC settings page"}', keep_alive=False)
+                        await writer.drain()
+                        return
                 status, content_type, payload = await self._respond(method, path, query, body)
                 _write_response(writer, status, content_type, payload, keep_alive=headers.get("connection") != "close")
                 await writer.drain()

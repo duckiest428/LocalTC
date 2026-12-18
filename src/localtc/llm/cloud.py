@@ -443,12 +443,13 @@ class TestResult:
     detail: str = ""
 
 
-def check(routes: list[Route], *, timeout_s: float = 20.0, transport: Transport = _urllib) -> list[TestResult]:
+def check(routes: list[Route], *, timeout_s: float = 20.0, transport: Transport = _urllib,
+          backend: CloudBackend | None = None) -> list[TestResult]:
     """Each route asked a tiny question once (the settings page's Test): which work, how fast, and why not."""
     request = LlmRequest("check", "You check that the line works.", (("user", 'Answer {"ok": true}'),),
                          {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}, max_tokens=20)
     out = []
-    backend = CloudBackend([], transport=transport)
+    backend = backend if backend is not None else CloudBackend([], transport=transport)
     for route in routes:
         started = time.monotonic()
         try:

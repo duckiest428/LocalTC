@@ -160,21 +160,21 @@ def cloud_routes(cfg: Config, keys: dict[str, str] | None = None):
 
 
 async def cloud_model(cfg: Config, source: SimSource):
-    from localtc.llm.chatgpt_plan import ChatGPTBackend, Session, profile_path
     from localtc.llm.cloud import CloudBackend, discover
 
-    if profile_path().is_file():
+    local = await local_model(cfg, source, behind_cloud=True) if cfg.cloud.local_fallback and cfg.llm.enabled else None
+    if cfg.cloud.backend == "chatgpt":
+        from localtc.llm.chatgpt_plan import ChatGPTBackend, Session, sign_in_problem
+
         try:
             session = await asyncio.to_thread(Session)
-        except Exception as exc:
-            log.warning("ChatGPT plan sign-in could not be loaded (%s). Reconnect to restore it.", type(exc).__name__)
-            return None
-        else:
-            log.info("Cloud language model: GPT-6 Luna via ChatGPT plan (ATC effort none)")
-            return ChatGPTBackend(session, "none")
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            log.warning("ChatGPT subscription unavailable: %s", sign_in_problem(exc))
+            return local
+        log.info("Cloud language model: %s via ChatGPT subscription", session.model)
+        return ChatGPTBackend(session, "none", fallback=local)
 
     found = await asyncio.to_thread(lambda: discover(cloud_routes(cfg)))
-    local = await local_model(cfg, source, behind_cloud=True) if cfg.cloud.local_fallback and cfg.llm.enabled else None
     if not found:
         log.warning("Cloud language models are on, but no service can be used (each needs a key in Settings > Cloud)%s",
                     ": using the local model" if local is not None else "")
@@ -370,7 +370,7 @@ def copilot_model(cfg: Config, backend):
     if not cfg.cloud.copilot:
         return local
     if isinstance(backend, ChatGPTBackend):
-        return ChatGPTBackend(backend.session, "low")
+        return ChatGPTBackend(backend.session, "low", fallback=local)
     own = [Route(r.provider, r.model, r.key, json_mode=r.json_mode, dead=r.dead) for r in backend.routes]
     return CloudBackend(own, fallback=local)
 

@@ -320,14 +320,10 @@ class ChatGPTBackend(CloudBackend):
     """The standard provider chain with Responses API routing for the subscription service."""
 
     def __init__(self, session, effort: ChatGPTEffort, fallback=None, *, routes=None,
-                 model: str = CHATGPT_DEFAULT_MODEL, crew: bool = False):
+                 model: str = CHATGPT_DEFAULT_MODEL):
         super().__init__([Route(subscription_provider(model), model)] if routes is None else routes, fallback=fallback)
         self.session = session
-        self.configured_effort = effort
-        if effort == "localtc":
-            self.effort = "low" if crew else "none"
-        else:
-            self.effort = None if effort == "model" else effort
+        self.effort = None if effort == "model" else effort
 
     def _ask(self, route, request, timeout_s):
         if route.provider.id != CHATGPT_SERVICE:

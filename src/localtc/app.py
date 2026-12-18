@@ -203,7 +203,7 @@ async def cloud_model(cfg: Config, source: SimSource):
                     "go to the %s. A free Mistral key (Settings > Cloud, no card needed) answers every call.",
                     "local model instead, on this PC" if local is not None else "script instead", extra=CONSOLE)
     if session is not None:
-        return ChatGPTBackend(session, cfg.cloud.chatgpt_effort, fallback=local, routes=found)
+        return ChatGPTBackend(session, cfg.cloud.chatgpt_atc_effort, fallback=local, routes=found)
     return CloudBackend(found, fallback=local)
 
 
@@ -383,16 +383,16 @@ def copilot_model(cfg: Config, backend):
     local = backend.fallback
     if not cfg.cloud.copilot:
         return local
-    return crew_cloud_model(backend, fallback=local)
+    return crew_cloud_model(cfg, backend, fallback=local)
 
 
-def crew_cloud_model(backend, fallback=None):
+def crew_cloud_model(cfg: Config, backend, fallback=None):
     from localtc.llm.chatgpt_plan import ChatGPTBackend
     from localtc.llm.cloud import CloudBackend, Route
 
     own = [Route(r.provider, r.model, r.key, json_mode=r.json_mode, dead=r.dead) for r in backend.routes]
     if isinstance(backend, ChatGPTBackend):
-        return ChatGPTBackend(backend.session, backend.configured_effort, fallback=fallback, routes=own, crew=True)
+        return ChatGPTBackend(backend.session, cfg.cloud.chatgpt_crew_effort, fallback=fallback, routes=own)
     return CloudBackend(own, fallback=fallback)
 
 
@@ -471,7 +471,7 @@ def start_ground(cfg: Config, engine, source, bus, backend, get_cabin):
                     language=talked.code if talked is not None else "")
     model = None
     if g.llm != "scripted" and getattr(backend, "rich", False):  # a cloud model only: without one, the grammar
-        model = RampModel(crew_cloud_model(backend),
+        model = RampModel(crew_cloud_model(cfg, backend),
                           g.llm, wait_s=cfg.cloud.timeout_s, language=talked.english if talked is not None else "")
     log.info("Ground crew: on %.3f, by %s, %s", RAMP_MHZ, adapter.name, "the cloud model too" if model else "the grammar", extra=CONSOLE)
     return GroundService(crew, adapter, bus, source, model=model, clock=source.clock.now, intercom=not cfg.crew.enabled)
@@ -485,7 +485,7 @@ def cabin_model(cfg: Config, backend):
     """The cabin crew's language model: a connection of its own to the cloud services, or none (the script's words)."""
     if cfg.cabin.llm == "scripted" or not getattr(backend, "rich", False):
         return None
-    return crew_cloud_model(backend)
+    return crew_cloud_model(cfg, backend)
 
 
 async def local_model(cfg: Config, source: SimSource, *, behind_cloud: bool = False):

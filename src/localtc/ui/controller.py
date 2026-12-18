@@ -1664,10 +1664,17 @@ class AppController:
 
         def test_chatgpt():
             try:
-                backend = ChatGPTBackend(Session(), config.chatgpt_effort, model=config.chatgpt_model)
+                session = Session()
             except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
                 return [TestResult("ChatGPT subscription", False, detail=sign_in_problem(exc))]
-            return check(backend.routes, timeout_s=15.0, backend=backend)
+            atc, crew = config.chatgpt_atc_effort, config.chatgpt_crew_effort
+            profiles = [("ATC and crew", atc)] if atc == crew else [("ATC", atc), ("Crew", crew)]
+            results = []
+            for label, effort in profiles:
+                backend = ChatGPTBackend(session, effort, model=config.chatgpt_model)
+                result, = check(backend.routes, timeout_s=15.0, backend=backend)
+                results.append(TestResult(f"{label} · {result.route}", result.ok, result.ms, result.detail))
+            return results
 
         results = await asyncio.to_thread(test_chatgpt)
         return {"results": [r.__dict__ for r in results]}

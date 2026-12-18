@@ -88,7 +88,8 @@ auto_stop_delay_s = 8.0       # time for ATC's last words before the flight stop
 enabled = false               # on: the flight's words go to the service answering; keys are kept in the system's credential store
 disabled = ["chatgpt-plan"]    # opt in to subscription usage under Settings > AI & models > Services
 chatgpt_model = "gpt-6-luna"    # a model name from the connected ChatGPT account
-chatgpt_effort = "localtc"      # localtc | model | none | minimal | low | medium | high | xhigh | max
+chatgpt_atc_effort = "none"      # model | none | minimal | low | medium | high | xhigh | max
+chatgpt_crew_effort = "low"      # copilot, cabin and ground crew
 # Tried first to last: Mistral (most generous free limits), then the no-key one. One that needs a key is skipped until it has one (Settings > Cloud).
 order = ["mistral", "groq", "aistudio", "cloudflare", "nvidia", "siliconflow", "pollinations"]
 copilot = true                # the copilot asks the cloud too (its own connection); off: the model on this PC

@@ -117,7 +117,7 @@ def test_test_connection_uses_saved_model_and_effort(profile, tmp_path, monkeypa
     monkeypatch.setattr(plan, "open_request", respond)
     cfg = Config()
     cfg.cloud.chatgpt_model = "subscription-test-model"
-    cfg.cloud.chatgpt_effort = effort
+    cfg.cloud.chatgpt_atc_effort = cfg.cloud.chatgpt_crew_effort = effort
     controller = AppController(cfg, plan_path=tmp_path / "plan.json")
     result = asyncio.run(controller.api_chatgpt_test({}))["results"][0]
     assert result["ok"]
@@ -127,23 +127,54 @@ def test_test_connection_uses_saved_model_and_effort(profile, tmp_path, monkeypa
     assert request["payload"]["input"] == [{"role": "user", "content": 'Answer {"ok": true}'}]
     assert request["payload"]["model"] == "subscription-test-model"
     assert request["payload"].get("reasoning") == reasoning
+    assert result["route"].startswith("ATC and crew")
     assert "access" not in result
 
 
-def test_saved_subscription_settings_are_shared_by_atc_and_crew(profile, tmp_path, monkeypatch):
+def test_connection_checks_both_saved_efforts_when_they_differ(profile, tmp_path, monkeypatch):
+    attempts = []
+
+    def respond(url, *, payload, **request):
+        attempts.append((payload["model"], payload["reasoning"]["effort"]))
+        output = [{"type": "message", "content": [{"type": "output_text", "text": '{"ok": true}'}]}]
+        event = {"type": "response.completed", "response": {"output": output}}
+        return nullcontext([b"data: " + json.dumps(event).encode()])
+
+    monkeypatch.setattr(plan, "open_request", respond)
+    cfg = Config()
+    cfg.cloud.chatgpt_model = "test-model"
+    cfg.cloud.chatgpt_atc_effort = "low"
+    cfg.cloud.chatgpt_crew_effort = "high"
+    controller = AppController(cfg, plan_path=tmp_path / "plan.json")
+    results = asyncio.run(controller.api_chatgpt_test({}))["results"]
+    assert attempts == [("test-model", "low"), ("test-model", "high")]
+    assert [(r["route"].split(" · ")[0], r["ok"]) for r in results] == [("ATC", True), ("Crew", True)]
+
+
+def test_saved_subscription_model_is_shared_but_atc_and_crew_have_separate_efforts(profile, tmp_path, monkeypatch):
     settings = tmp_path / "settings.toml"
     monkeypatch.setenv("LOCALTC_SETTINGS", str(settings))
     monkeypatch.setattr(cloud, "discover", lambda routes: routes)
     controller = AppController(Config(), plan_path=tmp_path / "plan.json")
-    changes = {"disabled": ["custom", *Config().cloud.order], "chatgpt_model": "new-model", "chatgpt_effort": "medium"}
+    changes = {"disabled": ["custom", *Config().cloud.order], "chatgpt_model": "new-model",
+               "chatgpt_atc_effort": "minimal", "chatgpt_crew_effort": "medium"}
     asyncio.run(controller.api_save_settings({"settings": {"cloud": changes}}))
     cfg = load_config(settings=settings)
     backend = asyncio.run(app.cloud_model(cfg, None))
     crew = app.copilot_model(cfg, backend)
-    assert backend.effort == crew.effort == "medium"
+    assert backend.effort == "minimal"
+    assert crew.effort == app.cabin_model(cfg, backend).effort == app.crew_cloud_model(cfg, backend).effort == "medium"
     assert backend.routes[0].model == crew.routes[0].model == "new-model"
     with pytest.raises(HttpError, match="setting not valid"):
         asyncio.run(controller.api_save_settings({"settings": {"cloud": {"chatgpt_model": "  "}}}))
+
+
+@pytest.mark.parametrize(("legacy", "expected"), [("localtc", ("none", "low")), ("high", ("high", "high"))])
+def test_single_effort_migrates_for_both_roles(tmp_path, legacy, expected):
+    settings = tmp_path / "settings.toml"
+    settings.write_text(f'[cloud]\nchatgpt_effort = "{legacy}"\n', encoding="utf-8")
+    cfg = load_config(settings=settings)
+    assert (cfg.cloud.chatgpt_atc_effort, cfg.cloud.chatgpt_crew_effort) == expected
 
 
 def test_model_catalog_lists_only_selectable_models(profile, tmp_path, monkeypatch):

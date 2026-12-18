@@ -436,7 +436,7 @@ The grammar makes the decision. The language model is used only for calls the gr
 
 A timeout or invalid model result falls back to the grammar. Recorded model exchanges allow replay to reproduce a prior flight without making a live model call.
 
-Cloud models are optional. Configure services such as Mistral, Groq, Google AI Studio, Cloudflare Workers AI, NVIDIA NIM, SiliconFlow, or Pollinations in **Settings → AI & models → Cloud language models → Services**. You can also configure an OpenAI-compatible service. On Windows, sign in with an eligible ChatGPT account and enable **ChatGPT subscription** in the same list. Load models from the account or type a model name, then save the model and reasoning effort. **Test connection** uses those saved values. Service changes apply from the next flight.
+Cloud models are optional. Configure services such as Mistral, Groq, Google AI Studio, Cloudflare Workers AI, NVIDIA NIM, SiliconFlow, or Pollinations in **Settings → AI & models → Cloud language models → Services**. You can also configure an OpenAI-compatible service. On Windows, sign in with an eligible ChatGPT account and enable **ChatGPT subscription** in the same list. Load the account's model list or enter a model name, then set the ATC and crew reasoning efforts separately. **Test connection** uses the saved model and efforts. Service changes apply from the next flight.
 
 For the full model timing and fallback behavior, see `config/localtc.toml` and [docs/architecture.md](docs/architecture.md).
 

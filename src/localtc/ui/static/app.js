@@ -1903,9 +1903,11 @@ const Settings = {
     const state = chatgpt.state;
     const busy = ["signing-in", "cancelling", "disconnecting"].includes(state);
     const ready = state === "connected";
-    const efforts = [["localtc", "LocalTC defaults (ATC: none, crew: low)"], ["model", "Model default"],
+    const efforts = [["model", "Model default"],
       ["none", "None"], ["minimal", "Minimal"], ["low", "Low"], ["medium", "Medium"], ["high", "High"],
       ["xhigh", "Extra high"], ["max", "Maximum"]];
+    const effortOptions = (selected) => efforts.map(([value, label]) =>
+      `<option value="${value}" ${value === selected ? "selected" : ""}>${esc(label)}</option>`).join("");
     const statuses = {
       connected: "Connected", disconnected: "Not connected", consent: "Plan usage needs approval",
       unreadable: "Saved connection unavailable", unsupported: "Available on Windows",
@@ -1922,13 +1924,15 @@ const Settings = {
           ${state !== "unsupported" ? '<a class="small" href="https://chatgpt.com/#settings/Usage" target="_blank" rel="noopener noreferrer">Manage usage</a>' : ""}
         </div>
         <div class="small cloud-test" id="cloud-test-chatgpt-plan" role="status"></div>
-        ${state === "unsupported" ? "" : `<form class="cloud-custom" id="chatgpt-model-settings">
-          <label>Model name<input id="chatgpt-model" list="chatgpt-models" value="${esc(cloud.chatgpt_model)}" maxlength="200" spellcheck="false" required></label>
-          <datalist id="chatgpt-models"></datalist>
-          <label>Reasoning effort<select id="chatgpt-effort">${efforts.map(([value, label]) =>
-            `<option value="${value}" ${value === cloud.chatgpt_effort ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></label>
-          <button type="submit" class="btn small">Save model settings</button>
-          ${ready ? '<button type="button" id="chatgpt-load-models" class="btn small">Load available models</button>' : ""}
+        ${state === "unsupported" ? "" : `<form class="chatgpt-model-settings" id="chatgpt-model-settings">
+          <div class="chatgpt-model-fields">
+            <label class="chatgpt-model-name">Model name<input id="chatgpt-model" value="${esc(cloud.chatgpt_model)}" maxlength="200" spellcheck="false" required></label>
+            <label class="chatgpt-effort">ATC effort<select id="chatgpt-atc-effort">${effortOptions(cloud.chatgpt_atc_effort)}</select></label>
+            <label class="chatgpt-effort">Copilot / crew effort<select id="chatgpt-crew-effort">${effortOptions(cloud.chatgpt_crew_effort)}</select></label>
+            <button type="submit" class="btn small">Save settings</button>
+            ${ready ? '<button type="button" id="chatgpt-load-models" class="btn small">Load available models</button>' : ""}
+          </div>
+          <label class="chatgpt-model-picker" id="chatgpt-model-picker" hidden>Available models<select id="chatgpt-models" size="6"></select></label>
         </form>
         <div class="small muted" id="chatgpt-model-status" role="status">Save to apply from the next flight. Test connection uses the saved settings.</div>`}
       </div>`;
@@ -2120,7 +2124,8 @@ const Settings = {
         return;
       }
       button.disabled = true;
-      if (await this.save("cloud", { chatgpt_model: model, chatgpt_effort: $("#chatgpt-effort").value })) {
+      if (await this.save("cloud", { chatgpt_model: model, chatgpt_atc_effort: $("#chatgpt-atc-effort").value,
+        chatgpt_crew_effort: $("#chatgpt-crew-effort").value })) {
         input.value = model;
         status.textContent = "Model settings saved. Test the connection now or use them from the next flight.";
         $("#cloud-test-chatgpt-plan").textContent = "";
@@ -2133,11 +2138,16 @@ const Settings = {
       status.textContent = "Loading models…";
       try {
         const { models } = await api("cloud/chatgpt/models", {});
-        list.replaceChildren(...models.map((model) => new Option(model.label, model.slug)));
-        status.textContent = models.length ? "Models loaded. Choose a model or enter its name." : "No models were listed for this account.";
+        list.replaceChildren(...models.map(({ label, slug }) => new Option(label === slug ? slug : `${label} (${slug})`, slug)));
+        list.selectedIndex = -1;
+        list.size = Math.max(2, Math.min(6, models.length));
+        $("#chatgpt-model-picker").hidden = !models.length;
+        status.textContent = models.length ? `${models.length} available. Choose a model or enter its name.` : "No models were listed for this account.";
+        if (models.length) list.focus();
       } catch (err) { status.textContent = err.message; }
       finally { button.disabled = false; }
     });
+    on("#chatgpt-models", "change", (event) => { $("#chatgpt-model").value = event.currentTarget.value; });
     const renderCloud = () => {
       if ($("#cloud-card")) {
         const restart = $("#restart-bar")?.hidden === false;

@@ -294,7 +294,7 @@ class LlmConfig(_Section):
 CLOUD_ORDER = ["mistral", "groq", "aistudio", "cloudflare", "nvidia", "siliconflow", "pollinations"]
 CHATGPT_SERVICE = "chatgpt-plan"
 CHATGPT_DEFAULT_MODEL = "gpt-6-luna"
-ChatGPTEffort = Literal["localtc", "model", "none", "minimal", "low", "medium", "high", "xhigh", "max"]
+ChatGPTEffort = Literal["model", "none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
 
 class CloudConfig(_Section):
@@ -307,7 +307,8 @@ class CloudConfig(_Section):
     order: list[str] = msgspec.field(default_factory=lambda: list(CLOUD_ORDER))
     disabled: list[str] = msgspec.field(default_factory=lambda: [CHATGPT_SERVICE])
     chatgpt_model: Annotated[str, msgspec.Meta(pattern=r"^[^\s]+$", max_length=200)] = CHATGPT_DEFAULT_MODEL
-    chatgpt_effort: ChatGPTEffort = "localtc"
+    chatgpt_atc_effort: ChatGPTEffort = "none"
+    chatgpt_crew_effort: ChatGPTEffort = "low"
     models: dict[str, list[str]] = msgspec.field(default_factory=dict)  # a service's models, replacing its own list
     # Your own service speaking the OpenAI chat-completions API (OpenAI, OpenRouter, LM Studio, vLLM ...): its address
     # up to the version (".../v1"; https, or http on this PC or your network), its models, first to last, and a name
@@ -747,6 +748,9 @@ def _migrate(data: dict) -> dict:
         if c.pop("backend", None) == "chatgpt" and "disabled" not in c:
             # The previous ChatGPT mode only used the subscription and the optional local fallback.
             c["disabled"] = ["custom", *CLOUD_ORDER]
+        if (effort := c.pop("chatgpt_effort", None)) is not None:
+            c.setdefault("chatgpt_atc_effort", "none" if effort == "localtc" else effort)
+            c.setdefault("chatgpt_crew_effort", "low" if effort == "localtc" else effort)
     if isinstance(data.get("ground"), dict):
         data["ground"].pop("ramp_mhz", None)  # (it's always sim_api.ramp.RAMP_MHZ now)
     if isinstance(data.get("ui"), dict):

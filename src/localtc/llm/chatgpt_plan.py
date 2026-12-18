@@ -19,7 +19,7 @@ import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from localtc.config import data_dir
+from localtc.config import CHATGPT_SERVICE, data_dir
 from localtc.llm.cloud import CLOUD_TOKENS, CloudBackend, CloudError, Provider, Route, extract_json, system_prompt
 
 AUTH = "https://auth.openai.com"
@@ -27,7 +27,7 @@ RESOURCE = "https://api.openai.com/v1"
 TOKEN = AUTH + "/api/accounts/oauth/token"
 PLAN_SCOPE = "chatgpt.tokens.use.direct"
 MODEL = "gpt-6-luna"
-PROVIDER = Provider("chatgpt-plan", "ChatGPT plan", RESOURCE, (MODEL,), key="none")
+PROVIDER = Provider(CHATGPT_SERVICE, "ChatGPT subscription", RESOURCE, (MODEL,), key="none")
 LOCK = threading.Lock()
 PROFILE = "chatgpt-plan.dpapi"
 
@@ -257,7 +257,6 @@ class Session:
         if not plan_enabled(profile):
             raise SignInError("Enable ChatGPT plan usage in Cloud language models.")
         self.id_token = profile["id_token"]
-        self.model = MODEL
 
     def access(self, deadline):
         with LOCK:
@@ -292,13 +291,16 @@ class Session:
 
 
 class ChatGPTBackend(CloudBackend):
-    def __init__(self, session, effort, fallback=None):
-        super().__init__([Route(PROVIDER, MODEL)], fallback=fallback)
+    """The standard provider chain with Responses API routing for the subscription service."""
+
+    def __init__(self, session, effort, fallback=None, *, routes=None):
+        super().__init__([Route(PROVIDER, MODEL)] if routes is None else routes, fallback=fallback)
         self.session = session
         self.effort = effort
-        self.model = MODEL
 
     def _ask(self, route, request, timeout_s):
+        if route.provider.id != CHATGPT_SERVICE:
+            return super()._ask(route, request, timeout_s)
         deadline = time.monotonic() + timeout_s
         body = dict(model=route.model, store=False, stream=True,
                     reasoning={"effort": self.effort},

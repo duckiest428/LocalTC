@@ -178,7 +178,7 @@ def _urllib(url: str, body: dict, headers: dict[str, str], timeout_s: float) -> 
 
 
 def routes(order: Iterable[str], keys: dict[str, str], models: dict[str, list[str]] | None = None,
-           custom: Provider | None = None) -> list[Route]:
+           custom: Provider | None = None, subscription: Provider | None = None) -> list[Route]:
     """The routes to try, in order: each service in ``order`` that can be used (no key needed, or one given), each of
     its models. ``custom``: your own service, first unless ``order`` names it."""
     order = list(order)
@@ -187,6 +187,8 @@ def routes(order: Iterable[str], keys: dict[str, str], models: dict[str, list[st
     out = []
     for pid in order:
         p = custom if pid == CUSTOM else BY_ID.get(pid)
+        if subscription is not None and pid == subscription.id:
+            p = subscription
         if p is None and pid == CUSTOM:
             continue  # (named in the order, not set up)
         if p is None:
@@ -195,7 +197,7 @@ def routes(order: Iterable[str], keys: dict[str, str], models: dict[str, list[st
         key = (keys.get(pid) or "").strip()
         if p.needs_key and not key:
             continue
-        for model in ((models or {}).get(pid) if p is not custom else None) or p.models:
+        for model in ((models or {}).get(pid) if p is not custom and p is not subscription else None) or p.models:
             out.append(Route(p, model, key, json_mode=p.json_mode))
     return out
 

@@ -7,8 +7,9 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
-- **ChatGPT subscription on Windows:** sign in, test the connection, and select ChatGPT subscription under Settings >
-  AI & models > Cloud language models. ATC, the copilot, and ground and cabin crews can use the selected plan.
+- **ChatGPT subscription on Windows:** sign in, test, and enable the service under Settings > AI & models > Cloud
+  language models > Services. Enable or disable individual services, including Pollinations, to control which providers
+  can answer or act as a fallback for ATC and crew.
 - **More boarding music:** five more tracks, ten in all, a different one each flight: "Jazz Brunch", "George Street
   Shuffle", "Laid Back Guitars", "Cool Vibes" and "Breaktime" (all Kevin MacLeod, incompetech.com, CC BY 3.0).
 - **Jetways for the traffic (experimental, MSFS 2024):** Settings > Traffic > "Jetways for the traffic at the gates".

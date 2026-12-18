@@ -8,12 +8,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import nullcontext
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
 from localtc import app
-from localtc.config import Config, load_config
+from localtc.atc_core.llm import LlmRequest
+from localtc.config import CHATGPT_SERVICE, Config, load_config
 from localtc.llm import chatgpt_plan as plan, cloud
 from localtc.ui.controller import AppController
 from localtc.ui.server import AppServer, HttpError
@@ -34,20 +36,20 @@ def test_saved_sign_in_does_not_override_existing_settings(profile, tmp_path, mo
     settings = tmp_path / "settings.toml"
     settings.write_text("[cloud]\nenabled = true\n", encoding="utf-8")
     monkeypatch.setenv("LOCALTC_SETTINGS", str(settings))
-    route = cloud.Route(cloud.PROVIDERS[0], cloud.PROVIDERS[0].models[0])
-    monkeypatch.setattr(app, "cloud_routes", lambda cfg: [route])
+    monkeypatch.setattr(app, "cloud_keys", lambda: SimpleNamespace(all=lambda: {"mistral": "test-key"}))
     monkeypatch.setattr(cloud, "discover", lambda routes: routes)
     cfg = load_config(settings=settings)
-    assert cfg.cloud.backend == "providers"
+    assert CHATGPT_SERVICE in cfg.cloud.disabled
     assert type(asyncio.run(app.cloud_model(cfg, None))) is cloud.CloudBackend
 
     controller = AppController(cfg, plan_path=tmp_path / "plan.json")
-    asyncio.run(controller.api_save_settings({"settings": {"cloud": {"backend": "chatgpt"}}}))
+    asyncio.run(controller.api_save_settings({"settings": {"cloud": {"disabled": ["pollinations"]}}}))
     cfg = load_config(settings=settings)
-    assert cfg.cloud.backend == "chatgpt"
+    assert cfg.cloud.disabled == ["pollinations"]
     backend = asyncio.run(app.cloud_model(cfg, None))
     assert isinstance(backend, plan.ChatGPTBackend)
     assert backend.effort == "none"
+    assert [r.provider.id for r in backend.routes] == [CHATGPT_SERVICE] + ["mistral"] * len(cloud.BY_ID["mistral"].models)
     assert app.copilot_model(cfg, backend).session is backend.session
     assert app.cabin_model(cfg, backend).session is backend.session
 
@@ -55,14 +57,50 @@ def test_saved_sign_in_does_not_override_existing_settings(profile, tmp_path, mo
 def test_chosen_subscription_uses_configured_local_fallback_when_missing(profile, monkeypatch):
     profile.unlink()
     cfg = Config()
-    cfg.cloud.backend = "chatgpt"
+    cfg.cloud.order = [CHATGPT_SERVICE]
+    cfg.cloud.disabled = ["custom"]
     cfg.cloud.local_fallback = cfg.llm.enabled = True
     fallback = object()
     local = AsyncMock(return_value=fallback)
     monkeypatch.setattr(app, "local_model", local)
-    monkeypatch.setattr(app, "cloud_routes", lambda _: pytest.fail("Should not try other cloud providers"))
+    monkeypatch.setattr(app, "cloud_keys", lambda: pytest.fail("Should not read API keys with no API-key routes enabled"))
     assert asyncio.run(app.cloud_model(cfg, None)) is fallback
     local.assert_awaited_once_with(cfg, None, behind_cloud=True)
+
+
+def test_subscription_and_api_key_services_share_fallback_order(profile, monkeypatch):
+    monkeypatch.setattr(app, "cloud_keys", lambda: SimpleNamespace(all=lambda: {"mistral": "test-key"}))
+    monkeypatch.setattr(cloud, "discover", lambda routes: routes)
+    cfg = Config()
+    cfg.cloud.order = ["mistral", CHATGPT_SERVICE, "pollinations"]
+    cfg.cloud.models = {"mistral": [cloud.BY_ID["mistral"].models[0]]}
+    cfg.cloud.disabled = ["pollinations"]
+    attempted = []
+
+    def api_key_request(self, route, request, timeout_s):
+        attempted.append(route.provider.id)
+        raise cloud.CloudError("limit", "test rate limit")
+
+    def subscription_request(url, **kwargs):
+        attempted.append(CHATGPT_SERVICE)
+        output = [{"type": "message", "content": [{"type": "output_text", "text": '{"ok": true}'}]}]
+        return nullcontext([b"data: " + json.dumps({"type": "response.completed", "response": {"output": output}}).encode()])
+
+    monkeypatch.setattr(cloud.CloudBackend, "_ask", api_key_request)
+    monkeypatch.setattr(plan, "open_request", subscription_request)
+    backend = asyncio.run(app.cloud_model(cfg, None))
+    crew = app.copilot_model(cfg, backend)
+    request = LlmRequest("test", "Test", (("user", "Test"),), {"type": "object"})
+    assert json.loads(crew.complete(request, timeout_s=10).text) == {"ok": True}
+    assert attempted == ["mistral", CHATGPT_SERVICE]
+    assert [r.provider.id for r in backend.routes] == ["mistral", CHATGPT_SERVICE]
+
+
+def test_migrate_exclusive_selection_without_enabling_fallbacks(tmp_path):
+    settings = tmp_path / "settings.toml"
+    settings.write_text('[cloud]\nenabled = true\nbackend = "chatgpt"\n', encoding="utf-8")
+    cfg = load_config(settings=settings)
+    assert app.cloud_service_order(cfg) == [CHATGPT_SERVICE]
 
 
 def test_test_connection_sends_only_a_test_prompt(profile, tmp_path, monkeypatch):
@@ -172,7 +210,7 @@ def test_browser_callback_persists_only_verified_sign_in(profile, tmp_path, monk
     assert callback == [200]
     assert plan.connection_status() == "connected"
     assert plan.load_profile()["subject"] == "account"
-    assert Config().cloud.backend == "providers"
+    assert CHATGPT_SERVICE in Config().cloud.disabled
 
 
 def test_revoked_refresh_requires_sign_in_again(profile, monkeypatch):

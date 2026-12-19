@@ -4,6 +4,7 @@ commands out to the sim and its status out to the app (``manager.TrafficManager`
 import asyncio
 import logging
 import time
+from functools import partial
 from pathlib import Path
 
 from localtc.bus import EventBus
@@ -26,6 +27,7 @@ from localtc.traffic.replayed import OPENSKY_EVERY_S, TRACK_BUSY_S, opensky_arri
 log = logging.getLogger(__name__)
 
 FEED_EVERY_S = 8.0  # the live positions asked for this often (the free sources' fair use: adsb.lol said it was busy 69 times in a flight at 6)
+EAGER_AGL_FT = 18000.0
 FEED_SLOWER_S = 30.0  # ... and this often while none answers
 REPLAY_EVERY_S = 20.0  # the replayed departures' sources looked at this often
 OPENSKY_RETRY_S = 180.0  # OpenSky's list of departures that didn't come: asked for again after this long
@@ -40,8 +42,6 @@ class TrafficService:
         self.book = book or FlightBook(book_path)
         manager.routes = self.book.route
         manager.types = self.book.type_of
-        if book_path is not None:
-            manager.fill.timetable.directory = book_path.parent / "flight_numbers"
         self._inputs = bus.subscribe(OwnshipState, TrafficSnapshot, AiObjectAssigned, AiParkedBySim, ModelList, AirportData,
                                      ConnectionStatus, SimFrameRate)
         self._tasks: list[asyncio.Task] = []
@@ -59,7 +59,7 @@ class TrafficService:
         if self.source is not None:
             await self.source.send(EnumerateModels())
         self._tasks = [asyncio.create_task(self._poll()), asyncio.create_task(self._tick()),
-                       asyncio.create_task(self._replays()), asyncio.create_task(self._timetables())]
+                       asyncio.create_task(self._replays())]
         try:
             async for ev in self._inputs:
                 try:
@@ -102,8 +102,9 @@ class TrafficService:
             own = self.manager.own
             wait = FEED_EVERY_S
             if own is not None and self.manager.on:
-                radius = self.manager.reach_nm() + 10
-                flights = await asyncio.to_thread(self.feed.around, own.lat, own.lon, radius)
+                radius = max(self.manager.reach_nm(), self.manager.s.radius_nm) + 10
+                eager = own.on_ground or own.alt_agl_ft < EAGER_AGL_FT  # (round an airport: where everybody matters)
+                flights = await asyncio.to_thread(partial(self.feed.around, own.lat, own.lon, radius, eager=eager))
                 self.manager.on_feed(flights, self.feed.source, time.time())
                 if flights:
                     await asyncio.to_thread(self.book.look_up, flights)
@@ -150,17 +151,6 @@ class TrafficService:
                                  (d.track[-1].t - d.track[0].t) / 60)
             except Exception:  # noqa: BLE001 - the traffic failing must never stop the flight
                 log.exception("Traffic: replayed departures failed")
-
-    async def _timetables(self) -> None:
-        """The airport's flight numbers (``scheduled.Timetable``), an airline's file at a time, off the event loop."""
-        while True:
-            table = self.manager.fill.timetable
-            try:
-                if table.todo:
-                    await asyncio.to_thread(table.load_next)
-            except Exception:  # noqa: BLE001 - the traffic failing must never stop the flight
-                log.exception("Traffic: the flight numbers failed")
-            await asyncio.sleep(0.2 if table.todo else 2.0)
 
     async def _tick(self) -> None:
         while True:

@@ -7,11 +7,6 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
-- **Airports the live data can't see are busy too:** the free live feeds hear next to nobody at some big airports (four
-  aircraft within 60 miles of Dubai at two in the morning). There, LocalTC adds real scheduled flights: real flight numbers on
-  their real routes, in their airline's colours, on the way in, at the gates, and pushed back and flown out, as busy as an
-  airport that size is at that hour. The live flights come first and only what's missing is added. The times are LocalTC's:
-  the list of flight numbers (Virtual Radar Server's standing data, public domain, fetched as it's needed) has none.
 - **More boarding music:** five more tracks, ten in all, a different one each flight: "Jazz Brunch", "George Street
   Shuffle", "Laid Back Guitars", "Cool Vibes" and "Breaktime" (all Kevin MacLeod, incompetech.com, CC BY 3.0).
 - **Jetways for the traffic (experimental, MSFS 2024):** Settings > Traffic > "Jetways for the traffic at the gates".
@@ -74,6 +69,12 @@ a new minor version adds features, a patch fixes them.
   across with a departure rolling towards you. Now you hold short for anybody rolling on it, taking off or landing, and
   are cleared across once they're by. A crossing given minutes earlier is taken back if somebody's coming as you reach
   the line, and LocalTC's own departures and arrivals wait while you cross. In all ten languages.
+- **The live flights no longer run dry during the day:** one of the two live sources answers some 500 times a day, and it
+  was asked so often that it had nothing left after two and a half hours of flying. For the rest of the day you had only
+  the other one's aircraft, which at some airports is hardly any. It's now asked when it helps, more often round an airport
+  than in the cruise, and lasts the whole day; and both sources' flights are shown together.
+- **With few real flights about, you get all of them:** on the ground, everybody within 60 nautical miles, not only the
+  airport's own.
 - **Short of frames, only the static aircraft go:** never a live one. What's slow and what's spare is judged by your own
   sim's best, a short dip changes nothing, and the static ones come back. A few slow minutes (the boarding starting) used to
   take the traffic down to 20 live and 10 parked aircraft, and only 35 frames a second brought any back.

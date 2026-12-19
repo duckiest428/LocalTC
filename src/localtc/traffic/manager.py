@@ -78,7 +78,6 @@ from localtc.traffic.feed import Flight
 from localtc.traffic.ground import TURN_RADIUS_M, WHEELBASE_M, Follower, free_stand, rounded, taxi_in_path
 from localtc.traffic.models import ModelPicker
 from localtc.traffic.models import parse as parse_model
-from localtc.traffic.scheduled import ScheduleFill
 from localtc.traffic.replayed import HEX_PREFIX, REPLAY_S, Departure, Replays
 
 log = logging.getLogger(__name__)
@@ -132,7 +131,7 @@ GROUND_NM = 8.0  # one on the ground further from the user than this can't be se
 TAXIING_OUT = 0.1  # of the places, 3 at least: the next real one stays on its stand (a dozen in line cost frames for little)
 TAXIING_OUT_USER_ON_GROUND = 0.3  # ... twice that with the user on the ground: the line for the runway is the one they're in
                                   # (the frame-rate limit still shrinks the places, so a struggling sim gets a shorter line)
-# How many real ones the sim is given, and more when it has frames to spare; never fewer (the static ones go instead).
+# How many real ones the sim is given, more when it has frames to spare; never fewer (the static ones go instead).
 START_LIVE, LIVE_STEP = 75, 10
 # Struggling or with room to spare by this sim's own best (``_fps_best``): one that never gives more than 28 was held to a
 # fixed 20 and 35, cut to the fewest by eight minutes of boarding, and never got any back ("this seems so deserted").
@@ -159,6 +158,7 @@ QUIET_FLIGHTS = 5  # in the cruise with this many real flights or fewer within r
 # The user on the ground: the arrivals for their airport from this far (a few minutes from landing as they're made: from 15
 # nm, Dubai had none for five minutes, "there is literally 0 arrivals"), the departures climbing out this far, nobody else.
 GROUND_REACH_NM = 40.0
+FEW_AROUND = 30  # ... but with no more real flights than this in the whole radius, all of them, wherever they're going
 CLIMBING_OUT_NM = 15.0
 OTHERS_GROUND_NM = 8.0  # the user on the ground: those only flying by are made this close, no further ("the ground planes matter")
 QUIET_REACH_NM = (80.0, 105.0)  # ... this far at most (200 km: as far as the sim tells of other aircraft)
@@ -660,7 +660,7 @@ class TrafficManager:
         self._no_runway: dict[str, float] = {}  # airports ATC had no runway for: not asked again until then
         self.atc = atc or AtcLink()
         self.picker = picker or ModelPicker()
-        self._routes = routes or (lambda callsign: None)
+        self.routes = routes or (lambda callsign: None)
         self.types = types or (lambda hex_: "")
         self.seed = seed
         self.on = True
@@ -726,10 +726,10 @@ class TrafficManager:
         self._users_route_seen: tuple | None = None  # the user's taxi route already looked at for those coming down it
         self._ga_standing: Counter = Counter()  # ... and the models on its GA ramps so far
         self._ga_cap = GA_SAME_MODEL  # ... and how many of one model at most
+        self._few = False  # the user on the ground with few real flights about (``reach_nm``)
         self._reach = self.s.radius_nm  # how far out the real flights are taken from now (``reach_nm``)
         self._gate_spots: dict[str, frozenset[int]] = {}  # by airport: its airliners' gates (``_gate_like``)
         self._radius_at: dict[tuple[float, float], float] = {}
-        self.fill = ScheduleFill(self)  # scheduled flights where the live feed has next to nobody
         self.replays = Replays(self.s.replay_departures)  # real departures replayed where the feed has no ground
         self._replay_next = 0.0  # when the next replayed departure may be made (one at a time, as the parked ones)
         self._arbiter = Arbiter(yield_to_me=self.s.yield_to_me, gap_m=self.s.gap_m)  # with no ATC to say
@@ -747,24 +747,6 @@ class TrafficManager:
         self._native_air: list[tuple[float, float, float, float]] = []  # the sim's own flying: lat, lon, alt, hdg
 
     # --- what happens ------------------------------------------------------------------------------------------
-
-    @property
-    def routes(self) -> Callable[[str], Any]:
-        """A flight's route by its callsign: the schedule's for one added from it, else the route database's."""
-        return lambda callsign: self.fill.routes.get(callsign) or self._routes(callsign)
-
-    @routes.setter
-    def routes(self, known: Callable[[str], Any]) -> None:
-        self._routes = known
-
-    def _scheduled(self, now: float) -> None:
-        """The airport the user's at (or coming in to) given the flights the feed doesn't have (``scheduled.py``)."""
-        if self.s.replay_departures == "off":
-            return
-        icao, dest = self._vehicles_at(), self.atc.destination()
-        arriving = not icao and not self.own.on_ground and dest in self.airports \
-            and self._dist_nm(self.airports[dest].lat, self.airports[dest].lon) <= REPLAY_ARRIVING_NM
-        self.fill.tick(now, icao or (dest if arriving else ""), bool(icao), arriving)
 
     def on_own(self, own: OwnshipState) -> None:
         self.own = own
@@ -1294,7 +1276,6 @@ class TrafficManager:
         out += self._jetway_waits(now)
         out += self._twins_due(now)
         out += self.vehicles.tick(now, self._vehicles_at() if self.s.ground_vehicles else "")
-        self._scheduled(now)
         out += self._live(now)
         out += self._replay(now)
         if self.s.parked or self.s.gates != "none":
@@ -1679,8 +1660,7 @@ class TrafficManager:
         plane.sent = (p.lat, p.lon, airport.elev_ft, p.heading_true, 0.0, 0.0, 0.0, now)
         d.state = "loaded"
         self._did(f"{d.callsign} at {p.name or 'a gate'}, " + (
-            "in a while ago" if d.arrived else f"off it at {_hhmm(d.push_t)}Z "
-            f"({'its schedule' if d.source == 'schedule' else 'today, replayed'})"))
+            "in a while ago" if d.arrived else f"off it at {_hhmm(d.push_t)}Z (today's, replayed)"))
         return out + [self._gate_spawn(plane, icao, index, (d.registration or d.callsign)[:9], now)]
 
     def _scene(self) -> str:
@@ -1719,7 +1699,9 @@ class TrafficManager:
             # On the ground, those flying by 60 nm off are never seen, only paid for in frames ("this range for live
             # flights is still a little crazy... it doesn't make an impact at all since we are just on the ground"):
             # the airport's own arrivals and departures (``_kind_of``). In the air, the whole radius.
-            self._reach = min(self.s.radius_nm, GROUND_REACH_NM)
+            self._few = sum(1 for f in self.flights.values() if not f.hex.startswith(HEX_PREFIX)
+                            and self._dist_nm(f.lat, f.lon) <= self.s.radius_nm) <= FEW_AROUND
+            self._reach = self.s.radius_nm if self._few else min(self.s.radius_nm, GROUND_REACH_NM)
             return self._reach
         if self.own is None or self._scene() != "cruise" or abs(self.own.vs_fpm) > 1000:
             self._reach = self.s.radius_nm
@@ -1801,14 +1783,15 @@ class TrafficManager:
             if plane is not None:
                 return "arrival" if plane.airborne_seen else "departure"
             return "departure" if self._taxiing_out(f) else None
-        by = "other" if not self.own.on_ground or d <= OTHERS_GROUND_NM else None  # (flying by, the user on the ground)
+        near_only = self.own.on_ground and not self._few  # (the user on the ground, and plenty about: the airport's own)
+        by = "other" if not near_only or d <= OTHERS_GROUND_NM else None  # (flying by)
         if f.category in LIGHT_CATEGORIES:
             return by
         alt = f.alt_ft or 0.0
         if f.vs_fpm < -300 or (f.vs_fpm <= 300 and alt < LOW_LEVEL_FT):
-            return "arrival" if not self.own.on_ground or d <= OTHERS_GROUND_NM or self._coming_here(f, d) else None
+            return "arrival" if not near_only or d <= OTHERS_GROUND_NM or self._coming_here(f, d) else None
         if f.vs_fpm > 300 and alt < HIGH_CLIMB_FT:
-            return "departure" if not self.own.on_ground or d <= CLIMBING_OUT_NM else None
+            return "departure" if not near_only or d <= CLIMBING_OUT_NM else None
         return by
 
     def _coming_here(self, f: Flight, d: float) -> bool:

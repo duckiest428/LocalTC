@@ -38,6 +38,10 @@ def test_on_the_ground_the_live_flights_are_the_airports_own():
 
     m = manager()
     m.on_own(own_at())
+    # Few about (Dubai at night, four in the feed): all of them, from the whole radius. Plenty: as below.
+    assert m.reach_nm() == m.s.radius_nm and m._few
+    for i in range(40):
+        m.flights[f"x{i}"] = Flight(f"x{i}", f"ANA{i}", "", "B738", "A3", 35.6, 139.8, 9000.0, False, 250.0, 0.0, 0.0, "", 0.0)
     assert m.reach_nm() == GROUND_REACH_NM < m.s.radius_nm
     a = m.airports[m._near_airport(m.own.lat, m.own.lon)]
 

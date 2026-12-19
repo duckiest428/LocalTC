@@ -449,26 +449,53 @@ def test_switched_off_everything_of_localtcs_goes_and_the_sims_own_traffic_is_no
     assert m.tick(NOW + 10) == []
 
 
-def test_a_busy_source_is_left_alone_and_the_sources_take_turns():
+def test_a_source_out_of_answers_is_left_alone_for_as_long_as_it_says():
+    """adsb.lol gives 500 a day. Out after two and a half hours, it was asked again every 90 seconds till midnight."""
     import urllib.error
 
-    asked = []
-    clock = [0.0]
+    asked, clock = [], [0.0]
 
     def fetch(url):
         asked.append(url.split("/")[2])
         if "adsb.lol" in url:
-            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {"x-ratelimit-reset": "7145"}, None)
         return {"ac": []}
 
     feed = LiveFeed(fetch, clock=lambda: clock[0])
-    for _ in range(4):
+    for k in range(800):
+        clock[0] = k * 8.0
         assert feed.around(1.0, 2.0, 40) == []
-    assert asked == ["api.adsb.lol", "opendata.adsb.fi", "opendata.adsb.fi", "opendata.adsb.fi", "opendata.adsb.fi"]
-    clock[0] = 200.0  # long after: asked again in its turn
+    assert asked.count("api.adsb.lol") == 1 and asked.count("opendata.adsb.fi") == 800
+    clock[0] = 7200.0
     feed.around(1.0, 2.0, 40)
-    feed.around(1.0, 2.0, 40)
-    assert "api.adsb.lol" in asked[5:]
+    assert asked[-1] == "api.adsb.lol"
+
+
+def test_both_sources_flights_are_shown_and_the_allowance_lasts_the_day(monkeypatch):
+    """Each hears some the other doesn't: together, never one or the other. And a day of it takes less than adsb.lol gives."""
+    from localtc.traffic import feed as module
+
+    clock, left = [0.0], [500]
+
+    def fetch(url):
+        lol = "adsb.lol" in url
+        if lol:
+            left[0] -= 1
+            module._QUOTA["api.adsb.lol"] = left[0], 86400.0 - clock[0]
+        return {"ac": [{"hex": "both", "lat": 1.0, "lon": 2.0, "alt_baro": 3000, "seen_pos": 9 if lol else 1},
+                       {"hex": "lol1" if lol else "fi1", "lat": 1.0, "lon": 2.0, "alt_baro": 3000, "seen_pos": 1}]}
+
+    monkeypatch.setattr(module, "_QUOTA", {})
+    feed = LiveFeed(fetch, clock=lambda: clock[0])
+    assert {f.hex for f in feed.around(1.0, 2.0, 40)} == {"both", "lol1", "fi1"} and feed.source == "adsb.fi + adsb.lol"
+    after_gate = None
+    while clock[0] < 86000.0:
+        clock[0] += 8.0
+        at_airport = clock[0] < 5400.0 or clock[0] > 80000.0  # an hour and a half at the gate, a long cruise, the way in
+        feed.around(1.0, 2.0, 40, eager=at_airport)
+        after_gate = left[0] if after_gate is None and not at_airport else after_gate
+    assert after_gate < 350  # asked often while it counts ...
+    assert left[0] > 0  # ... and never out of it
 
 
 def test_the_sims_own_parked_aircraft_are_noticed():

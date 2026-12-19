@@ -66,7 +66,7 @@ OPENSKY_EVERY_S = 30 * 60.0  # asked again this often (its anonymous use is limi
 ARRIVALS_URL = "https://opensky-network.org/api/flights/arrival?airport={icao}&begin={begin:d}&end={end:d}"
 ARRIVALS_EVERY_S = 60 * 60.0
 ARRIVED_BACK_S = 90 * 60.0  # landed this recently and not gone again: at a gate still, turning round
-TOPUP_MOST = 12  # departures to come at the gates, where the feed has those taxiing out
+TOPUP_MOST = 10  # departures to come at the gates, where the feed has those taxiing out
 ARRIVED_MOST = 12  # ... and flights that came in
 OPENSKY_BACK_S = REPLAY_S + 10 * 60.0  # how far back it's asked for
 # An aircraft's callsign: an airline's (ASA123, DAL1234AB) or a registration (N123AB, CFABC, G-ABCD, D-EABC).
@@ -86,7 +86,7 @@ class Departure:
     category: str = ""
     destination: str = ""
     track: list[Flight] = field(default_factory=list)  # the real one's positions after takeoff, as heard
-    source: str = ""  # "opensky", "feed", "schedule" (scheduled.py: no real one's track to follow)
+    source: str = ""  # "opensky", "feed"
     state: str = "known"  # "known", "loaded" (at its gate), "pushed", "gone"
     looked: bool = False  # its aircraft and route asked of adsbdb (``FlightBook.fill``)
     track_asked: float = -1e9  # OpenSky asked for its track (``Replays.track_due``)
@@ -356,7 +356,7 @@ class Replays:
             return []
         # (Beside the live ones, only those at a gate: the rest are never shown)
         states = ("known", "loaded", "pushed") if self.active else ("loaded", "pushed")
-        due = [d for d in self.departures.values() if d.state in states and not d.tracked and d.source != "schedule"
+        due = [d for d in self.departures.values() if d.state in states and not d.tracked
                and not d.arrived and d.airport == self.loading and now >= d.push_t - TRACK_BEFORE_S and now - d.track_asked >= TRACK_AGAIN_S]
         return sorted(due, key=lambda d: d.push_t)
 
@@ -374,7 +374,7 @@ class Replays:
         due = [d for d in self.departures.values() if d.state == "known" and d.load_t <= now
                and d.push_t >= now - LATE_S and d.airport == self.loading]
         if not self.active:  # beside the live ones: not those shown live, and only so many
-            there = sum(d.state == "loaded" and not d.arrived for d in self.departures.values())
+            there = sum(d.state in ("loaded", "pushed") and not d.arrived for d in self.departures.values())
             due = [d for d in due if d.hex not in self.live_out]
             room = max(0, TOPUP_MOST - there)
             leaving = sorted((d for d in due if not d.arrived), key=lambda d: d.push_t)[:room]

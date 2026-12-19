@@ -7,6 +7,11 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **Airports the live data can't see are busy too:** the free live feeds hear next to nobody at some big airports (four
+  aircraft within 60 miles of Dubai at two in the morning). There, LocalTC adds real scheduled flights: real flight numbers on
+  their real routes, in their airline's colours, on the way in, at the gates, and pushed back and flown out, as busy as an
+  airport that size is at that hour. The live flights come first and only what's missing is added. The times are LocalTC's:
+  the list of flight numbers (Virtual Radar Server's standing data, public domain, fetched as it's needed) has none.
 - **More boarding music:** five more tracks, ten in all, a different one each flight: "Jazz Brunch", "George Street
   Shuffle", "Laid Back Guitars", "Cool Vibes" and "Breaktime" (all Kevin MacLeod, incompetech.com, CC BY 3.0).
 - **Jetways for the traffic (experimental, MSFS 2024):** Settings > Traffic > "Jetways for the traffic at the gates".
@@ -69,9 +74,9 @@ a new minor version adds features, a patch fixes them.
   across with a departure rolling towards you. Now you hold short for anybody rolling on it, taking off or landing, and
   are cleared across once they're by. A crossing given minutes earlier is taken back if somebody's coming as you reach
   the line, and LocalTC's own departures and arrivals wait while you cross. In all ten languages.
-- **An airport's traffic isn't cut to almost nothing and left there:** a few slow minutes (the boarding starting, a sim
-  still loading) took the traffic down to 20 live and 10 parked aircraft, and only 35 frames a second brought any back.
-  What's slow and what's spare is now judged by your own sim's best, a short dip changes nothing, and it all comes back.
+- **Short of frames, only the static aircraft go:** never a live one. What's slow and what's spare is judged by your own
+  sim's best, a short dip changes nothing, and the static ones come back. A few slow minutes (the boarding starting) used to
+  take the traffic down to 20 live and 10 parked aircraft, and only 35 frames a second brought any back.
 - **More live flights at the airport:** on the ground, the arrivals for your airport are taken from 40 nautical miles out
   (it was 15), so they're there from the start. Flights that landed in the last hour and a half, and a few real
   departures to come, stand at the gates beside the live ones. Flying in, the live flights come first and the parked

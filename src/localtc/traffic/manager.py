@@ -78,6 +78,7 @@ from localtc.traffic.feed import Flight
 from localtc.traffic.ground import TURN_RADIUS_M, WHEELBASE_M, Follower, free_stand, rounded, taxi_in_path
 from localtc.traffic.models import ModelPicker
 from localtc.traffic.models import parse as parse_model
+from localtc.traffic.scheduled import ScheduleFill
 from localtc.traffic.replayed import HEX_PREFIX, REPLAY_S, Departure, Replays
 
 log = logging.getLogger(__name__)
@@ -131,8 +132,8 @@ GROUND_NM = 8.0  # one on the ground further from the user than this can't be se
 TAXIING_OUT = 0.1  # of the places, 3 at least: the next real one stays on its stand (a dozen in line cost frames for little)
 TAXIING_OUT_USER_ON_GROUND = 0.3  # ... twice that with the user on the ground: the line for the runway is the one they're in
                                   # (the frame-rate limit still shrinks the places, so a struggling sim gets a shorter line)
-# How many real ones the sim is given, by what it can draw: fewer while it struggles, more when it has frames to spare.
-START_LIVE, FEWEST_LIVE, LIVE_STEP = 75, 30, 10
+# How many real ones the sim is given, and more when it has frames to spare; never fewer (the static ones go instead).
+START_LIVE, LIVE_STEP = 75, 10
 # Struggling or with room to spare by this sim's own best (``_fps_best``): one that never gives more than 28 was held to a
 # fixed 20 and 35, cut to the fewest by eight minutes of boarding, and never got any back ("this seems so deserted").
 LOW_FPS, HIGH_FPS = 20.0, 35.0
@@ -144,7 +145,7 @@ RAISED_FAILED_S = 600.0  # more given, and the frames went with them: not tried 
 FPS_SETTLE_S = 120.0  # the sim loading models after the traffic comes on isn't its real frame rate
 FPS_WINDOW_S = 30.0
 HIGH_WINDOWS = 3  # that many in a row before more are added: a dip costs at once, more come slowly
-STATIC_FEWEST, STATIC_STEP = 15, 5  # the sim struggling on the ground: the parked ones go first, down to this many
+STATIC_FEWEST, STATIC_STEP = 5, 5  # the sim struggling: the parked ones go, down to this many, and only those
 LOW_LEVEL_FT = 8000.0  # level below this: on its way in
 # Not arrivals, whatever they're doing: at Phoenix 97 of the 122 "coming in" were flight school trainers going round
 # at 2,000 ft, nearer than the airliners, and they took the arrivals' places. Light, rotorcraft, gliders, ultralights ...
@@ -659,7 +660,7 @@ class TrafficManager:
         self._no_runway: dict[str, float] = {}  # airports ATC had no runway for: not asked again until then
         self.atc = atc or AtcLink()
         self.picker = picker or ModelPicker()
-        self.routes = routes or (lambda callsign: None)
+        self._routes = routes or (lambda callsign: None)
         self.types = types or (lambda hex_: "")
         self.seed = seed
         self.on = True
@@ -728,6 +729,7 @@ class TrafficManager:
         self._reach = self.s.radius_nm  # how far out the real flights are taken from now (``reach_nm``)
         self._gate_spots: dict[str, frozenset[int]] = {}  # by airport: its airliners' gates (``_gate_like``)
         self._radius_at: dict[tuple[float, float], float] = {}
+        self.fill = ScheduleFill(self)  # scheduled flights where the live feed has next to nobody
         self.replays = Replays(self.s.replay_departures)  # real departures replayed where the feed has no ground
         self._replay_next = 0.0  # when the next replayed departure may be made (one at a time, as the parked ones)
         self._arbiter = Arbiter(yield_to_me=self.s.yield_to_me, gap_m=self.s.gap_m)  # with no ATC to say
@@ -745,6 +747,24 @@ class TrafficManager:
         self._native_air: list[tuple[float, float, float, float]] = []  # the sim's own flying: lat, lon, alt, hdg
 
     # --- what happens ------------------------------------------------------------------------------------------
+
+    @property
+    def routes(self) -> Callable[[str], Any]:
+        """A flight's route by its callsign: the schedule's for one added from it, else the route database's."""
+        return lambda callsign: self.fill.routes.get(callsign) or self._routes(callsign)
+
+    @routes.setter
+    def routes(self, known: Callable[[str], Any]) -> None:
+        self._routes = known
+
+    def _scheduled(self, now: float) -> None:
+        """The airport the user's at (or coming in to) given the flights the feed doesn't have (``scheduled.py``)."""
+        if self.s.replay_departures == "off":
+            return
+        icao, dest = self._vehicles_at(), self.atc.destination()
+        arriving = not icao and not self.own.on_ground and dest in self.airports \
+            and self._dist_nm(self.airports[dest].lat, self.airports[dest].lon) <= REPLAY_ARRIVING_NM
+        self.fill.tick(now, icao or (dest if arriving else ""), bool(icao), arriving)
 
     def on_own(self, own: OwnshipState) -> None:
         self.own = own
@@ -1274,6 +1294,7 @@ class TrafficManager:
         out += self._jetway_waits(now)
         out += self._twins_due(now)
         out += self.vehicles.tick(now, self._vehicles_at() if self.s.ground_vehicles else "")
+        self._scheduled(now)
         out += self._live(now)
         out += self._replay(now)
         if self.s.parked or self.s.gates != "none":
@@ -1658,7 +1679,8 @@ class TrafficManager:
         plane.sent = (p.lat, p.lon, airport.elev_ft, p.heading_true, 0.0, 0.0, 0.0, now)
         d.state = "loaded"
         self._did(f"{d.callsign} at {p.name or 'a gate'}, " + (
-            "in a while ago" if d.arrived else f"off it at {_hhmm(d.push_t)}Z (today's, replayed)"))
+            "in a while ago" if d.arrived else f"off it at {_hhmm(d.push_t)}Z "
+            f"({'its schedule' if d.source == 'schedule' else 'today, replayed'})"))
         return out + [self._gate_spawn(plane, icao, index, (d.registration or d.callsign)[:9], now)]
 
     def _scene(self) -> str:
@@ -1716,7 +1738,8 @@ class TrafficManager:
         return self._reach
 
     def on_frame_rate(self, fps: float, now: float) -> None:
-        """The sim's frame rate: the real flights it's given follow what it can draw."""
+        """The sim's frame rate: short of frames, the static aircraft go, one after another. Never a live one ("if low FPS,
+        cut the static aircraft. Not the live ones"); with frames to spare there's room for more of both."""
         if not self.on:
             return
         if self._fps_start is None:
@@ -1744,11 +1767,8 @@ class TrafficManager:
         if self._slow and self._fps_low < LOW_WINDOWS:
             return
         if self._slow and self.own is not None and self.own.on_ground and standing > STATIC_FEWEST:
-            # The ones only parked there go before any real one ("prioritize live flights on ground")
             self._static_most = max(STATIC_FEWEST, standing - STATIC_STEP)
             log.info("Traffic: %.0f frames a second: %d static aircraft at most, was %d", average, self._static_most, standing)
-        elif self._slow:
-            self.live_limit = max(min(FEWEST_LIVE, self.s.max_live), was - LIVE_STEP)
         elif self._fps_high >= HIGH_WINDOWS and (self._static_most is not None or self.live_limit < self.s.max_live):
             self._fps_high, self._raised_t = 0, now
             self._static_most = None

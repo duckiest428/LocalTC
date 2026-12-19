@@ -40,6 +40,8 @@ class TrafficService:
         self.book = book or FlightBook(book_path)
         manager.routes = self.book.route
         manager.types = self.book.type_of
+        if book_path is not None:
+            manager.fill.timetable.directory = book_path.parent / "flight_numbers"
         self._inputs = bus.subscribe(OwnshipState, TrafficSnapshot, AiObjectAssigned, AiParkedBySim, ModelList, AirportData,
                                      ConnectionStatus, SimFrameRate)
         self._tasks: list[asyncio.Task] = []
@@ -57,7 +59,7 @@ class TrafficService:
         if self.source is not None:
             await self.source.send(EnumerateModels())
         self._tasks = [asyncio.create_task(self._poll()), asyncio.create_task(self._tick()),
-                       asyncio.create_task(self._replays())]
+                       asyncio.create_task(self._replays()), asyncio.create_task(self._timetables())]
         try:
             async for ev in self._inputs:
                 try:
@@ -148,6 +150,17 @@ class TrafficService:
                                  (d.track[-1].t - d.track[0].t) / 60)
             except Exception:  # noqa: BLE001 - the traffic failing must never stop the flight
                 log.exception("Traffic: replayed departures failed")
+
+    async def _timetables(self) -> None:
+        """The airport's flight numbers (``scheduled.Timetable``), an airline's file at a time, off the event loop."""
+        while True:
+            table = self.manager.fill.timetable
+            try:
+                if table.todo:
+                    await asyncio.to_thread(table.load_next)
+            except Exception:  # noqa: BLE001 - the traffic failing must never stop the flight
+                log.exception("Traffic: the flight numbers failed")
+            await asyncio.sleep(0.2 if table.todo else 2.0)
 
     async def _tick(self) -> None:
         while True:

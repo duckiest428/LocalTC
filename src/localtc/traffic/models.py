@@ -235,6 +235,15 @@ class ModelPicker:
         m = pool[zlib.crc32(f"{seed}|{key}".encode()) % len(pool)] if seed else pool[0]
         return m.title, m.livery
 
+    def airlines(self) -> set[str]:
+        """The airlines anything installed is painted for."""
+        return {a for m in self._fsltl if not m.generic for a in m.airlines}
+
+    def fleet(self, airline: str) -> list[str]:
+        """The types installed in an airline's everyday colours (its special schemes and its history's aside)."""
+        airline = (airline or "").upper()
+        return sorted({m.type for m in self._fsltl if airline and airline in m.airlines and not m.generic and not m.special})
+
     def fleet_type(self, airline: str) -> str:
         """The type an airline has most of among the installed models (its own colours), "" when it has none: what a
         flight of its, of an aircraft nobody could say the type of, most likely is."""

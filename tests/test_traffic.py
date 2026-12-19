@@ -21,7 +21,7 @@ from localtc.sim_api import (
 )
 from localtc.sim_bridge.motion import Track, advance
 from localtc.traffic.feed import Flight, FlightBook, LiveFeed, parse
-from localtc.traffic.manager import FEWEST_LIVE, PARKED_EVERY_S, AtcLink, TrafficManager, TrafficSettings
+from localtc.traffic.manager import PARKED_EVERY_S, AtcLink, TrafficManager, TrafficSettings
 from localtc.traffic.models import ModelPicker
 from localtc.traffic.models import parse as parse_model
 
@@ -831,17 +831,12 @@ def test_the_number_follows_the_frame_rate():
 
     run(10.0, 100.0)
     assert m.live_limit == 75  # the sim still loading what it was just given
-    run(10.0, 100.0)
-    assert m.live_limit == 65  # struggling, and not only for a moment: fewer
+    run(10.0, 1000.0)
+    assert m.live_limit == 75  # struggling: "cut the static aircraft. Not the live ones"
     run(22.0, 60.0)
     was = m.live_limit
     run(22.0, 120.0)
     assert m.live_limit > was  # 22 is all this sim gives: frames to spare, by its own best
-    run(60.0, 30.0)
-    run(18.0, 600.0)
-    assert m.live_limit <= FEWEST_LIVE + 10  # ... and 18 is struggling for one that gives 60
-    run(10.0, 1000.0)
-    assert m.live_limit == FEWEST_LIVE  # never to nothing
     run(60.0, 5000.0)
     assert m.live_limit == 120  # the most
 

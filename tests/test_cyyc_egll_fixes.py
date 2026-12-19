@@ -206,7 +206,7 @@ def test_short_of_frames_the_static_ones_go_before_the_real_ones():
     for k in list(m.planes)[STATIC_FEWEST:]:
         del m.planes[k]
     slow_window(t)
-    assert m.live_limit < limit  # few static ones left: the real ones after all
+    assert m.live_limit == limit  # few static ones left: the real ones stay all the same ("cut the static ... not the live")
 
 
 def test_the_status_tells_static_ones_from_real_ones_at_their_gates():

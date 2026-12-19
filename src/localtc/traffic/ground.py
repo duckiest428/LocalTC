@@ -60,6 +60,21 @@ EXIT_KT = 18.0
 ROLLOUT_DECEL_MS2 = 1.2
 
 
+def _short_of_end(points: list[tuple[float, float]], by_m: float) -> list[tuple[float, float]]:
+    """The path ending ``by_m`` sooner: the middle of an A380 at Dubai's hold line put its nose 35 m past it. A path no
+    longer than that stays as it is."""
+    if sum(_metres(*a, *b) for a, b in zip(points, points[1:])) <= by_m + 5.0:
+        return points
+    out = list(points)
+    while len(out) > 2 and (last := _metres(*out[-2], *out[-1])) <= by_m:
+        by_m -= last
+        out.pop()
+    a, b = out[-2], out[-1]
+    share = max(0.0, 1.0 - by_m / max(_metres(*a, *b), 0.1))
+    out[-1] = (a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share)
+    return out
+
+
 @dataclass
 class Follower:
     """Where one is along its path (lat/lon points), and how fast it's going."""
@@ -76,6 +91,7 @@ class Follower:
     turn_dps: float = 0.0  # how fast it's turning now (the bridge carries the turn on between two steps)
     wheelbase_m: float = WHEELBASE_M
     steer_deg: float = 0.0  # its nose wheel, right positive
+    nose_m: float = 0.0  # out to a runway's hold line: its nose stops there, this far ahead of where it's placed by
     hold_at: int | None = None  # stopped at this point of its path, not a metre past it (a hold line), until cleared
 
     @property
@@ -87,6 +103,8 @@ class Follower:
         if self.smooth and len(self.points) > 2:
             keep = max(self.exit_index, 0) + 1  # up to where it leaves the runway, as it was given
             self.points = self.points[:keep] + rounded(self.points[keep - 1:], TURN_RADIUS_M)[1:]
+        if self.nose_m > 0 and self.spot is None:
+            self.points = _short_of_end(self.points, self.nose_m)
 
     def step(self, lat: float, lon: float, dt: float = 1.0, *, limit_kt: float | None = None,
              hdg: float | None = None) -> tuple[float, float, float, float]:

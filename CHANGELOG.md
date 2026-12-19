@@ -65,6 +65,38 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Nobody crosses ahead of an aircraft on the runway:** ground looked only at the arrivals on final, and could clear you
+  across with a departure rolling towards you. Now you hold short for anybody rolling on it, taking off or landing, and
+  are cleared across once they're by. A crossing given minutes earlier is taken back if somebody's coming as you reach
+  the line, and LocalTC's own departures and arrivals wait while you cross. In all ten languages.
+- **An airport's traffic isn't cut to almost nothing and left there:** a few slow minutes (the boarding starting, a sim
+  still loading) took the traffic down to 20 live and 10 parked aircraft, and only 35 frames a second brought any back.
+  What's slow and what's spare is now judged by your own sim's best, a short dip changes nothing, and it all comes back.
+- **More live flights at the airport:** on the ground, the arrivals for your airport are taken from 40 nautical miles out
+  (it was 15), so they're there from the start. Flights that landed in the last hour and a half, and a few real
+  departures to come, stand at the gates beside the live ones. Flying in, the live flights come first and the parked
+  aircraft from 10 miles out, the other way round from the departure.
+- **"Line up and wait" again:** it comes as the aircraft ahead starts its roll, never with one still lined up in front. At
+  the hold line you're no longer held for minutes behind somebody waiting at another entry.
+- **Other aircraft stop at the hold line:** with the nose at it, where a big one used to stop well past it. One landing on
+  the parallel runway is no longer sent around for you.
+- **One altitude on the way down:** the descent goes to a round altitude clear of the ground around the airport (3,000 to
+  6,000 feet where there are no mountains) and stays there until you're established: no 1,900 feet, no climb
+  back up, no steps. It's given three minutes before the top of descent for the level you're really flying.
+- **The arrival is flown to its end:** filed for another runway than the one in use, the same arrival now has its ending
+  for the right runway, and no vectors while there are fixes left to fly. One speed at a time.
+- **Stations and places by their names:** Sydney Approach (it was "Walton Approach"), and "cleared to Sydney" or "Helsinki"
+  where the airport has another name.
+- **Long clearances are read slower:** a taxi route or a route clearance, not "contact tower".
+- **Your readbacks in the log as you meant them:** once it's right, "Good for takeoff", "Holtra of runway 9R" or "via A2, A
+  Gulf, into 6" is written as it should be. "Gate" heard as "gay", "deboarding" as "keyboarding", and a digit of your
+  callsign out of place are understood.
+- **The iniBuilds A380:** the copilot turns its altitude, heading and speed knobs, and has its APU, seat belt and landing
+  light switches.
+- **The copilot:** the fuel warning once, and once more an hour from landing; "thirteen hours thirty-two" and "twelve point
+  eight tonnes" said as numbers; flight levels when checking in; and no "080 set. I couldn't set heading 080".
+- **The on-block time of a long flight:** it counted ten hours late as you left the gate. An hour or more is now shown as
+  hours and minutes.
 - **LocalTC's traffic stands on the ground at airports that aren't flat:** taxiing up or down a slope it kept the height
   it set off at, so it sank into the taxiway or floated over it. Its height now follows the ground all the way; the
   ground vehicles' too.

@@ -29,17 +29,27 @@ from localtc.tts.persona import Casting, _new_blends, persona_for  # noqa: E402
 from localtc.tts.player import AudioPlayer, Clip  # noqa: E402
 
 
-def test_on_the_ground_the_live_flights_come_from_near_the_field():
+def test_on_the_ground_the_live_flights_are_the_airports_own():
     """ "This range for live flights is still a little crazy... it doesn't make an impact at all since we are just on
-    the ground"; in the air, "this range rn is great"."""
-    from localtc.traffic.manager import GATE_REACH_NM, GROUND_REACH_NM
+    the ground"; then, with only the last 15 miles, "there is literally 0 arrivals": the ones coming in to this airport
+    from 40, the ones climbing out of it from 15, nobody flying by. In the air, the whole radius."""
+    from localtc.traffic.feed import Flight
+    from localtc.traffic.manager import CLIMBING_OUT_NM, GROUND_REACH_NM
+
     m = manager()
     m.on_own(own_at())
-    # At the gate the airport's own count; more from further out as the user sets off ("it should increase when we are
-    # starting to leave"), and in the air the whole radius.
-    assert m.reach_nm() == GATE_REACH_NM < GROUND_REACH_NM < m.s.radius_nm
-    m.atc.user_departure = lambda: ("RJTT", "34R")
-    assert m.reach_nm() == GROUND_REACH_NM
+    assert m.reach_nm() == GROUND_REACH_NM < m.s.radius_nm
+    a = m.airports[m._near_airport(m.own.lat, m.own.lon)]
+
+    def flight(miles: float, track: float, vs: float, alt: float) -> str | None:
+        f = Flight("abc123", "JAL1", "", "B789", "A5", a.lat + miles / 60, a.lon, alt, False, 250.0, track, vs, "", 0.0)
+        return m._kind_of(f, m._dist_nm(f.lat, f.lon))
+
+    assert flight(30, 180.0, -1200.0, 9000.0) == "arrival"  # coming down to it
+    assert flight(30, 0.0, -1200.0, 9000.0) is None  # going down to somewhere else
+    assert flight(30, 180.0, -1200.0, 30000.0) is None  # (far too high for this one)
+    assert flight(CLIMBING_OUT_NM - 2, 0.0, 1800.0, 7000.0) == "departure"
+    assert flight(CLIMBING_OUT_NM + 10, 0.0, 1800.0, 12000.0) is None and flight(30, 90.0, 0.0, 35000.0) is None
     m.on_own(msgspec.structs.replace(own_at(), on_ground=False, alt_agl_ft=6000.0, alt_msl_ft=6000.0, vs_fpm=1500.0))
     assert m.reach_nm() == m.s.radius_nm
 

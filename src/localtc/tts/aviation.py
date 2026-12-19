@@ -52,7 +52,26 @@ def said_thousands(text: str) -> str:
         hundreds = int(m.group(2))
         return f"{_words(int(m.group(1)))} thousand" + (f" {_ONES[hundreds]} hundred" if hundreds else "")
 
-    return WHOLE_THOUSANDS.sub(one, text)
+    text = HOURS_AND.sub(lambda m: f"{_count(m.group(1))} {m.group(2)} {_count(m.group(3))}", tidy(text))
+    return WHOLE_THOUSANDS.sub(one, EVERYDAY.sub(lambda m: _count(m.group(1)), text))
+
+
+# How long, how far, how much, how warm: everyday numbers, not a heading's or a frequency's digits ("13 hours 32" was "one
+# three hours three two", "12.8 tonnes" "one two point eight").
+EVERYDAY = re.compile(r"(?<![\d.,:])(\d{1,2},\d{3}|\d{1,3}(?:\.\d)?)(?= (?:(?:more |long |nautical )?(?:hours?|minutes?|seconds|tonnes?|tons|kilos|"
+                      r"pounds|percent|passengers|people|miles?|metres|meters|gates|times|years?|days?)\b|"
+                      r"degrees (?:outside|out\b|Celsius|Fahrenheit|on the ground|there|here|today)))")
+HOURS_AND = re.compile(r"\b(\d{1,2}) (hours?) (\d{1,2})\b(?! (?:minutes|miles|knots))")
+
+
+def _count(number: str) -> str:
+    """A number as counted: 32 "thirty-two", 150 "one hundred fifty", 12.8 "twelve point eight"."""
+    whole, _, part = number.replace(",", "").partition(".")
+    n = int(whole)
+    if n >= 1000:
+        return f"{_words(n // 1000)} thousand" + (f" {_count(str(n % 1000))}" if n % 1000 else "")
+    said = _words(n) if n < 100 else f"{_ONES[n // 100]} hundred" + (f" {_words(n % 100)}" if n % 100 else "")
+    return said + (f" point {_ONES[int(part)]}" if part else "")
 
 
 def spell(code: str) -> str:

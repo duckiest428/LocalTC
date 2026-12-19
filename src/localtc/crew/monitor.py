@@ -1405,13 +1405,16 @@ class Monitor(WatchMixin):
             if at_landing < reserve and (last_hour or at_landing + doubt * to_burn < reserve):
                 landing, final = self._fuel(max(at_landing, 0)), self._fuel(reserve)
                 where = "right at" if landing == final else "under"  # "2,500 kilos, under the final reserve of 2,500"
-                self._call("fuel_reserve", SAFETY, t, f"Fuel: at this burn we'd land with about {landing}, "
-                           f"{where} the final reserve of {final}.", again_s=1800)
+                # Once, and once more with an hour to go: every half hour to Sydney was no news ("at a certain point he's
+                # gotta shut up about the fuel").
+                self._call("fuel_reserve_last" if last_hour else "fuel_reserve", SAFETY, t,
+                           f"Fuel: at this burn we'd land with about {landing}, {where} the final reserve of {final}.")
                 self._watch_emergency(t, "fuel")
             elif last_hour and self.perf.landing_fuel_lb and self.perf.landing_fuel_lb - at_landing > max(
                     0.15 * self.perf.landing_fuel_lb, FUEL_PLAN_MARGIN_LB):
                 short = self.perf.landing_fuel_lb - at_landing
-                self._call("fuel_plan", ROUTINE, t, f"We're tracking about {self._fuel(short)} under the planned landing fuel.", again_s=2700)
+                if not self._said("fuel_reserve") and not self._said("fuel_reserve_last"):  # (they know)
+                    self._call("fuel_plan", ROUTINE, t, f"We're tracking about {self._fuel(short)} under the planned landing fuel.")
         info = self._atis(st.flight.destination)
         # Not once ATC has said which approach to expect, nor after a go-around: then the ATIS's runway and approach
         # only contradict the clearance ("expect VISUAL approach" read out after being vectored for the ILS).

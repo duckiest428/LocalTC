@@ -339,10 +339,13 @@ setInterval(zulu, 1000);
 
 /* The plan's off-block time beside it, while the flight's at the gate: "2300Z +12" (late), "2300Z -8" (to go); its on-block
    time after that. A plan hours from the sim's clock isn't held to (crew.turnaround), and isn't shown. */
-function blockTime(box, label, when, zulu) {
-  const secs = ((when % 86400) - zulu + 129600) % 86400 - 43200;
-  const m = Math.round(-secs / 60), of = Math.floor((when % 86400) / 60);
-  label.textContent = `${String(Math.floor(of / 60)).padStart(2, "0")}${String(of % 60).padStart(2, "0")}Z ${m > 0 ? "+" : ""}${m}`;
+function blockTime(box, label, when, zulu, near = 0) {
+  // The sim's clock is only a time of day: the day is the one that puts it nearest to ``near`` seconds to go (a flight of
+  // more than 12 hours was "+610" late at its on-block time as it left the gate).
+  const secs = ((when % 86400) - zulu - near + 129600 + 86400) % 86400 - 43200 + near;
+  const m = Math.round(-secs / 60), of = Math.floor((when % 86400) / 60), far = Math.abs(m);
+  const off = far < 60 ? String(far) : `${Math.floor(far / 60)}:${String(far % 60).padStart(2, "0")}`;
+  label.textContent = `${String(Math.floor(of / 60)).padStart(2, "0")}${String(of % 60).padStart(2, "0")}Z ${m > 0 ? "+" : m < 0 ? "-" : ""}${off}`;
   box.classList.toggle("late", m > 0);
   return secs;
 }
@@ -360,7 +363,11 @@ function offBlock() {
   const secs = out && known && !gone ? blockTime(box, $("#offblock-time"), out, own.zulu) : null;
   box.hidden = secs == null || Math.abs(secs) > 3 * 3600;
   if (!box.hidden) S.offBlockHeld = out;  // the sim's clock is on the plan's: its on-block time means something too
-  const inSecs = into && known && gone && S.offBlockHeld === out ? blockTime(inBox, $("#onblock-time"), into, own.zulu) : null;
+  // Leaving the gate it's the whole flight off; from then on, as far off as it was a moment ago
+  if (!gone || S.inFor !== into) { S.inFor = into; S.inSecs = null; }
+  const inSecs = into && known && gone && S.offBlockHeld === out
+    ? blockTime(inBox, $("#onblock-time"), into, own.zulu, S.inSecs ?? into - out) : null;
+  S.inSecs = inSecs;
   inBox.hidden = inSecs == null;
 }
 setInterval(offBlock, 5000);

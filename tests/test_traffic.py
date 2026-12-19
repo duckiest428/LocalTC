@@ -21,7 +21,7 @@ from localtc.sim_api import (
 )
 from localtc.sim_bridge.motion import Track, advance
 from localtc.traffic.feed import Flight, FlightBook, LiveFeed, parse
-from localtc.traffic.manager import PARKED_EVERY_S, AtcLink, TrafficManager, TrafficSettings
+from localtc.traffic.manager import FEWEST_LIVE, PARKED_EVERY_S, AtcLink, TrafficManager, TrafficSettings
 from localtc.traffic.models import ModelPicker
 from localtc.traffic.models import parse as parse_model
 
@@ -784,7 +784,7 @@ def test_on_the_ground_the_airports_own_come_first_and_the_arrivals_keep_a_share
     m.own = own()
     ground = [(0.1, _flight(i, 0.02, ground=True)) for i in range(60)]
     down = [(20.0 + i / 10, _flight(100 + i, 0.4, alt=9000.0, vs=-900.0, gs=250.0)) for i in range(50)]
-    up = [(15.0 + i / 10, _flight(200 + i, 0.3, alt=7000.0, vs=1500.0, gs=220.0)) for i in range(40)]
+    up = [(10.0 + i / 10, _flight(200 + i, 0.3, alt=7000.0, vs=1500.0, gs=220.0)) for i in range(40)]
     far = (30.0, _flight(300, 0.5, ground=True))
     chosen = m._choose(ground + down + up + [far])
     kinds = [k for _, _, k in chosen]
@@ -831,18 +831,31 @@ def test_the_number_follows_the_frame_rate():
 
     run(10.0, 100.0)
     assert m.live_limit == 75  # the sim still loading what it was just given
-    run(10.0, 70.0)
-    assert m.live_limit == 65  # struggling: fewer at once
-    run(25.0, 300.0)
-    assert m.live_limit == 55  # (the window it recovered in still low) then fine: as it is
-    run(60.0, 60.0)
-    assert m.live_limit == 55  # frames to spare, not for long enough yet
-    run(60.0, 60.0)
-    assert m.live_limit == 65
+    run(10.0, 100.0)
+    assert m.live_limit == 65  # struggling, and not only for a moment: fewer
+    run(22.0, 60.0)
+    was = m.live_limit
+    run(22.0, 120.0)
+    assert m.live_limit > was  # 22 is all this sim gives: frames to spare, by its own best
+    run(60.0, 30.0)
+    run(18.0, 600.0)
+    assert m.live_limit <= FEWEST_LIVE + 10  # ... and 18 is struggling for one that gives 60
     run(10.0, 1000.0)
-    assert m.live_limit == 20  # never to nothing
+    assert m.live_limit == FEWEST_LIVE  # never to nothing
     run(60.0, 5000.0)
     assert m.live_limit == 120  # the most
+
+
+def test_a_dip_while_boarding_doesnt_empty_the_airport_for_good():
+    """Dubai: a sim that gives 28 at its best, down to 8 for some minutes as the boarding started, then 22 for an hour.
+    Cut to 20 real and 10 parked by the dip, and never given any back (35 was asked for): "this seems so deserted"."""
+    m, now = TrafficManager(TrafficSettings()), 0.0
+    m.on = True
+    for fps, seconds in ((27.0, 400.0), (9.0, 240.0), (22.0, 900.0)):
+        for _ in range(int(seconds / 5)):
+            now += 5.0
+            m.on_frame_rate(fps, now)
+    assert m.live_limit >= 75
 
 
 def test_realistic_is_auto_and_its_old_number_goes():

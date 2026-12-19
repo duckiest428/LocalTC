@@ -21,7 +21,7 @@ from localtc.sim_api import (
 )
 from localtc.traffic.feed import FlightBook, LiveFeed
 from localtc.traffic.manager import TrafficManager
-from localtc.traffic.replayed import OPENSKY_EVERY_S, TRACK_BUSY_S, opensky_departures, opensky_track
+from localtc.traffic.replayed import OPENSKY_EVERY_S, TRACK_BUSY_S, opensky_arrivals, opensky_departures, opensky_track
 
 log = logging.getLogger(__name__)
 
@@ -126,6 +126,13 @@ class TrafficService:
                         new = r.add_opensky(rows, due[0])
                         log.info("Traffic: OpenSky has %d departures from %s since %s, %d new", len(rows), due[0],
                                  time.strftime("%H:%MZ", time.gmtime(due[1])), new)
+                came = r.arrivals_due(time.time())
+                if came is not None:
+                    rows = await asyncio.to_thread(opensky_arrivals, *came)
+                    moving = {h for h, f in self.manager.flights.items() if not f.on_ground or f.gs_kt > 3}
+                    if rows:
+                        log.info("Traffic: OpenSky has %d arrivals at %s lately, %d of them at its gates now", len(rows), came[0],
+                                 r.add_arrivals(rows, came[0], time.time(), moving))
                 waiting = [d for d in r.departures.values() if not d.looked]
                 if waiting:
                     await asyncio.to_thread(self.book.fill, waiting)

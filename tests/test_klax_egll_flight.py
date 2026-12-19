@@ -27,7 +27,10 @@ def replay() -> list[str]:
     """The flight's own pilot calls, with the copilot working the radio as it did."""
     cfg = with_recorded(load_config(), Recording(FLIGHT).header.config)
     scenario = Scenario(scenario=ScenarioMeta(recording=str(FLIGHT)), flight=cfg.flight, atc=cfg.atc)
-    return run(scenario, FLIGHT, recording=FLIGHT, recorded_pilot=True, copilot="full").lines
+    with pytest.MonkeyPatch.context() as patch:
+        # Cleared down when it was on the day: two minutes later the runway in use is the other one (the pilot landed 27L)
+        patch.setattr("localtc.atc_core.engine.DESCENT_LEAD_MIN", 6.0)
+        return run(scenario, FLIGHT, recording=FLIGHT, recorded_pilot=True, copilot="full").lines
 
 
 @pytest.fixture(scope="module")

@@ -16,11 +16,16 @@ and destination, in the real order and spacing, an hour and a quarter late. Each
   a live departure does where the receivers hear nothing on the ground;
 - the real one itself kept out of the live traffic while it climbs out, so it isn't seen twice.
 
+Where the feed does hear the departures taxi out, they're shown live, and a few of these stand at the gates as well
+(``TOPUP_MOST``: a transponder is off at the gate, so the feed never has anybody there), with the flights that landed in the
+last hour and a half and haven't left again (``add_arrivals``), which only stand there.
+
 Whether an airport gets them (``mode`` "auto"): the feed's first ``DETECT_S`` there with nobody moving on its ground.
 """
 
 import json
 import logging
+import math
 import re
 import time
 import urllib.error
@@ -57,7 +62,12 @@ TRACK_BEFORE_S = 10 * 60.0  # its real track asked for this long before its push
 TRACK_AGAIN_S = 10 * 60.0  # ... and again after this long if it didn't come
 TRACK_BUSY_S = 30 * 60.0  # OpenSky saying it's busy (its anonymous allowance): no tracks asked for this long
 TRACK_STEP_S = 5.0  # its track's corners joined up, a position every this often (as the feed gives them)
-OPENSKY_EVERY_S = 15 * 60.0  # asked again this often (its anonymous use is limited)
+OPENSKY_EVERY_S = 30 * 60.0  # asked again this often (its anonymous use is limited: some 13 lists a day)
+ARRIVALS_URL = "https://opensky-network.org/api/flights/arrival?airport={icao}&begin={begin:d}&end={end:d}"
+ARRIVALS_EVERY_S = 60 * 60.0
+ARRIVED_BACK_S = 90 * 60.0  # landed this recently and not gone again: at a gate still, turning round
+TOPUP_MOST = 10  # departures to come at the gates, where the feed has those taxiing out
+ARRIVED_MOST = 12  # ... and flights that came in
 OPENSKY_BACK_S = REPLAY_S + 10 * 60.0  # how far back it's asked for
 # An aircraft's callsign: an airline's (ASA123, DAL1234AB) or a registration (N123AB, CFABC, G-ABCD, D-EABC).
 FLIGHT_LIKE = re.compile(r"[A-Z]{3}[0-9]{1,4}[A-Z]{0,2}|N[0-9][0-9A-Z]{1,4}|[A-Z]{1,2}-?[A-Z]{3,4}|JA[0-9A-Z]{4}|HL[0-9]{4}"
@@ -81,14 +91,15 @@ class Departure:
     looked: bool = False  # its aircraft and route asked of adsbdb (``FlightBook.fill``)
     track_asked: float = -1e9  # OpenSky asked for its track (``Replays.track_due``)
     tracked: bool = False  # ... and gave it
+    arrived: bool = False  # one that came in: it stands at its gate, no push to come
 
     @property
     def push_t(self) -> float:
-        return self.takeoff_t + REPLAY_S - TAXI_S
+        return math.inf if self.arrived else self.takeoff_t + REPLAY_S - TAXI_S
 
     @property
     def load_t(self) -> float:
-        return self.push_t - LOAD_BEFORE_S
+        return -math.inf if self.arrived else self.push_t - LOAD_BEFORE_S
 
     @property
     def key(self) -> str:
@@ -121,6 +132,7 @@ class Watch:
     climbs: set[str] = field(default_factory=set)  # live ones seen climbing out of it
     ground: bool = False  # anyone at all seen on its ground in the feed (standing too)
     asked_t: float = -1e9  # OpenSky last asked
+    arrivals_t: float = -1e9  # ... for who came in
 
 
 class Replays:
@@ -237,6 +249,11 @@ class Replays:
         """The airport whose departures are replayed now, or ""."""
         return self.watch.icao if self.watch is not None and self.watch.on else ""
 
+    @property
+    def loading(self) -> str:
+        """The airport with real flights put at its gates now (all its departures replayed, or a few beside the live ones)."""
+        return self.watch.icao if self.watch is not None else ""
+
     # --- what's known of them --------------------------------------------------------------------------------
 
     def observe(self, flights: list[Flight], airport: tuple[str, float, float, float] | None, routes, now: float
@@ -297,11 +314,38 @@ class Replays:
     def opensky_due(self, now: float) -> tuple[str, int, int] | None:
         """(airport, begin, end) to ask OpenSky for now, or None. Its anonymous use covers the current UTC day only."""
         w = self.watch
-        if w is None or not w.on or now - w.asked_t < OPENSKY_EVERY_S:
+        if w is None or now - w.asked_t < OPENSKY_EVERY_S:
             return None
         w.asked_t = now
         day = int(now // 86400 * 86400)
         return w.icao, max(day, int(now - OPENSKY_BACK_S)), int(now)
+
+    def arrivals_due(self, now: float) -> tuple[str, int, int] | None:
+        """(airport, begin, end) to ask OpenSky who landed, or None."""
+        w = self.watch
+        if w is None or now - w.arrivals_t < ARRIVALS_EVERY_S:
+            return None
+        w.arrivals_t = now
+        day = int(now // 86400 * 86400)
+        return w.icao, max(day, int(now - ARRIVED_BACK_S)), int(now)
+
+    def add_arrivals(self, rows: list[dict], icao: str, now: float, flying: set[str] = frozenset()) -> int:
+        """OpenSky's arrivals at ``icao``: the airline flights landed lately, off again since neither in the live feed
+        (``flying``: the hexes it has in the air, or moving) nor among the departures known. How many new."""
+        new = 0
+        for r in sorted(rows, key=lambda r: -(r.get("lastSeen") or 0)):
+            hex_, callsign = str(r.get("icao24") or "").lower(), str(r.get("callsign") or "").strip().upper()
+            last = r.get("lastSeen")
+            if not hex_ or not isinstance(last, (int, float)) or now - last > ARRIVED_BACK_S or hex_ in self.departures \
+                    or hex_ in self.live_out or hex_ in flying:
+                continue
+            if not (len(callsign) >= 4 and callsign[:3].isalpha() and callsign[3].isdigit()):
+                continue
+            if sum(d.arrived for d in self.departures.values()) >= ARRIVED_MOST:
+                break
+            self.departures[hex_] = Departure(hex_, callsign, icao, float(last), source="opensky", arrived=True)
+            new += 1
+        return new
 
     # --- the gate, the push, the track -----------------------------------------------------------------------
 
@@ -310,8 +354,10 @@ class Replays:
         with nobody at its gates), not given one yet."""
         if now < self.tracks_busy_until:
             return []
-        due = [d for d in self.departures.values() if d.state in ("known", "loaded", "pushed") and not d.tracked
-               and d.airport == self.active and now >= d.push_t - TRACK_BEFORE_S and now - d.track_asked >= TRACK_AGAIN_S]
+        # (Beside the live ones, only those at a gate: the rest are never shown)
+        states = ("known", "loaded", "pushed") if self.active else ("loaded", "pushed")
+        due = [d for d in self.departures.values() if d.state in states and not d.tracked
+               and not d.arrived and d.airport == self.loading and now >= d.push_t - TRACK_BEFORE_S and now - d.track_asked >= TRACK_AGAIN_S]
         return sorted(due, key=lambda d: d.push_t)
 
     def set_track(self, d: Departure, path: list) -> bool:
@@ -326,7 +372,13 @@ class Replays:
     def to_load(self, now: float) -> list[Departure]:
         """Those due at their gates now, soonest push first (a push long gone by isn't loaded)."""
         due = [d for d in self.departures.values() if d.state == "known" and d.load_t <= now
-               and d.push_t >= now - LATE_S and d.airport == self.active]
+               and d.push_t >= now - LATE_S and d.airport == self.loading]
+        if not self.active:  # beside the live ones: not those shown live, and only so many
+            there = sum(d.state in ("loaded", "pushed") and not d.arrived for d in self.departures.values())
+            due = [d for d in due if d.hex not in self.live_out]
+            room = max(0, TOPUP_MOST - there)
+            leaving = sorted((d for d in due if not d.arrived), key=lambda d: d.push_t)[:room]
+            due = leaving + [d for d in due if d.arrived]
         return sorted(due, key=lambda d: d.push_t)
 
     def replayed(self, d: Departure, now: float) -> list[Flight]:
@@ -342,7 +394,7 @@ class Replays:
         """Those flown and gone, or whose time went by, dropped."""
         for hex_, d in list(self.departures.items()):
             if d.state == "gone" or (d.state == "known" and d.push_t < now - LATE_S) \
-                    or now - d.takeoff_t > REPLAY_S + RECORD_S + 1800:
+                    or (not d.arrived and now - d.takeoff_t > REPLAY_S + RECORD_S + 1800):
                 del self.departures[hex_]
 
 
@@ -391,6 +443,17 @@ def opensky_track(hex_: str, t: float, fetch=_get) -> list | str | None:
         return None
     path = got.get("path") if isinstance(got, dict) else None
     return path if isinstance(path, list) and path else None
+
+
+def opensky_arrivals(icao: str, begin: int, end: int, fetch=_get) -> list[dict] | None:
+    """OpenSky's flights that landed at ``icao`` between ``begin`` and ``end``, or None when it didn't answer (nobody
+    there is "not found"). Public, no account."""
+    try:
+        rows = fetch(ARRIVALS_URL.format(icao=icao, begin=begin, end=end), timeout_s=20.0)
+    except (OSError, ValueError, urllib.error.URLError) as exc:
+        log.info("Traffic: OpenSky's arrivals at %s didn't come (%s)", icao, exc)
+        return None
+    return rows if isinstance(rows, list) else []
 
 
 def opensky_departures(icao: str, begin: int, end: int, fetch=_get) -> list[dict] | None:

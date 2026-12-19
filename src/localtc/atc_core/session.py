@@ -82,6 +82,7 @@ class IssuedInstruction:
     slots: dict[str, Any]
     facility: Facility
     t: float
+    text: str = ""  # as it was said
 
 
 @dataclass

@@ -29,6 +29,8 @@ def world() -> tuple[WorldAirport, ...]:
     out = []
     for line in gzip.decompress(DATA.read_bytes()).decode("utf-8").splitlines():
         icao, iata, size, lat, lon, name, city, country = (line.split("\t") + [""] * 8)[:8]
+        # ("Sydney (Mascot)", "Paris (Roissy-en-France)": the suburb it stands in is no part of where a flight goes)
+        city = city.split("(")[0].strip() or city
         out.append(WorldAirport(icao, iata, size == "L", float(lat), float(lon), name, city, country))
     return tuple(out)
 

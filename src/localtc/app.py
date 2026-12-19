@@ -213,6 +213,8 @@ def traffic_atc(engine) -> "AtcLink":
                 if "takeoff" not in c and engine.conditions.active("behind_landing", a.departure_runway) is not None:
                     continue  # lining up behind the landing traffic: that one's runway first (it was sent around for it)
                 return icao, a.departure_runway, "takeoff"
+        if (crossing := engine.crossing_now()) is not None:
+            return *crossing, "on"  # cleared across it and at its line: nobody rolls on it, as if they were on it
         return None
 
     def user_arrival() -> tuple[str, str] | None:
@@ -1358,7 +1360,8 @@ async def warm_whisper(transcriber, wait_s: float | None = None) -> float:
                 seconds = (step or transcriber.warm_up)()
                 result = lambda: done.done() or done.set_result(seconds)  # noqa: E731
             except BaseException as exc:  # noqa: BLE001 - handed to the flight's start
-                result = lambda: done.done() or done.set_exception(exc)  # noqa: E731
+                failed = exc  # (``exc`` is gone by the time it's called: the flight waited for words that never came)
+                result = lambda: done.done() or done.set_exception(failed)  # noqa: E731
             try:
                 loop.call_soon_threadsafe(result)
             except RuntimeError:

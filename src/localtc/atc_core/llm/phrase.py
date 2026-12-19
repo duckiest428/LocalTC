@@ -472,6 +472,9 @@ def check_reworded(raw: str, scripted: str, callsigns: tuple[str, ...]) -> str:
         raise PhraseError(f'reply leaves out "cleared to {to.group(1)}"; a clearance names where it\'s to')
     # A pleasantry isn't a "no" ("maintain flight level 390, no problem" was turned away for adding a negation).
     words = set(re.findall(r"[a-z']+", re.sub(r"\bno (?:problem|worries)\b", "", got)))
+    # (Initials with their points, "U.A.E Radar", are one name: "UAE Radar" was turned away for leaving out A, E and U)
+    scripted, text = (re.sub(r"\b(?:[A-Z]\.){2,}[A-Z]?\b|\b(?:[A-Z]\.)+[A-Z]\b", lambda m: m.group().replace(".", ""), x)
+                      for x in (scripted, text))
     want = set(re.findall(r"[a-z']+", said))
     if not words:
         raise PhraseError("reply has no words")

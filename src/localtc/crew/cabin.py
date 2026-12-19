@@ -161,6 +161,7 @@ def _yes_to_boarding(low: str, offered: str) -> bool:
     return len(re.findall(r"[a-z']+", AGREED.sub("", low, count=1))) <= 3
 # Whisper's spellings of it ("Can we get the deborings started please?").
 DEBOARDING_HEARD = re.compile(r"\bde-?\s?bor(?:d)?ings?\b|\b(?:deep|dee|d)[\s-]boarding\b"  # ("deep boarding")
+                              r"|\bkey\s?boardings?\b"  # ("Let's get a keyboarding please")
                               r"|\bdeport(?:ing|ation)\b"  # ("let's get deporting started")
                               # typed: "debarding please" (the cabin said "debarding now" and nobody got off), and
                               # "disembarking", "deplaning", the words for it

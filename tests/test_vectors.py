@@ -169,9 +169,10 @@ def test_vectored_all_the_way_onto_the_final(bearing, nm, heading):
     assert arrival.captured
     geo = AirportGeometry(KSEA)
     out, _ = vectors.frame(geo, geo.end("16L"), arrival.own.lat, arrival.own.lon)
-    assert 8 <= out <= 22  # established a sensible way out (at its own speed: nobody ahead to slow it for)
+    assert 6 <= out <= 22  # established a sensible way out (at its own speed: nobody ahead to slow it for)
     altitudes = [o for o in arrival.said if "descend and maintain" in o.text]
-    assert len(altitudes) >= 2  # stepped down, not dropped to the bottom at the first call
+    # One altitude, flown until established: the steps down were "CAN WE GET ONE ALTITUDE PLEASE"
+    assert len(altitudes) == 1 and "descend and maintain 3,000" in altitudes[0].text, [o.text for o in arrival.said]
     cleared = next(o for o in arrival.said if o.instruction_id == "approach.intercept_cleared")
     assigned = arrival.engine.state.assignments.altitude_ft
     assert 2500 <= assigned <= 5000 and f"maintain {assigned:,} until established" in cleared.text

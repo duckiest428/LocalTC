@@ -1282,7 +1282,12 @@ class PilotMonitoring:
                 # set. I couldn't set 9,000" said it had and hadn't.
                 text = re.sub(r"[\s,]*(?:initial\s+)?(?:FL\s?\d{2,3}|\d{1,2},\d{3}(?:\s+feet)?|\d{4,5}\s+feet)(?=[\s,.!]|$)", "", text,
                               flags=re.I).strip(" ,.")
+                text = re.sub(r"[\s,]*\binitial$", "", text, flags=re.I).strip(" ,.")  # ("Squawk 6006, initial. I couldn't ...")
                 text = "" if text.lower() in ("set", "") else re.sub(r",\s*set$", " set", text, flags=re.I)
+            elif p.action in ("heading", "speed") and (number := re.search(r"\d+", p.done)) is not None:
+                # "080 set on the heading. I couldn't set heading 080": whatever says it's in goes
+                text = " ".join(s for s in re.split(r"(?<=[.!])\s+", text)
+                                if not re.search(rf"\b0*{int(number.group())}\b", s)).strip(" ,.")
             text = f"{text}." if text and text[-1] not in ".!?" else text
             spoken = ""
         asks = [_ask_pilot(p, p.done.rstrip(".").replace(" set", "")) for p in held.failed

@@ -188,15 +188,20 @@ def test_short_of_frames_the_static_ones_go_before_the_real_ones():
     m.on_own(own_at(51.12894, -114.00264))
     _parked(m, 30)
     limit, t = m.live_limit, NOW
-    m.on_frame_rate(15.0, t)
+    m.on_frame_rate(40.0, t)
 
-    def slow_window(t: float) -> float:
+    def window(t: float, fps: float) -> float:
         for _ in range(int(FPS_WINDOW_S) + 2):
             t += 1.0
-            m.on_frame_rate(15.0, t)
+            m.on_frame_rate(fps, t)
         return t
 
-    t = slow_window(t + FPS_SETTLE_S)
+    def slow_window(t: float) -> float:
+        return window(window(t, 15.0), 15.0)  # (one window alone is a load, not the traffic)
+
+    t = window(t + FPS_SETTLE_S, 40.0)
+    assert window(t, 15.0) and m._static_most is None
+    t = slow_window(t + FPS_WINDOW_S)
     assert m.live_limit == limit and m._static_most == 25  # five of those go, no real one yet
     for k in list(m.planes)[STATIC_FEWEST:]:
         del m.planes[k]

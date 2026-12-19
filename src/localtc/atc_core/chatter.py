@@ -38,6 +38,7 @@ SENDS_ON = ("common.contact", "approach.handoff_tower", "ground.handoff_tower", 
 # Traffic is called to another flight once in this many exchanges on a frequency at most: five in a row out of Phoenix was
 # "overdoing it, too much traffic alerts for the injected aircraft".
 TRAFFIC_EVERY = 8
+LOWEST_CLIMB_FT = 4000  # a departure's next level is never under this
 SAID_ONCE = ("common.traffic", "approach.sequence", "approach.speed_until")
 ARRIVAL_CHECKIN_NM = 18.0  # an arrival nearer the airport than this has been with approach a while: no check-in
 TERMINAL_NM = 80.0  # departure's flights come from within this, approach's are going to within it
@@ -375,8 +376,8 @@ class Chatter:
                 return False
             if given is not None and iid in ("common.climb", "common.descend") and slots["altitude"] == given:
                 return False
-            if iid == "common.climb":
-                return slots["altitude"] > other.level_ft
+            if iid == "common.climb":  # ("Emirates 55V heavy, climb 2,000 feet": nobody's given that off a runway)
+                return slots["altitude"] > other.level_ft and slots["altitude"] >= LOWEST_CLIMB_FT
             if iid == "common.descend":
                 return slots["altitude"] < other.level_ft
             return True

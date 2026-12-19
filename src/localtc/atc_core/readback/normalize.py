@@ -47,6 +47,8 @@ def normalize(text: str) -> list[Token]:
     lowered = text.lower().replace("-", " ").replace("x ray", "x-ray")
     # "Golf" heard as "Gulf" (the airline is "Gulf Air"): "27 right via Gulf foxtrot Bravo" was "negative, taxi via G, F, B"
     lowered = re.sub(r"\bgul[fph]+\b(?! air\b)", "golf", lowered)
+    # "Taxi to gate 61" heard as "Taxi 2, Gay, 61"
+    lowered = re.sub(r"\btaxi,? (?:2|two|to|too),? (?:gay|get|gait|gates|cake|great),? (?=[a-z]?\d)", "taxi to gate ", lowered)
     lowered = re.sub(r"\b(point|decimal)\s*,\s*", r"\1 ", lowered)  # "126 decimal, 125": one frequency
     # After "point", a digit is what was said, whatever speech-to-text spelled: "125 decimal to" is 125.2.
     lowered = re.sub(r"\b(point|decimal) (?:to|too)\b", r"\1 two", lowered)

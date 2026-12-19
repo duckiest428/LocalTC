@@ -143,20 +143,35 @@ def _diff(a: float, b: float) -> float:
     return abs(((a - b + 540) % 360) - 180)
 
 
+def _near(way: list[tuple[float, float, float]], xy: tuple[float, float], within: float) -> tuple[int | None, float]:
+    """The first point of ``way`` within ``within`` of ``xy`` (None: none is), and how near any looked at came. Its
+    points are ``2 * STEP_M`` apart at most, so after one 300 m off the next ones can't be near either: they're passed
+    over. (Looked at one by one, for every two aircraft on the ground, every second, ten of them taxiing took most of a
+    processor: 16 ms a pair.)"""
+    px, py = xy
+    i, n, nearest = 0, len(way), math.inf
+    while i < n:
+        d = math.hypot(way[i][0] - px, way[i][1] - py)
+        if d < within:
+            return i, d
+        nearest = min(nearest, d)
+        i += max(1, int((d - within) / (2 * STEP_M)))
+    return None, nearest
+
+
 def _first_near(way: list[tuple[float, float, float]], xy: tuple[float, float], within: float) -> int | None:
-    for i, (x, y, _) in enumerate(way):
-        if math.dist((x, y), xy) < within:
-            return i
-    return None
+    return _near(way, xy, within)[0]
 
 
 def _first_near_way(way: list[tuple[float, float, float]], other: list[tuple[float, float, float]],
                     within: float) -> int | None:
     """The first point of ``way`` that comes within ``within`` of any point of ``other``."""
-    for i, (x, y, _) in enumerate(way):
-        if any(abs(x - ox) < within and abs(y - oy) < within and math.dist((x, y), (ox, oy)) < within
-               for ox, oy, _ in other):
+    i, n = 0, len(way)
+    while i < n:
+        j, near = _near(other, way[i][:2], within)
+        if j is not None:
             return i
+        i += max(1, int((near - within) / (4 * STEP_M))) if near < math.inf else 1
     return None
 
 
@@ -234,9 +249,11 @@ def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float
     # Their ways meeting ahead of both.
     if len(mway) < 2 or len(pway) < 2:
         return None
-    for i in range(1, len(mway)):
-        j = _first_near(pway[1:], mway[i][:2], clear)
+    on_theirs, i = pway[1:], 0
+    while (i := i + 1) < len(mway):
+        j, near = _near(on_theirs, mway[i][:2], clear)
         if j is None:
+            i += max(0, int((near - clear) / (4 * STEP_M)) - 1)  # (nowhere near it yet: on to where it could be)
             continue
         j += 1
         hdg_m, hdg_p = _heading_at(mway, i, mover.hdg), _heading_at(pway, j, pilot.hdg)
@@ -362,12 +379,34 @@ def goes_first(a: Mover, b: Mover) -> bool:
     return (a.callsign or "~", a.object_id) < (b.callsign or "~", b.object_id)
 
 
+def _boxes_meet(a: Mover, b: Mover, reach_m: float) -> bool:
+    """Whether where they are and where they're going (``reach_m`` of it) could come near each other at all: a glance
+    before the whole comparison, for every two of them every second."""
+    lon_m = 60 * M_PER_NM * math.cos(math.radians(a.lat))
+    boxes = []
+    for m in (a, b):
+        lats, lons, gone, here = [m.lat], [m.lon], 0.0, (m.lat, m.lon)
+        for p in m.path:
+            lats.append(p[0])
+            lons.append(p[1])
+            gone += math.hypot((p[0] - here[0]) * 60 * M_PER_NM, (p[1] - here[1]) * lon_m)
+            here = p
+            if gone > reach_m:
+                break
+        boxes.append((min(lats), max(lats), min(lons), max(lons)))
+    (a0, a1, a2, a3), (b0, b1, b2, b3) = boxes
+    room = (a.span_m + b.span_m) / 2 * 1.1 + MARGIN_M + GAP_M + 60.0
+    return (max(a0, b0) - min(a1, b1)) * 60 * M_PER_NM < room and (max(a2, b2) - min(a3, b3)) * lon_m < room
+
+
 def between(a: Mover, b: Mover, *, gap_m: float = GAP_M, near_m: float = TRAFFIC_NEAR_M) -> tuple[int, str, str, float] | None:
     """Two of LocalTC's own on the ground: (which one waits, "follows" or "gives_way", why, where it stops along its
     way), or None with nothing between them. In a line, the one behind follows; head on or crossing, the one that
     doesn't go first (``goes_first``, or there later) gives way short of the other's way."""
     # (Looked at from further off than the pilot is: two of them at 24 knots each, head on, met nose to nose at
     # Madrid, the one to wait decided 500 m apart, too late to stop short of the stretch the other was on)
+    if not _boxes_meet(a, b, near_m):
+        return None
     ra = assess(_as_pilot(b), a, pilot_first=False, gap_m=gap_m, pilot_into_m=b.into_m, near_m=near_m, ahead_m=near_m)
     rb = assess(_as_pilot(a), b, pilot_first=False, gap_m=gap_m, pilot_into_m=a.into_m, near_m=near_m, ahead_m=near_m)
     for r, m in ((ra, a), (rb, b)):

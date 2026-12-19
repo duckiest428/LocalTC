@@ -246,6 +246,9 @@ class HoldsMixin:
         if own.ias_kt <= speed + 5:
             return False
         self._slowed_for_sequence = True
+        if said := self._seq.get("number"):
+            position = min(position, said)  # ("number 3 for runway 22L", then "number 7" a minute and a half later)
+        self._seq["number"], self._seq["number_t"] = position, t
         words = f"number {position} for the approach"
         self._schedule(t, "common.speed_spacing", {"speed": speed, "message": Phrase(
             words, f"number {speech.number_words(position)} for the approach")}, facility, delay=False,

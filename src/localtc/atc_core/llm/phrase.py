@@ -154,6 +154,10 @@ def numbers(text: str) -> set[str]:
     return {_number(n) for n in NUMBER_RE.findall(THOUSANDS_RE.sub("", text))}
 
 
+_NUMBER_WORD = ("zero|one|two|three|four|five|six|seven|eight|niner?|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|"
+                "eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|and|heavy|super")
+
+
 def _reply_text(raw: str, callsigns: tuple[str, ...]) -> str:
     """The reply's words from the model's JSON, without a callsign it put first (the template adds it)."""
     try:
@@ -171,6 +175,10 @@ def _reply_text(raw: str, callsigns: tuple[str, ...]) -> str:
             text = text[:-len(callsign)].rstrip(" ,.")
         if callsign:  # in the middle too ("roger, Air Transat 250, maintain FL390": not a number the model added)
             text = re.sub(rf"\s*,?\s*\b{re.escape(callsign)}\b\s*,?\s*", ", ", text, flags=re.IGNORECASE).strip(" ,")
+        if (name := re.match(r"[A-Za-z][A-Za-z .'-]*(?=\s\d)", callsign or "")) is not None:
+            # ... nor with its number in words ("Swiss 2033, guten Tag, Swiss two thousand thirty-three, taxi to ...")
+            text = re.sub(rf"\s*,?\s*\b{re.escape(name.group(0))}(?:[\s-]+(?:{_NUMBER_WORD}))+\b\s*,?\s*", ", ", text,
+                          flags=re.IGNORECASE).strip(" ,")
     return text
 
 

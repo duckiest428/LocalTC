@@ -1274,6 +1274,10 @@ pilot_readback = "Przelot zatwierdzony, na lub poniżej {altitude}, wilco, {call
 
 [fragments]
 backtrack_lead = "kołowanie wstecz pasem {runway}"
+cross_note = "przetnij pas {runway}"
+no_delay_note = "bez zwłoki"
+cross_tower = "w sprawie przecięcia kontakt {station} na {frequency}"
+cross_back = "potem kontakt {station} na {frequency}"
 hold_fix = "oczekiwanie nad {fix}"
 altitude = "utrzymuj {altitude}"
 cruise = "spodziewaj się {cruise}"

@@ -367,6 +367,10 @@ text = [
 
 [fragments]
 backtrack_lead = "back-taxi on runway {runway}"
+cross_note = "cross runway {runway}"
+no_delay_note = "no delay"
+cross_tower = "contact {station} {frequency} to cross"
+cross_back = "contact {station} {frequency} when across"
 hold_fix = "hold at {fix}"
 altitude = "maintain {altitude}"
 cruise = "expect {cruise}"

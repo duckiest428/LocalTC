@@ -38,7 +38,8 @@ def test_a_stand_whose_lane_stops_short_of_the_taxiways_has_a_way_out(geo):
     graph = TaxiGraph(geo, wingspan_m=60.3)
     for at in ((51.12894, -114.00264), (51.12864, -114.00215)):  # on the stand, and pushed back off it
         route = graph.departure_route(*at, geo.end("35R"))
-        assert route is not None and route.taxiways == ("JR", "E", "JQ", "J", "B") and route.hold_point == "B"
+        # ("JR, E, JQ, J, B" was the shortest, by 120 m in 2.7 km: ground keeps to fewer taxiways)
+        assert route is not None and route.taxiways == ("JR", "E", "B") and route.hold_point == "B"
     end = geo.end("35R")
     assert all(graph.departure_route(s.lat, s.lon, end) is not None for s in CYYC.parking
                if s.kind.startswith(("gate", "ramp")))

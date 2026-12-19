@@ -219,6 +219,7 @@ def parked_at(geometry: AirportGeometry, lat: float, lon: float, real: GateData 
 
 # Letters Whisper writes as other words before a gate's number: "request taxi to Gulf 8" was G8 (and got G6).
 HEARD_LETTERS = {"gulf": "g"}
+GATE_CORRECTED = {"sorry", "correction", "no", "actually", "mean", "meant", "rather", "instead"}
 
 
 def requested(tokens: list[Token]) -> str | None:
@@ -227,16 +228,24 @@ def requested(tokens: list[Token]) -> str | None:
     tokens = [replace(t, kind="letter", text=HEARD_LETTERS[t.text])
               if t.text in HEARD_LETTERS and k + 1 < len(tokens) and tokens[k + 1].text.isdigit() else t
               for k, t in enumerate(tokens)]
+    found: list[tuple[int, str]] = []
     for i, token in enumerate(tokens):
         if token.text not in ("gate", "stand", "to"):
             continue
         rest = [t for t in tokens[i + 1:i + 5] if t.text not in ("at", "number", "the")][:2]  # "gate at Alpha 73"
         if len(rest) == 2 and len(rest[0].text) == 1 and rest[0].text.isalpha() and rest[1].text.isdigit():
-            return rest[0].text.upper() + rest[1].text
-        if token.text in ("gate", "stand") and rest and rest[0].text.isdigit():
+            found.append((i, rest[0].text.upper() + rest[1].text))
+        elif token.text in ("gate", "stand") and rest and rest[0].text.isdigit():
             if len(rest) == 2 and len(rest[1].text) == 1 and rest[1].text.isalpha():
-                return rest[0].text + rest[1].text.upper()  # "gate 46B": its letter after it (Los Angeles's 46B was "46")
-            return rest[0].text
+                found.append((i, rest[0].text + rest[1].text.upper()))  # "gate 46B": its letter after it (Los Angeles's 46B was "46")
+            else:
+                found.append((i, rest[0].text))
+    if found:
+        # Corrected on the way ("can we get a gate 9? Sorry. Gate A9, please"): the last one named is the one meant
+        first, last = found[0], found[-1]
+        if any(t.text in GATE_CORRECTED for t in tokens[first[0]:last[0]]):
+            return last[1]
+        return first[1]
     for i, token in enumerate(tokens):  # the gate named before the word: "Echo 9 as our gate"
         if token.text not in ("gate", "stand"):
             continue

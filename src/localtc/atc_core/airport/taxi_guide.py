@@ -20,7 +20,10 @@ REJOIN_M = 35.0  # off the route by more than this (off its taxiway): the arrows
 REJOIN_AHEAD_M = 40.0  # ... rejoining it at least this far on from where the aircraft is nearest it
 STOP_BAR_HALF_M = 9.0  # a stop bar across the taxiway: this far either side of the centreline
 STOP_BAR_STEP_M = 4.5
-HOLD_MARGIN_M = 45.0  # the stop bar this far out from a runway's edge (a hold line for an airliner's runway)
+HOLD_MARGIN_M = 45.0  # the stop bar this far out from a runway's edge (a hold line for an airliner's runway), with no line known
+LINE_ON_ROUTE_M = 8.0  # a hold line this close to the route is on it
+LINE_FROM_RUNWAY_M = 200.0  # ... and this far from the runway's edge at most, it's that runway's
+LINE_SHORT_M = 2.0  # the bar this far short of it
 
 
 @dataclass(frozen=True)
@@ -68,9 +71,11 @@ def point_at(path: list[tuple[float, float]], s: float) -> tuple[float, float, f
     return bx, by, math.degrees(math.atan2(bx - ax, by - ay)) % 360.0
 
 
-def stops(path: list[tuple[float, float]], runways: list, step_m: float = 3.0) -> list[float]:
-    """Where along ``path`` it must stop: ``HOLD_MARGIN_M`` short of each of ``runways`` (``RunwayGeometry``: ones it
-    isn't cleared onto or across) where the route first reaches it."""
+def stops(path: list[tuple[float, float]], runways: list, step_m: float = 3.0, lines: tuple = ()) -> list[float]:
+    """Where along ``path`` it must stop: at the runway's own hold line where the route has one (``lines``: the
+    airport's ``HoldShort``s), else ``HOLD_MARGIN_M`` short of each of ``runways`` (``RunwayGeometry``: ones it isn't
+    cleared onto or across) where the route first reaches it. Zurich's line on L is 135 m from 16/34's centreline, and
+    the bar was drawn 46 m past it."""
     total = length(path)
     out = []
     for runway in runways:
@@ -78,10 +83,22 @@ def stops(path: list[tuple[float, float]], runways: list, step_m: float = 3.0) -
         while s <= total:
             x, y, _ = point_at(path, s)
             if runway.contains((x, y), HOLD_MARGIN_M):
-                out.append(max(0.0, s - 1.0))
+                line = _line_before(path, s, [h for h in lines if h.runway is runway or h.runway.name == runway.name])
+                out.append(max(0.0, s - 1.0 if line is None else line - LINE_SHORT_M))
                 break
             s += step_m
     return sorted(out)
+
+
+def _line_before(path: list[tuple[float, float]], s: float, lines: list) -> float | None:
+    """How far along ``path`` its last hold line of a runway is before reaching it at ``s`` (the runway's own, not the ILS
+    critical area's further back, where it has both); None: none on the route."""
+    found = []
+    for h in lines:
+        along, off = project(path, h.xy)
+        if off <= LINE_ON_ROUTE_M and s - LINE_FROM_RUNWAY_M <= along <= s + HOLD_MARGIN_M and h.runway.distance_to(h.xy) > 0:
+            found.append((h.point.kind.startswith("ils"), -along, along))
+    return min(found)[2] if found else None
 
 
 def route_key(path: list[tuple[float, float]]) -> str:

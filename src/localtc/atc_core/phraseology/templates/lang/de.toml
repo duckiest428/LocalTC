@@ -1274,6 +1274,10 @@ pilot_readback = "Durchflug genehmigt, in oder unter {altitude}, wilco, {callsig
 
 [fragments]
 backtrack_lead = "Piste {runway} zurückrollen"
+cross_note = "kreuzen Sie Piste {runway}"
+no_delay_note = "ohne Verzögerung"
+cross_tower = "zum Kreuzen rufen Sie {station} auf {frequency}"
+cross_back = "danach rufen Sie {station} auf {frequency}"
 hold_fix = "Warteschleife über {fix}"
 altitude = "halten Sie {altitude}"
 cruise = "erwarten Sie {cruise}"

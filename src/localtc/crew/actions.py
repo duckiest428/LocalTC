@@ -366,7 +366,7 @@ def _plan(cmd: Command, c: Cockpit) -> Plan | str:  # noqa: C901 - one branch pe
     if a == "apu":
         start = v != "stop"
         running = c.systems is not None and c.systems.apu_pct >= APU_RUNNING
-        if start == running and "apu_pct" in c.moved:
+        if start == running and "apu_pct" in c.moved and "apu_pct" not in p.unread:
             return Plan(a, v, (), lambda _c: None, "", already="APU's already " + ("running." if running else "off."))
         default = SendSimEvent(name="APU_STARTER") if start else SendSimEvent(name="APU_OFF_SWITCH")
         # (Not checked here: it takes a minute to run up; the copilot watches it come up, monitor.py.)

@@ -1274,6 +1274,10 @@ pilot_readback = "Trânsito aprovado, a ou abaixo de {altitude}, wilco, {callsig
 
 [fragments]
 backtrack_lead = "faça o backtrack da pista {runway}"
+cross_note = "atravesse a pista {runway}"
+no_delay_note = "sem demora"
+cross_tower = "para atravessar contacte {station} em {frequency}"
+cross_back = "depois contacte {station} em {frequency}"
 hold_fix = "espera sobre {fix}"
 altitude = "mantenha {altitude}"
 cruise = "preveja {cruise}"

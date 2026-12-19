@@ -25,9 +25,9 @@ _DIGIT_ALT = "|".join([*DIGIT_WORDS, r"\d"])
 POINT_WORDS = {"point", "decimal", "."}
 PHONETIC = {
     "alpha": "a", "alfa": "a", "bravo": "b", "charlie": "c", "charley": "c", "delta": "d", "echo": "e", "foxtrot": "f", "foxtrott": "f", "fuxtrot": "f", "fuxetrop": "f", "foxtrop": "f", "fuxtrop": "f", "foxtra": "f", "foxtrod": "f", "foxtrap": "f", "golf": "g",
-    "hotel": "h", "india": "i", "juliet": "j", "juliett": "j", "kilo": "k", "lima": "l", "mike": "m", "mic": "m", "mick": "m",
-    "november": "n", "oscar": "o", "papa": "p", "quebec": "q", "romeo": "r", "sierra": "s", "tango": "t",
-    "uniform": "u", "victor": "v", "whiskey": "w", "whisky": "w", "xray": "x", "x-ray": "x", "yankee": "y", "zulu": "z",
+    "hotel": "h", "india": "i", "juliet": "j", "juliett": "j", "juliette": "j", "kilo": "k", "keelo": "k", "lima": "l", "leema": "l", "mike": "m", "mic": "m", "mick": "m",
+    "november": "n", "oscar": "o", "papa": "p", "quebec": "q", "romeo": "r", "sierra": "s", "siera": "s", "tango": "t",
+    "uniform": "u", "victor": "v", "whiskey": "w", "whisky": "w", "wiskey": "w", "oskar": "o", "yankey": "y", "xray": "x", "x-ray": "x", "yankee": "y", "zulu": "z",
 }
 FILLERS = {"uh", "um", "er", "erm", "ah", "the", "uhh", "umm"}
 TOKEN_RE = re.compile(r"\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|x-ray|[a-z]+|[.,;:!?]")
@@ -45,6 +45,8 @@ class Token:
 
 def normalize(text: str) -> list[Token]:
     lowered = text.lower().replace("-", " ").replace("x ray", "x-ray")
+    # "Golf" heard as "Gulf" (the airline is "Gulf Air"): "27 right via Gulf foxtrot Bravo" was "negative, taxi via G, F, B"
+    lowered = re.sub(r"\bgul[fph]+\b(?! air\b)", "golf", lowered)
     lowered = re.sub(r"\b(point|decimal)\s*,\s*", r"\1 ", lowered)  # "126 decimal, 125": one frequency
     # After "point", a digit is what was said, whatever speech-to-text spelled: "125 decimal to" is 125.2.
     lowered = re.sub(r"\b(point|decimal) (?:to|too)\b", r"\1 two", lowered)

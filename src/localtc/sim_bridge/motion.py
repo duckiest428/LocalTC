@@ -62,6 +62,9 @@ class Track:
     # The difference from where it was shown when this update came, eased out over blend_s.
     off: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
     ground_ft: float | None = None  # the ground under it plus its own height off it (from the sim)
+    sunk_ft: float = 0.0  # shown this far under where it is (a copy not to be seen yet)
+    ground_at: tuple[float, float] | None = None  # ... where that was asked for
+    ground_next: float = 0.0  # ... and when it's asked for next
     next_write: float = 0.0
     frozen: bool = False
     steer_sent: float | None = None  # the nose wheel's angle last sent to the sim
@@ -89,8 +92,12 @@ class Track:
         return lat, lon, alt, hdg
 
     def at(self, now: float) -> tuple[float, float, float, float, float, float]:
-        """Lat, lon, altitude, heading, pitch and bank to show now: the nose the way it's going, the wings rolled
-        into the turn it's making."""
+        """Lat, lon, altitude, heading, pitch and bank to show now (``sunk_ft`` under it, one not to be seen yet)."""
+        lat, lon, alt, hdg, pitch, bank = self._at(now)
+        return lat, lon, alt - self.sunk_ft, hdg, pitch, bank
+
+    def _at(self, now: float) -> tuple[float, float, float, float, float, float]:
+        """Where it is: the nose the way it's going, the wings rolled into the turn it's making."""
         lat, lon, alt, hdg = self.position(now)
         if self.on_ground and self.ground_ft is not None:
             g = self.ground_shown
@@ -133,6 +140,9 @@ class Track:
         self.pitch, self.bank, self.blend_s, self.t0 = new.pitch, new.bank, new.blend_s, now
         if self.on_ground != new.on_ground:
             self.on_ground = new.on_ground
+        if self.sunk_ft != new.sunk_ft:
+            # Up into sight: at the ground's height at once, asked again there (not eased up to it)
+            self.sunk_ft, self.ground_shown, self.ground_next, self.ground_at = new.sunk_ft, None, 0.0, None
         lat, lon, alt, hdg = self.raw(now)
         if self.on_ground and self.gs_kt > 0:
             # Shown ahead of where it really is (the reports lag): eased backwards it reversed down the taxiway. It

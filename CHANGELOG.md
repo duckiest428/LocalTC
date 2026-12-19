@@ -65,6 +65,37 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **LocalTC's traffic stands on the ground at airports that aren't flat:** taxiing up or down a slope it kept the height
+  it set off at, so it sank into the taxiway or floated over it. Its height now follows the ground all the way; the
+  ground vehicles' too.
+- **No more standoffs among LocalTC's traffic:** its taxi routes go with the others' instead of against them, as an
+  airport's do. Two that still end up in each other's way get past each other within seconds, where they used to stand
+  there for good and block everyone behind them. Each runway spaces its own departures, so the line for one no longer
+  holds up the other's. And working out who gives way takes a small part of the processor time it did.
+- **Other flights wait for their clearance to be said:** they set off as they asked for it. Now they push, taxi, cross
+  and line up once the controller's words have been heard. Tower also gives them "line up and wait" and "no delay".
+- **Taxi routes of a few taxiways:** ground keeps to as few of them as it can (Madrid's 14L: "I9, M, G6, A, KB, K2" in
+  place of twenty, and no longer across 14R), and names the links ("LINK 3").
+- **Runways on your taxi route:** one nobody's using is crossed in the taxi clearance itself ("cross runway 34"); one in
+  use you hold short of and ask ground; a very busy one, ground sends you to tower for. In all ten languages. The stop
+  bar of the taxi guidance is at the airport's own hold line.
+- **ATC doesn't talk over a long readback:** it asked "did you copy?" half a minute into one, and for "a readback of the
+  hold short" while your words were still being worked out. Asked for one thing missing, it no longer reads you the whole
+  clearance again after it.
+- **One descent, not four:** the first altitude on the way down accounts for the mountains on your route. ATC also no
+  longer clears you direct to "TOD", and gives one heading for a turn instead of a few degrees and then the rest.
+- **Heard right:** "can we get a gate 9, sorry, gate A9" is A9, "Gulf" is golf, and a frequency with one digit misheard
+  is taken as read. Your callsign isn't said twice. "Number 3 for the approach" doesn't become number 7.
+- **"Follow the A320 ahead"** once for a line, and not when you're nearly at the holding point.
+- **The iniBuilds A350's APU:** the copilot starts it with its own switches. It reads as running all flight, so "getting
+  the APU going" did nothing, and the cabin went dark with the engines.
+- **The copilot** tells you of the destination's weather again only when it's a good deal worse, says first what changed
+  in a new ATIS, and doesn't call a taxi speed you've already slowed from.
+- **"Deboarding please"** at the gate no longer gets "ready for takeoff" from the cabin, and "request pushback and start
+  up" on the ramp's frequency is the push, never the ground power unit.
+- **Ground vehicles keep off your taxi route:** they wait beside it, or pull off onto the grass, instead of stopping on it.
+- **One aircraft, not two:** an arrival's copy that takes its jetway stays out of sight until it takes over.
+- **Other flights' clearances** name where they're really going: a Qatar Airways flight out of Heathrow was cleared to Dubai.
 - **The sim loading your flight again no longer starts LocalTC over:** after a crash of the aircraft's own systems, or of
   the sim, load the flight again in the air and it's the same flight: your clearances, level and squawk, the controller
   you're with, the copilot and the cabin all carry on. It works when you pick it up further along the route too. The

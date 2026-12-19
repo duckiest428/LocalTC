@@ -113,6 +113,7 @@ TAXI_SPEED_MARGIN_KT = 5.0  # a knot or two over the taxi limit isn't worth a wo
 TAXI_SPEED_REAL_KT = 60.0  # faster than this off a runway is the aircraft being moved (GSX, a slew), not the taxi
 TAXI_RUNWAY_M = 60.0  # this close to a runway's edge, closing on it: hold short
 TOD_WARN_MIN = 10.0
+ATIS_QNH_NEWS_INHG = 0.028  # an altimeter changed by a hectopascal: worth a word (a hundredth of an inch isn't)
 FUEL_WINDOW_S = 900.0  # the cruise burn: fuel used over this long
 FUEL_MIN_SPAN_S = 300.0  # ... at least this much of it
 FINAL_RESERVE_H = 0.5  # 30 minutes, where the plan gives none
@@ -295,6 +296,7 @@ class Monitor(WatchMixin):
         self.commanded: dict[str, float] = {}  # what the pilot asked for, and when
         self.flap_step_t = -1e9
         self.atis_seen: dict[str, str] = {}
+        self.atis_runway: dict[str, str] = {}  # the runway last told of an airport's ATIS
         self._init_watches(alternate, repeat_atc)
 
     # --- in ----------------------------------------------------------------------------------------------------
@@ -1002,7 +1004,7 @@ class Monitor(WatchMixin):
         w = info.weather
         now = (info.runway, info.approach, round(w.altimeter_inhg or 0, 2))
         was = self.atis_said.get(icao)
-        if was is not None and was == now:
+        if was is not None and was[:2] == now[:2] and abs(was[2] - now[2]) < ATIS_QNH_NEWS_INHG:
             self.atis_seen[icao] = info.letter  # seen, and nothing to say about it
             return False
         self.atis_said[icao] = now
@@ -1030,7 +1032,10 @@ class Monitor(WatchMixin):
         # Taxiing.
         if self.phase in ("TAXI_OUT", "TAXI_IN") and p.taxi_max_kt + TAXI_SPEED_MARGIN_KT < own.gs_kt < TAXI_SPEED_REAL_KT \
                 and not own.on_runway:  # (234 knots at the gate was GSX moving it, not the taxi)
-            self._call("taxi_speed", ROUTINE, t, [f"Watch the speed, {own.gs_kt:.0f} knots.", f"Bit quick, {own.gs_kt:.0f} knots."], again_s=60)
+            # (Still about that fast when its turn comes: "36 knots, bit fast" came at 17, the cabin's welcome said first)
+            fast = own.gs_kt
+            self._call("taxi_speed", ROUTINE, t, [f"Watch the speed, {fast:.0f} knots.", f"Bit quick, {fast:.0f} knots."], again_s=60,
+                       valid=lambda: self.c.own is not None and self.c.own.gs_kt > max(p.taxi_max_kt + TAXI_SPEED_MARGIN_KT, fast - 3))
         if self.phase in ("TAXI_OUT", "TAXI_IN", "PUSHBACK") and own.gs_kt > 3:
             self._runway_ahead(own, t)
         # Lined up.
@@ -1417,8 +1422,14 @@ class Monitor(WatchMixin):
             w = info.weather
             with regions.speaking(regions.region_for(st.flight.destination)):
                 q = f", {'QNH' if regions.CURRENT.get().icao else 'altimeter'} {speech.altimeter_display(w.altimeter_inhg)}" if w.altimeter_inhg else ""
-                text = (f"{self._name(st.flight.destination)} has information {speech.letter(info.letter).capitalize()}: "
-                        f"runway {info.runway}, "
+                name, letter = self._name(st.flight.destination), speech.letter(info.letter).capitalize()
+                before = self.atis_runway.get(st.flight.destination or "")
+                self.atis_runway[st.flight.destination or ""] = info.runway
+                # Told one before: what's new about this one first ("why did he repeat that", the runway changed)
+                lead = f"{name} has information {letter}: runway {info.runway}" if before is None else \
+                    f"{name}'s changed to runway {info.runway}, information {letter}" if before != info.runway else \
+                    f"New information at {name}, {letter}: still runway {info.runway}"
+                text = (f"{lead}, "
                         f"wind {speech.wind_display(w.wind)}{q}, expect {info.approach or 'the'} approach.")
             self._call(f"atis:{st.flight.destination}:{info.letter}", ROUTINE, t, text.replace("expect the approach", "expect vectors"))
 

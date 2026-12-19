@@ -1272,6 +1272,10 @@ pilot_readback = "Транзит разрешили, на или ниже {altit
 
 [fragments]
 backtrack_lead = "руление по полосе {runway} в обратном направлении"
+cross_note = "пересекайте полосу {runway}"
+no_delay_note = "без задержки"
+cross_tower = "для пересечения работайте {station} на {frequency}"
+cross_back = "затем работайте {station} на {frequency}"
 hold_fix = "зона ожидания над {fix}"
 altitude = "сохраняйте {altitude}"
 cruise = "рассчитывайте {cruise}"

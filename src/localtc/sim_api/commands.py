@@ -196,6 +196,7 @@ class AiTrack(SimCommand, tag="ai_track"):
     bank: float = 0.0  # degrees, right positive
     blend_s: float = 3.0
     steer_deg: float = 0.0  # its nose wheel on the ground, degrees, right positive
+    sunk_ft: float = 0.0  # kept this far under where it is, out of sight (an arrival's copy loading beside it)
 
 
 class AiLights(SimCommand, tag="ai_lights"):

@@ -35,6 +35,7 @@ def local(monkeypatch):
 
 
 def test_no_room_on_the_card_puts_the_model_on_the_cpu(monkeypatch, local, caplog):
+    caplog.set_level("INFO")
     monkeypatch.setattr(vram, "card", lambda: card(1.8))
     assert app._on_the_cpu(local, None, int(1.4 * GB)) is True
     assert "goes on the CPU" in caplog.text and "1.8 GB free of 8.0 GB" in caplog.text

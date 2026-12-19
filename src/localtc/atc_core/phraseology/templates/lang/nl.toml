@@ -1274,6 +1274,10 @@ pilot_readback = "Doorvlucht goedgekeurd, op of onder {altitude}, wilco, {callsi
 
 [fragments]
 backtrack_lead = "backtrack baan {runway}"
+cross_note = "kruis baan {runway}"
+no_delay_note = "zonder vertraging"
+cross_tower = "voor het kruisen contact {station} op {frequency}"
+cross_back = "daarna contact {station} op {frequency}"
 hold_fix = "wachtpatroon boven {fix}"
 altitude = "handhaaf {altitude}"
 cruise = "verwacht {cruise}"

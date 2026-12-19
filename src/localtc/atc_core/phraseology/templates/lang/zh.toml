@@ -1261,6 +1261,10 @@ pilot_readback = "同意穿越, {altitude}或以下, wilco, {callsign_short}。"
 
 [fragments]
 backtrack_lead = "沿跑道{runway}反向滑行"
+cross_note = "穿越跑道{runway}"
+no_delay_note = "不要延误"
+cross_tower = "穿越请联系{station} {frequency}"
+cross_back = "穿越后联系{station} {frequency}"
 hold_fix = "在{fix}上空等待"
 altitude = "保持{altitude}"
 cruise = "预计{cruise}"

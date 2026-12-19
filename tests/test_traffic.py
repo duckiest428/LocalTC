@@ -1201,7 +1201,10 @@ def test_an_arrival_landed_near_the_user_gets_a_copy_parked_by_the_sim_and_taxie
     assert plane.twin_stand == 2 and (GATES[2].lat, GATES[2].lon) in m._taken("KTST")
     mirrored = m._mirrored([AiTrack(object_id=plane.object_id, lat=0.0, lon=0.011)])
     assert [c.object_id for c in mirrored] == [plane.object_id, 777]  # the two shown as one
+    assert mirrored[0].sunk_ft == 0.0 and mirrored[1].sunk_ft > 100 and teleport.sunk_ft > 100  # ... the copy out of sight
     first = plane.object_id
+    assert m._twins_due(NOW + 2 + TWIN_LOAD_S) == []  # not at 120 knots, one seen beside the other ("a duplicate Swiss")
+    plane.local.gs_kt = 20.0
     out = m._twins_due(NOW + 2 + TWIN_LOAD_S)
     assert out == [RemoveAiAircraft(object_id=first)] and plane.object_id == 777 and plane.jetway
     assert m.by_object[777] is plane and first not in m.by_object

@@ -1274,6 +1274,10 @@ pilot_readback = "Genomflygning godkänd, på eller under {altitude}, wilco, {ca
 
 [fragments]
 backtrack_lead = "backtrack bana {runway}"
+cross_note = "korsa bana {runway}"
+no_delay_note = "utan dröjsmål"
+cross_tower = "för korsning kontakta {station} på {frequency}"
+cross_back = "kontakta sedan {station} på {frequency}"
 hold_fix = "vänteläge över {fix}"
 altitude = "bibehåll {altitude}"
 cruise = "räkna med {cruise}"

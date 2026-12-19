@@ -94,7 +94,7 @@ class Follower:
         the way: 0 to stop), braked down to it. ``hdg``: the way its nose points, when it's just starting out."""
         self._passed(lat, lon)
         if self.index >= len(self.points):  # there (on its last point)
-            self.done, self.turn_dps = True, 0.0
+            self.done, self.turn_dps, self.gs_kt = True, 0.0, 0.0
             last = self.last_hdg if self.last_hdg is not None else (
                 _bearing(self.points[-2], self.points[-1]) if len(self.points) > 1 else (hdg or 0.0))
             return self.points[-1][0], self.points[-1][1], last, 0.0
@@ -138,7 +138,7 @@ class Follower:
             self.turn_dps, self.last_hdg = 0.0, heading
             return lat, lon, heading, self.gs_kt
         if rest <= v * dt + 0.5:  # there this second
-            self.index, self.done, self.turn_dps = len(self.points), True, 0.0
+            self.index, self.done, self.turn_dps, self.gs_kt = len(self.points), True, 0.0, 0.0
             self.last_hdg = heading
             end = self.points[-1]
             return end[0], end[1], heading, 0.0
@@ -160,7 +160,7 @@ class Follower:
             lat, lon = _toward((lat, lon), heading, v * h)
             self._passed(lat, lon, heading, v)
             if self.index >= len(self.points):
-                self.done, self.turn_dps, self.last_hdg = True, 0.0, heading
+                self.done, self.turn_dps, self.last_hdg, self.gs_kt = True, 0.0, heading, 0.0
                 return self.points[-1][0], self.points[-1][1], heading, 0.0
         self.turn_dps = math.degrees(v * math.tan(math.radians(self.steer_deg)) / self.wheelbase_m)
         self.last_hdg = heading

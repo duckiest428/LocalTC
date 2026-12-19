@@ -1274,6 +1274,10 @@ pilot_readback = "Tránsito aprobado, a o por debajo de {altitude}, wilco, {call
 
 [fragments]
 backtrack_lead = "ruede en sentido contrario por la pista {runway}"
+cross_note = "cruce la pista {runway}"
+no_delay_note = "sin demora"
+cross_tower = "para cruzar llame a {station} en {frequency}"
+cross_back = "después llame a {station} en {frequency}"
 hold_fix = "espera sobre {fix}"
 altitude = "mantenga {altitude}"
 cruise = "prevea {cruise}"

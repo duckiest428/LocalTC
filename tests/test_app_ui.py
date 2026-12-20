@@ -3,6 +3,7 @@ controller that turns bus events into what the page shows."""
 
 import asyncio
 import json
+import time
 import tomllib
 import urllib.request
 import zipfile
@@ -246,6 +247,44 @@ def test_the_app_flies_the_sim_whatever_the_config_file_says(tmp_path):
     assert controller.flight_config().source.kind == "live" and controller.state()["source"] == "live"
     cfg.ui.source = "replay"  # only the app's own setting switches it
     assert controller.flight_config().source.kind == "replay"
+
+
+def test_start_pressed_twice_is_one_flight(tmp_path, monkeypatch):
+    """The second press came while the first was still looking whether the sim runs: two whole flights, two copilots, two of
+    every aircraft, and only the second could be stopped."""
+    import localtc.ui.controller as module
+    from localtc import simpkg
+
+    monkeypatch.setenv("LOCALTC_SETTINGS", str(tmp_path / "settings.toml"))
+    monkeypatch.setattr("localtc.app.msfs_running", lambda: time.sleep(0.15) or False)
+    monkeypatch.setattr(simpkg, "install", lambda **kw: None)
+    flown, ended = [], []
+
+    async def session(cfg, *, stop, **kw):
+        flown.append(cfg)
+        await stop.wait()
+        ended.append(cfg)
+
+    monkeypatch.setattr(module, "run_session", session)
+    cfg = Config()
+    cfg.atc.taxi_guide = True
+    controller = AppController(cfg, plan_path=tmp_path / "plan.json", cache=None)
+
+    async def main():
+        await asyncio.gather(controller.start(), controller.start(), controller.start())
+        await asyncio.sleep(0.05)
+        assert len(flown) == 1
+        with pytest.raises(module.HttpError):
+            await controller.start()  # already flying: said so
+        await controller.stop()
+        assert len(ended) == 1
+        starting = asyncio.create_task(controller.start())
+        await asyncio.sleep(0.03)
+        await controller.stop()  # stopped as it was starting: nothing left flying
+        await starting
+        assert controller._task.done() and len(flown) == len(ended)
+
+    asyncio.run(main())
 
 
 def test_an_account_is_suggested_once_after_the_third_flight(tmp_path, monkeypatch):

@@ -169,6 +169,7 @@ class AppController:
         self._notes: str | None = None  # this version's CHANGELOG section, read once for "what's new"
         self.traffic_control: dict | None = None  # EXPERIMENTAL traffic control's last status  # show the one-time account suggestion (after the third flight)
         self._task: asyncio.Task | None = None
+        self._starting = False  # a flight is being started: not in ``_task`` yet
         self._stop: asyncio.Event | None = None
         self._ticker: asyncio.Task | None = None
         self._own_sent = 0.0
@@ -613,8 +614,18 @@ class AppController:
         return self.cfg.ui.source
 
     async def start(self) -> None:
+        if self._starting:
+            return  # pressed twice: the first is on its way (both got through, and there were two of everything, the
+            # copilot, the traffic, the vehicles, with no way to stop the first)
         if self._task is not None and not self._task.done():
             raise HttpError(409, "a flight is already running")
+        self._starting = True
+        try:
+            await self._start()
+        finally:
+            self._starting = False
+
+    async def _start(self) -> None:
         self.online_view = {}
         if self.source_kind == "live" and next_shift(self.cfg.ui.last_flight_end, self.cfg.atc.shift, time.time()) != self.cfg.atc.shift:
             self.cfg.atc.shift += 1  # back after a break: other controllers on (saved with the flight count)
@@ -733,6 +744,8 @@ class AppController:
             log.debug("EFB start failed", exc_info=True)
 
     async def stop(self) -> None:
+        while self._starting:  # (stopped as it starts: once there's a flight to stop)
+            await asyncio.sleep(0.02)
         if self._stop is not None:
             self._stop.set()
         if self._task is not None:

@@ -65,6 +65,8 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Two of everything:** Start pressed twice quickly started two whole flights: two copilots, two of every aircraft and
+  vehicle, and only one of them could be stopped. The second press does nothing now.
 - **No more vectors off your arrival:** ATC never takes a flight off its filed STAR "for descent", however high it is. With the
   STAR changed to another runway's ending, its entry fix was also put in the route a second time after its end, so a flight
   with forty miles of arrival to fly was taken for one past all of it. The STAR is flown to its end, and "descend 4,000,

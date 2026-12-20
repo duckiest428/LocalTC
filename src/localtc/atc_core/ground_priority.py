@@ -38,6 +38,10 @@ SOON_S = 60.0  # ways crossing: both there within this long, or it isn't a confl
 FIRST_BY_S = 5.0  # the traffic there first by less than this: still first (it's moving, the pilot can stop)
 PILOT_WAIT_MAX_S = 90.0  # the pilot holding for traffic this long at most: then the traffic waits
 REPLAN_EVERY_S = 30.0  # the traffic waiting for the pilot: another way round looked for this often
+GO_BY_ROOM_M = 10.0  # the pilot holds short for one going by first with this much room left to stop in, at least ...
+GO_BY_CLEAR_M = 25.0  # ... and by the pilot with this much more than their wing tips between them
+GO_BY_OFF_M = 60.0  # ... its way this long clear of theirs: off it
+PILOT_BRAKES_MS2 = 0.8  # ... braking gently
 SAME_WAY_DEG = 50.0
 HEAD_ON_DEG = 130.0
 STOP_BEFORE_M = 20.0  # stopping short of a crossing: this far short of the other's wing tip
@@ -286,6 +290,44 @@ def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float
     return None
 
 
+def goes_by(pilot: Pilot, mover: Mover, *, going: bool = False) -> tuple[int, str] | None:
+    """Head on with the pilot, on the taxiway they're about to turn onto and not yet on it themselves, and its way
+    leaves theirs without coming to where they are: it goes by first, the pilot holding short, and turns off beyond
+    (the index along its way where it's off the pilot's, and the side it passes to). None: it can't, or there's no
+    room left for the pilot to stop. ``going``: it's doing so already (the pilot need only still be short of it)."""
+    frame = _Frame(pilot.lat, pilot.lon)
+    m0 = frame.xy(mover.lat, mover.lon)
+    if len(mover.path) < 1 or not pilot.path:
+        return None
+    clear = (pilot.span_m + mover.span_m) / 2 + MARGIN_M
+    mway = _way(m0, [frame.xy(*p) for p in mover.path], HEAD_ON_NEAR_M)
+    pway = _way((0.0, 0.0), [frame.xy(*p) for p in pilot.path], HEAD_ON_NEAR_M)
+    if _first_near(pway, m0, clear) is None:
+        return None  # not on their way: it can hold where it is
+    # The stretch they share, from where it is to where it's off it (not their ways meeting again further on: that's
+    # decided once it's there)
+    last = 0
+    for i, p in enumerate(mway):
+        if p[2] - mway[last][2] > GO_BY_OFF_M:
+            break
+        if _near(pway, p[:2], clear)[0] is not None:
+            last = i
+    if mway[-1][2] - mway[last][2] <= GO_BY_OFF_M and mway[-1][2] >= HEAD_ON_NEAR_M - 2 * STEP_M:
+        return None  # their ways the same all along
+    off = min(last + 1, len(mway) - 1)
+    mway = mway[:off + 1]
+    if _first_near(mway, (0.0, 0.0), clear if going else clear + GO_BY_CLEAR_M) is not None:
+        return None  # over where the pilot is, or close by them down the taxiway they're coming out of
+    entry = _first_near_way(pway, mway, clear)
+    if entry is None:
+        return None
+    speed = pilot.gs_kt * KT_MPS
+    if pway[entry][2] < (0.0 if going else GO_BY_ROOM_M + speed * speed / (2 * PILOT_BRAKES_MS2)):
+        return None
+    at = _closest(mway, pway[entry][:2])
+    return off, _side(_heading_at(pway, entry, pilot.hdg), _heading_at(mway, at, mover.hdg))
+
+
 class Arbiter:
     """The decisions between the pilot and each of LocalTC's aircraft around them, kept from one second to the next:
     who goes first isn't decided again while they're still in each other's way (two near-equal times would swap it
@@ -310,7 +352,16 @@ class Arbiter:
                                               near_m=HEAD_ON_NEAR_M, ahead_m=HEAD_ON_NEAR_M)) is not None \
                     and far[:2] == ("traffic_gives_way", "head_on"):
                 got = far  # (400 m apart and closing at 30 knots, there was nowhere left for it to go)
-            if mover.resolving and got is not None and got[0] not in ("traffic_gives_way", "traffic_follows"):
+            before = self.decisions.get(mover.object_id)
+            if got is not None and got[0] == "traffic_gives_way" and mover.object_id not in self._swapped \
+                    and mover.resolving in ("", "reroute") \
+                    and (by := goes_by(pilot, mover, going=before is not None and before.reason == "by")) is not None:
+                # On the taxiway the pilot's about to turn onto, with its way off it: by first, the pilot waiting short
+                # of it. It stopped there instead, "taking another way round" that led past them, until the pilot was
+                # nose to nose with it (Calgary, J and JR: "for this I give way to it ... it just passes, then goes
+                # around").
+                got = ("pilot_gives_way", "by", by[0], None, by[1])
+            elif mover.resolving and got is not None and got[0] not in ("traffic_gives_way", "traffic_follows"):
                 # Getting out of their way (round another way, into a stand, pushed back): the pilot's to wait, and the
                 # traffic goes on doing it, never stopped where it is. Stopped (its stop "here"), Los Angeles' A319
                 # "taking another way round" stood on the pilot's taxiway a minute and a half.

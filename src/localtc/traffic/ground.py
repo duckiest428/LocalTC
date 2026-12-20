@@ -316,11 +316,15 @@ def _toward(p: tuple[float, float], bearing: float, metres: float) -> tuple[floa
     return lat, lon
 
 
+SNUG_M = 2.0  # stands this much bigger than the smallest are as snug
+
+
 def free_stand(geo: AirportGeometry, taken: Iterable[tuple[float, float]], span_m: float, near: list[tuple[float, float]],
-               seed: str, *, ga: bool = False, gate_like: frozenset[int] | None = None) -> int | None:
+               seed: str, *, ga: bool = False, gate_like: frozenset[int] | None = None, snug: bool = False) -> int | None:
     """A free gate the wings fit (by the room around it: ``AirportGeometry.stand_radii``), near ``near`` (the airline's
     own aircraft) when there are any, else any. ``ga``: a light aircraft or a business jet: a GA ramp's spot, never a
-    gate (a Citation at a jetway). ``gate_like``: the spots that are gates whatever the scenery types them."""
+    gate (a Citation at a jetway). ``gate_like``: the spots that are gates whatever the scenery types them. ``snug``: the smallest
+    of them it fits (a Dash 8, which takes no jetway: not on a 777's gate)."""
     taken = list(taken)
     radii = geo.stand_radii
 
@@ -333,7 +337,7 @@ def free_stand(geo: AirportGeometry, taken: Iterable[tuple[float, float]], span_
     if span_m > 0 and not any(fits_stand(r, span_m) for p, r in zip(geo.airport.parking, radii) if wanted(p)):
         # The scenery has no gate that big (Bogotá's 787s and A350s, its biggest 23 m): the ones with the room for it.
         radii = tuple(max(r, room) for r, room in zip(radii, geo.stand_rooms))
-    stands = []
+    stands, sizes = [], {}
     for p, radius in zip(geo.airport.parking, radii):
         if not wanted(p) or not fits_stand(radius, span_m):
             continue
@@ -341,8 +345,12 @@ def free_stand(geo: AirportGeometry, taken: Iterable[tuple[float, float]], span_
         if any(math.dist(xy, geo.xy(a, b)) < max(p.radius_m, 15.0) for a, b in taken):
             continue
         stands.append(p)
+        sizes[p.index] = radius
     if not stands:
         return None
+    if snug:
+        smallest = min(sizes.values())
+        stands = [p for p in stands if sizes[p.index] <= smallest + SNUG_M]
     if near:
         points = [geo.xy(a, b) for a, b in near]
         stands.sort(key=lambda p: min(math.dist(geo.xy(p.lat, p.lon), q) for q in points))

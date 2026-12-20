@@ -428,7 +428,11 @@ class VehicleFleet:
         return ""
 
     def _call(self, v: Vehicle, kind: str, runway, now: float, reason: str = "") -> list[Any]:
-        ident = runway.runway.idents[0] if runway.runway.idents else ""
+        idents = list(runway.runway.idents)
+        if (used := self.m.atc.user_departure()) is not None and used[0] == self.icao and used[1][:2].isdigit():
+            # By the end in use, as the tower has it ("cross runway 17R" at Calgary, taking off on 35R)
+            idents.sort(key=lambda i: abs((int(i[:2]) - int(used[1][:2]) + 54) % 36 - 18) if i[:2].isdigit() else 99)
+        ident = idents[0] if idents else ""
         try:
             return self.m.atc.call(callsign=v.ident, kind=kind, icao=self.icao, runway=ident, destination=reason)
         except Exception:  # noqa: BLE001 - the radio's words never stop a vehicle

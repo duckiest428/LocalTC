@@ -65,6 +65,29 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **A 737 nose to nose with you at a junction:** one of LocalTC's coming along the taxiway you're about to turn onto
+  now goes by first, at its own speed, and turns off further on to its gate, while ground holds you short ("hold
+  position, give way to the WestJet Boeing 737 crossing left to right", then "continue taxi"). It used to stop there
+  "taking another way round", then come up to you and stand.
+- **The push isn't held for traffic that isn't coming your way:** ground looks at where LocalTC's aircraft are going,
+  not only at how near they are and which way they point.
+- **Aircraft without a jetway:** the Dash 8s, ATRs, CRJ-700s and freighters, whose models take none, no longer stand at
+  jetway gates as if one were coming, nor on a 777's gate: they go to the smallest gates they fit, and the gates with
+  jetways get aircraft that use them.
+- **De-icing, then the taxi:** "done de-icing, request departure" from the pad gets the taxi to the runway, not "contact
+  tower", and asking ground for a taxi after being sent to tower gets you one. GSX's "Select Position" page is never
+  read out over the interphone: if it comes back up, the crew picks its de-icing again.
+- **Tower knows its runways:** say you're holding short of a runway the airport doesn't have ("32R" at Calgary) and tower
+  puts you right and clears you from the one you're at. Lined up on another runway than the one you're cleared for, it
+  takes the clearance back before you roll ("hold position, cancel takeoff clearance, you're at runway 35R"), then
+  clears you from there if that runway can be used.
+- **London's arrivals end in radar vectors:** the STARs into Britain end at a holding fix, and approach now vectors you
+  from there instead of clearing the ILS from 14,000 feet. Anywhere, cleared for an approach and flying straight on
+  past the arrival's last fix, you're taken back for vectors once you're three miles off the way in, not once
+  you're 25 miles past the field.
+- **Edmonton is "ED-men-ten"**, and Moncton, Kelowna, Dubai, Reykjavik, Bremen, Karlsruhe, Stavanger, Fukuoka and some
+  fifteen other places are said as they are there.
+- **Ground vehicles cross the runway by the end in use** ("cross runway 35L", not "17R").
 - **Two of everything:** Start pressed twice quickly started two whole flights: two copilots, two of every aircraft and
   vehicle, and only one of them could be stopped. The second press does nothing now.
 - **No more vectors off your arrival:** ATC never takes a flight off its filed STAR "for descent", however high it is. With the

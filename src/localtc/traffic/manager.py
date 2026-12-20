@@ -434,6 +434,14 @@ TAXI_TTL_S = 20 * 60.0  # one LocalTC taxies in itself, this long at most
 TYPES_BY_SIZE = {"heavy": ("B789", "B77W", "A359", "A333", "B763", "B788", "B772"),
                  "medium": ("A320", "B738", "A321", "A20N", "B739", "A319", "B38M", "A21N", "BCS3", "E190"),
                  "small": ("CRJ9", "E75L", "CRJ7", "E170", "DH8D", "AT76", "CRJ2")}
+# Boarded by their own stairs: FSLTL's say so ("JETWAY = 0" in each one's aircraft.cfg) and the sim never sends them one.
+# Calgary had ten Dash 8s and two CRJ-700s of twenty-eight at jetway gates, one on a 777's, all waiting for a jetway
+# ("seems no jetways be connecting to any of these planes").
+NO_JETWAY_TYPES = frozenset(("AT43", "AT45", "AT46", "AT72", "AT75", "AT76", "DH8A", "DH8B", "DH8C", "DH8D", "DHC6", "DHC7",
+                             "CRJ1", "CRJ2", "CRJ7", "SF34", "SB20", "JS31", "JS32", "JS41", "E110", "E120", "E135", "E145",
+                             "B190", "D228", "D328", "J328", "F50", "BE1900", "MD11F", "A306F", "B733F", "B734F", "B737F",
+                             "B738F", "B744F", "B748F", "B763F", "B77LF", "A321F", "A333F", "A332F"))
+JETWAY_FIRST_M = 16.0  # a gate this size takes a regional jet: one that takes a jetway stands at it, before a Dash 8
 
 
 @dataclass(frozen=True)
@@ -659,6 +667,14 @@ def _light(title: str) -> bool:
     t = title.upper()
     return any(w in t for w in ("C152", "C172", "C182", "DA20", "DA40", "DA42", "DA62", "DIAMOND", "PIPER",
                                 "PA28", "PA-28", "CUB", "SR22", "CIRRUS"))
+
+
+def _takes_jetway(plane: "Plane") -> bool:
+    """An airliner whose model takes a jetway: not a turboprop, a CRJ-700, nor a freighter (``NO_JETWAY_TYPES``)."""
+    title = plane.title.upper()
+    model = parse_model(plane.title, plane.livery)
+    kinds = {(plane.flight.type if plane.flight is not None else "").upper(), model.type.upper() if model is not None else ""}
+    return _airliner(plane) and not kinds & NO_JETWAY_TYPES and "CARGO" not in title and "FREIGHT" not in title
 
 
 class TrafficManager:
@@ -929,7 +945,7 @@ class TrafficManager:
         if not self.s.jetways or plane.jetway_tried or plane.key in self._no_jetway or airport is None \
                 or not 0 <= index < len(airport.parking):
             return False
-        return (airport.parking[index].kind.startswith("gate") or index in self._gate_like(icao)) and _airliner(plane)
+        return (airport.parking[index].kind.startswith("gate") or index in self._gate_like(icao)) and _takes_jetway(plane)
 
     def _gate_spawn(self, plane: Plane, icao: str, index: int, tail: str, now: float) -> SpawnAiAircraft:
         """It made on its stand: by the sim's ATC where its jetway can come (on the stand the sim picks, learned from
@@ -1127,7 +1143,7 @@ class TrafficManager:
         (its jetway's), then shown with it and taking its place; the arrival taxies in to that stand."""
         f = plane.flight
         if not self.s.jetways or plane.jetway_tried or plane.twin_kind or plane.object_id is None or self.own is None \
-                or not _airliner(plane) or haversine_nm(self.own.lat, self.own.lon, geo.airport.lat, geo.airport.lon) > JETWAY_NEAR_NM:
+                or not _takes_jetway(plane) or haversine_nm(self.own.lat, self.own.lon, geo.airport.lat, geo.airport.lon) > JETWAY_NEAR_NM:
             return
         plane.twin_kind, plane.twin_request, plane.twin_t = "in", self._request(), now
         self._twins[plane.twin_request] = plane
@@ -1705,12 +1721,14 @@ class TrafficManager:
             d.type = self.picker.fleet_type(d.airline)  # nobody could say: its airline's usual (SkyWest's CRJ/E175)
         model = self.picker.pick(d.type, d.airline, d.category, seed=d.callsign) if geo is not None else None
         span, near, seed = wingspan_m(d.type), self._airline_near(d.airline, icao), f"{d.callsign}{icao}"
-        index = free_stand(geo, self._taken(icao), span, near, seed=seed, gate_like=self._gate_like(icao)) \
+        snug = d.type.upper() in NO_JETWAY_TYPES
+        index = free_stand(geo, self._taken(icao), span, near, seed=seed, gate_like=self._gate_like(icao), snug=snug) \
             if model is not None else None
         out: list[Any] = []
         if index is None and model is not None:
             # Every gate it fits taken: one LocalTC parked there gives way to it, as to a live one.
-            index = free_stand(geo, self._taken(icao, filler=False), span, near, seed=seed, gate_like=self._gate_like(icao))
+            index = free_stand(geo, self._taken(icao, filler=False), span, near, seed=seed, gate_like=self._gate_like(icao),
+                               snug=snug)
             if index is not None and not self._reserved_at(*self._spot_latlon((icao, index))):
                 for other in [p for p in self.planes.values() if p.spot == (icao, index) and p.key.startswith("parked:")]:
                     out += self._remove(other)
@@ -1975,7 +1993,8 @@ class TrafficManager:
         if spot is None:
             index = free_stand(geo, self._taken(icao), wingspan_m(kind),
                                self._airline_near(f.airline, icao) or [(f.lat, f.lon)], seed=f"{f.callsign}{icao}",
-                               ga=_ga_flight(f.airline, kind), gate_like=self._gate_like(icao))
+                               ga=_ga_flight(f.airline, kind), gate_like=self._gate_like(icao),
+                               snug=kind.upper() in NO_JETWAY_TYPES)
             spot = (icao, index) if index is not None else None
         if spot is None or self._reserved_at(*self._spot_latlon(spot)) or self._pops_in(*self._spot_latlon(spot), now):
             return []
@@ -2718,7 +2737,8 @@ class TrafficManager:
                 if radius_m > 0 and not fits_stand(radius_m, wingspan_m(t)):
                     continue  # (a Global on a Cessna's tie-down)
                 m = self.picker.pick(t, seed=f"{seed}{t}{rng.random()}")
-                if m is None or (types is not GA_TYPES and _light(m[0])) or self._ga_standing[m] >= cap:
+                if m is None or (types is not GA_TYPES and _light(m[0])) \
+                        or sum(n for (title, _), n in self._ga_standing.items() if title == m[0]) >= cap:  # (in any livery)
                     continue
                 if m not in drawn and len(drawn) >= GA_MODELS:
                     continue
@@ -2738,16 +2758,20 @@ class TrafficManager:
         names = list(airlines)
         weights = [airlines[n] for n in names]
         airline = rng.choices(names, weights)[0] if names else ""
+        types = TYPES_BY_SIZE[size]
+        if radius_m >= JETWAY_FIRST_M:  # (none of the ones that take a jetway installed: as it was)
+            types = tuple(t for t in types if t not in NO_JETWAY_TYPES and (m := self.picker.pick(t, "", seed=seed)) is not None
+                          and (parsed := parse_model(*m)) is not None and parsed.type.upper() not in NO_JETWAY_TYPES) or types
 
         def pick() -> tuple[str, str] | None:
             drawn = used.get((size, airline), [])  # (another of its fleet before one of these again: Avianca's four)
             for name in [airline] + [n for n in rng.choices(names, weights, k=3) if n != airline] if names else [""]:
-                found = [m for kind_code in rng.sample(TYPES_BY_SIZE[size], k=len(TYPES_BY_SIZE[size]))
+                found = [m for kind_code in rng.sample(types, k=len(types))
                          if (m := self.picker.pick(kind_code, name, seed=str(rng.random()))) is not None and _liveried(m)]
                 if found:
                     return next((m for m in found if m not in drawn), found[0])
             # None of the airlines here installed in that size: another airline's colours, never a white one.
-            return next((m for t in rng.sample(TYPES_BY_SIZE[size], k=len(TYPES_BY_SIZE[size]))
+            return next((m for t in rng.sample(types, k=len(types))
                          if (m := self.picker.painted(t, rng)) is not None), None)
 
         return self._reuse(used, (size, airline), rng, pick)
@@ -5108,8 +5132,8 @@ class TrafficManager:
             # next way out instead: aside, into a stand, pushed back.
             loc.no_way_round = True
             return False
-        loc.follow = Follower(points, gs_kt=0.0, exit_index=0, spot=old.spot, index=1, last_hdg=loc.hdg,
-                              wheelbase_m=old.wheelbase_m, nose_m=old.nose_m)
+        loc.follow = Follower(points, gs_kt=old.gs_kt, exit_index=0, spot=old.spot, index=1, last_hdg=loc.hdg,
+                              wheelbase_m=old.wheelbase_m, nose_m=old.nose_m)  # (rolling on: it stopped dead from 25 kt)
         if self._route_passes(loc, own.lat, own.lon):
             loc.follow = old  # no way round that misses the user: it waits on
             loc.no_way_round = True
@@ -5363,7 +5387,7 @@ class TrafficManager:
         if spot is None:  # (else the stand the sim's ATC parked its copy on: its jetway's)
             spot = free_stand(geo, self._taken(geo.icao), span, self._airline_near(airline, geo.icao),
                               seed=f"{plane.callsign}{geo.icao}", ga=_ga_flight(airline, self._kind(plane)),
-                              gate_like=self._gate_like(geo.icao))
+                              gate_like=self._gate_like(geo.icao), snug=self._kind(plane).upper() in NO_JETWAY_TYPES)
         if graph is None or spot is None:
             return None
         with self._round_users_route(geo, graph):

@@ -263,6 +263,8 @@ INTERCEPT_GAP_S = 15.0  # the intercept waits no longer than this after the last
 STAR_CLEAR_NM = 25.0  # on a STAR that runs onto the final: cleared for the approach this far (along it) from the join
 WHEN_ESTABLISHED = frozenset({"approach.cleared_star_descend_tower", "approach.cleared"})  # tower once on the final
 ONWARD_MAX_NM = 25.0  # an approach transition from the STAR's end no longer than this is flown; longer, vectors from there
+VECTORED_FROM_STAR = ("EG",)  # ... and never in these countries: the arrival ends at a holding stack, radar vectors from there
+STRAYED_NM, STRAYED_S = 3.0, 15.0  # cleared for the approach by its transition, this far off it for this long: vectors
 STAR_END_NM = 1.0  # on a STAR that ends off the final: vectors start this close to its last fix
 US_EXPECT_MINUTES = 10  # "expect FL350 10 minutes after departure", the FAA's every time
 BACKTRACK_LOOK_M = 150.0  # the way in this far on still on the runway, behind the aircraft: a backtrack
@@ -292,6 +294,7 @@ GIVE_WAY_TURNING_DEG_S = 3.0  # turning faster than this on the ground: the nose
 GIVE_WAY_SURE_KT = 6.0  # taxiing at least this fast, square across: then the direction is said
 HANDOFF_LISTENING_S = 120.0  # the controller who handed a flight off still hears it on the old frequency this long
 QUEUE_AHEAD_M, QUEUE_AHEAD_DEG = 350.0, 70.0  # waiting this close in front, near enough dead ahead: in the line ahead
+WRONG_RUNWAY_KT, WRONG_RUNWAY_S = 45.0, 2.0  # lined up on another runway than cleared, this slow, this long: tower says so
 AT_LINE_M = 60.0  # this near the departure runway's hold line: at it, nobody in front
 QUEUE_MOVING_KT = 12.0  # faster than this it's taxiing somewhere, not waiting in the line
 QUEUE_STUCK_S = 300.0  # not moved in this long: stuck, not waiting
@@ -864,6 +867,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._crossed_over: set[str] = set()  # the runways been on since the taxi clearance: crossed, not to hold short of
         self._via_floor: int | None = None  # the altitude a "descend via" ends at, while it is the clearance
         self._takeoff_wait: str | None = None  # the runway a departure is being held for
+        self._wrong_runway_t: float | None = None  # since when it's been lined up on a runway it isn't cleared for
         self._descent_trail: list[tuple[float, float]] = []  # (t, altitude) the last minute and a half, for "descend now"
         self._queue_seen: dict[int, tuple[float, float, float]] = {}  # the line at the runway: where each was, since when
         self._filed_sid: str | None = None  # the plan's SID, before the clearance chose by the runway (_sid_from)
@@ -2698,6 +2702,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             return out  # a condition on a clearance met, run out or not kept to: what follows from it
         if self.cfg.unscripted and st.phase is not None and own.on_ground and self._can_call(t, own) and self._push_watch(own):
             return out  # a push held at the gate, released
+        if st.phase is not None and own.on_ground and self._on_wrong_runway(own):
+            return out
         if self.cfg.unscripted and st.phase is not None:
             out += self._watch(own)
         if st.phase is None or not self._can_call(t, own):
@@ -4270,6 +4276,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             if kind in ("pilot_gives_way", "resolve:stand", "resolve:push") and t - said_t < PRIORITY_RELEASE_S \
                     and not self._leads_out(oid, t):
                 # Past (or the pilot waited long enough, and it waits instead): on you go.
+                self._resolving_said[oid] = t  # (nor "it's taking another way round" after that)
                 self._schedule(t, "ground.continue_taxi", {}, tuned, delay=False, expects_readback=False)
                 self._gave_way_t = t
                 return True
@@ -4496,7 +4503,54 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         xy = geo.xy(lat, lon)
         return any(math.dist(xy, geo.xy(p.lat, p.lon)) <= max(p.radius_m, 15.0) + margin_m for p in geo.airport.parking)
 
-    def _release(self, t: float, facility: Facility, runway: str, *, answering: bool) -> None:
+    def _runway_at_hold(self, own: OwnshipState | None) -> str | None:
+        """The runway it's holding short of, the end of it in use (or the nearer one): where it says it's ready."""
+        hold, icao = self.tracker.context.hold_short, self.state.flight.origin
+        if hold is None or own is None or (self.tracker.context.hold_short_distance_m or math.inf) > AT_HOLD_M:
+            return None
+        geo, used = self.geometry(icao), self._runway_end(icao, own)
+        if used is not None and used.runway.name == hold.runway.name:
+            return used.ident
+        return min(hold.runway.ends, key=lambda e: math.dist(geo.xy(own.lat, own.lon), e.threshold)).ident if geo is not None else None
+
+    def _on_wrong_runway(self, own: OwnshipState) -> bool:
+        """Lined up with its clearance on a runway that isn't the one tower cleared it for: the clearance taken back
+        before it rolls ("hold position, you're on runway 35R, cancel takeoff clearance"), then a new one for where it
+        is if that can be used. The copilot saw it at Calgary; tower said nothing."""
+        st, ctx, t = self.state, self.tracker.context, own.t
+        tuned, cleared = st.comms.tuned, st.assignments.departure_runway
+        if tuned is None or tuned.controller != "tower" or not cleared or not own.on_ground or own.gs_kt > WRONG_RUNWAY_KT \
+                or not ctx.on_runway or ctx.runway_end is None or not ({"takeoff", "line_up"} & set(st.clearances)) \
+                or P(st.phase) not in (P.RUNWAY_HOLD, P.TAXI_OUT, P.TAKEOFF) \
+                or {"tower.takeoff_backtrack", "tower.luaw_backtrack"} & set(st.issued):
+            self._wrong_runway_t = None
+            return False
+        here, geo = ctx.runway_end, self.geometry(st.flight.origin)
+        off = abs((own.hdg_true - here.heading_true + 540) % 360 - 180)
+        if geo is None or here.ident == cleared or off > 10.0 \
+                or (mine := geo.end(cleared)) is not None and mine.runway.name == ctx.runway.name and off > 5.0:
+            self._wrong_runway_t = None
+            return False  # (on its own, or still turning onto one, or across one)
+        if self._wrong_runway_t is None:
+            self._wrong_runway_t = t
+        if t - self._wrong_runway_t < WRONG_RUNWAY_S or f"wrong_runway:{here.ident}" in st.flags:
+            return False
+        st.flags.add(f"wrong_runway:{here.ident}")
+        st.pending = None
+        for kind in ("takeoff", "line_up"):
+            st.clearances.pop(kind, None)
+        self._scheduled = [s for s in self._scheduled if not s.instruction_id.startswith(("tower.takeoff", "tower.luaw"))]
+        self._schedule(t, "tower.cancel_takeoff",
+                       {"message": self._phrases([("you're at runway {runway}", {"runway": here.ident})])}, tuned, delay=False)
+        used = self._runway_end(st.flight.origin, own)
+        wind = self._tailwind_on(st.flight.origin, here.ident)
+        if not self._closed(st.flight.origin, here.ident) and not wind \
+                and not (used is not None and used.runway.name == here.runway.name and used.ident != here.ident):
+            self._assign(departure_runway=here.ident)
+            self._takeoff_wait, self._takeoff_hold = here.ident, None  # cleared from here once it's read back and free
+        return True
+
+    def _release(self, t: float, facility: Facility, runway: str, *, answering: bool, correct: bool = False) -> None:
         """Tower's answer to a departure: cleared for takeoff, line up and wait, or hold short for traffic.
 
         A departure is only cleared onto an empty runway with nobody close on final. Landing traffic
@@ -4542,7 +4596,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             if facility is not None and facility.controller in ("center", "departure", "approach"):
                 # No tower here: the centre releases it ("cleared for takeoff" from Kansas City Center, at Claremore).
                 instruction, slots = "common.released", {"runway": runway}
-            notes = [n for n in (self._wake_caution(runway, t, landing=False), self._no_delay(t, runway, self._arrival_beyond(runway)),
+            # (Said another runway than the one it's at: put right with the clearance.)
+            right = self._phrases([("you're at runway {runway}", {"runway": runway})]) if correct else None
+            notes = [n for n in (right, self._wake_caution(runway, t, landing=False), self._no_delay(t, runway, self._arrival_beyond(runway)),
                                  self._caution_note(st.flight.origin, wind=True)) if n is not None]
             note = Phrase(", ".join(n.display for n in notes), ", ".join(n.spoken for n in notes)) if notes else None
             self._schedule(t, instruction, slots, facility, clearance="takeoff", delay=answering,
@@ -5325,6 +5381,16 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             self._schedule(t, "common.contact", {"station": to.station, "frequency": to.mhz}, facility, handoff_to=to)
             self._called_early = (t, ev, to)
             return []
+        if facility.controller == "ground" and own is not None and own.on_ground and not self._arriving \
+                and (gone := self._handed_off_from(facility)) is not None and gone.controller == "tower" \
+                and "takeoff" not in st.clearances \
+                and any(m.intent in ("ready_to_taxi", "request_taxi_parking", "request_pushback", "request_return")
+                        for m in match_intents(normalize(ev.text))):
+            # Sent to tower and still asking ground for a taxi ("disregard, request taxi", "no, we'd like to request a
+            # taxi"): ground's after all. It was "contact tower" three times over. (Ground's by name: Calgary's 121.3 is
+            # clearance delivery's too.)
+            st.comms.expected, self._last_handoff = facility, None
+            st.flags.discard("handoff_tower")
         if pending is None and self._handed_off_from(facility) is not None and "emergency" not in st.flags \
                 and not any(m.intent == "emergency" for m in match_intents(normalize(ev.text))) \
                 and not self._repeats_readback(ev.text, facility, mhz, t):  # ("Tower 119.9" once more: no reminder)
@@ -6004,6 +6070,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         if intent == "ready_for_departure" and st.phase is not None and "taxi" not in st.clearances \
                 and facility.controller in ("ground", "clearance") and P(st.phase) in (P.PARKED, P.PUSHBACK, P.TAXI_OUT):
             intent = "ready_to_taxi"  # "we'd like a taxi for the departure" from the gate: ground's taxi, not tower
+        if intent == "ready_for_departure" and facility.controller in ("ground", "clearance") and own is not None and own.on_ground \
+                and (self._deice_stage in ("there", "done") or self._deice_stage in ("set", "taxi") and (
+                    interp.values.get("deiced") or any(m.values.get("deiced") for m in match_intents(normalize(interp.text or ""))))):
+            # "Done de-icing, request departure" from the pad: it's only been cleared to the pad, the taxi to the runway
+            # comes next. Sent to tower instead, with no route, and again each time it asked for the taxi (Calgary).
+            intent = "ready_to_taxi"
+            interp = replace(interp, intent=intent, values={**interp.values, "deiced": True})
         if intent == "clear_of_runway" and own is not None and not own.on_ground:
             intent = "report_final"  # "are we clear to land?" on final: never "contact ground" to an aircraft in the air
             interp = replace(interp, intent=intent)
@@ -6150,8 +6223,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             target_facility = self.facility(target)
             if target_facility is not None and self._out_of_reach(target_facility):
                 target_facility = None  # the departure's tower, hundreds of miles behind: not who to call now
-            if target_facility is not None and target_facility.matches(facility.mhz):
-                facility = target_facility  # e.g. ground also works clearance delivery
+            if target_facility is not None and (target_facility.matches(facility.mhz)
+                                                or own is not None and target_facility.matches(own.tx_mhz)):
+                # e.g. ground also works clearance delivery (on 121.3 at Calgary, delivery's second frequency too: never
+                # "contact Calgary Ground 121.3" said on 121.3)
+                facility = target_facility
             elif target_facility is not None:
                 self._handoff(t, "common.contact", facility, target_facility, delay=True)
                 return []
@@ -6173,11 +6249,17 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 self._assign(atis=interp.values["atis"])
             self._taxi_out(t, facility, own, atis=interp.values.get("atis"))
         elif intent == "ready_for_departure":
-            runway = st.assignments.departure_runway or interp.values.get("runway") or self._departure_runway(own)
+            asked = interp.values.get("runway")
+            geo = self.geometry(st.flight.origin)
+            if asked and geo is not None and geo.end(asked) is None:
+                asked = None  # (no such runway here: "holding short runway 32R" at Calgary was cleared for takeoff on 32R)
+            runway = st.assignments.departure_runway or asked or self._runway_at_hold(own) or self._departure_runway(own)
             if runway is None:
                 self._schedule(t, "common.say_again", {}, facility)
                 return []
-            self._release(t, facility, runway, answering=True)
+            said = interp.values.get("runway")
+            self._release(t, facility, runway, answering=True,
+                          correct=bool(said) and said != runway and geo is not None and geo.end(runway) is not None)
         elif intent == "checkin" and self._going_around and facility.controller == "approach" and own is not None:
             self._go_around_checkin(t, facility, own)
         elif intent == "checkin" and facility.station in self._checked_in \
@@ -6627,6 +6709,27 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._vectors_named = False
         self._approach_lost_t = None
 
+    def _strayed(self, own: OwnshipState) -> bool:
+        """Cleared for the approach down an arrival that ends off the final, and past its end not flying the approach's
+        transition on from there (nothing after it in the FMS: it goes straight on): miles off it already."""
+        runway = self.state.assignments.arrival_runway
+        geo = self.geometry(self.state.flight.destination)
+        end = geo.end(runway) if geo is not None and runway else None
+        if end is None or "approach" not in self.state.clearances or self._vfr or not self._off_the_approach(own) \
+                or not self.cfg.star or self.state.assignments.heading is not None:
+            return False
+        fixes = self.route.procedure(self.cfg.star, "DSC")
+        if len(fixes) < 2 or procedures.star_join(geo, end, fixes) is not None:
+            return False
+        way = self._transition_from(fixes[-1].ident, runway)
+        if way is None or self._on_star(own, runway) is not None:
+            return False
+        path = [(f.lat, f.lon) for f in (fixes[-2], fixes[-1], *way) if f.lat is not None and f.lon is not None]
+        path.append(geo.frame.to_latlon(*end.threshold))
+        here = geo.xy(own.lat, own.lon)
+        xy = [geo.xy(*p) for p in path]
+        return min(_segment_distance(here, a, b) for a, b in zip(xy, xy[1:])) > STRAYED_NM * 1852.0
+
     def _lost_approach(self, own: OwnshipState) -> bool:
         """Cleared for the approach, never on it, and flying away from the field well out: somebody says so. The pilot
         asleep at 4,000 ft flew through Heathrow's localiser and on to Belgium with nobody saying a word."""
@@ -6636,12 +6739,13 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         away = geo is not None and "approach" in st.clearances and self._off_the_approach(own) and not self._vfr \
             and geo.distance_nm(own.lat, own.lon) >= LOST_APPROACH_NM \
             and abs((_bearing(own.lat, own.lon, geo.airport.lat, geo.airport.lon) - own.hdg_true + 540) % 360 - 180) > 110
-        if not away:
+        strayed = not away and self._strayed(own)
+        if not away and not strayed:
             self._approach_lost_t = None
             return False
         if self._approach_lost_t is None:
             self._approach_lost_t = t
-        if t - self._approach_lost_t < LOST_APPROACH_S or tuned is None or st.pending is not None \
+        if t - self._approach_lost_t < (STRAYED_S if strayed else LOST_APPROACH_S) or tuned is None or st.pending is not None \
                 or tuned.controller not in ("tower", "approach") or self._scheduled:
             return False
         radar = self.facility("approach")
@@ -7011,8 +7115,10 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         # (Not a long way round: Heathrow's ALES1H ends at BIG, and the ILS 09L's transition from BIG runs 45 miles
         # west and back; cleared for the approach 15 miles before BIG, the pilot had no idea how to get established,
         # and wanted the vectors from BIG that Heathrow gives.)
-        onward = join is None and (way := self._transition_from(target.ident, runway)) is not None \
-            and _path_nm(way) <= ONWARD_MAX_NM
+        # (Nor in Britain at all: "cleared ILS 27R" from 14,000 ft down the NUGR1H, which ends at BNN; its FMS had nothing
+        # after BNN, and the flight went on over London and out to sea.)
+        onward = join is None and not geo.icao.upper().startswith(VECTORED_FROM_STAR) \
+            and (way := self._transition_from(target.ident, runway)) is not None and _path_nm(way) <= ONWARD_MAX_NM
         where = procedures.progress(geo, fixes[:fixes.index(target) + 1], own.lat, own.lon, target)
         if where is not None and where.off_nm > procedures.ON_PATH_NM and self._heading_for(own, fixes[0]):
             # Still on the way in to where it starts, pointed at it: on the arrival as filed, its miles from here.

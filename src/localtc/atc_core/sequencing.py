@@ -346,20 +346,60 @@ class SequenceMixin:
     def _taxiing_behind(self: Any, own: OwnshipState) -> TrafficTarget | None:
         """Traffic taxiing behind the stand, coming past it within the next ``PUSH_LOOK_S``."""
         behind = (own.hdg_true + 180) % 360
+        movers = {m.object_id: m for m in self._ground_movers}
         for target in self._traffic.values():
             if not target.on_ground or not 3 <= target.gs_kt <= 30:
                 continue
             d_m = haversine_nm(own.lat, own.lon, target.lat, target.lon) * 1852
             if d_m > BEHIND_PUSH_M + target.gs_kt * 0.5144 * PUSH_LOOK_S:
                 continue
+            if (mover := movers.get(target.object_id)) is not None:
+                # One of LocalTC's: where it's going is known. Calgary held the push for a Flair 737 330 m back, on its
+                # way to the gates on the other side ("not even in my path").
+                if self._comes_behind(own, mover, target.gs_kt):
+                    return target
+                continue
             where = abs(((bearing_deg(own.lat, own.lon, target.lat, target.lon) - behind + 540) % 360) - 180)
             if where > 75:
                 continue  # beside or ahead of the nose: not where the tail's going
             # Closing on the line behind the tail, or already on it.
             to_us = bearing_deg(target.lat, target.lon, own.lat, own.lon)
+            if d_m > BEHIND_PUSH_M and not self._comes_behind(own, None, target.gs_kt, target):
+                continue  # (a straight line on from it goes by well clear of where the tail's going)
             if d_m <= BEHIND_PUSH_M or abs(((to_us - target.hdg_true + 540) % 360) - 180) < 80:
                 return target
         return None
+
+    def _comes_behind(self: Any, own: OwnshipState, mover: Any, gs_kt: float, target: TrafficTarget | None = None) -> bool:
+        """Its way ahead (``mover``'s route, or straight on from ``target``) passes where the push goes, within
+        ``PUSH_LOOK_S``: the aircraft's width of the line from the stand back to the taxilane."""
+        lon_m = 111_320.0 * math.cos(math.radians(own.lat))
+
+        def xy(lat: float, lon: float) -> tuple[float, float]:
+            return (lon - own.lon) * lon_m, (lat - own.lat) * 111_320.0
+
+        if mover is not None:
+            way, span = [xy(mover.lat, mover.lon), *(xy(*p[:2]) for p in mover.path)], mover.span_m
+        else:
+            h, here = math.radians(target.hdg_true), xy(target.lat, target.lon)
+            way, span = [here, (here[0] + math.sin(h) * 1000.0, here[1] + math.cos(h) * 1000.0)], 36.0
+        near = (self.user_span() + span) / 2 + 10.0
+        back = math.radians((own.hdg_true + 180) % 360)
+        left = max(gs_kt, 8.0) * 0.5144 * PUSH_LOOK_S
+        for a, b in zip(way, way[1:]):
+            far = math.dist(a, b)
+            for k in range(int(far // 10.0) + 1):
+                f = min(1.0, k * 10.0 / far) if far > 0 else 0.0
+                x, y = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
+                along = min(max(x * math.sin(back) + y * math.cos(back), 0.0), BEHIND_PUSH_M)
+                if math.dist((x, y), (math.sin(back) * along, math.cos(back) * along)) < near:
+                    return True
+                if k * 10.0 > left:
+                    return False
+            left -= far
+            if left <= 0:
+                return False
+        return False
 
     def _departure_queue(self: Any, own: OwnshipState) -> int:
         """How many are taxiing out or waiting for the departure runway now."""

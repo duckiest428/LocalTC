@@ -10,7 +10,7 @@ import msgspec
 import numpy as np
 import pytest
 
-from localtc.atc_core.engine import AtcEngine, EngineConfig
+from localtc.atc_core.engine import STT_WAIT_S, AtcEngine, EngineConfig
 from localtc.atc_core.llm import trigger
 from localtc.atc_core.readback import GrammarInterpreter, InterpretContext
 from localtc.bus import EventBus
@@ -283,7 +283,8 @@ def test_atc_waits_while_the_pilot_is_transcribed():
     engine.handle(PttPressed(t=own.t + 4))  # the pilot keys up again before ATC answers...
     engine.handle(PttReleased(t=own.t + 6))
     assert tick(7) == [] and tick(12) == []  # ...and ATC waits for what they said
-    assert tick(15) != []  # up to STT_WAIT_S; the transcript never came
+    assert tick(30) == []  # (a long readback on a busy processor took 15 s to write down)
+    assert tick(6 + STT_WAIT_S + 1) != []  # up to STT_WAIT_S; the transcript never came
 
 
 def test_an_empty_transcript_gets_no_reply():

@@ -1274,6 +1274,10 @@ pilot_readback = "Transito approvato, a o sotto {altitude}, wilco, {callsign_sho
 
 [fragments]
 backtrack_lead = "risalga la pista {runway}"
+cross_note = "attraversi la pista {runway}"
+no_delay_note = "senza indugio"
+cross_tower = "per attraversare contatti {station} su {frequency}"
+cross_back = "poi contatti {station} su {frequency}"
 hold_fix = "attesa su {fix}"
 altitude = "mantenga {altitude}"
 cruise = "preveda {cruise}"
@@ -1303,6 +1307,7 @@ vectors_to_note = "{message}, vettori radar per {fix}"
 unavailable = "impossibile, non ho questa informazione"
 traffic_vacating = "traffico {message} che sta liberando la pista"
 landing_traffic = "traffico in atterraggio"
+runway_traffic = "traffico in pista"
 traffic_final = "traffico in finale a {distance} miglia"
 rejected_vacate = "ricevuto, liberi via {exit} appena possibile, riporti pronto al decollo"
 rejected_vacate_runway = "ricevuto, liberi la pista appena possibile, riporti pronto al decollo"

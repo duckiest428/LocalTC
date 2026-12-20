@@ -48,7 +48,22 @@ CALL_WAIT_S = 20.0  # waited this long for the radio (the tower's frequency busy
 BUSY_NM = 4.0  # an aircraft of LocalTC's landing or taking off on the runway within this: the runway's busy
 USER_GAP_M = 40.0  # stopped short of the user's aircraft
 AIRCRAFT_GAP_M = 90.0  # ... and of any aircraft moving on the ground ahead of it (theirs is the right of way)
+WAY_AHEAD_M = 450.0  # the pilot's way looked at this far ahead
+ON_WAY_M = 24.0  # this close to it is on it (an airliner's wheels, and the engines outside them)
+LEAVES_M = 60.0  # on it, its own route off it again within this: on along that
+KEEP_OFF_M = 45.0  # ... about to come onto it this near: waits beside it
+ASIDE_M = 42.0  # aside: this far off the taxiway's middle
 AIRCRAFT_AVOID_M = 120.0  # a trip planned clear of the user's aircraft and LocalTC's taxiing, where there's a way
+
+
+def _off(p: tuple[float, float], way: list[tuple[float, float]]) -> float:
+    """How far ``p`` is from the line ``way``."""
+    best = math.inf
+    for (ax, ay), (bx, by) in zip(way, way[1:]):
+        dx, dy = bx - ax, by - ay
+        f = max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy))) if dx or dy else 0.0
+        best = min(best, math.dist(p, (ax + dx * f, ay + dy * f)))
+    return best
 
 
 @dataclass
@@ -80,6 +95,7 @@ class Vehicle:
     wait_until: float = 0.0
     stand: int = -1
     asked_t: float = 0.0  # when the sim was asked to make it
+    aside: bool = False  # off the taxiway, out of the pilot's way
 
     @property
     def ident(self) -> str:
@@ -208,7 +224,8 @@ class VehicleFleet:
         own = self.m.own
         route = None
         if start is not None and own is not None and own.on_ground:
-            with graph.avoiding(geo.xy(own.lat, own.lon), AIRCRAFT_AVOID_M):  # (not across the user's way)
+            # (not across the user's way, nor along the taxi route ground gave them)
+            with graph.avoiding(geo.xy(own.lat, own.lon), AIRCRAFT_AVOID_M), self.m._round_users_route(geo, graph):
                 route = graph.route(start, {("parking", to)})
         elif start is not None:
             route = graph.route(start, {("parking", to)})
@@ -250,7 +267,7 @@ class VehicleFleet:
         out: list[Any] = []
         if v.follow is None or v.follow.done:
             if v.follow is not None and v.follow.done:  # there: a while at the stand
-                v.follow = None
+                v.follow, v.aside = None, False
                 v.wait_until = now + random.Random(v.key).uniform(*WAIT_AT_STAND_S)
             if now < v.wait_until and not self.m._reserved_at(v.lat, v.lon):
                 return out  # (at the gate the user's been given since: off it now)
@@ -277,13 +294,85 @@ class VehicleFleet:
             ahead = math.degrees(math.atan2(own.lon - v.lon, own.lat - v.lat)) % 360
             if abs((ahead - v.hdg + 180) % 360 - 180) < 60:
                 limit = 0.0  # the user's aircraft in front: waits
-        if limit is None and self._aircraft_ahead(v, own):
+        way = self._pilots_way(geo)
+        here = geo.xy(v.lat, v.lon)
+        if way and _off(here, way) < ON_WAY_M:
+            # On the taxiway the pilot's coming down: never stopped there. Off it at once, on along its own way if that
+            # leaves it soon, else aside onto the grass. (It "gave way" by standing still where it was, in the middle of
+            # Heathrow's taxiway: "ground vehicles can't be in the taxi path".)
+            if not self._leaves_soon(v, geo, way) and not v.aside:
+                self._pull_aside(v, geo, way)
+            limit = None
+        elif limit is None and way and not v.aside and (ahead := self._meets(v, geo, way)) is not None and ahead < KEEP_OFF_M:
+            limit = 0.0  # about to come onto it: waits beside it till they're by
+        elif limit is None and self._aircraft_ahead(v, own):
             limit = 0.0  # an aircraft moving on the ground in front of it, or coming its way: it gives way
         lat, lon, hdg, gs = v.follow.step(v.lat, v.lon, 1.0, limit_kt=limit, hdg=v.hdg)
         v.lat, v.lon, v.hdg = lat, lon, hdg
         out.append(AiTrack(object_id=v.object_id, lat=lat, lon=lon, hdg=hdg, gs_kt=gs, on_ground=True,
                            turn_dps=v.follow.turn_dps, steer_deg=v.follow.steer_deg))
         return out
+
+    def _pilots_way(self, geo) -> list[tuple[float, float]]:
+        """Where the pilot's about to taxi (local metres, ``WAY_AHEAD_M`` of it): their cleared route, or with none, the way
+        they're rolling. [] standing at the gate, or in the air."""
+        own, got = self.m.own, self.m.atc.user_taxi()
+        if own is None or not own.on_ground:
+            return []
+        points = [geo.xy(own.lat, own.lon)]
+        if got is not None and got[0] == geo.icao and len(got[1]) >= 2:
+            points += [geo.xy(lat, lon) for lat, lon in got[1][1:]]
+        elif own.gs_kt >= 2:
+            h = math.radians(own.hdg_true)
+            points.append((points[0][0] + math.sin(h) * 150.0, points[0][1] + math.cos(h) * 150.0))
+        else:
+            return []
+        out, gone = [points[0]], 0.0
+        for a, b in zip(points, points[1:]):
+            gone += math.dist(a, b)
+            out.append(b)
+            if gone >= WAY_AHEAD_M:
+                break
+        return out
+
+    def _leaves_soon(self, v: Vehicle, geo, way: list[tuple[float, float]]) -> bool:
+        """Its own route is off the pilot's way within ``LEAVES_M``."""
+        return any(_off(p, way) >= ON_WAY_M for p in self._coming(v, geo, LEAVES_M))
+
+    def _meets(self, v: Vehicle, geo, way: list[tuple[float, float]]) -> float | None:
+        """How far on its route comes onto the pilot's way; None within ``WAY_AHEAD_M``."""
+        here, gone = geo.xy(v.lat, v.lon), 0.0
+        for p in self._coming(v, geo, KEEP_OFF_M + 10.0):
+            gone += math.dist(here, p)
+            here = p
+            if _off(p, way) < ON_WAY_M:
+                return gone
+        return None
+
+    @staticmethod
+    def _coming(v: Vehicle, geo, most_m: float) -> list[tuple[float, float]]:
+        out, here, gone = [], geo.xy(v.lat, v.lon), 0.0
+        for point in v.follow.points[v.follow.index:]:
+            p = geo.xy(*point)
+            gone += math.dist(here, p)
+            out.append(p)
+            here = p
+            if gone >= most_m:
+                break
+        return out
+
+    def _pull_aside(self, v: Vehicle, geo, way: list[tuple[float, float]]) -> None:
+        """Off the taxiway onto the grass beside it (not onto a runway), on the side it's nearer to: there till its next trip."""
+        x, y = geo.xy(v.lat, v.lon)
+        h = math.radians(v.hdg)
+        for side in (1, -1):  # right, then left
+            path = [(x + math.sin(h) * on + math.cos(h) * off * side, y + math.cos(h) * on - math.sin(h) * off * side)
+                    for on, off in ((8.0, 4.0), (16.0, 16.0), (24.0, 30.0), (30.0, ASIDE_M))]
+            if _off(path[-1], way) >= ASIDE_M * 0.7 and not any(r.contains(p, 20.0) for p in path for r in geo.runways):
+                v.follow = Follower([(v.lat, v.lon), *(geo.frame.to_latlon(*p) for p in path)], gs_kt=v.follow.gs_kt,
+                                    exit_index=-1, smooth=False, wheelbase_m=3.5)
+                v.crossings, v.aside = [], True
+                return
 
     def _aircraft_ahead(self, v: Vehicle, own) -> bool:
         """An aircraft moving on the ground (the user's, or one of LocalTC's taxiing) within ``AIRCRAFT_GAP_M`` ahead of
@@ -339,7 +428,11 @@ class VehicleFleet:
         return ""
 
     def _call(self, v: Vehicle, kind: str, runway, now: float, reason: str = "") -> list[Any]:
-        ident = runway.runway.idents[0] if runway.runway.idents else ""
+        idents = list(runway.runway.idents)
+        if (used := self.m.atc.user_departure()) is not None and used[0] == self.icao and used[1][:2].isdigit():
+            # By the end in use, as the tower has it ("cross runway 17R" at Calgary, taking off on 35R)
+            idents.sort(key=lambda i: abs((int(i[:2]) - int(used[1][:2]) + 54) % 36 - 18) if i[:2].isdigit() else 99)
+        ident = idents[0] if idents else ""
         try:
             return self.m.atc.call(callsign=v.ident, kind=kind, icao=self.icao, runway=ident, destination=reason)
         except Exception:  # noqa: BLE001 - the radio's words never stop a vehicle

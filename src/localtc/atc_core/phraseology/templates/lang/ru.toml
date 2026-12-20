@@ -1272,6 +1272,10 @@ pilot_readback = "Транзит разрешили, на или ниже {altit
 
 [fragments]
 backtrack_lead = "руление по полосе {runway} в обратном направлении"
+cross_note = "пересекайте полосу {runway}"
+no_delay_note = "без задержки"
+cross_tower = "для пересечения работайте {station} на {frequency}"
+cross_back = "затем работайте {station} на {frequency}"
 hold_fix = "зона ожидания над {fix}"
 altitude = "сохраняйте {altitude}"
 cruise = "рассчитывайте {cruise}"
@@ -1301,6 +1305,7 @@ vectors_to_note = "{message}, векторение на {fix}"
 unavailable = "не могу, этой информации у меня нет"
 traffic_vacating = "борт {message} освобождает полосу"
 landing_traffic = "садящийся борт"
+runway_traffic = "борт на полосе"
 traffic_final = "борт на посадочной прямой {distance} миль"
 rejected_vacate = "понял, освобождайте полосу по {exit} по возможности, доложите о готовности к взлёту"
 rejected_vacate_runway = "понял, освобождайте полосу по возможности, доложите о готовности к взлёту"

@@ -15,6 +15,7 @@ import msgspec
 import pytest
 
 from localtc.atc_core.airport import AirportGeometry
+from localtc.atc_core.airport.taxi_route import TaxiGraph
 from localtc.atc_core.atis.observation import Weather
 from localtc.atc_core.engine import AtcEngine, _runways_cross
 from localtc.atc_core.llm.phrase import PhraseError, check_reply
@@ -41,7 +42,21 @@ def flight() -> list[str]:
     # crossing is what these tests are about, so the plan here is the runway it flew).
     flight = msgspec.structs.replace(cfg.flight, dep_runway="01R")
     scenario = Scenario(scenario=ScenarioMeta(recording=str(FLIGHT)), flight=flight, atc=cfg.atc)
-    return run(scenario, FLIGHT, recording=FLIGHT, recorded_pilot=True).lines
+    # (By the shortest route, as it was: ground now keeps to fewer taxiways, round the end of 01L on A and A1, and there's
+    # no crossing left to look at.)
+    defaults = TaxiGraph.__init__.__kwdefaults__
+    before, defaults["name_change_m"] = defaults["name_change_m"], 0.0
+    try:
+        return run(scenario, FLIGHT, recording=FLIGHT, recorded_pilot=True).lines
+    finally:
+        defaults["name_change_m"] = before
+
+
+def test_the_route_to_01r_goes_round_the_end_of_01l():
+    """250 m further, two taxiways and no runway to cross, in place of A, M, B, M1, A across 19R/01L."""
+    geo, own = AirportGeometry(airport("KSFO")), ownship(2380.0)
+    route = TaxiGraph(geo).departure_route(own.lat, own.lon, geo.end("01R"))
+    assert route.taxiways == ("A", "A1") and not route.crossings
 
 
 def at(line: str) -> float:

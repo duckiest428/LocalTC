@@ -170,7 +170,8 @@ class RoutingMixin:
     # --- the route ahead -----------------------------------------------------------------------------------------
 
     def _route_points(self) -> list[tuple[str, float, float]]:
-        fixes = [(f.ident, f.lat, f.lon) for f in self.route.fixes] if self.route else []
+        # (Not the plan's own top of climb and descent: places on the line, not fixes. Zurich's "proceed direct TOD".)
+        fixes = [(f.ident, f.lat, f.lon) for f in self.route.fixes if f.ident.upper() not in ("TOC", "TOD")] if self.route else []
         dest = self.geometry(self.state.flight.destination)
         if dest is not None:
             fixes.append((self.state.flight.destination or "", dest.airport.lat, dest.airport.lon))

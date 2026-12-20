@@ -1274,6 +1274,10 @@ pilot_readback = "Genomflygning godkänd, på eller under {altitude}, wilco, {ca
 
 [fragments]
 backtrack_lead = "backtrack bana {runway}"
+cross_note = "korsa bana {runway}"
+no_delay_note = "utan dröjsmål"
+cross_tower = "för korsning kontakta {station} på {frequency}"
+cross_back = "kontakta sedan {station} på {frequency}"
 hold_fix = "vänteläge över {fix}"
 altitude = "bibehåll {altitude}"
 cruise = "räkna med {cruise}"
@@ -1303,6 +1307,7 @@ vectors_to_note = "{message}, radarvektorer mot {fix}"
 unavailable = "inte möjligt, den informationen har jag inte"
 traffic_vacating = "trafik {message} lämnar banan"
 landing_traffic = "landande trafik"
+runway_traffic = "trafik på banan"
 traffic_final = "trafik på {distance} mil final"
 rejected_vacate = "uppfattat, lämna banan via {exit} när möjligt, rapportera redo för avgång"
 rejected_vacate_runway = "uppfattat, lämna banan när möjligt, rapportera redo för avgång"

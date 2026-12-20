@@ -359,6 +359,9 @@ def _in_pieces(tokens: list[Token], expected: Any) -> bool:
     for i, token in enumerate(tokens):
         if token.kind != "number" or (i > 0 and tokens[i - 1].text in NOT_FREQUENCY):
             continue
+        if len(token.text) == len(want) + 1 and token.text.isdigit() \
+                and any(token.text[:k] + token.text[k + 1:] == want for k in range(len(token.text))):
+            return True  # one digit too many to be any frequency, and this one without it: "1251025" for 121.025
         digits = ""
         for nxt in tokens[i:]:
             text = nxt.text.replace(".", "")

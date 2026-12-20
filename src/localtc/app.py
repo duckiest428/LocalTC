@@ -241,6 +241,8 @@ def traffic_atc(engine) -> "AtcLink":
                 if "takeoff" not in c and engine.conditions.active("behind_landing", a.departure_runway) is not None:
                     continue  # lining up behind the landing traffic: that one's runway first (it was sent around for it)
                 return icao, a.departure_runway, "takeoff"
+        if (crossing := engine.crossing_now()) is not None:
+            return *crossing, "on"  # cleared across it and at its line: nobody rolls on it, as if they were on it
         return None
 
     def user_arrival() -> tuple[str, str] | None:
@@ -299,6 +301,8 @@ def traffic_atc(engine) -> "AtcLink":
     return AtcLink(user_runway=user_runway, reserved=reserved, say=say,
                    destination=lambda: engine.state.flight.destination or "", call=call, hears=hears, managed=managed,
                    statics=statics, voices_behind=lambda: engine.voices_behind(),
+                   words_end=lambda callsign: engine.words_end(callsign.strip().upper(), engine.state.aircraft.t
+                                                               if engine.state.aircraft is not None else 0.0),
                    runway_in_use=runway_in_use, runway_for=runway_for, closed=closed,
                    runways_known=engine.runways_known,
                    user_callsign=lambda: str(engine.state.flight.callsign.ident) if engine.state.flight.callsign else "",
@@ -1391,7 +1395,8 @@ async def warm_whisper(transcriber, wait_s: float | None = None) -> float:
                 seconds = (step or transcriber.warm_up)()
                 result = lambda: done.done() or done.set_result(seconds)  # noqa: E731
             except BaseException as exc:  # noqa: BLE001 - handed to the flight's start
-                result = lambda: done.done() or done.set_exception(exc)  # noqa: E731
+                failed = exc  # (``exc`` is gone by the time it's called: the flight waited for words that never came)
+                result = lambda: done.done() or done.set_exception(failed)  # noqa: E731
             try:
                 loop.call_soon_threadsafe(result)
             except RuntimeError:

@@ -268,7 +268,7 @@ def test_a_departure_moves_once_its_clearance_has_been_said_when_the_pilot_hears
                   local=Local(lat, lon, 20.0, end.heading_true, 0.0, 0.0, True, started=NOW, runway=("RJTT", "34R"),
                               stage="hold_short", stage_t=NOW), runway=("RJTT", "34R"))
     m.planes[plane.key] = plane
-    m._released_t = 0.0
+    m._released = dict.fromkeys((r.name for g in m._geometry.values() if g for r in g.runways), (0.0, ""))  # (no takeoffs meanwhile)
     t = NOW
     m.on_feed([real("08", "ANA8", 35.50, 139.70, ground=False, alt=3000.0, track=340.0, t=t)], "test", t)  # its real one's gone
     m._now_for_test = t
@@ -387,7 +387,7 @@ def test_taxiing_out_it_lines_up_behind_the_one_ahead():
                   local=Local(lat, lon, 20.0, loc.hdg, 0.0, 0.0, True, started=t, runway=("RJTT", "34R"),
                               stage="hold_short"))
     m.planes[ahead.key] = ahead
-    m._released_t = t + 1e6  # held there (another just went)
+    m._released = dict.fromkeys((r.name for g in m._geometry.values() if g for r in g.runways), (t + 1e6, ""))  # (no takeoffs meanwhile)  # held there (another just went)
     for k in range(1, 20):  # (it waits REROUTE_AFTER_S stopped before it looks for another way)
         m.on_feed([real("07", "ANA7", gate.lat, gate.lon, gs=4.0, t=t + k)], "test", t + k)
         m.tick(t + k)
@@ -458,7 +458,7 @@ def test_at_the_holding_point_it_goes_in_its_turn_when_the_real_one_is_slow():
                   local=Local(lat, lon, 20.0, end.heading_true, 0.0, 0.0, True, started=NOW, runway=("RJTT", "34R"),
                               stage="hold_short", stage_t=NOW), runway=("RJTT", "34R"))
     m.planes[plane.key] = plane
-    m._released_t = 0.0
+    m._released = dict.fromkeys((r.name for g in m._geometry.values() if g for r in g.runways), (0.0, ""))  # (no takeoffs meanwhile)
     m.on_feed([real("08", "ANA8", gate.lat, gate.lon, t=NOW)], "test", NOW)  # the real one still at its gate
     m.tick(NOW + 5)
     assert plane.mode == "taxi_out"  # waits for it a while
@@ -535,7 +535,7 @@ def test_a_line_goes_round_one_that_never_moves():
                   local=Local(lat, lon, 20.0, loc.hdg, 0.0, 0.0, True, started=t, runway=("RJTT", "34R"),
                               stage="hold_short"))
     m.planes[ahead.key] = ahead
-    m._released_t = t + 1e6
+    m._released = dict.fromkeys((r.name for g in m._geometry.values() if g for r in g.runways), (t + 1e6, ""))  # (no takeoffs meanwhile)
     backwards = []
     for k in range(1, int(QUEUE_WAITING_STUCK_S) + 20):
         m.on_feed([real("07", "ANA7", gate.lat, gate.lon, gs=4.0, t=t + k)], "test", t + k)

@@ -38,6 +38,10 @@ SOON_S = 60.0  # ways crossing: both there within this long, or it isn't a confl
 FIRST_BY_S = 5.0  # the traffic there first by less than this: still first (it's moving, the pilot can stop)
 PILOT_WAIT_MAX_S = 90.0  # the pilot holding for traffic this long at most: then the traffic waits
 REPLAN_EVERY_S = 30.0  # the traffic waiting for the pilot: another way round looked for this often
+GO_BY_ROOM_M = 10.0  # the pilot holds short for one going by first with this much room left to stop in, at least ...
+GO_BY_CLEAR_M = 25.0  # ... and by the pilot with this much more than their wing tips between them
+GO_BY_OFF_M = 60.0  # ... its way this long clear of theirs: off it
+PILOT_BRAKES_MS2 = 0.8  # ... braking gently
 SAME_WAY_DEG = 50.0
 HEAD_ON_DEG = 130.0
 STOP_BEFORE_M = 20.0  # stopping short of a crossing: this far short of the other's wing tip
@@ -143,20 +147,35 @@ def _diff(a: float, b: float) -> float:
     return abs(((a - b + 540) % 360) - 180)
 
 
+def _near(way: list[tuple[float, float, float]], xy: tuple[float, float], within: float) -> tuple[int | None, float]:
+    """The first point of ``way`` within ``within`` of ``xy`` (None: none is), and how near any looked at came. Its
+    points are ``2 * STEP_M`` apart at most, so after one 300 m off the next ones can't be near either: they're passed
+    over. (Looked at one by one, for every two aircraft on the ground, every second, ten of them taxiing took most of a
+    processor: 16 ms a pair.)"""
+    px, py = xy
+    i, n, nearest = 0, len(way), math.inf
+    while i < n:
+        d = math.hypot(way[i][0] - px, way[i][1] - py)
+        if d < within:
+            return i, d
+        nearest = min(nearest, d)
+        i += max(1, int((d - within) / (2 * STEP_M)))
+    return None, nearest
+
+
 def _first_near(way: list[tuple[float, float, float]], xy: tuple[float, float], within: float) -> int | None:
-    for i, (x, y, _) in enumerate(way):
-        if math.dist((x, y), xy) < within:
-            return i
-    return None
+    return _near(way, xy, within)[0]
 
 
 def _first_near_way(way: list[tuple[float, float, float]], other: list[tuple[float, float, float]],
                     within: float) -> int | None:
     """The first point of ``way`` that comes within ``within`` of any point of ``other``."""
-    for i, (x, y, _) in enumerate(way):
-        if any(abs(x - ox) < within and abs(y - oy) < within and math.dist((x, y), (ox, oy)) < within
-               for ox, oy, _ in other):
+    i, n = 0, len(way)
+    while i < n:
+        j, near = _near(other, way[i][:2], within)
+        if j is not None:
             return i
+        i += max(1, int((near - within) / (4 * STEP_M))) if near < math.inf else 1
     return None
 
 
@@ -206,6 +225,11 @@ def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float
         at = _closest(mway, p0)
         hdg_m = _heading_at(mway, at, mover.hdg)
         turned = _diff(hdg_m, pilot.hdg)
+        to_pilot = math.degrees(math.atan2(p0[0] - m0[0], p0[1] - m0[1])) % 360
+        if mover.gs_kt >= 1 and mway[at][2] <= STEP_M and _diff(to_pilot, hdg_m) > 110.0:
+            # Close up behind it, and it taxiing away: nothing of its way ahead is the pilot's. (Hong Kong: told to
+            # follow an A321, the pilot closed up on it in a turn, and it stopped dead to "give way" to them.)
+            return "pilot_follows", "line", 0, None, ""
         if turned <= SAME_WAY_DEG or pilot.gs_kt < 2 and turned < 90:
             return "traffic_follows", "line", at, max(0.0, mway[at][2] - nose_to_tail), ""
         if turned >= HEAD_ON_DEG:
@@ -234,9 +258,11 @@ def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float
     # Their ways meeting ahead of both.
     if len(mway) < 2 or len(pway) < 2:
         return None
-    for i in range(1, len(mway)):
-        j = _first_near(pway[1:], mway[i][:2], clear)
+    on_theirs, i = pway[1:], 0
+    while (i := i + 1) < len(mway):
+        j, near = _near(on_theirs, mway[i][:2], clear)
         if j is None:
+            i += max(0, int((near - clear) / (4 * STEP_M)) - 1)  # (nowhere near it yet: on to where it could be)
             continue
         j += 1
         hdg_m, hdg_p = _heading_at(mway, i, mover.hdg), _heading_at(pway, j, pilot.hdg)
@@ -264,6 +290,44 @@ def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float
     return None
 
 
+def goes_by(pilot: Pilot, mover: Mover, *, going: bool = False) -> tuple[int, str] | None:
+    """Head on with the pilot, on the taxiway they're about to turn onto and not yet on it themselves, and its way
+    leaves theirs without coming to where they are: it goes by first, the pilot holding short, and turns off beyond
+    (the index along its way where it's off the pilot's, and the side it passes to). None: it can't, or there's no
+    room left for the pilot to stop. ``going``: it's doing so already (the pilot need only still be short of it)."""
+    frame = _Frame(pilot.lat, pilot.lon)
+    m0 = frame.xy(mover.lat, mover.lon)
+    if len(mover.path) < 1 or not pilot.path:
+        return None
+    clear = (pilot.span_m + mover.span_m) / 2 + MARGIN_M
+    mway = _way(m0, [frame.xy(*p) for p in mover.path], HEAD_ON_NEAR_M)
+    pway = _way((0.0, 0.0), [frame.xy(*p) for p in pilot.path], HEAD_ON_NEAR_M)
+    if _first_near(pway, m0, clear) is None:
+        return None  # not on their way: it can hold where it is
+    # The stretch they share, from where it is to where it's off it (not their ways meeting again further on: that's
+    # decided once it's there)
+    last = 0
+    for i, p in enumerate(mway):
+        if p[2] - mway[last][2] > GO_BY_OFF_M:
+            break
+        if _near(pway, p[:2], clear)[0] is not None:
+            last = i
+    if mway[-1][2] - mway[last][2] <= GO_BY_OFF_M and mway[-1][2] >= HEAD_ON_NEAR_M - 2 * STEP_M:
+        return None  # their ways the same all along
+    off = min(last + 1, len(mway) - 1)
+    mway = mway[:off + 1]
+    if _first_near(mway, (0.0, 0.0), clear if going else clear + GO_BY_CLEAR_M) is not None:
+        return None  # over where the pilot is, or close by them down the taxiway they're coming out of
+    entry = _first_near_way(pway, mway, clear)
+    if entry is None:
+        return None
+    speed = pilot.gs_kt * KT_MPS
+    if pway[entry][2] < (0.0 if going else GO_BY_ROOM_M + speed * speed / (2 * PILOT_BRAKES_MS2)):
+        return None
+    at = _closest(mway, pway[entry][:2])
+    return off, _side(_heading_at(pway, entry, pilot.hdg), _heading_at(mway, at, mover.hdg))
+
+
 class Arbiter:
     """The decisions between the pilot and each of LocalTC's aircraft around them, kept from one second to the next:
     who goes first isn't decided again while they're still in each other's way (two near-equal times would swap it
@@ -288,7 +352,16 @@ class Arbiter:
                                               near_m=HEAD_ON_NEAR_M, ahead_m=HEAD_ON_NEAR_M)) is not None \
                     and far[:2] == ("traffic_gives_way", "head_on"):
                 got = far  # (400 m apart and closing at 30 knots, there was nowhere left for it to go)
-            if mover.resolving and got is not None and got[0] not in ("traffic_gives_way", "traffic_follows"):
+            before = self.decisions.get(mover.object_id)
+            if got is not None and got[0] == "traffic_gives_way" and mover.object_id not in self._swapped \
+                    and mover.resolving in ("", "reroute") \
+                    and (by := goes_by(pilot, mover, going=before is not None and before.reason == "by")) is not None:
+                # On the taxiway the pilot's about to turn onto, with its way off it: by first, the pilot waiting short
+                # of it. It stopped there instead, "taking another way round" that led past them, until the pilot was
+                # nose to nose with it (Calgary, J and JR: "for this I give way to it ... it just passes, then goes
+                # around").
+                got = ("pilot_gives_way", "by", by[0], None, by[1])
+            elif mover.resolving and got is not None and got[0] not in ("traffic_gives_way", "traffic_follows"):
                 # Getting out of their way (round another way, into a stand, pushed back): the pilot's to wait, and the
                 # traffic goes on doing it, never stopped where it is. Stopped (its stop "here"), Los Angeles' A319
                 # "taking another way round" stood on the pilot's taxiway a minute and a half.
@@ -362,12 +435,34 @@ def goes_first(a: Mover, b: Mover) -> bool:
     return (a.callsign or "~", a.object_id) < (b.callsign or "~", b.object_id)
 
 
+def _boxes_meet(a: Mover, b: Mover, reach_m: float) -> bool:
+    """Whether where they are and where they're going (``reach_m`` of it) could come near each other at all: a glance
+    before the whole comparison, for every two of them every second."""
+    lon_m = 60 * M_PER_NM * math.cos(math.radians(a.lat))
+    boxes = []
+    for m in (a, b):
+        lats, lons, gone, here = [m.lat], [m.lon], 0.0, (m.lat, m.lon)
+        for p in m.path:
+            lats.append(p[0])
+            lons.append(p[1])
+            gone += math.hypot((p[0] - here[0]) * 60 * M_PER_NM, (p[1] - here[1]) * lon_m)
+            here = p
+            if gone > reach_m:
+                break
+        boxes.append((min(lats), max(lats), min(lons), max(lons)))
+    (a0, a1, a2, a3), (b0, b1, b2, b3) = boxes
+    room = (a.span_m + b.span_m) / 2 * 1.1 + MARGIN_M + GAP_M + 60.0
+    return (max(a0, b0) - min(a1, b1)) * 60 * M_PER_NM < room and (max(a2, b2) - min(a3, b3)) * lon_m < room
+
+
 def between(a: Mover, b: Mover, *, gap_m: float = GAP_M, near_m: float = TRAFFIC_NEAR_M) -> tuple[int, str, str, float] | None:
     """Two of LocalTC's own on the ground: (which one waits, "follows" or "gives_way", why, where it stops along its
     way), or None with nothing between them. In a line, the one behind follows; head on or crossing, the one that
     doesn't go first (``goes_first``, or there later) gives way short of the other's way."""
     # (Looked at from further off than the pilot is: two of them at 24 knots each, head on, met nose to nose at
     # Madrid, the one to wait decided 500 m apart, too late to stop short of the stretch the other was on)
+    if not _boxes_meet(a, b, near_m):
+        return None
     ra = assess(_as_pilot(b), a, pilot_first=False, gap_m=gap_m, pilot_into_m=b.into_m, near_m=near_m, ahead_m=near_m)
     rb = assess(_as_pilot(a), b, pilot_first=False, gap_m=gap_m, pilot_into_m=a.into_m, near_m=near_m, ahead_m=near_m)
     for r, m in ((ra, a), (rb, b)):

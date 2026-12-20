@@ -1,4 +1,4 @@
-"""The real aircraft around, from free public sources: ADS-B positions (adsb.lol, else adsb.fi: no key, no account)
+"""The real aircraft around, from free public sources: ADS-B positions (adsb.fi and adsb.lol: no key, no account)
 and each flight's route and type (adsbdb.com), cached on this PC.
 
 Blocking calls (urllib), made off the event loop by the traffic service. Each source is asked no more often than its
@@ -7,8 +7,10 @@ fair use allows (one request every few seconds for the whole area).
 
 import json
 import logging
+import math
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,7 +29,9 @@ ROUTE_TTL_S = 20 * 3600.0  # a flight number flies the same route all day
 UNKNOWN_TTL_S = 3 * 3600.0
 STALE_S = 30.0  # a position older than this isn't used
 USER_AGENT = "LocalTC (https://localtc.tech)"
-BUSY_S = 90.0  # a source that says it's busy (HTTP 429) is left alone this long
+BUSY_S = 90.0  # a source that says it's busy (HTTP 429) is left alone this long ...
+BUSY_MOST_S = 86400.0  # ... or for as long as it says itself
+LOL_SOON_S, LOL_LATE_S = 24.0, 120.0  # adsb.lol asked this often: while it has some adsb.fi hasn't, and while it hasn't
 CLOCK_SLACK_S = 120.0
 DOWN_S, DOWN_MAX_S = 30.0, 600.0  # a source that didn't answer is left alone this long, doubling, up to this
 
@@ -92,57 +96,102 @@ def parse(data: dict, now: float | None = None) -> list[Flight]:
     return out
 
 
+# What's left of a source's allowance, as its answers say it: host -> (how many, seconds until it's a new day's)
+_QUOTA: dict[str, tuple[float, float]] = {}
+
+
+def _seconds(headers, *names: str) -> float | None:
+    for name in names:
+        try:
+            return float(str(headers.get(name)).split(",")[0])
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return None
+
+
+def _pace_s(host: str, eager: bool) -> float:
+    """How long to leave between asks so the allowance lasts: spread evenly over the rest of the day in the cruise, seven
+    times as often round an airport (until it's down to the last of it)."""
+    left, reset_s = _QUOTA.get(host, (math.inf, 0.0))
+    return min(LOL_LATE_S * 3, reset_s / max(left, 1.0) / (7.0 if eager and left > 60 else 1.0)) if left < math.inf else 0.0
+
+
 def _get(url: str, timeout_s: float = TIMEOUT_S, data: bytes | None = None) -> dict:
     request = urllib.request.Request(url, data=data, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     with urllib.request.urlopen(request, timeout=timeout_s) as response:
+        left, reset = _seconds(response.headers, "x-ratelimit-remaining"), _seconds(response.headers, "x-ratelimit-reset")
+        if left is not None and reset is not None:
+            _QUOTA[urllib.parse.urlsplit(url).netloc] = left, reset
         return json.loads(response.read().decode("utf-8"))
 
 
 class LiveFeed:
-    """The aircraft within ``nm`` of a point. The sources take turns (each asked half as often), and one that says
-    it's busy is left alone for a while."""
+    """The aircraft within ``nm`` of a point, both sources' together (each hears some the other doesn't).
+
+    adsb.fi is asked every time. adsb.lol gives a home some 500 answers a day: asked every other time, it had none left two
+    and a half hours into a flight out of Dubai, and for the rest of the day only half the picture was there, with the
+    destination's airport in the half without it. So it's asked as often as it helps: every ``LOL_SOON_S`` while it has
+    flights adsb.fi hasn't, every ``LOL_LATE_S`` while it hasn't, spread over what's left of its day (sooner round an
+    airport, ``eager``: the cruise leaves it some), and not at all once it says it's out until it says it's back. When
+    adsb.fi doesn't answer, it's asked at once."""
 
     def __init__(self, fetch=_get, clock=time.monotonic) -> None:
         self._fetch, self._clock = fetch, clock
         self.source = ""
         self.failures = 0
-        self._turn = 0
         self._busy_until: dict[str, float] = {}
         self._down: dict[str, int] = {}  # a source's failures in a row (timing out): left alone longer each time
+        self._lol_next = -math.inf
 
-    def around(self, lat: float, lon: float, nm: float) -> list[Flight] | None:
+    def around(self, lat: float, lon: float, nm: float, *, eager: bool = True) -> list[Flight] | None:
         """The flights now, or None when no source answered (no internet, all busy)."""
         nm = min(max(nm, 5.0), MAX_NM)
         now = self._clock()
-        order = SOURCES[self._turn % len(SOURCES):] + SOURCES[:self._turn % len(SOURCES)]
-        self._turn += 1
-        for name, url in sorted(order, key=lambda s: self._busy_until.get(s[0], 0.0) > now):
-            if self._busy_until.get(name, 0.0) > now:
-                continue
-            try:
-                flights = parse(self._fetch(url.format(lat=lat, lon=lon, nm=nm)))
-            except urllib.error.HTTPError as exc:
-                if exc.code == 429:
-                    self._busy_until[name] = now + BUSY_S
-                    log.info("Traffic: %s is busy, asking the others for %.0f s", name, BUSY_S)
-                else:
-                    log.info("Traffic: %s didn't answer (%s)", name, exc)
-                continue
-            except (OSError, ValueError, urllib.error.URLError) as exc:
-                # Down (adsb.lol timing out 500 times in a flight, each a wait for nothing): the others meanwhile,
-                # this one again after 30 s, then a minute, two ... ten at most.
-                n = self._down[name] = self._down.get(name, 0) + 1
-                self._busy_until[name] = now + min(DOWN_MAX_S, DOWN_S * 2 ** (n - 1))
-                log.info("Traffic: %s didn't answer (%s); asking the others for %.0f s", name, exc,
-                         self._busy_until[name] - now)
-                continue
-            if not self.source:
-                log.info("Traffic: live positions from %s", name)
-            self.source, self.failures = name, 0
-            self._down.pop(name, None)
-            return flights
-        self.failures += 1
-        return None
+        main, second = (dict(SOURCES)[n] for n in ("adsb.fi", "adsb.lol"))
+        got = self._ask("adsb.fi", main, lat, lon, nm, now)
+        more = None
+        if now >= self._lol_next or got is None:
+            more = self._ask("adsb.lol", second, lat, lon, nm, now)
+            if more is not None:
+                extra = {f.hex for f in more} - {f.hex for f in got or ()}
+                self._lol_next = now + max(LOL_SOON_S if extra or got is None else LOL_LATE_S, _pace_s("api.adsb.lol", eager))
+        if got is None and more is None:
+            self.failures += 1
+            return None
+        self.failures = 0
+        source = " + ".join(n for n, a in (("adsb.fi", got), ("adsb.lol", more)) if a is not None)
+        if not self.source:
+            log.info("Traffic: live positions from %s", source)
+        self.source = source
+        out: dict[str, Flight] = {}
+        for f in (*(more or ()), *(got or ())):  # (the newer position of one both have)
+            if f.hex not in out or f.t > out[f.hex].t:
+                out[f.hex] = f
+        return list(out.values())
+
+    def _ask(self, name: str, url: str, lat: float, lon: float, nm: float, now: float) -> list[Flight] | None:
+        if self._busy_until.get(name, 0.0) > now:
+            return None
+        try:
+            flights = parse(self._fetch(url.format(lat=lat, lon=lon, nm=nm)))
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                wait = _seconds(exc.headers, "x-ratelimit-reset", "retry-after")
+                wait = min(BUSY_MOST_S, max(BUSY_S, wait)) if wait is not None else BUSY_S
+                self._busy_until[name] = now + wait
+                log.info("Traffic: %s is busy, asking the others for %.0f s", name, wait)
+            else:
+                log.info("Traffic: %s didn't answer (%s)", name, exc)
+            return None
+        except (OSError, ValueError, urllib.error.URLError) as exc:
+            # Down (adsb.lol timing out 500 times in a flight, each a wait for nothing): the others meanwhile,
+            # this one again after 30 s, then a minute, two ... ten at most.
+            n = self._down[name] = self._down.get(name, 0) + 1
+            self._busy_until[name] = now + min(DOWN_MAX_S, DOWN_S * 2 ** (n - 1))
+            log.info("Traffic: %s didn't answer (%s); asking the others for %.0f s", name, exc, self._busy_until[name] - now)
+            return None
+        self._down.pop(name, None)
+        return flights
 
 
 @dataclass(frozen=True)

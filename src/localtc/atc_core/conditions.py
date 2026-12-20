@@ -71,6 +71,10 @@ SPEED_OFF_KT = 15.0  # this far off the assigned speed ...
 SPEED_OFF_S = 20.0  # ... this long, and it's said again (once)
 SPEED_SLOWING_KT = 4.0  # ... this much slower since: it's slowing down
 LANDED_KT = 80.0  # the traffic followed is on the ground below this: landed
+CROSS_MOVING_KT = 25.0  # one on the runway faster than this is rolling (a takeoff, a landing): nobody crosses ahead of it
+CROSS_PAST_M = 150.0  # ... until it's this far past where they'd cross
+CROSS_AGAIN_NM = 2.5  # held for one, another this close behind it on the final: held for that one too
+CROSS_LOW_FT = 300.0  # ... nor ahead of one this low over it
 
 
 @dataclass
@@ -192,6 +196,26 @@ class ConditionsMixin:
             return None
         miles, _, target = min(found)
         return miles, target
+
+    def _rolling_toward(self, icao: str | None, runway_name: str, own: OwnshipState) -> TrafficTarget | None:
+        """Somebody rolling down ``runway_name`` (a takeoff, a landing), or low over it, who hasn't gone by the place the
+        pilot would cross yet. Only the arrivals used to be looked at: the pilot was cleared across Dubai's 30L with a
+        777 at 80 knots on its takeoff roll coming at them."""
+        geo = self.geometry(icao)
+        strip = next((r for r in geo.runways if r.name == runway_name), None) if geo is not None else None
+        if strip is None:
+            return None
+        mine, _ = strip.along_across(geo.xy(own.lat, own.lon))
+        for target in self._traffic.values():
+            if target.gs_kt < CROSS_MOVING_KT or not target.on_ground and target.alt_ft - geo.airport.elev_ft > CROSS_LOW_FT:
+                continue
+            xy = geo.xy(target.lat, target.lon)
+            if not strip.contains(xy, 60.0) or (end := strip.end_for_heading(target.hdg_true, 30.0)) is None:
+                continue  # (crossing it itself)
+            way = 1.0 if end is strip.ends[0] else -1.0
+            if (strip.along_across(xy)[0] - mine) * way < CROSS_PAST_M:
+                return target
+        return None
 
     def _described(self, target: TrafficTarget, what: str = "landing") -> Phrase:
         kind = self._aircraft(target)
@@ -385,12 +409,17 @@ class ConditionsMixin:
         return False
 
     def _watch_cross_after(self, c: Condition, own: OwnshipState) -> bool:
-        """FAA: held short for the landing traffic; once it's landed (or gone), cleared across."""
+        """Held short for the traffic on the runway or landing on it: once it's by (or gone), and nobody else is rolling or
+        close in, cleared across. (On its wheels isn't by: it was cleared across at the touchdown, ahead of the rollout.)"""
         target = self._traffic.get(c.target) if c.target is not None else None
         if target is not None and not target.on_ground and not self._climbing(target):
             return False
+        icao = self.tracker.context.airport.icao if self.tracker.context.airport is not None else None
+        if self._rolling_toward(icao, c.runway, own) is not None \
+                or (arrival := self._arrival_on(icao, c.runway, CROSS_AGAIN_NM)) is not None and arrival[1].object_id != c.target:
+            return False
         tuned = self.state.comms.tuned
-        if tuned is None or tuned.controller != "ground":
+        if tuned is None or tuned.controller not in ("ground", "tower"):
             return False
         self.conditions.end(c, "satisfied" if target is not None else "expired", own.t,
                             "the traffic has landed" if target is not None else "the traffic is gone",

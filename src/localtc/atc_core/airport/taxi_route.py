@@ -49,6 +49,11 @@ SHARP_TURN_DEG = 120.0  # a turn sharper than this from one stretch onto the nex
 START_FREE_M = 100.0  # the way it faces unknown: turns this near the start aren't counted
 TURN_MEASURE_M = 3.0  # a stretch shorter than this (a join's stub) keeps the way it was facing
 CLOSED_PENALTY = 100.0  # a closed taxiway (the ATIS's notice) is used only where there's no other way
+# Another taxiway's name to read back is worth this many metres more: Madrid's route out was 20 taxiways, the shortest by a
+# little ("minimize having taxipath turns so that readbacks are shorter and it's less complicated").
+NAME_CHANGE_M = 150.0
+AGAINST_FLOW = 4.0  # a stretch somebody's taxiing down the other way: its length this many times over, on top
+FLOW_CELL_M = 10.0  # ... looked for this near
 AVOID_PENALTY_M = 3000.0  # a stretch passing the place to keep clear of (``avoiding``): a long way round is better
 ISLAND_JOIN_M = 400.0  # a stand's lane the scenery left unjoined: joined to the nearest taxiway this far off at most
 
@@ -56,12 +61,15 @@ ISLAND_JOIN_M = 400.0  # a stand's lane the scenery left unjoined: joined to the
 class TaxiGraph:
     def __init__(self, geometry: AirportGeometry, *, closed: frozenset[str] = frozenset(), wingspan_m: float = 0.0,
                  closed_paths: frozenset[int] = frozenset(), vehicles: bool = False,
-                 runway_penalty: float = RUNWAY_EDGE_PENALTY, turn_cost_m: float = TURN_AROUND_M) -> None:
+                 runway_penalty: float = RUNWAY_EDGE_PENALTY, turn_cost_m: float = TURN_AROUND_M,
+                 name_change_m: float = NAME_CHANGE_M) -> None:
         """``closed``: taxiways closed along their length; ``closed_paths``: the pieces of one closed between two
         points (``closures.closed_paths``); ``runway_penalty``: what rolling along a runway costs, a taxiway's times this
         (LocalTC's own traffic: as good as never, an Air China rolled 2 km down Madrid's 14R going round another);
-        ``turn_cost_m``: what a turn round on a taxiway costs (the traffic's: as good as never)."""
+        ``turn_cost_m``: what a turn round on a taxiway costs (the traffic's: as good as never); ``name_change_m``: what
+        going from one taxiway onto another costs, so a route keeps to a few of them where it can."""
         self.geometry = geometry
+        self.name_change_m = name_change_m
         self.turn_cost_m = turn_cost_m
         airport = geometry.airport
         self.positions: dict[Node, tuple[float, float]] = {
@@ -93,6 +101,7 @@ class TaxiGraph:
             self._join_islands()
         self._hold_short_runway = {("point", h.point.index): h.runway for h in geometry.hold_shorts}
         # What routes keep clear of meanwhile (``avoiding``): each with its points, how near, and what passing one costs
+        self._flow: tuple[dict[tuple[int, int], list[float]], float] | None = None  # the others' ways (``flowing``)
         self._avoid: list[tuple[list[tuple[float, float]], float, float, tuple[float, float, float, float]]] = []
 
     def _join_islands(self) -> None:
@@ -179,6 +188,46 @@ class TaxiGraph:
         finally:
             self._avoid = before
 
+    @contextlib.contextmanager
+    def flowing(self, ways: list[list[tuple[float, float]]], *, times: float = AGAINST_FLOW):
+        """Routes planned meanwhile go with the others, not against them: each of ``ways`` (points in local metres) is
+        somebody's taxi route, and a stretch of one taken the other way costs ``times`` its length more. An airport's
+        taxiways run one way each, as its ground controllers have them; planned by length alone, Madrid's arrivals and
+        departures met nose to nose on the same ones."""
+        cells: dict[tuple[int, int], list[float]] = {}
+        for way in ways:
+            for (ax, ay), (bx, by) in itertools.pairwise(way):
+                far = math.hypot(bx - ax, by - ay)
+                if far < 0.5:
+                    continue
+                heading = math.degrees(math.atan2(bx - ax, by - ay)) % 360
+                n = max(1, int(far // FLOW_CELL_M))
+                for k in range(n + 1):
+                    key = (int((ax + (bx - ax) * k / n) // FLOW_CELL_M), int((ay + (by - ay) * k / n) // FLOW_CELL_M))
+                    cells.setdefault(key, []).append(heading)
+        before, self._flow = self._flow, (cells, times) if cells else None
+        try:
+            yield self
+        finally:
+            self._flow = before
+
+    def _against_cost(self, a: Node, b: Node) -> float:
+        """What the stretch from ``a`` to ``b`` costs more for going against the others' (``flowing``)."""
+        cells, times = self._flow
+        (ax, ay), (bx, by) = self.positions[a], self.positions[b]
+        far = math.hypot(bx - ax, by - ay)
+        if far < 0.5:
+            return 0.0
+        heading = math.degrees(math.atan2(bx - ax, by - ay)) % 360
+        n = max(1, int(far // (2 * FLOW_CELL_M)))
+        against = 0
+        for k in range(n):
+            x, y = ax + (bx - ax) * (k + 0.5) / n, ay + (by - ay) * (k + 0.5) / n
+            cx, cy = int(x // FLOW_CELL_M), int(y // FLOW_CELL_M)
+            against += any(abs((h - heading + 540) % 360 - 180) > 135.0
+                           for ix in (-1, 0, 1) for iy in (-1, 0, 1) for h in cells.get((cx + ix, cy + iy), ()))
+        return far * against / n * times
+
     def _avoided_cost(self, a: Node, b: Node) -> float:
         """What the stretch from ``a`` to ``b`` costs more for passing what's to be kept clear of."""
         (ax, ay), (bx, by) = self.positions[a], self.positions[b]
@@ -203,7 +252,10 @@ class TaxiGraph:
         return min(candidates, key=lambda n: math.dist(self.positions[n], xy), default=None)
 
     def _on_runway(self, node: Node) -> bool:
-        return any(r.contains(self.positions[node]) for r in self.geometry.runways)
+        known = self.__dict__.setdefault("_runway_nodes", {})
+        if (on := known.get(node)) is None:
+            on = known[node] = any(r.contains(self.positions[node]) for r in self.geometry.runways)
+        return on
 
     def shortest_path(self, start: Node, goals: set[Node], *, heading: float | None = None
                       ) -> list[tuple[Node, _Edge | None]] | None:
@@ -217,6 +269,7 @@ class TaxiGraph:
         dist: dict[State, float] = {first: 0.0}
         prev: dict[State, tuple[State, _Edge]] = {}
         came: dict[State, float | None] = {first: heading}  # the way it's facing there (None: any)
+        on: dict[State, str] = {first: ""}  # the taxiway it's been on (its root: "G1" is "G", said as one)
         queue: list[tuple[float, int, State]] = [(0.0, 0, first)]
         counter = 0
         while queue:
@@ -238,6 +291,8 @@ class TaxiGraph:
                 nd = d + edge.cost
                 if self._avoid:
                     nd += self._avoided_cost(node, edge.to)
+                if self._flow is not None:
+                    nd += self._against_cost(node, edge.to)
                 (ax, ay), (bx, by) = self.positions[node], self.positions[edge.to]
                 short = abs(bx - ax) < TURN_MEASURE_M and abs(by - ay) < TURN_MEASURE_M \
                     and math.hypot(bx - ax, by - ay) < TURN_MEASURE_M
@@ -249,11 +304,16 @@ class TaxiGraph:
                     limit = 100.0 if node == start else SHARP_TURN_DEG
                     if abs((bearing - facing + 180) % 360 - 180) > limit:
                         nd += self.turn_cost_m
+                name = on[state]
+                if edge.name and not edge.runway and (root := _root(edge.name)) != name:
+                    nd += self.name_change_m if name else 0.0
+                    name = root
                 nxt: State = (edge.to, node)
                 if nd < dist.get(nxt, math.inf):
                     dist[nxt] = nd
                     prev[nxt] = (state, edge)
                     came[nxt] = bearing
+                    on[nxt] = name
                     counter += 1
                     heapq.heappush(queue, (nd, counter, nxt))
         return None
@@ -490,12 +550,21 @@ TAXIWAY_NAME = re.compile(r"[A-Z]{1,3}\d{0,3}[A-Z]?")  # "B", "M10", "AZ2", "WI6
 
 def sayable(name: str) -> str:
     """A scenery's taxiway name as ground says it ("c7" is "C7", "A-1" is "A1"), or "" when it isn't a taxiway's
-    designator: Madrid's apron lanes are "GATE1" to "GATE14", and ground said "via I, GATE4, M10" ("gate4??")."""
+    designator: Madrid's apron lanes are "GATE1" to "GATE14", and ground said "via I, GATE4, M10" ("gate4??"). A link is
+    one, and said as one: "LINK3" is "LINK 3" (Zurich's, left out of the route to A9, and it's the way there)."""
     name = re.sub(r"^TWY\s*", "", (name or "").upper().replace("-", "").replace(" ", ""))
+    if (link := re.fullmatch(r"LINK(\d{1,3}[A-Z]?)", name)) is not None:
+        return f"LINK {link.group(1)}"
     return name if TAXIWAY_NAME.fullmatch(name) else ""
 
 
 NUMBERED = re.compile(r"([A-Z]{1,2})(\d{1,3}[A-Z]?)?")  # "G", "G1", "GE", "A12", "B3A": a letter and its numbers
+
+
+def _root(name: str) -> str:
+    """The taxiway a numbered piece is of, as ``_simplified`` says several together: "G1" is "G"."""
+    found = NUMBERED.fullmatch(name.upper())
+    return found.group(1) if found else name
 
 
 def _simplified(names: list[str]) -> list[str]:

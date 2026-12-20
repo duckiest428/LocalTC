@@ -146,6 +146,11 @@ class GroundService:
             return crew.heard(text, t)
         if not read.asks:
             return crew.heard(text, t)
+        if any(a.action == grammar.PUSH for a in asks) and not any(a.action == grammar.PUSH for a in read.asks):
+            # "Ground, request pushback and start up" read by the model as finishing the push and asking for a GPU (which
+            # came, and held the push up five minutes): the words name a push, the push it is.
+            log.info("Ramp: the model read no push in %r: the words' own reading", text)
+            return crew.heard(text, t)
         out: list[Any] = []
         for ask in _together(read.asks):
             out += crew.do(ask, t)

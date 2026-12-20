@@ -17,7 +17,7 @@
     descent: "Descending", approach: "On approach", landing: "Landing", landed: "Landed" };
   const el = (id) => document.getElementById(id);
 
-  const state = { flights: new Map(), markers: new Map(), picked: null, routeLine: null, at: 0, timer: null, admin: false };
+  const state = { flights: new Map(), markers: new Map(), picked: null, routeLine: null, ends: [], at: 0, timer: null, admin: false };
 
   // --- who's on the map: asked every time, before the map is used ------------------------------------------------
 
@@ -110,7 +110,19 @@
   function coast() {
     for (const f of state.flights.values()) {
       const m = state.markers.get(f.id);
-      if (m && !f.ground && f.gs) m.setLatLng(nowAt(f));
+      if (!m || f.ground || !f.gs) continue;
+      const here = nowAt(f);
+      m.setLatLng(here);
+      if (f.id === state.picked) follow(here);
+    }
+  }
+
+  /** The picked flight's lines kept on its aircraft as it moves: the path flown ends at it, the way ahead starts there. */
+  function follow([lat, lon]) {
+    for (const { line, last, k } of state.ends) {
+      const pts = line.getLatLngs();
+      pts[last ? pts.length - 1 : 0] = L.latLng(lat, lon + k);
+      line.setLatLngs(pts);
     }
   }
   setInterval(coast, 1000);
@@ -153,7 +165,7 @@
   function pick(id) {
     const before = state.picked;
     state.picked = id;
-    if (state.routeLine) { state.routeLine.remove(); state.routeLine = null; }
+    if (state.routeLine) { state.routeLine.remove(); state.routeLine = null; state.ends = []; }
     if (before && before !== id) routes.delete(before);
     for (const fid of [before, id]) {
       const f = fid && state.flights.get(fid), m = fid && state.markers.get(fid);
@@ -170,7 +182,7 @@
   // The path flown solid, and the way still to go dashed from the aircraft: through the filed route's fixes still
   // ahead (each leg along the curve of the earth, every fix a dot with its name), or straight to the destination along
   // the great circle when the fixes weren't sent. The path and the fixes come from the server once a minute; the line
-  // from the path's end to the aircraft follows every update in between.
+  // from the path's end to the aircraft moves with it every second (follow).
 
   const ROUTE = { color: "#e978d6", weight: 3, opacity: 0.95, interactive: false };
   const ROUTE_EVERY_MS = 60_000;
@@ -212,7 +224,7 @@
       let from = { lat: start[0], lon: start[1] };
       ahead.push(start);
       for (const x of fixes) {
-        const leg = greatCircle([from.lat, from.lon], [x.lat, x.lon], Math.max(2, Math.min(64, Math.round(dist(from, x) / 40))));
+        const leg = greatCircle([from.lat, from.lon], [x.lat, x.lon], Math.max(1, Math.min(64, Math.round(dist(from, x) / 40))));
         const shift = 360 * Math.round((ahead[ahead.length - 1][1] - leg[0][1]) / 360);
         ahead.push(...leg.slice(1).map(([la, lo]) => [la, lo + shift]));
         if (x.kind !== "apt") marks.push({ x, p: ahead[ahead.length - 1] });
@@ -230,10 +242,11 @@
     // the map is panned.
     const base = 360 * Math.round((f.lon - start[1]) / 360);
     const labels = [];
+    state.ends = [];
     for (const k of [-360, 0, 360]) {
       const at = (pts) => pts.map(([la, lo]) => [la, lo + base + k]);
-      if (flown.length) L.polyline(at(flown), ROUTE).addTo(layer);
-      if (ahead.length) L.polyline(at(ahead), { ...ROUTE, dashArray: "8 8" }).addTo(layer);
+      if (flown.length) state.ends.push({ line: L.polyline(at(flown), ROUTE).addTo(layer), last: true, k });
+      if (ahead.length) state.ends.push({ line: L.polyline(at(ahead), { ...ROUTE, dashArray: "8 8" }).addTo(layer), last: false, k });
       for (const { x, p } of marks) {
         const q = [p[0], p[1] + base + k];
         L.circleMarker(q, { radius: 3, color: "#e9d38a", weight: 1, fillOpacity: 0.85, interactive: false }).addTo(layer);

@@ -1273,6 +1273,10 @@ pilot_readback = "Transit approuvé, à ou en dessous de {altitude}, on rappelle
 
 [fragments]
 backtrack_lead = "remontez la piste {runway}"
+cross_note = "traversez la piste {runway}"
+no_delay_note = "sans délai"
+cross_tower = "pour traverser contactez {station} sur {frequency}"
+cross_back = "ensuite contactez {station} sur {frequency}"
 hold_fix = "attente à {fix}"
 altitude = "maintenez {altitude}"
 cruise = "prévoyez {cruise}"
@@ -1302,6 +1306,7 @@ vectors_to_note = "{message}, guidage radar vers {fix}"
 unavailable = "impossible, je n'ai pas cette information"
 traffic_vacating = "trafic {message} en train de dégager la piste"
 landing_traffic = "trafic à l'atterrissage"
+runway_traffic = "trafic sur la piste"
 traffic_final = "trafic en finale à {distance} nautiques"
 rejected_vacate = "bien reçu, dégagez par {exit} dès que possible, rappelez prêt au départ"
 rejected_vacate_runway = "bien reçu, dégagez la piste dès que possible, rappelez prêt au départ"

@@ -814,6 +814,15 @@ class AiParkedBySim(Event, tag="ai_parked_by_sim"):
     by_sim: bool = True
 
 
+class AiGround(Event, tag="ai_ground"):
+    """The sim's own ground under one of LocalTC's aircraft coming down to land or rolling on a runway: what it lands
+    on (the airport data's runway height can be tens of feet off it), and how high the model sits on its wheels."""
+
+    object_id: int
+    ground_ft: float
+    rest_ft: float
+
+
 class ModelList(Event, tag="model_list"):
     """The aircraft models and liveries installed (MSFS 2024's EnumerateSimObjectsAndLiveries; MSFS 2020's titles
     from its packages, the livery empty): (title, livery)."""
@@ -863,7 +872,7 @@ class TrafficControlStatus(Event, tag="traffic_control_status"):
 
 
 SimEvent = Union[OwnshipState, AircraftIdentity, TrafficSnapshot, TrafficDetails, SimLifecycle, ConnectionStatus, AirportData,
-                 NearbyAirports, AircraftSystems, ArrivalData, DeparturesData, ApproachesData, TrafficIdentity, AiObjectAssigned, AiParkedBySim, ModelList,
+                 NearbyAirports, AircraftSystems, ArrivalData, DeparturesData, ApproachesData, TrafficIdentity, AiObjectAssigned, AiParkedBySim, AiGround, ModelList,
                  TrafficControlStatus, LocalTrafficFlights, AircraftInputEvents, WeatherReport, PilotReports, AtisReport, AircraftVars, NoticesReport,
                  OpsSnapshot, TerrainGrid, SimFrameRate, OnlineAtc]
 RadioEvent = Union[PttPressed, PttReleased, Transcript, AtcTransmission]

@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any
 
+from localtc.atc_core.airlines import TELEPHONY
 from localtc.ground import grammar as g
 from localtc.ground.api import SERVICES
 from localtc.atc_core.llm.backend import LlmRequest
@@ -155,4 +156,13 @@ class RampModel:
         if why:
             return draft, [LlmExchange(t=t, purpose=record.purpose, model=record.model, key=record.key, prompt=record.prompt, response=record.response,
                                        outcome="rejected", detail=why, latency_ms=record.latency_ms)]
-        return reply or draft, [record]
+        return by_name(reply or draft), [record]
+
+
+# The pilot typed "UAE412": its code, which nobody says ("UAE four twelve, pushback's ready")
+_CODE = re.compile(r"\b([A-Z]{3})(?=[ -]?(?:\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|niner)\b))[ -]?")
+
+
+def by_name(text: str) -> str:
+    """A flight's airline by its radio name, where the words have its three-letter code."""
+    return _CODE.sub(lambda m: f"{TELEPHONY[m.group(1)]} " if m.group(1) in TELEPHONY else m.group(0), text)

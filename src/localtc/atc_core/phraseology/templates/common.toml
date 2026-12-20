@@ -367,6 +367,10 @@ text = [
 
 [fragments]
 backtrack_lead = "back-taxi on runway {runway}"
+cross_note = "cross runway {runway}"
+no_delay_note = "no delay"
+cross_tower = "contact {station} {frequency} to cross"
+cross_back = "contact {station} {frequency} when across"
 hold_fix = "hold at {fix}"
 altitude = "maintain {altitude}"
 cruise = "expect {cruise}"
@@ -397,6 +401,7 @@ vectors_to_note = "{message}, radar vectors to {fix}"
 unavailable = "unable, that information is not available"
 traffic_vacating = "traffic {message} vacating the runway"
 landing_traffic = "landing traffic"
+runway_traffic = "traffic on the runway"
 traffic_final = "traffic on {distance} mile final"
 rejected_vacate = "roger, vacate onto {exit} when able, advise when ready for departure"
 rejected_vacate_runway = "roger, vacate the runway when able, advise when ready for departure"

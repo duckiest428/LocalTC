@@ -1,0 +1,80 @@
+# The iniBuilds Airbus A380-800 (MSFS 2024). Its FCU ignores the autopilot key events (a whole flight of "my altitude
+# inputs aren't reaching this aircraft"): its knobs turn a step at a time, the same input events as the A350's, and the
+# sim's autopilot variables follow them (seen in a recording, the pilot turning them). VFE from the A380's limitations.
+# The switches are from the aircraft's own list of input events (2026-12-19); not yet tried in the sim.
+[aircraft]
+name = "iniBuilds A380"
+match = ["A380-800", "A380-8", "A388"]
+# The APU reads 100% from the gate to the gate, and the sign off with the switch on, as the A350's do.
+unread = ["apu_pct", "seatbelt"]
+flaps = "set"
+detents = ["up", "1", "2", "3", "full"]
+aliases = { "one plus f" = "1", "1 plus f" = "1", "1+f" = "1", "config full" = "full", "zero" = "up", "0" = "up" }
+vfe = [0, 263, 220, 196, 182]
+gear_extend_kt = 250
+gear_retract_kt = 250
+gear_extended_kt = 250
+first_detent_ground = "1+F"
+speed_check_kt = 100
+rollout_call_kt = 70
+vmo_kt = 340
+spoilers = true
+landing_detent = "3"
+reversers = true
+ceiling_ft = 43000
+
+[actions.heading]
+knob = "AIRLINER_FCU_HDG_KNOB"
+
+[actions.speed]
+knob = "AIRLINER_FCU_SPD_KNOB"
+
+[actions.altitude]
+knob = "AIRLINER_FCU_ALT_KNOB"
+step = 1000
+
+# Pushed once the new altitude shows, in the air: the climb or descent managed.
+[actions.altitude_push]
+input = "AIRLINER_FCU_ALT_KNOB_PUSH"
+on = 1
+
+# The landing lights ignore LANDING_LIGHTS_SET: the switch's input event (1 on, 0 off).
+[actions.light_landing]
+input = "AIRLINER_LIGHTS_EXT_LANDING"
+on = 1
+off = 0
+
+# The first officer's baro knob: pulled for STD, pushed back to QNH (the altimeter itself by KOHLSMAN_SET).
+[actions.altimeter_std]
+input = "AIRLINER_EFIS_QNH_PRESSURE_SELECTOR_LEFT_PULL, AIRLINER_EFIS_QNH_PRESSURE_SELECTOR_RIGHT_PULL"
+on = 1
+
+[actions.altimeter_qnh]
+input = "AIRLINER_EFIS_QNH_PRESSURE_SELECTOR_LEFT_PUSH, AIRLINER_EFIS_QNH_PRESSURE_SELECTOR_RIGHT_PUSH"
+on = 1
+
+[actions.seatbelt]
+input = "AIRLINER_SIGNS_SEAT_BELTS"
+on = 1
+off = 0
+
+# The APU: master on, then start, and its bleed on the air panel. From the aircraft's own list of input events
+# (2026-12-19); not yet tried in the sim.
+[actions.apu_start]
+input = "AIRLINER_APU_MASTER_SWITCH, AIRLINER_APU_START"
+on = 1
+
+[actions.apu_stop]
+input = "AIRLINER_APU_MASTER_SWITCH"
+on = 1
+off = 0
+
+[actions.apu_bleed_on]
+input = "AIRLINER_AIR_APU_BLEED"
+on = 1
+off = 0
+
+[actions.apu_bleed_off]
+input = "AIRLINER_AIR_APU_BLEED"
+on = 1
+off = 0

@@ -12,7 +12,7 @@ Every version of localtc.tech, newest first. It carries the same version as Loca
 - **Three trackers on one flight at most** (the phone's and the website's together): a fourth closes the one opened
   longest ago, which says "Opened on another device" and waits for **Resume**.
 - **Live Flights shows each aircraft where it is by now:** moved on from its last position by how old that is, so it
-  glides on without jumping back. The map asks for the flights every 30 seconds instead of 15.
+  glides on without jumping back. The line of the flight you picked moves with it. The map asks for the flights every 30 seconds instead of 15.
 - **The Flight Tracker starts at once:** the aircraft is there as the page opens, not a few seconds later, and a call
   typed on it goes out straight away (with the next version of LocalTC).
 - **X-Plane 12 beside MSFS 2020 and 2024 everywhere:** the headline ("Free AI ATC for MSFS and X-Plane, completely

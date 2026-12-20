@@ -219,6 +219,7 @@ def parked_at(geometry: AirportGeometry, lat: float, lon: float, real: GateData 
 
 # Letters Whisper writes as other words before a gate's number: "request taxi to Gulf 8" was G8 (and got G6).
 HEARD_LETTERS = {"gulf": "g"}
+GATE_CORRECTED = {"sorry", "correction", "no", "actually", "mean", "meant", "rather", "instead"}
 
 
 def requested(tokens: list[Token]) -> str | None:
@@ -227,16 +228,28 @@ def requested(tokens: list[Token]) -> str | None:
     tokens = [replace(t, kind="letter", text=HEARD_LETTERS[t.text])
               if t.text in HEARD_LETTERS and k + 1 < len(tokens) and tokens[k + 1].text.isdigit() else t
               for k, t in enumerate(tokens)]
+    found: list[tuple[int, str]] = []
     for i, token in enumerate(tokens):
         if token.text not in ("gate", "stand", "to"):
             continue
-        rest = [t for t in tokens[i + 1:i + 5] if t.text not in ("at", "number", "the")][:2]  # "gate at Alpha 73"
+        rest = [t for t in tokens[i + 1:i + 5] if t.text not in ("at", "number", "the")][:3]  # "gate at Alpha 73"
+        # A letter after the number is its own ("gate N60R": Hong Kong has an N60L beside it), not "a" of the next words
+        side = rest[2].text.upper() if len(rest) == 3 and len(rest[2].text) == 1 and rest[2].text.isalpha() \
+            and rest[2].text not in ("a", "i") else ""
+        rest = rest[:2]
         if len(rest) == 2 and len(rest[0].text) == 1 and rest[0].text.isalpha() and rest[1].text.isdigit():
-            return rest[0].text.upper() + rest[1].text
-        if token.text in ("gate", "stand") and rest and rest[0].text.isdigit():
+            found.append((i, rest[0].text.upper() + rest[1].text + side))
+        elif token.text in ("gate", "stand") and rest and rest[0].text.isdigit():
             if len(rest) == 2 and len(rest[1].text) == 1 and rest[1].text.isalpha():
-                return rest[0].text + rest[1].text.upper()  # "gate 46B": its letter after it (Los Angeles's 46B was "46")
-            return rest[0].text
+                found.append((i, rest[0].text + rest[1].text.upper()))  # "gate 46B": its letter after it (Los Angeles's 46B was "46")
+            else:
+                found.append((i, rest[0].text))
+    if found:
+        # Corrected on the way ("can we get a gate 9? Sorry. Gate A9, please"): the last one named is the one meant
+        first, last = found[0], found[-1]
+        if any(t.text in GATE_CORRECTED for t in tokens[first[0]:last[0]]):
+            return last[1]
+        return first[1]
     for i, token in enumerate(tokens):  # the gate named before the word: "Echo 9 as our gate"
         if token.text not in ("gate", "stand"):
             continue
@@ -252,6 +265,8 @@ def nearest_named(geometry: AirportGeometry, label: str, real: GateData | None, 
     """A gate asked for that the scenery hasn't (Las Vegas's E9, between E8 and E10): the free one of its letter
     numbered nearest to it; None without a letter and a number, or none of that letter free."""
     want = label.upper().replace(" ", "")
+    if len(want) > 2 and want[-1].isalpha() and want[1:-1].isdigit():
+        want = want[:-1]  # no N60R here: N60, or the nearest to it
     letter, digits = want[:1], want[1:]
     if not letter.isalpha() or not digits.isdigit():
         return None

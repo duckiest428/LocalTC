@@ -60,6 +60,21 @@ EXIT_KT = 18.0
 ROLLOUT_DECEL_MS2 = 1.2
 
 
+def _short_of_end(points: list[tuple[float, float]], by_m: float) -> list[tuple[float, float]]:
+    """The path ending ``by_m`` sooner: the middle of an A380 at Dubai's hold line put its nose 35 m past it. A path no
+    longer than that stays as it is."""
+    if sum(_metres(*a, *b) for a, b in zip(points, points[1:])) <= by_m + 5.0:
+        return points
+    out = list(points)
+    while len(out) > 2 and (last := _metres(*out[-2], *out[-1])) <= by_m:
+        by_m -= last
+        out.pop()
+    a, b = out[-2], out[-1]
+    share = max(0.0, 1.0 - by_m / max(_metres(*a, *b), 0.1))
+    out[-1] = (a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share)
+    return out
+
+
 @dataclass
 class Follower:
     """Where one is along its path (lat/lon points), and how fast it's going."""
@@ -76,6 +91,7 @@ class Follower:
     turn_dps: float = 0.0  # how fast it's turning now (the bridge carries the turn on between two steps)
     wheelbase_m: float = WHEELBASE_M
     steer_deg: float = 0.0  # its nose wheel, right positive
+    nose_m: float = 0.0  # out to a runway's hold line: its nose stops there, this far ahead of where it's placed by
     hold_at: int | None = None  # stopped at this point of its path, not a metre past it (a hold line), until cleared
 
     @property
@@ -87,6 +103,8 @@ class Follower:
         if self.smooth and len(self.points) > 2:
             keep = max(self.exit_index, 0) + 1  # up to where it leaves the runway, as it was given
             self.points = self.points[:keep] + rounded(self.points[keep - 1:], TURN_RADIUS_M)[1:]
+        if self.nose_m > 0 and self.spot is None:
+            self.points = _short_of_end(self.points, self.nose_m)
 
     def step(self, lat: float, lon: float, dt: float = 1.0, *, limit_kt: float | None = None,
              hdg: float | None = None) -> tuple[float, float, float, float]:
@@ -94,7 +112,7 @@ class Follower:
         the way: 0 to stop), braked down to it. ``hdg``: the way its nose points, when it's just starting out."""
         self._passed(lat, lon)
         if self.index >= len(self.points):  # there (on its last point)
-            self.done, self.turn_dps = True, 0.0
+            self.done, self.turn_dps, self.gs_kt = True, 0.0, 0.0
             last = self.last_hdg if self.last_hdg is not None else (
                 _bearing(self.points[-2], self.points[-1]) if len(self.points) > 1 else (hdg or 0.0))
             return self.points[-1][0], self.points[-1][1], last, 0.0
@@ -138,7 +156,7 @@ class Follower:
             self.turn_dps, self.last_hdg = 0.0, heading
             return lat, lon, heading, self.gs_kt
         if rest <= v * dt + 0.5:  # there this second
-            self.index, self.done, self.turn_dps = len(self.points), True, 0.0
+            self.index, self.done, self.turn_dps, self.gs_kt = len(self.points), True, 0.0, 0.0
             self.last_hdg = heading
             end = self.points[-1]
             return end[0], end[1], heading, 0.0
@@ -160,7 +178,7 @@ class Follower:
             lat, lon = _toward((lat, lon), heading, v * h)
             self._passed(lat, lon, heading, v)
             if self.index >= len(self.points):
-                self.done, self.turn_dps, self.last_hdg = True, 0.0, heading
+                self.done, self.turn_dps, self.last_hdg, self.gs_kt = True, 0.0, heading, 0.0
                 return self.points[-1][0], self.points[-1][1], heading, 0.0
         self.turn_dps = math.degrees(v * math.tan(math.radians(self.steer_deg)) / self.wheelbase_m)
         self.last_hdg = heading
@@ -298,11 +316,15 @@ def _toward(p: tuple[float, float], bearing: float, metres: float) -> tuple[floa
     return lat, lon
 
 
+SNUG_M = 2.0  # stands this much bigger than the smallest are as snug
+
+
 def free_stand(geo: AirportGeometry, taken: Iterable[tuple[float, float]], span_m: float, near: list[tuple[float, float]],
-               seed: str, *, ga: bool = False, gate_like: frozenset[int] | None = None) -> int | None:
+               seed: str, *, ga: bool = False, gate_like: frozenset[int] | None = None, snug: bool = False) -> int | None:
     """A free gate the wings fit (by the room around it: ``AirportGeometry.stand_radii``), near ``near`` (the airline's
     own aircraft) when there are any, else any. ``ga``: a light aircraft or a business jet: a GA ramp's spot, never a
-    gate (a Citation at a jetway). ``gate_like``: the spots that are gates whatever the scenery types them."""
+    gate (a Citation at a jetway). ``gate_like``: the spots that are gates whatever the scenery types them. ``snug``: the smallest
+    of them it fits (a Dash 8, which takes no jetway: not on a 777's gate)."""
     taken = list(taken)
     radii = geo.stand_radii
 
@@ -315,7 +337,7 @@ def free_stand(geo: AirportGeometry, taken: Iterable[tuple[float, float]], span_
     if span_m > 0 and not any(fits_stand(r, span_m) for p, r in zip(geo.airport.parking, radii) if wanted(p)):
         # The scenery has no gate that big (Bogotá's 787s and A350s, its biggest 23 m): the ones with the room for it.
         radii = tuple(max(r, room) for r, room in zip(radii, geo.stand_rooms))
-    stands = []
+    stands, sizes = [], {}
     for p, radius in zip(geo.airport.parking, radii):
         if not wanted(p) or not fits_stand(radius, span_m):
             continue
@@ -323,8 +345,12 @@ def free_stand(geo: AirportGeometry, taken: Iterable[tuple[float, float]], span_
         if any(math.dist(xy, geo.xy(a, b)) < max(p.radius_m, 15.0) for a, b in taken):
             continue
         stands.append(p)
+        sizes[p.index] = radius
     if not stands:
         return None
+    if snug:
+        smallest = min(sizes.values())
+        stands = [p for p in stands if sizes[p.index] <= smallest + SNUG_M]
     if near:
         points = [geo.xy(a, b) for a, b in near]
         stands.sort(key=lambda p: min(math.dist(geo.xy(p.lat, p.lon), q) for q in points))

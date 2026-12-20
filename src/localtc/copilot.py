@@ -291,8 +291,7 @@ class CallWords:
 
     def _destination(self) -> str:
         dest = self.engine.state.flight.destination
-        geometry = self.engine.geometry(dest)
-        return speech.airport_name(geometry.airport.name, dest) if geometry and dest else (dest or "destination")
+        return self.engine._airport_name(dest) if dest and self.engine.geometry(dest) else (dest or "destination")
 
 
 class Copilot(CallWords):
@@ -829,26 +828,34 @@ class Copilot(CallWords):
         own = st.aircraft or own  # the engine's reading: the flight level up high, whatever the altimeter says
         alt = int(round(own.alt_indicated_ft / 100.0) * 100)
         assigned = st.assignments.altitude_ft
+
+        def say(feet: int) -> str:  # ("level FL330", not "level 33,000", over the transition altitude)
+            with regions.speaking(self.engine.region):
+                return speech.altitude_display(feet).replace(" feet", "")
+
+        def at_level(feet: int) -> str:  # "flight level 330", not "level flight level 330"
+            return said if (said := say(feet)).startswith("FL") else f"level {said}"
+
         atis = self._with_atis(st.flight.destination) if f.controller == "approach" else ""
         if getattr(self.engine, "_going_around", False):
             # Sent back from tower: going around, and nothing about the ATIS (heard it once already).
             return self._own("going_around_level", f, level=alt) or \
-                f"{f.station}, {cs}, going around, {alt:,}" + (f" climbing {assigned:,}" if assigned and assigned > alt + 300 else "")
+                f"{f.station}, {cs}, going around, {say(alt)}" + (f" climbing {say(assigned)}" if assigned and assigned > alt + 300 else "")
         star = self.engine.cfg.star
         vs = self._trend_fpm(own.vs_fpm)
         if getattr(self.engine, "_via_floor", None) is not None and star and vs < -300:
             return (self._own("descending_via", f, level=alt, procedure=star) or
-                    f"{f.station}, {cs}, {alt:,} descending via the {star}") + atis
+                    f"{f.station}, {cs}, {say(alt)} descending via the {star}") + atis
         if assigned and abs(assigned - alt) > 300:
             if assigned > alt and vs < -300:  # going down below an old clearance: say what it's doing
-                return (self._own("descending_only", f, level=alt) or f"{f.station}, {cs}, {alt:,} descending") + atis
+                return (self._own("descending_only", f, level=alt) or f"{f.station}, {cs}, {say(alt)} descending") + atis
             stale = self._t - self._assigned[1] > LEVEL_STALE_S
             if stale and ((assigned > alt and vs < 300) or (assigned < alt and vs > -300)):
                 # Cleared higher and still level (five hours of "35,000 climbing 37,000" at 35,000): as it is.
-                return (self._own("level", f, level=alt) or f"{f.station}, {cs}, level {alt:,}") + atis
+                return (self._own("level", f, level=alt) or f"{f.station}, {cs}, {at_level(alt)}") + atis
             verb = "climbing" if assigned > alt else "descending"
-            return (self._own(verb, f, level=alt, cleared=assigned) or f"{f.station}, {cs}, {alt:,} {verb} {assigned:,}") + atis
-        return (self._own("level", f, level=alt) or f"{f.station}, {cs}, level {alt:,}") + atis
+            return (self._own(verb, f, level=alt, cleared=assigned) or f"{f.station}, {cs}, {say(alt)} {verb} {say(assigned)}") + atis
+        return (self._own("level", f, level=alt) or f"{f.station}, {cs}, {at_level(alt)}") + atis
 
     def _trend_fpm(self, now: float) -> float:
         """Feet a minute over the last TREND_S, not this instant's: "33,500 descending" was said to Milano climbing to

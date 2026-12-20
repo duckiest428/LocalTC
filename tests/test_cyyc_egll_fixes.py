@@ -38,7 +38,8 @@ def test_a_stand_whose_lane_stops_short_of_the_taxiways_has_a_way_out(geo):
     graph = TaxiGraph(geo, wingspan_m=60.3)
     for at in ((51.12894, -114.00264), (51.12864, -114.00215)):  # on the stand, and pushed back off it
         route = graph.departure_route(*at, geo.end("35R"))
-        assert route is not None and route.taxiways == ("JR", "E", "JQ", "J", "B") and route.hold_point == "B"
+        # ("JR, E, JQ, J, B" was the shortest, by 120 m in 2.7 km: ground keeps to fewer taxiways)
+        assert route is not None and route.taxiways == ("JR", "E", "B") and route.hold_point == "B"
     end = geo.end("35R")
     assert all(graph.departure_route(s.lat, s.lon, end) is not None for s in CYYC.parking
                if s.kind.startswith(("gate", "ramp")))
@@ -187,20 +188,25 @@ def test_short_of_frames_the_static_ones_go_before_the_real_ones():
     m.on_own(own_at(51.12894, -114.00264))
     _parked(m, 30)
     limit, t = m.live_limit, NOW
-    m.on_frame_rate(15.0, t)
+    m.on_frame_rate(40.0, t)
 
-    def slow_window(t: float) -> float:
+    def window(t: float, fps: float) -> float:
         for _ in range(int(FPS_WINDOW_S) + 2):
             t += 1.0
-            m.on_frame_rate(15.0, t)
+            m.on_frame_rate(fps, t)
         return t
 
-    t = slow_window(t + FPS_SETTLE_S)
+    def slow_window(t: float) -> float:
+        return window(window(t, 15.0), 15.0)  # (one window alone is a load, not the traffic)
+
+    t = window(t + FPS_SETTLE_S, 40.0)
+    assert window(t, 15.0) and m._static_most is None
+    t = slow_window(t + FPS_WINDOW_S)
     assert m.live_limit == limit and m._static_most == 25  # five of those go, no real one yet
     for k in list(m.planes)[STATIC_FEWEST:]:
         del m.planes[k]
     slow_window(t)
-    assert m.live_limit < limit  # few static ones left: the real ones after all
+    assert m.live_limit == limit  # few static ones left: the real ones stay all the same ("cut the static ... not the live")
 
 
 def test_the_status_tells_static_ones_from_real_ones_at_their_gates():

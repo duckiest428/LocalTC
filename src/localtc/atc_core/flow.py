@@ -56,6 +56,7 @@ FLOW_LEVEL_FT = 24000
 FLOW_DEMAND = 3  # this many ahead, within the arrival's demand area
 FLOW_HOLD_S = 240.0
 MOUNTAIN_MIN_FT = 3000  # a minimum below this is no mountains to warn about (Dubai's 1,700)
+TERRAIN_FAR_FT = 5000  # this far above the minimum still: the altitude under it left as it is for now
 MOUNTAIN_EVERY_S = 900.0
 
 
@@ -183,7 +184,9 @@ class FlowMixin:
         """Kept under the mountains' minimum by ATC's own altitude: a climb above it, said with the warning. Denver's
         departure warned "the minimum altitude in your area is 10,100" to a flight it had at 9,000, and left it there."""
         climb = self._above_terrain(own, minimum)
-        if climb is None:
+        if climb is None or own.alt_indicated_ft > climb + TERRAIN_FAR_FT:
+            # (Thousands of feet over it yet: nothing to change now. A second descent, to another level, with the flight
+            # still in the cruise only sounded like ATC making its mind up.)
             return False
         # Said as what it is for the aircraft: never a "climb" to below it. Told "descend via the LUCKI1", a flight
         # still at FL360 heard "climb and maintain 6,000", then 7,000; above the minimum, the descent stops there.
@@ -197,6 +200,10 @@ class FlowMixin:
         st, t = self.state, own.t
         if "descend" not in st.flags or "approach" in st.clearances or self._being_vectored(own) or self._holding() \
                 or any(a.state == "active" and a.kind == "vectors_descent" for a in self.amendments):
+            return False
+        if self.cfg.star:
+            # Never off a filed arrival: its restrictions and its miles are what a crew plans the descent on, and a pilot
+            # who's high on it slows down, takes the speedbrake, or asks for the miles.
             return False
         geo = self.geometry(st.flight.destination)
         if geo is None or own.vs_fpm > -500 or P(st.phase) not in (P.ARRIVAL, P.CRUISE):

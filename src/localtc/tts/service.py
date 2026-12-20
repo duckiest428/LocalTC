@@ -19,6 +19,7 @@ import logging
 import re
 import time
 import zlib
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -44,7 +45,7 @@ from localtc.tts.aviation import plain_words, said_thousands, speakable, tidy
 from localtc.tts.persona import Persona, persona_for
 from localtc.tts.player import Clip
 from localtc.tts.providers import PiperVoices, VoiceChain
-from localtc.tts.voices import PILOT_SPEAKER_SALT, SPEAKERS, controller_key
+from localtc.tts.voices import PILOT_SPEAKER_SALT, SPEAKERS, controller_key, unhurried
 
 log = logging.getLogger(__name__)
 
@@ -291,9 +292,10 @@ class VoiceOut:
     async def _speak(self, ev: Any) -> None:
         locale = getattr(ev, "locale", "")
         if isinstance(ev, AtcTransmission):
-            await self.say(ev.spoken or ev.text, self.persona(controller_key(ev.station, ev.frequency_mhz, self.shift), "atc",
-                           manner=ev.manner or ev.controller or "atc", locale=locale, language=ev.language), "atc", keep=clip_id(ev),
-                           station=ev.station)
+            who = self.persona(controller_key(ev.station, ev.frequency_mhz, self.shift), "atc",
+                               manner=ev.manner or ev.controller or "atc", locale=locale, language=ev.language)
+            who = replace(who, pace=round(who.pace * unhurried(ev.spoken or ev.text), 3))
+            await self.say(ev.spoken or ev.text, who, "atc", keep=clip_id(ev), station=ev.station)
         elif isinstance(ev, RadioChatter):  # somebody else on the frequency: the station's voice, or the other crew's
             if ev.radio == 2:
                 self.monitored = {ev.station}  # COM2's station: heard while it's monitored

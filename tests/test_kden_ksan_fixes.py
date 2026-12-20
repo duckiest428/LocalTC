@@ -28,7 +28,9 @@ def test_descending_via_the_arrival_is_never_told_to_climb_at_fl360():
 
 def test_a_level_under_the_minimum_is_put_right_in_the_direction_the_aircraft_goes():
     flow, said = _flow(5000)
-    assert flow._terrain_climb(N(t=0.0, alt_indicated_ft=36000.0), None, 5600)
+    assert not flow._terrain_climb(N(t=0.0, alt_indicated_ft=36000.0), None, 5600)
+    assert said == []  # (thirty thousand feet over it: nothing to put right yet, "can this give me one altitude")
+    assert flow._terrain_climb(N(t=0.0, alt_indicated_ft=10000.0), None, 5600)
     assert said == [("common.descend", 6000)]  # down to the minimum, not "climb" to it
     flow, said = _flow(9000)
     assert flow._terrain_climb(N(t=0.0, alt_indicated_ft=9000.0), None, 10100)

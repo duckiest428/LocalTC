@@ -8,6 +8,7 @@ thread reconnects with back-off and reports ``ConnectionStatus`` events.
 
 import asyncio
 import logging
+import math
 import queue
 import re
 import struct
@@ -51,6 +52,7 @@ from localtc.sim_api import (
     RemoveAiAircraft,
     EnumerateModels,
     AiObjectAssigned,
+    AiGround,
     AiParkedBySim,
     ModelList,
     TrafficIdentity,
@@ -117,7 +119,11 @@ DEF_AI_MOVE, DEF_AI_GROUND, REQ_AI_GROUND = 14, 15, 15  # LocalTC's traffic: mov
 DEF_TRAFFIC_FLIGHT, REQ_TRAFFIC_FLIGHT = 16, 16  # what the sim's AI says of each aircraft (TrafficDetails)
 REQ_AI_STAND = 17  # where the sim's ATC parked one of LocalTC's (read through DEF_AI_MOVE)
 TRAFFIC_FLIGHT_EVERY_S = 5.0
-AI_GROUND_EVERY_S = 1.0
+AI_GROUND_EVERY_S = 0.5  # the ground under each of them taxiing, asked this often
+AI_GROUND_FAR_S, AI_GROUND_NEAR_NM = 2.0, 1.5  # ... further off than this: seldom
+AI_GROUND_HIGH_S = 10.0  # ... and under one coming down, still high up
+AI_ROLL_KT = 40.0  # this fast on the ground: landing or taking off, the ground under it told to the traffic too
+AI_GROUND_TRUE_NM = 0.5  # asked with the user this near: the ground as it's seen, not asked again
 AI_REST_FT = (1.0, 60.0)  # a model's height on its wheels, read as the sim made it: believed in this range
 AI_REST_WAIT_S = 3.0  # ... waited for this long at most before it's moved
 # Its nose wheel turned as it steers (-16383 left to 16383 right, full lock at STEER_LOCK_DEG): the sim's own steering,
@@ -367,7 +373,6 @@ class SimConnectSource:
         self._ai_atc: dict[int, SpawnAiAircraft] = {}  # asked of the sim's ATC to park (parked_atc), not there yet
         self._ai_stands: dict[int, int] = {}  # ... there: object id -> request id, its stand to be read
         self._ai_stand_asks: list[int] = []  # ... object ids whose place is to be asked for
-        self._ai_ground_next = 0.0
         self._marks: dict[str, int] = {}  # the taxi guidance's objects: key -> object id
         self._marks_made: dict[int, str] = {}  # ... asked for, not there yet: request id -> key
         self._marks_wanted: set[str] = set()
@@ -901,7 +906,7 @@ class SimConnectSource:
         on from here (motion.py)."""
         now = time.monotonic()
         new = Track(c.object_id, c.lat, c.lon, c.alt_ft, c.hdg, c.gs_kt, c.vs_fpm, c.turn_dps, c.on_ground, c.pitch,
-                    c.bank, now, c.blend_s)
+                    c.bank, now, c.blend_s, sunk_ft=c.sunk_ft)
         track = self._ai_tracks.get(c.object_id)
         if track is None:
             self._ai_tracks[c.object_id] = track = new
@@ -911,7 +916,7 @@ class SimConnectSource:
                     dll.transmit_client_event(handle, c.object_id, self._event_id(dll, handle, name), 1,
                                               GROUP_PRIORITY_HIGHEST, EVENT_FLAG_GROUPID_IS_PRIORITY)
                 track.frozen = True
-                if c.on_ground:
+                if c.on_ground:  # (its physics still on: its height on its wheels is read as the sim made it)
                     dll.request_data_on_sim_object(handle, REQ_AI_GROUND, DEF_AI_GROUND, c.object_id, Period.ONCE)
             except SimConnectError as exc:
                 log.info("Traffic: couldn't take hold of object %d: %s", c.object_id, exc)
@@ -972,9 +977,6 @@ class SimConnectSource:
         if not self._ai_tracks:
             return
         now = time.monotonic()
-        ask_ground = now >= self._ai_ground_next
-        if ask_ground:
-            self._ai_ground_next = now + AI_GROUND_EVERY_S
         for oid, track in list(self._ai_tracks.items()):
             if now < track.next_write:
                 continue
@@ -988,11 +990,44 @@ class SimConnectSource:
                 # The sim's pitch and bank are the other way round: nose up and a right bank are negative (a KLM
                 # climbing out with its nose to the ground).
                 dll.set_data_on_sim_object(handle, DEF_AI_MOVE, oid, struct.pack("<6d", lat, lon, alt, -pitch, -bank, hdg))
-                if ask_ground and track.on_ground and (track.gs_kt > 1.0 or track.ground_ft is None):
+                if track.on_ground and not track.sunk_ft and now >= track.ground_next:
+                    self._ask_ground(dll, handle, track, lat, lon, now)
+                elif not track.on_ground and track.vs_fpm < -200 and now >= track.ground_next:
+                    # Coming down: what it will land on, asked more often the lower it is (its physics is on in the air)
+                    height = alt - track.ground_ft if track.ground_ft is not None else 0.0
+                    track.ground_next = now + (AI_GROUND_EVERY_S if height < 400 else 1.0 if height < 1500 else AI_GROUND_HIGH_S)
                     dll.request_data_on_sim_object(handle, REQ_AI_GROUND, DEF_AI_GROUND, oid, Period.ONCE)
             except SimConnectError as exc:
                 log.info("Traffic: object %d can't be moved (%s): let go", oid, exc)
                 self._ai_tracks.pop(oid, None)
+
+    def _ask_ground(self, dll: SimConnectApi, handle: int, track: Track, lat: float, lon: float, now: float) -> None:
+        """The ground under one of them, where it is now. With its physics off (SIM DISABLED) the sim never works that
+        out again: GROUND ALTITUDE stayed what it was where the physics went off, so one that taxied down a slope
+        sank into it or floated over it (Madrid: 5 km at 1,970 ft while the ground rose 36). Physics on, the question
+        and physics off, sent together, get the ground here and leave no frame for its gear to spring it up (measured
+        in the sim: not a hundredth of a foot). One standing is asked once where it stopped, and again as the user
+        comes nearer: far off the sim's ground is a coarse mesh (an A320 that parked at Hong Kong with the user twelve
+        miles out stood 67 ft up over its stand, Lantau's hills in it, until they taxied past)."""
+        moving = abs(track.gs_kt) > 1.0
+        away = facilities.haversine_nm(*self._position, lat, lon) if self._position is not None else 0.0
+        nearer = track.ground_asked_nm > AI_GROUND_TRUE_NM and away < track.ground_asked_nm * 0.6
+        if not moving and not nearer and track.ground_ft is not None and track.ground_at is not None \
+                and math.hypot((lat - track.ground_at[0]) * 111_320.0,
+                               (lon - track.ground_at[1]) * 111_320.0 * math.cos(math.radians(lat))) < 2.0:
+            track.ground_next = now + AI_GROUND_EVERY_S
+            return
+        off = self._ai_physics_off.get(track.object_id, False) and track.object_id not in self._ai_rest_wait
+        if off:
+            self._set_ai_var(dll, handle, SetAiVar(object_id=track.object_id, name="SIM DISABLED", unit="Bool", value=0.0))
+        try:
+            dll.request_data_on_sim_object(handle, REQ_AI_GROUND, DEF_AI_GROUND, track.object_id, Period.ONCE)
+        finally:
+            if off:
+                self._set_ai_var(dll, handle, SetAiVar(object_id=track.object_id, name="SIM DISABLED", unit="Bool", value=1.0))
+        track.ground_at, track.ground_asked_nm = (lat, lon), away
+        near = self._position is None or facilities.haversine_nm(*self._position, lat, lon) <= AI_GROUND_NEAR_NM
+        track.ground_next = now + (AI_GROUND_EVERY_S if near else AI_GROUND_FAR_S)
 
     def _watch_vars(self, dll: SimConnectApi, handle: int, names: tuple[str, ...]) -> None:
         """The profile's variables read every second from now (a new definition: they can't be taken out of one)."""
@@ -1254,7 +1289,10 @@ class SimConnectSource:
                         if abs(rest - cg) > 3.0:
                             log.info("Traffic: %s sits %.1f ft up on its wheels (its centre of gravity says %.1f)",
                                      title, rest, cg)
-                track.ground_ft = ground + self._ai_rest.get(title, cg)
+                rest = self._ai_rest.get(title, cg)
+                track.ground_ft = ground + rest
+                if not track.sunk_ft and (not track.on_ground or abs(track.gs_kt) >= AI_ROLL_KT):
+                    self._emit(AiGround(t=t, object_id=msg.object_id, ground_ft=ground, rest_ft=rest))
         elif msg.request_id == REQ_WATCH and self._watch:
             n = min(len(self._watch), len(msg.payload) // 8)
             values = struct.unpack_from(f"<{n}d", msg.payload)

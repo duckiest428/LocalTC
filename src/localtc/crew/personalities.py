@@ -22,6 +22,7 @@ STANDARD = {
     "stall", "overspeed", "windshear", "flap_speed", "gear_speed", "engine_failure", "engine_failure_roll",
     "wrong_runway", "config", "hold_short", "gear_1000", "no_landing_clearance", "500", "minimums", "100_above",
     "positive_rate", "gear_up", "spoilers", "rollout", "speed_check", "loc_alive", "gs_alive", "fuel_reserve",
+    "fuel_reserve_last",
     "lined_up", "emergency", "clearance_set", "transition_climb", "transition_descent",
 }
 # ... though some of these may have a word of their own said after them (never after a safety call).

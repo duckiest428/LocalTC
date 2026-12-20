@@ -147,3 +147,65 @@ def with_expected(text: str, level: str, minutes: int | None) -> str:
     word = m.group(0).split()[0]
     after = f" {minutes} minutes after departure" if minutes else " after departure"
     return text[:m.start()] + f"{word} {level}{after}" + text[m.end():]
+
+
+# --- a whole readback, once it was taken as right ---------------------------------------------------------------------
+# What speech-to-text writes for the phrases every readback is made of, as it has heard them: "Good for takeoff", "Queer
+# for takeoff", "Holtra of runway 9R", "Climb to 5L 380", "flip by route".
+_ENDS = (r"(?:hold(?:ing)?\b|holt\w*|voltra|culture|whole\b|runways?\b|cross\w*|information|to gate|gate\b|taxi\b|and\b|"
+         r"expect|squawk|behind|contact|at\b)")
+_PHRASES = (
+    (re.compile(r"\bflight (?:pan|climb|time|plan|by|planned)? ?(?:by )?route\b|\bflip (?:by )?route\b|\bfollow-up\b(?= expect)", re.I),
+     "flight planned route"),
+    (re.compile(r"\b(?:5L|phi level|for level|flight levels|fly level|fl) ?(?=\d{2,3}\b)", re.I), "FL"),
+    (re.compile(r"\brunways (?=\d)", re.I), "runway "),
+    (re.compile(r"\b(\d{1,2}),? (right|left|cent(?:er|re))\??(?=[,.]|$| )", re.I), None),
+    (re.compile(r"^(?:taxiways?|taxigate),? (?:to gate )?(?=gate\b|[A-Z]?\d)", re.I), "Taxi to gate "),
+    (re.compile(r"^get (?=[A-Z]?\d+\b)", re.I), "Gate "),
+    (re.compile(r"\bpull(?:ing)? point\b", re.I), "holding point"),
+)
+_SIDE = {"r": "R", "l": "L", "c": "C"}
+
+
+def as_read_back(text: str, instruction_id: str, atc: str, route=(), callsign: str = "", telephony: str = "") -> str:
+    """The pilot's line in the log once the readback was right: the words every readback is made of, the taxi route, the
+    runway crossed and the callsign written as they're meant, whatever speech-to-text made of them. ``atc``: ATC's words
+    it answers. Sydney: "Taxi to gate 61 via A2, A Gulf, into 6, cross 195" for "via A2, A, G, INT6, cross runway 25"."""
+    for pattern, words in _PHRASES:
+        text = pattern.sub(words, text) if words is not None else \
+            pattern.sub(lambda m: f"{m.group(1)}{_SIDE[m.group(2)[0].lower()]}", text)
+    if instruction_id.startswith(("tower.takeoff", "common.released")):
+        text = re.sub(r"^(?:\w+,? )?(?:for )?take ?off\b", "Cleared for takeoff", text, flags=re.I)
+        text = re.sub(r"\b(?:cleared?|good|queer|clean|cover|here|clared)(?: for)? take ?off\b", "cleared for takeoff", text, flags=re.I)
+    elif instruction_id.startswith("tower.land"):
+        text = re.sub(r"\b(?:cleared?|good|queer|clean|clared|here) (?:to|the) land\b", "cleared to land", text, flags=re.I)
+    elif instruction_id.startswith("clearance."):
+        text = re.sub(r"^(?:(?:clared|clear|queer|clean)(?: to)?|good to) ", "Cleared to ", text, flags=re.I)
+    if (hold := re.search(r"\bhold short(?: of)?(?: runway)? (\d{1,2}[LRC]?)\b", atc, re.I)) is not None:
+        text = re.sub(r"\b(?:holt\w*|voltra|culture|whole|hold)(?: ?(?:short|sure|shore))?(?: (?:of|for|only|a))*,? runways? ?"
+                      r"(?:for ?right|\d{1,2} ?[LRC]?)\b", f"hold short runway {hold.group(1)}", text, flags=re.I)
+    if (across := re.search(r"\bcross runway (\d{1,2}[LRC]?)\b", atc, re.I)) is not None:
+        there, here = across.group(1), re.search(r"\bcross(?:ing)?,? (?:runways? )?(\d+)([LRC]?)\b", text, re.I)
+        # (A runway that isn't one, "cross 195", or its zero left out; another runway's number is what the pilot said)
+        if here is not None and (int(here[1]) > 36 or (here[1].zfill(2) + here[2]).upper() == there):
+            text = text[:here.start()] + f"cross runway {there}" + text[here.end():]
+    if route and (via := re.search(r"\b(?:via|fire|by way of)\b[.,]? ", text, re.I)) is not None:
+        start, names = via.end(), {str(n).upper() for n in route}
+        tail = r"|".join(filter(None, (re.escape(w) for w in (telephony, telephony.split(" ")[-1] if telephony else ""))))
+        stop = re.search(rf"[,. ]+(?:{_ENDS}{'|' + tail if tail else ''})", text[start:], re.I)
+        if instruction_id.startswith("ground.") and not any("GATE" in n for n in names) and (stop is not None or not tail):
+            end = start + stop.start() if stop is not None else len(text)
+            said = text[start:end]
+            if re.search(r"[A-Za-z]", said) and any(re.search(rf"\b{re.escape(n)}\b", said, re.I) for n in names):
+                text = text[:start] + ", ".join(str(n) for n in route) + ", " + text[end:].lstrip(" ,.")
+    if callsign and telephony:
+        last = telephony.split(" ")[-1]
+        number = callsign[len(telephony):].strip() if callsign.lower().startswith(telephony.lower()) else ""
+        # The last thing said, the airline's name (or the end of it) and the digits of the flight number in their order
+        m = re.search(rf"(?:\b(?:at |{'|'.join(map(re.escape, telephony.split(' ')[:-1])) or 'x^'} ))*\b{re.escape(last)}(?: ?jet)?\b"
+                      r"[ ,.]*([\d, ]+[A-Z]{0,2})\.?$", text, re.I)
+        if number and m is not None and (digits := re.sub(r"\D", "", m.group(1))) and (
+                digits.startswith(re.sub(r"\D", "", number)) or sorted(digits) == sorted(re.sub(r"\D", "", number))):
+            text = text[:m.start()] + callsign + "."
+    text = re.sub(r"\s{2,}", " ", text).strip()
+    return re.sub(r"(^|[.?!] )([a-z])", lambda m: m.group(1) + m.group(2).upper(), text)

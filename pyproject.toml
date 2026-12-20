@@ -58,6 +58,7 @@ markers = [
     "whisper: needs the Whisper base.en model (localtc setup); skipped otherwise",
     "voices: needs the downloaded Piper and Kokoro voices (localtc setup, localtc tts kokoro); skipped otherwise",
     "short_ways: the copilot's short replies in all their wordings (elsewhere their one standard wording)",
+    "faults_passed_over: the traffic passes over a part of its work that fails, as in the app (elsewhere it's raised)",
 ]
 
 # Architecture rules. Run with `lint-imports`; tests/test_architecture.py checks the same rules.

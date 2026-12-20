@@ -4,11 +4,13 @@ commands out to the sim and its status out to the app (``manager.TrafficManager`
 import asyncio
 import logging
 import time
+from functools import partial
 from pathlib import Path
 
 from localtc.bus import EventBus
 from localtc.sim_api import (
     AiObjectAssigned,
+    AiGround,
     AiParkedBySim,
     AirportData,
     ConnectionStatus,
@@ -21,11 +23,12 @@ from localtc.sim_api import (
 )
 from localtc.traffic.feed import FlightBook, LiveFeed
 from localtc.traffic.manager import TrafficManager
-from localtc.traffic.replayed import OPENSKY_EVERY_S, TRACK_BUSY_S, opensky_departures, opensky_track
+from localtc.traffic.replayed import OPENSKY_EVERY_S, TRACK_BUSY_S, opensky_arrivals, opensky_departures, opensky_track
 
 log = logging.getLogger(__name__)
 
 FEED_EVERY_S = 8.0  # the live positions asked for this often (the free sources' fair use: adsb.lol said it was busy 69 times in a flight at 6)
+EAGER_AGL_FT = 18000.0
 FEED_SLOWER_S = 30.0  # ... and this often while none answers
 REPLAY_EVERY_S = 20.0  # the replayed departures' sources looked at this often
 OPENSKY_RETRY_S = 180.0  # OpenSky's list of departures that didn't come: asked for again after this long
@@ -40,7 +43,7 @@ class TrafficService:
         self.book = book or FlightBook(book_path)
         manager.routes = self.book.route
         manager.types = self.book.type_of
-        self._inputs = bus.subscribe(OwnshipState, TrafficSnapshot, AiObjectAssigned, AiParkedBySim, ModelList, AirportData,
+        self._inputs = bus.subscribe(OwnshipState, TrafficSnapshot, AiObjectAssigned, AiParkedBySim, AiGround, ModelList, AirportData,
                                      ConnectionStatus, SimFrameRate)
         self._tasks: list[asyncio.Task] = []
         self._connected = True
@@ -78,6 +81,8 @@ class TrafficService:
             m.on_snapshot(ev)
         elif isinstance(ev, AiObjectAssigned):
             await self._out(m.on_assigned(ev, time.time()))
+        elif isinstance(ev, AiGround):
+            self.manager.on_ground_under(ev)
         elif isinstance(ev, AiParkedBySim):
             await self._out(m.on_parked_by_sim(ev, time.time()))
         elif isinstance(ev, ModelList):
@@ -100,8 +105,9 @@ class TrafficService:
             own = self.manager.own
             wait = FEED_EVERY_S
             if own is not None and self.manager.on:
-                radius = self.manager.reach_nm() + 10
-                flights = await asyncio.to_thread(self.feed.around, own.lat, own.lon, radius)
+                radius = max(self.manager.reach_nm(), self.manager.s.radius_nm) + 10
+                eager = own.on_ground or own.alt_agl_ft < EAGER_AGL_FT  # (round an airport: where everybody matters)
+                flights = await asyncio.to_thread(partial(self.feed.around, own.lat, own.lon, radius, eager=eager))
                 self.manager.on_feed(flights, self.feed.source, time.time())
                 if flights:
                     await asyncio.to_thread(self.book.look_up, flights)
@@ -126,6 +132,13 @@ class TrafficService:
                         new = r.add_opensky(rows, due[0])
                         log.info("Traffic: OpenSky has %d departures from %s since %s, %d new", len(rows), due[0],
                                  time.strftime("%H:%MZ", time.gmtime(due[1])), new)
+                came = r.arrivals_due(time.time())
+                if came is not None:
+                    rows = await asyncio.to_thread(opensky_arrivals, *came)
+                    moving = {h for h, f in self.manager.flights.items() if not f.on_ground or f.gs_kt > 3}
+                    if rows:
+                        log.info("Traffic: OpenSky has %d arrivals at %s lately, %d of them at its gates now", len(rows), came[0],
+                                 r.add_arrivals(rows, came[0], time.time(), moving))
                 waiting = [d for d in r.departures.values() if not d.looked]
                 if waiting:
                     await asyncio.to_thread(self.book.fill, waiting)

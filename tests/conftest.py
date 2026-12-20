@@ -37,3 +37,14 @@ def _copilot_short_words_plain(request, monkeypatch):
 
         monkeypatch.setattr(personalities, "SHORT_WAYS", {})
     yield
+
+
+@pytest.fixture(autouse=True)
+def _traffic_faults_raise(request, monkeypatch):
+    """The traffic passes over a part of its work that fails, in the app; here a fault is a test's failure (except where
+    that itself is tested, marked ``faults_passed_over``)."""
+    if request.node.get_closest_marker("faults_passed_over") is None:
+        from localtc.traffic.manager import TrafficManager
+
+        monkeypatch.setattr(TrafficManager, "strict", True)
+    yield

@@ -10,6 +10,7 @@ from pathlib import Path
 from localtc.bus import EventBus
 from localtc.sim_api import (
     AiObjectAssigned,
+    AiGround,
     AiParkedBySim,
     AirportData,
     ConnectionStatus,
@@ -42,7 +43,7 @@ class TrafficService:
         self.book = book or FlightBook(book_path)
         manager.routes = self.book.route
         manager.types = self.book.type_of
-        self._inputs = bus.subscribe(OwnshipState, TrafficSnapshot, AiObjectAssigned, AiParkedBySim, ModelList, AirportData,
+        self._inputs = bus.subscribe(OwnshipState, TrafficSnapshot, AiObjectAssigned, AiParkedBySim, AiGround, ModelList, AirportData,
                                      ConnectionStatus, SimFrameRate)
         self._tasks: list[asyncio.Task] = []
         self._connected = True
@@ -80,6 +81,8 @@ class TrafficService:
             m.on_snapshot(ev)
         elif isinstance(ev, AiObjectAssigned):
             await self._out(m.on_assigned(ev, time.time()))
+        elif isinstance(ev, AiGround):
+            self.manager.on_ground_under(ev)
         elif isinstance(ev, AiParkedBySim):
             await self._out(m.on_parked_by_sim(ev, time.time()))
         elif isinstance(ev, ModelList):

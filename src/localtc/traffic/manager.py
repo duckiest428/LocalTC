@@ -60,6 +60,7 @@ from localtc.atc_core.ground_priority import (HOLD_SHORT_M, Arbiter, Decision, M
 from localtc.sim_api import (
     AiLights,
     AiObjectAssigned,
+    AiGround,
     AiParkedBySim,
     AiTrack,
     Airport,
@@ -118,6 +119,7 @@ STAND_WAIT_S = 45.0  # in it this long at least (the other past), then out again
 SAFETY_LOOK_S = 1.0
 PRELOAD_NM = 40.0  # the destination's gates filled once the user is this close, well before it's in sight
 USER_ROUTE_CLEAR_M = 40.0  # a planned parked aircraft not made this close to the user's taxi route in
+UNMADE_S = 600.0  # one that failed to be made: not tried again for this long
 COUNTED_EVERY_S = 300.0
 # The live flights' places, shared out: the nearest alone were all on the ground at a busy airport (29 of the nearest 30
 # at Phoenix, within 0.7 nm of the user, with 53 descending further out). What a share doesn't use goes to the others.
@@ -245,11 +247,11 @@ SAFETY_MARGIN_M = 4.0  # ... and this apart at least
 SAFETY_LOOK_M = 30.0  # (beyond its braking distance)  # never closer to the user ahead of it than half its span, half theirs and this
 GUARD_LOOK_M = 40.0  # (beyond its braking distance)
 GUARD_CONE_DEG = 75.0
+GUARD_BEHIND_DEG = 110.0
 BEHIND_DEG = 110.0  # this far off the user's nose: behind them, out of sight
 YIELD_LONGEST_S = 600.0
 YIELD_TTL_LEFT_S = 300.0  # waiting for the user this long: taken away, only out of their sight
 USER_AT_HOLD_M = 150.0  # the user standing this close to a runway's edge: at its holding point
-USER_TURN_S = 60.0  # ... waited at the line this long: their turn, whoever else is at another entry (ATC's rule too)
 USER_FIRST_MAX_S = 300.0  # the user there first: LocalTC's departures wait for them this long at most  # one taxiing out whose route comes this close to the user standing still waits for them
 REVERSE_LOOK_M = 400.0  # a way round turning back on itself this soon is a U-turn on the taxiway: not taken
 REVERSE_DEG = 135.0
@@ -303,7 +305,12 @@ BLEND_MIN_S, BLEND_MAX_S = 3.0, 20.0  # ... within these
 ROTATE_PITCH, ROTATE_DPS, LIFT_OFF_PITCH = 9.0, 3.0, 7.5
 CLIMB_PITCH = 14.0
 APPROACH_PITCH, FLARE_PITCH = 2.5, 5.5
-DEROTATE_DPS = 1.2  # the nose coming down after touchdown
+NOSE_UP_S = 2.0  # the nose held off this long after touchdown ...
+DEROTATE_DPS = 1.0  # ... then lowered
+TRUE_GROUND_NM = 4.0  # (further from the user the sim's ground is a coarse mesh: not kept for the runway)
+TOUCH_ZONE_M = 1200.0  # the sim's ground read this near the threshold is the touchdown's
+USER_GROUND_M = 2500.0  # the user on the ground this near it: their ground is about the runway's
+REST_OF_SPAN = 0.28  # a model's height on its wheels, ft for a metre of wingspan (a 777 about 18 ft, an A320 10), till it's read
 FLARE_FT = 30.0
 FLARE_FPM, TOUCHDOWN_FPM = 700.0, 180.0
 SPOILERS_IN_KT = 45.0
@@ -532,6 +539,8 @@ class Local:
     behind: tuple[str, float, float, float] | None = None  # in line: the one ahead, since when, and where it was then
     user_wait_t: float | None = None  # taxiing out: since when it's stood waiting for the user
     rerouted_t: float | None = None  # when it last looked for another way round the user standing in its way
+    flare: bool = False  # landing: in the flare
+    nose_up_s: float = 0.0  # just landed: the nose held off this many seconds more
     pitch: float = 0.0  # the attitude shown, eased towards what it's doing (rotation, the flare, the nose lowered)
     spoilers: bool = False  # out on the landing roll
     path: list[tuple[float, float]] = field(default_factory=list)  # flying an approach: the points still ahead
@@ -584,6 +593,7 @@ class Plane:
     lights: tuple = ()
     squawk_sent: str = ""  # the transponder code the sim was last given for it
     spoilers_shown: bool = False  # what the sim was last told of its spoilers
+    ground: tuple[float, float] | None = None  # landing or taking off: the sim's ground under it, its height on its wheels
     gear_told_t: float = -1e9  # when it was last told again that its gear should be down
     gear_tries: int = 0  # ... and how many times
     created_t: float = 0.0
@@ -652,10 +662,14 @@ def _light(title: str) -> bool:
 
 
 class TrafficManager:
+    strict = False  # a fault in one part is raised, not passed over (the tests)
+
     def __init__(self, settings: TrafficSettings | None = None, atc: AtcLink | None = None, *,
                  picker: ModelPicker | None = None, routes: Callable[[str], Any] | None = None,
                  types: Callable[[str], str] | None = None, seed: int = 0) -> None:
         self.s = settings or TrafficSettings()
+        self._touch_ground: dict[tuple[str, str], float] = {}  # each runway end's touchdown zone, the sim's ground
+        self._failures: Counter[str] = Counter()  # faults met while flying it, each counted
         self._kept_off: dict[str, float] = {}  # live flights taken off the user's runway: not made again until then
         self._no_runway: dict[str, float] = {}  # airports ATC had no runway for: not asked again until then
         self.atc = atc or AtcLink()
@@ -927,6 +941,37 @@ class TrafficManager:
         return SpawnAiAircraft(request_id=plane.request_id, kind="parked_atc" if jetway else "parked", title=plane.title,
                                livery=plane.livery, tail=tail, lat=p.lat, lon=p.lon, alt_ft=airport.elev_ft,
                                heading=p.heading_true, on_ground=True, airport=icao if jetway else "")
+
+    def on_ground_under(self, ev: AiGround) -> None:
+        """The sim's ground under one coming down or rolling on a runway, kept for the runway too: the next one to land
+        on it knows how high it is from the start."""
+        plane = next((p for p in self.planes.values() if p.object_id == ev.object_id), None)
+        if plane is None:
+            return
+        plane.ground = (ev.ground_ft, ev.rest_ft)
+        loc = plane.local
+        if loc is None or loc.runway is None or (geo := self._geo(loc.runway[0])) is None \
+                or (end := geo.end(loc.runway[1])) is None or geo.runway_at(loc.lat, loc.lon) is not end.runway:
+            return
+        if math.dist(geo.xy(loc.lat, loc.lon), end.threshold) < TOUCH_ZONE_M and self._dist_nm(loc.lat, loc.lon) < TRUE_GROUND_NM:
+            self._touch_ground[(geo.icao, end.ident)] = ev.ground_ft
+
+    def _floor_ft(self, plane: Plane, geo: AirportGeometry, end: Any, before_m: float) -> float:
+        """The altitude its wheels are on the runway at, where it's coming down on ``end``: the sim's ground under it
+        once it's over the runway, else what the last one there found, the user's own, or the airport data's, and the
+        model's height on its wheels. Dubai's 30L was 20 ft in the data and 52 in the sim: a 777 flew into the runway at
+        its approach's rate, no flare, and came up out of it level."""
+        ground, rest = plane.ground or (None, None)
+        if rest is None:
+            rest = (self._span(plane) or 36.0) * REST_OF_SPAN
+        own = self.own
+        if ground is not None and before_m < 30.0:
+            return ground + rest
+        key = (geo.icao, end.ident)
+        if key not in self._touch_ground and own is not None and own.on_ground \
+                and math.dist(geo.xy(own.lat, own.lon), end.threshold) < USER_GROUND_M:
+            return own.alt_msl_ft - own.alt_agl_ft + rest
+        return self._touch_ground.get(key, end.runway.runway.elev_ft or geo.airport.elev_ft) + rest
 
     def on_parked_by_sim(self, ev: AiParkedBySim, now: float) -> list[Any]:
         """Where the sim's ATC parked one of LocalTC's (or an arrival's copy): its stand, whose jetway comes."""
@@ -1273,25 +1318,27 @@ class TrafficManager:
         self._t = now
         out: list[Any] = self._gear_commands() + self._pending
         self._pending = []
-        out += self._jetway_waits(now)
-        out += self._twins_due(now)
-        out += self.vehicles.tick(now, self._vehicles_at() if self.s.ground_vehicles else "")
-        out += self._live(now)
-        out += self._replay(now)
+        # Each part on its own: one that fails is passed over for this second, and the rest of the traffic flies on. (A
+        # type with no wingspan listed, met taking one new flight on, stopped every aircraft there was for twenty minutes.)
+        out += self._part(self._jetway_waits, now)
+        out += self._part(self._twins_due, now)
+        out += self._part(self.vehicles.tick, now, self._vehicles_at() if self.s.ground_vehicles else "")
+        out += self._part(self._live, now)
+        out += self._part(self._replay, now)
         if self.s.parked or self.s.gates != "none":
-            out += self._parked(now)
-        out += self._dedupe()
-        out += self._clear_reserved()
-        self._native_watch(now)
+            out += self._part(self._parked, now)
+        out += self._part(self._dedupe)
+        out += self._part(self._clear_reserved)
+        self._part(self._native_watch, now)
         self.atc.managed({p.object_id for p in self.planes.values() if p.object_id is not None} | set(self._twin_objects))
         self.atc.statics({p.object_id for p in self.planes.values() if p.object_id is not None and self._extra(p)})
         if self.s.atc_control:
-            out += self._atc(now)
-        self._decide_ground(now)
-        self._decide_traffic(now)
-        self._unstick(now)
-        out += self._standoffs(now)
-        out += self._local(now)
+            out += self._part(self._atc, now)
+        self._part(self._decide_ground, now)
+        self._part(self._decide_traffic, now)
+        self._part(self._unstick, now)
+        out += self._part(self._standoffs, now)
+        out += self._part(self._local, now)
         if now - self._status_t >= STATUS_EVERY_S:
             self._status_t = now
             out.append(self.status(now))
@@ -1299,6 +1346,25 @@ class TrafficManager:
                 out.append(cards)
         out, self._pending = out + self._pending, []
         return self._mirrored(out)
+
+    def _part(self, part: Callable[..., Any], *args: Any) -> list[Any]:
+        """One part of the second's work: what it wants done in the sim, nothing when it fails (logged in full once for
+        each fault, then counted)."""
+        if self.strict:
+            return part(*args) or []
+        try:
+            return part(*args) or []
+        except Exception as exc:  # noqa: BLE001 - one part failing must never stop the others
+            self._failed(getattr(part, "__name__", "part"), exc)
+            return []
+
+    def _failed(self, what: str, exc: Exception) -> None:
+        key = f"{what}: {type(exc).__name__}: {exc}"
+        self._failures[key] += 1
+        if self._failures[key] == 1:
+            log.error("Traffic: something went wrong (%s); the rest of it carries on", key, exc_info=exc)
+        elif self._failures[key] % 100 == 0:
+            log.info("Traffic: %s, %d times now", key, self._failures[key])
 
     def cards(self, now: float) -> LocalTrafficFlights | None:
         """What the Live Map's card says of each of LocalTC's aircraft (its model and livery, where it's flying from and
@@ -1532,7 +1598,14 @@ class TrafficManager:
                 # saw it there each time and stopped the user's takeoff roll)
             f = shown
             if f.on_ground or f_real_on_ground(self.flights.get(f.hex)):
-                made_here = self._create_on_ground(f, now)
+                try:
+                    made_here = self._create_on_ground(f, now)
+                except Exception as exc:  # noqa: BLE001 - this one can't be made: the others can
+                    if self.strict:
+                        raise
+                    self._failed(f"{f.callsign or f.hex} not made", exc)
+                    self._kept_off[key] = now + UNMADE_S
+                    continue
                 made += bool(made_here)
                 out += made_here
                 continue
@@ -3557,8 +3630,8 @@ class TrafficManager:
         loc.hdg = (end.heading_true - max(-15.0, min(15.0, right / 40.0))) % 360
         # The runway's own height, not the airport's: Phoenix's 26 lies lower than its field elevation, and the Delta
         # landed on it floated down it above the pavement until the sim was asked where the ground was.
-        elev = end.runway.runway.elev_ft or geo.airport.elev_ft
         if not loc.on_ground:
+            elev = self._floor_ft(plane, geo, end, before)
             path = elev + 50 + max(0.0, before) / 0.3048 * GLIDE  # 50 ft over the threshold, 3 degrees
             loc.vs_fpm = max(-1500.0, min(0.0, (path - loc.alt_ft) * 6 - loc.gs_kt * KT_TO_FPM * GLIDE))
             # (slowed early when the one ahead is close: it's slowing too)
@@ -3566,18 +3639,19 @@ class TrafficManager:
                 and self._short_of(plane, loc, geo, end, before / M_PER_NM)[0] < -0.5
             loc.gs_kt = max(max(FAST_FINAL_KT, loc.target_kt) if fast else loc.target_kt, loc.gs_kt - 1.0)
             height = loc.alt_ft - elev
-            if height < FLARE_FT:
+            loc.flare = loc.flare or height < FLARE_FT
+            if loc.flare:
                 # The flare: the descent rounded off to a couple of hundred feet a minute over the last 30 ft, and the
                 # speed bleeding off a little, the touchdown a few hundred metres past the threshold.
-                loc.vs_fpm = max(loc.vs_fpm, -TOUCHDOWN_FPM - (FLARE_FPM - TOUCHDOWN_FPM) * height / FLARE_FT)
+                loc.vs_fpm = max(loc.vs_fpm, -TOUCHDOWN_FPM - (FLARE_FPM - TOUCHDOWN_FPM) * max(0.0, height) / FLARE_FT)
                 loc.gs_kt = max(loc.target_kt - 8.0, loc.gs_kt - 1.5)
             if before < -250 and height > 1.0:
                 # Long and still a few feet up: settled on, not dropped the rest of the way at once (the jolt at
                 # touchdown, "the plane bugs a little bit when touching down")
-                loc.vs_fpm = max(loc.vs_fpm, -min(600.0, height * 60.0)) if before > -900 else loc.vs_fpm
-            if height <= 1.0 or before < -900:
+                loc.vs_fpm = max(loc.vs_fpm, -min(600.0, height * 60.0)) if before > -1800 else loc.vs_fpm
+            if height <= 1.0 or before < -1800 or before < -900 and height < 5.0:
                 loc.on_ground, loc.vs_fpm, loc.alt_ft = True, 0.0, elev
-                loc.spoilers = True
+                loc.spoilers, loc.nose_up_s = True, NOSE_UP_S
                 self._ask_jetway_in(plane, geo, plane.sent[7] if plane.sent else loc.started)
         elif loc.follow is None:
             loc.gs_kt = max(20.0, loc.gs_kt - 4.0)  # braking to taxi speed
@@ -3594,9 +3668,12 @@ class TrafficManager:
             rotating = plane.mode in ("departing", "go_around") and loc.rotate_kt and loc.gs_kt >= loc.rotate_kt - 3
             wanted = ROTATE_PITCH if rotating else 0.0
             rate = ROTATE_DPS if rotating else DEROTATE_DPS
+            if loc.nose_up_s > 0 and not rotating:
+                loc.nose_up_s -= 1.0  # just down on the mains: the nose held off a moment, then lowered
+                return loc.pitch
         elif loc.vs_fpm > 300:
             wanted, rate = CLIMB_PITCH, 2.0
-        elif plane.mode == "landing" and loc.vs_fpm > -FLARE_FPM - 50:
+        elif plane.mode == "landing" and loc.flare:
             wanted, rate = FLARE_PITCH, 1.5  # in the flare
         else:
             wanted, rate = APPROACH_PITCH, 1.0
@@ -3696,6 +3773,8 @@ class TrafficManager:
                 loc.gs_kt = min(loc.target_kt, loc.gs_kt + loc.accel * dt)
                 if loc.on_ground and loc.rotate_kt and loc.gs_kt >= loc.rotate_kt and loc.pitch >= LIFT_OFF_PITCH:
                     loc.on_ground, loc.vs_fpm = False, 2000.0  # rotated, and off
+                    if plane.ground is not None:  # from where its wheels are in the sim, not the data's runway height
+                        loc.alt_ft = sum(plane.ground)
                 if not loc.on_ground and loc.vs_fpm < 0:
                     loc.alt_ft = max(loc.target_alt, loc.alt_ft + loc.vs_fpm * dt / 60)  # down to the real one's height
                 elif not loc.on_ground:
@@ -4870,6 +4949,9 @@ class TrafficManager:
         if d > need + self._braking_m(speed) + GUARD_LOOK_M:
             return None
         off = abs((bearing_deg(loc.lat, loc.lon, own.lat, own.lon) - loc.hdg + 540) % 360 - 180)
+        if off > GUARD_BEHIND_DEG and speed >= 0:
+            return None  # behind it, taxiing up to its tail: it goes on, away from them (Hong Kong: an A321 the user
+            # was told to follow stopped dead in the turn in front of them as they closed up)
         if off > GUARD_CONE_DEG and d > need * 0.6:
             return None  # beside or behind it (its wing tip clear, well short of its body): not in its way
         return math.sqrt(2 * QUEUE_DECEL_MS2 * max(d - need, 0.0)) / 0.5144
@@ -4964,8 +5046,8 @@ class TrafficManager:
         return True
 
     def _user_first_at(self, geo: AirportGeometry, end, plane: Plane, now: float) -> bool:
-        """The user waiting at a holding point of this runway too, there before it: it goes after them (tower's
-        sequence, the user in the line), for ``USER_FIRST_MAX_S`` at most (the user not ready, a long while)."""
+        """The user waiting at a holding point of this runway too: it goes after them (tower's sequence, the user in
+        the line: ``engine.departures_ahead`` counts the same way), for ``USER_FIRST_MAX_S`` at most (the user not ready, a long while)."""
         own = self.own
         want = self.atc.user_departure()
         key = (geo.icao, end.ident)
@@ -4978,8 +5060,6 @@ class TrafficManager:
                 self._user_holding.pop(key, None)
             return False
         since = self._user_holding.setdefault(key, now)
-        if plane.local is not None and since > plane.local.stage_t and now - since < USER_TURN_S:
-            return False  # it was there first: it goes first (``engine.departures_ahead`` counts the same way)
         return now - since < USER_FIRST_MAX_S
 
     def _round_user(self, plane: Plane, loc: Local, own: OwnshipState, now: float, force: bool = False) -> bool:

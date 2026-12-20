@@ -64,6 +64,7 @@ class Track:
     ground_ft: float | None = None  # the ground under it plus its own height off it (from the sim)
     sunk_ft: float = 0.0  # shown this far under where it is (a copy not to be seen yet)
     ground_at: tuple[float, float] | None = None  # ... where that was asked for
+    ground_asked_nm: float = 0.0  # ... and how far the user was then (the sim's ground is coarse far from them)
     ground_next: float = 0.0  # ... and when it's asked for next
     next_write: float = 0.0
     frozen: bool = False

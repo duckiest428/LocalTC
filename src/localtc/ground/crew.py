@@ -69,6 +69,7 @@ GOOD_START_ROW = ("good engine start", "good start", "confirm")
 # taking itself off again. "Tug connected" came with the tug still driving up, the brake let go too soon, and GSX never
 # moved until the pilot set it and let it go once more.
 TUG_ON = ("raising nose gear", "nose gear raised", "pushing back", "release parking brake", "release brake")
+NOSE_RAISE_S = 20.0  # ... the tug takes about this long to lift it: the brake stays on till it has
 TUG_OFF = ("lowering nose gear", "tug backing away", "removing bypass pin", "disconnect")
 PUSH_DONE = ("signaling clear", "signalling clear", "leaving")  # GSX's push done: the crew clear, its "safe trip"
 NOSE_UP = ("raising nose gear", "nose gear raised")  # GSX's tug on: it asks which way now, in its menu
@@ -137,6 +138,7 @@ class Push:
     told: set[str] = field(default_factory=set)
     brake_said_t: float = 0.0
     release_t: float = 0.0  # when the pilot was told to release the brake
+    raise_t: float | None = None  # when GSX started lifting the nose gear
     start: tuple[float, float] | None = None  # where the aircraft stood as the push began
     still_since: float | None = None  # stopped since (a pause in the push isn't its end)
     t_nose: float | None = None  # when GSX had the nose gear up (it asks which way then)
@@ -806,10 +808,13 @@ class RampCrew:
             push.stage = "connecting"
         # The tug on: GSX says so (its status), or an older GSX that says nothing but "performing".
         tug_on = any(w in status for w in TUG_ON) or (svc.state == "performing" and not status)
+        if "raising nose gear" in status and push.raise_t is None:
+            push.raise_t = t
         if push.stage == "connecting" and "release" not in push.told and tug_on and "release" not in message \
                 and (way := self._way_first(push, status, t)) is not None:
             return out + way  # GSX asks which way first, with the nose gear up: "release" waits for the way picked
-        if push.stage == "connecting" and "release" not in push.told and ("release" in message or tug_on):
+        lifting = "raising nose gear" in status and push.raise_t is not None and t - push.raise_t < NOSE_RAISE_S
+        if push.stage == "connecting" and "release" not in push.told and ("release" in message or tug_on and not lifting):
             push.told.add("release")
             push.release_t = t
             if self.braked:

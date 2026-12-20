@@ -1715,9 +1715,11 @@ def test_madrids_push_which_way_first_then_the_brake_and_goodbye_once_gsx_is_don
     out = crew.update(_gsx_status("raising nose gear", menu=menu), 2.0)
     assert Pick(1, "Nose right (tail left)") in out
     out += crew.update(_gsx_status("raising nose gear"), 3.0)
+    assert not any("Release parking brake" in s for s in said(out))  # still being lifted
+    out = crew.update(_gsx_status("raising nose gear"), 25.0)
     assert any("Release parking brake" in s for s in said(out))  # now
     crew.observe(_own(brake=False, gs=3.0))
-    out = crew.update(_gsx_status("pushing back"), 4.0)
+    out = crew.update(_gsx_status("pushing back"), 26.0)
     assert not any("cleared to start" in s.lower() for s in said(out))  # icing: the engines after the push
     crew.observe(_own(brake=False, gs=0.0))
     crew.update(_gsx_status("waiting for you to set parking brakes"), 30.0)

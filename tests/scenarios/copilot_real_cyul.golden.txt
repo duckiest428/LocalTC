@@ -2,10 +2,10 @@
 [     1.1] TUNE      COM1 125.6
 [     4.6] PILOT     125.6: Montreal Clearance, DP69, IFR to Quebec, with information Romeo, ready to copy
 [     6.6] ATC       Montreal Clearance 125.6: DP69, clearance on request, stand by.
-[    21.3] ATC       Montreal Clearance 125.6: DP69, you're cleared to Quebec airport as filed, expect runway 06L, maintain 9,000, expect 12,000 one two minutes after departure, departure frequency 120.42, squawk 3260.
-[    25.1] PILOT     125.6: Cleared to Quebec as filed, climb and maintain niner thousand, expect one two thousand one two minutes after, departure one two zero point four two, squawk three two six zero, delta papa six niner.
-[    25.1] READBACK  clearance.ifr correct
-[    27.6] ATC       Montreal Clearance 125.6: DP69, readback correct, contact Montreal Ground 121.0 when ready.
+[    21.6] ATC       Montreal Clearance 125.6: DP69, you're cleared to Quebec airport as filed, expect runway 06L, maintain 9,000, expect 12,000 one two minutes after departure, departure frequency 120.42, squawk 3260.
+[    25.3] PILOT     125.6: Cleared to Quebec as filed, climb and maintain niner thousand, expect one two thousand one two minutes after, departure one two zero point four two, squawk three two six zero, delta papa six niner.
+[    25.3] READBACK  clearance.ifr correct
+[    27.8] ATC       Montreal Clearance 125.6: DP69, readback correct, contact Montreal Ground 121.0 when ready.
 [    33.1] TUNE      COM1 121.0
 [    37.6] PILOT     121.0: Montreal Ground, DP69, Gate W5, request push and start
 [    39.4] ATC       Montreal Ground 121.0: DP69, hold your push, an Airbus A220 taxiing behind you, I'll call you.

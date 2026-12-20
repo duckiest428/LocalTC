@@ -97,7 +97,7 @@ def test_one_still_lined_up_holds_the_line_up_before_one_thats_rolling(engine, g
     assert engine._departure_blocked("34L")[1].object_id == 1
 
 
-def test_at_the_line_themselves_another_entry_holds_the_pilot_a_minute_at_most(engine, geo):
+def test_at_the_line_themselves_nobody_is_in_front_of_the_pilot(engine, geo):
     """Four minutes at Dubai's line as number two, behind a 737 on the runway's other side waiting out the A380's wake."""
     me = msgspec.structs.replace(holding_at(geo, "34L", 80.0, side_m=-100.0), hdg_true=geo.end("34L").heading_true + 90)
     other = rolling(geo, "34L", 40.0, 0.0, side_m=100.0)
@@ -110,8 +110,9 @@ def test_at_the_line_themselves_another_entry_holds_the_pilot_a_minute_at_most(e
         engine.state.aircraft = msgspec.structs.replace(me, t=t)
         return len(engine.departures_ahead("34L"))
 
-    assert ahead(100.0) == 1  # there before them (both just seen: first in its place)
-    assert ahead(130.0) == 1 and ahead(165.0) == 0  # ... their turn now
+    assert ahead(100.0) == 0  # (told "number 2" for one on the far side, and lined up a minute later ahead of it)
+    context.hold_short_distance_m = 200.0  # further back in the line: whoever's in front is
+    assert ahead(130.0) == 1
 
 
 def test_an_aircraft_stops_with_its_nose_at_the_line():

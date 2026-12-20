@@ -8,6 +8,7 @@ An airport OSM has no gates for is cached as empty, so it isn't asked again unti
 
 import json
 import logging
+import math
 import threading
 import time
 import urllib.parse
@@ -28,6 +29,9 @@ QUERY = ('[out:json][timeout:90];nwr["aeroway"="aerodrome"]["icao"="{icao}"]->.a
          + ');out tags geom;')
 MAX_AGE_S = 60 * 86400  # gates change slowly: a cached airport is fetched again after 60 days
 RETRY_S = 600.0  # a failed fetch (offline, Overpass busy) is tried again after this long
+# ... and after one failed, nothing at all is asked for a while, longer each time in a row: a flight over China asked for
+# every airstrip under it, again and again, until the server turned LocalTC away and Hong Kong had no real gates.
+REST_S, REST_MOST_S = 60.0, 1800.0
 TIMEOUT_S = 90.0
 
 
@@ -45,6 +49,7 @@ class GateStore:
         self.background = background
         self._memory: dict[str, GateData] = {}
         self._failed: dict[str, float] = {}
+        self._in_a_row, self._rest_until = 0, -math.inf  # fetches failed one after another; nothing asked until then
         self._fetching: set[str] = set()
         self._lock = threading.Lock()
 
@@ -53,8 +58,10 @@ class GateStore:
 
     def get(self, icao: str) -> GateData | None:
         icao = icao.upper()
-        if not icao.isalnum():
+        if not (icao.isalnum() and icao.isascii()):
             return None
+        if len(icao) != 4 or not icao.isalpha():
+            return None  # (an airstrip's made-up code: OpenStreetMap has airports by their ICAO one)
         with self._lock:
             if icao in self._memory:
                 return self._memory[icao]
@@ -76,7 +83,7 @@ class GateStore:
         except (OSError, ValueError, KeyError, TypeError):
             log.warning("gate cache for %s unreadable; fetching it again", icao)
         with self._lock:
-            if icao in self._fetching or time.monotonic() - self._failed.get(icao, -RETRY_S) < RETRY_S:
+            if icao in self._fetching or time.monotonic() < self._rest_until or time.monotonic() - self._failed.get(icao, -RETRY_S) < RETRY_S:
                 return older  # (being fetched, or it failed a moment ago: the earlier one meanwhile, if there is one)
             self._fetching.add(icao)
         if self.background:
@@ -93,6 +100,8 @@ class GateStore:
             log.info("real gates for %s not fetched: %s", icao, exc)
             with self._lock:
                 self._failed[icao] = time.monotonic()
+                self._rest_until = time.monotonic() + min(REST_MOST_S, REST_S * 2 ** self._in_a_row)
+                self._in_a_row += 1
                 self._fetching.discard(icao)
             return
         try:
@@ -104,3 +113,4 @@ class GateStore:
         with self._lock:
             self._memory[icao] = data
             self._fetching.discard(icao)
+            self._in_a_row = 0

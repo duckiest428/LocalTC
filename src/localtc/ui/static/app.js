@@ -64,6 +64,10 @@ function connect() {
   on("radio_history", (lines) => { clearLog(); lines.forEach(addLine); });
   on("trail", (points) => MapView.setTrail(points));
   on("radio", addLine);
+  on("radio_repeat", (r) => {  // the same warning again: counted on its line
+    const row = [...document.querySelectorAll("#log .line.system")].reverse().find((x) => x.dataset.text === r.text);
+    if (row) row.querySelector(".times").textContent = ` (${r.count})`;
+  });
   on("own", setOwn);
   on("traffic", (t) => { S.traffic = t; MapView.traffic(t); });
   on("network_traffic", (t) => { S.networkTraffic = t; MapView.network(t); });
@@ -234,7 +238,8 @@ function addLine(l) {
     case "note":
       body = `<span class="body">&#9873; ${esc(l.text)}</span>`; break;
     default:
-      body = `<span class="body">${l.kind === "phase" ? "&mdash; " : ""}${esc(l.text)}</span>`;
+      if (l.kind === "system") row.dataset.text = l.text;
+      body = `<span class="body">${l.kind === "phase" ? "&mdash; " : ""}${esc(l.text)}<span class="times">${l.count > 1 ? ` (${l.count})` : ""}</span></span>`;
   }
   // A play button where the audio was kept: everyone who spoke (Settings → ATC voice → Play buttons).
   const play = l.audio ? `<button class="play" data-audio="${esc(l.audio)}" data-kind="${esc(l.kind)}" title="Play it again" aria-label="Play">&#9654;</button>` : "";

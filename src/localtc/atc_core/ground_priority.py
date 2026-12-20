@@ -221,6 +221,11 @@ def assess(pilot: Pilot, mover: Mover, *, pilot_first: bool = True, gap_m: float
         at = _closest(mway, p0)
         hdg_m = _heading_at(mway, at, mover.hdg)
         turned = _diff(hdg_m, pilot.hdg)
+        to_pilot = math.degrees(math.atan2(p0[0] - m0[0], p0[1] - m0[1])) % 360
+        if mover.gs_kt >= 1 and mway[at][2] <= STEP_M and _diff(to_pilot, hdg_m) > 110.0:
+            # Close up behind it, and it taxiing away: nothing of its way ahead is the pilot's. (Hong Kong: told to
+            # follow an A321, the pilot closed up on it in a turn, and it stopped dead to "give way" to them.)
+            return "pilot_follows", "line", 0, None, ""
         if turned <= SAME_WAY_DEG or pilot.gs_kt < 2 and turned < 90:
             return "traffic_follows", "line", at, max(0.0, mway[at][2] - nose_to_tail), ""
         if turned >= HEAD_ON_DEG:

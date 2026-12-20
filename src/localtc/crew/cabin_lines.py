@@ -145,16 +145,16 @@ LINES: dict[str, dict[str, tuple[str, ...]]] = {
                   "illegal.",),
     },
     "aircraft_talk": {  # in the cruise: about the aircraft they're on
-        "polished": ("Ladies and gentlemen, a word about your aircraft today. This is an {aircraft}: {aircraft_fact}. Our "
+        "polished": ("Ladies and gentlemen, a word about your aircraft today. You're flying on the {aircraft}: {aircraft_fact}. Our "
                      "cruising altitude is {cruise}. Please keep your seatbelt fastened while you are seated, even "
                      "with the sign off.",),
-        "cheerful": ("Folks, since you're stuck with us for a while: you're riding on an {aircraft}, and {aircraft_fact}. "
+        "cheerful": ("Folks, since you're stuck with us for a while: you're riding on the {aircraft}, and {aircraft_fact}. "
                      "We're up at {cruise}. Keep those belts on while you're seated, the sign's off but the sky "
                      "doesn't always tell us first.",),
-        "warm": ("Ladies and gentlemen, I hope you're comfortable. In case you were wondering, this is an {aircraft}, "
+        "warm": ("Ladies and gentlemen, I hope you're comfortable. In case you were wondering, this is the {aircraft}, "
                  "and {aircraft_fact}. We're cruising at {cruise}. When you're in your seat, please keep your belt "
                  "fastened, just in case.",),
-        "storyteller": ("A little something for the curious: you're on an {aircraft}, and {aircraft_fact}. We're at "
+        "storyteller": ("A little something for the curious: you're on the {aircraft}, and {aircraft_fact}. We're at "
                         "{cruise}, on our way to {dest_about}. Do keep your belt fastened while seated, even with the sign off.",),
     },
     "secure_takeoff": {

@@ -201,6 +201,10 @@ class FlowMixin:
         if "descend" not in st.flags or "approach" in st.clearances or self._being_vectored(own) or self._holding() \
                 or any(a.state == "active" and a.kind == "vectors_descent" for a in self.amendments):
             return False
+        if self.cfg.star:
+            # Never off a filed arrival: its restrictions and its miles are what a crew plans the descent on, and a pilot
+            # who's high on it slows down, takes the speedbrake, or asks for the miles.
+            return False
         geo = self.geometry(st.flight.destination)
         if geo is None or own.vs_fpm > -500 or P(st.phase) not in (P.ARRIVAL, P.CRUISE):
             return False

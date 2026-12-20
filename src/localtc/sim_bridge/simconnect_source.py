@@ -52,6 +52,7 @@ from localtc.sim_api import (
     RemoveAiAircraft,
     EnumerateModels,
     AiObjectAssigned,
+    AiGround,
     AiParkedBySim,
     ModelList,
     TrafficIdentity,
@@ -120,6 +121,9 @@ REQ_AI_STAND = 17  # where the sim's ATC parked one of LocalTC's (read through D
 TRAFFIC_FLIGHT_EVERY_S = 5.0
 AI_GROUND_EVERY_S = 0.5  # the ground under each of them taxiing, asked this often
 AI_GROUND_FAR_S, AI_GROUND_NEAR_NM = 2.0, 1.5  # ... further off than this: seldom
+AI_GROUND_HIGH_S = 10.0  # ... and under one coming down, still high up
+AI_ROLL_KT = 40.0  # this fast on the ground: landing or taking off, the ground under it told to the traffic too
+AI_GROUND_TRUE_NM = 0.5  # asked with the user this near: the ground as it's seen, not asked again
 AI_REST_FT = (1.0, 60.0)  # a model's height on its wheels, read as the sim made it: believed in this range
 AI_REST_WAIT_S = 3.0  # ... waited for this long at most before it's moved
 # Its nose wheel turned as it steers (-16383 left to 16383 right, full lock at STEER_LOCK_DEG): the sim's own steering,
@@ -988,6 +992,11 @@ class SimConnectSource:
                 dll.set_data_on_sim_object(handle, DEF_AI_MOVE, oid, struct.pack("<6d", lat, lon, alt, -pitch, -bank, hdg))
                 if track.on_ground and not track.sunk_ft and now >= track.ground_next:
                     self._ask_ground(dll, handle, track, lat, lon, now)
+                elif not track.on_ground and track.vs_fpm < -200 and now >= track.ground_next:
+                    # Coming down: what it will land on, asked more often the lower it is (its physics is on in the air)
+                    height = alt - track.ground_ft if track.ground_ft is not None else 0.0
+                    track.ground_next = now + (AI_GROUND_EVERY_S if height < 400 else 1.0 if height < 1500 else AI_GROUND_HIGH_S)
+                    dll.request_data_on_sim_object(handle, REQ_AI_GROUND, DEF_AI_GROUND, oid, Period.ONCE)
             except SimConnectError as exc:
                 log.info("Traffic: object %d can't be moved (%s): let go", oid, exc)
                 self._ai_tracks.pop(oid, None)
@@ -997,9 +1006,13 @@ class SimConnectSource:
         out again: GROUND ALTITUDE stayed what it was where the physics went off, so one that taxied down a slope
         sank into it or floated over it (Madrid: 5 km at 1,970 ft while the ground rose 36). Physics on, the question
         and physics off, sent together, get the ground here and leave no frame for its gear to spring it up (measured
-        in the sim: not a hundredth of a foot). One standing is asked once where it stopped."""
+        in the sim: not a hundredth of a foot). One standing is asked once where it stopped, and again as the user
+        comes nearer: far off the sim's ground is a coarse mesh (an A320 that parked at Hong Kong with the user twelve
+        miles out stood 67 ft up over its stand, Lantau's hills in it, until they taxied past)."""
         moving = abs(track.gs_kt) > 1.0
-        if not moving and track.ground_ft is not None and track.ground_at is not None \
+        away = facilities.haversine_nm(*self._position, lat, lon) if self._position is not None else 0.0
+        nearer = track.ground_asked_nm > AI_GROUND_TRUE_NM and away < track.ground_asked_nm * 0.6
+        if not moving and not nearer and track.ground_ft is not None and track.ground_at is not None \
                 and math.hypot((lat - track.ground_at[0]) * 111_320.0,
                                (lon - track.ground_at[1]) * 111_320.0 * math.cos(math.radians(lat))) < 2.0:
             track.ground_next = now + AI_GROUND_EVERY_S
@@ -1012,7 +1025,7 @@ class SimConnectSource:
         finally:
             if off:
                 self._set_ai_var(dll, handle, SetAiVar(object_id=track.object_id, name="SIM DISABLED", unit="Bool", value=1.0))
-        track.ground_at = (lat, lon)
+        track.ground_at, track.ground_asked_nm = (lat, lon), away
         near = self._position is None or facilities.haversine_nm(*self._position, lat, lon) <= AI_GROUND_NEAR_NM
         track.ground_next = now + (AI_GROUND_EVERY_S if near else AI_GROUND_FAR_S)
 
@@ -1276,7 +1289,10 @@ class SimConnectSource:
                         if abs(rest - cg) > 3.0:
                             log.info("Traffic: %s sits %.1f ft up on its wheels (its centre of gravity says %.1f)",
                                      title, rest, cg)
-                track.ground_ft = ground + self._ai_rest.get(title, cg)
+                rest = self._ai_rest.get(title, cg)
+                track.ground_ft = ground + rest
+                if not track.sunk_ft and (not track.on_ground or abs(track.gs_kt) >= AI_ROLL_KT):
+                    self._emit(AiGround(t=t, object_id=msg.object_id, ground_ft=ground, rest_ft=rest))
         elif msg.request_id == REQ_WATCH and self._watch:
             n = min(len(self._watch), len(msg.payload) // 8)
             values = struct.unpack_from(f"<{n}d", msg.payload)

@@ -104,6 +104,9 @@ ACCENTS: dict[str, Accent] = {a.id: a for a in (
     # Asia.
     # (Kokoro's Mandarin voices have a Chinese accent of their own: the rules only finish it.)
     _a("zh", "Chinese", "us", [*NO_TH[:1], ("ð", "d"), ("v", "w")], "zh"),
+    # Hong Kong: Cantonese voices over British English ("three" as "free", w for v, s for z). Its controllers all spoke
+    # plain British before.
+    _a("hk", "Hong Kong", "gb", [("θ", "f"), ("ð", "d"), ("v", "w"), ("z", "s"), ("æ", "ɛ"), *FULL[:4]], "zh"),
     _a("ja", "Japanese", "us", [("θ", "s"), ("ð", "z"), ("v", "b"), ("ɹ", "ɾ"), ("ɪ", "i"), ("æ", "a"),
                                 (r"d" + END, "do")], "ja"),
     _a("ko", "Korean", "us", [("f", "p"), ("v", "b"), *NO_TH[:1], ("ð", "d"), ("ɹ", "ɾ"), *FULL[:4], ("æ", "ɛ"),
@@ -119,7 +122,7 @@ ACCENTS: dict[str, Accent] = {a.id: a for a in (
 # A locale's language (or an English locale) to its accent. Those not here: the region's English as before.
 BY_LOCALE = {
     "en-us": "us", "en-ca": "ca", "en-gb": "gb", "en-ie": "ie", "en-au": "au", "en-nz": "au", "en-za": "za",
-    "en-in": "in", "en-sg": "sg", "en-hk": "gb", "en-ph": "ph", "en-ke": "eaf", "en-tz": "eaf", "en-ng": "waf",
+    "en-in": "in", "en-sg": "sg", "en-hk": "hk", "en-ph": "ph", "en-ke": "eaf", "en-tz": "eaf", "en-ng": "waf",
     "pt-br": "br", "fr-ca": "fr", "es-pr": "carib", "es-do": "carib", "es-cu": "carib",
 }
 BY_LANGUAGE = {

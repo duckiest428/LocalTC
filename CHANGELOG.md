@@ -65,6 +65,31 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **No more vectors off your arrival:** ATC never takes a flight off its filed STAR "for descent", however high it is. With the
+  STAR changed to another runway's ending, its entry fix was also put in the route a second time after its end, so a flight
+  with forty miles of arrival to fly was taken for one past all of it. The STAR is flown to its end, and "descend 4,000,
+  cleared ILS" comes on the way, where it was held at 6,000 until the turn onto the final.
+- **One aircraft can't stop all the traffic:** a type with no wingspan listed (a 777-300 in the live data) failed the whole
+  traffic every second, and everybody stood where they were until it had gone. The size is known now, and a fault with one
+  aircraft, or in one part of the traffic, leaves the rest flying.
+- **The same warning counts up on one line** ("... (12)") instead of filling the radio log with itself.
+- **Landings touch down on the runway that's there:** LocalTC's arrivals came down to the airport data's runway height, tens of
+  feet under (or over) the sim's at some airports, and not counting how high the model sits on its wheels: into the
+  ground at the approach's rate, then up out of it level. They use the sim's ground now, flare, touch down on the mains,
+  hold the nose off and lower it over several seconds. A takeoff lifts off from where its wheels are.
+- **No parked aircraft hovering over its stand:** far from you the sim's ground is only roughly right, and one that parked
+  there kept that height. It's asked again as you come nearer.
+- **An aircraft you're told to follow keeps going:** closing up behind it in a turn made it stop dead to give way to you.
+- **Tower crosses you over a runway in use:** with anyone taking off, waiting at it or on its final, ground sends you to tower
+  for the crossing, and tower sends you back.
+- **"Number 2" means it:** at the hold line nobody waiting at another entry is counted ahead of you, and they go after you. "Number 2
+  for clearance, stand by" is followed by a wait, not by the clearance in the same breath, and is always said that way.
+- **Hong Kong sounds like Hong Kong:** its controllers, pilots and crews have Hong Kong accents and voices, not British ones.
+- **Gates with a side** ("N60R") are heard whole, with no "N60 isn't available" for a gate you did get.
+- A frequency written down with one digit too many ("1251025" for 121.025) is the one you were given. Traffic that has passed you
+  the other way isn't called any more. The ground crew asks for the parking brake once the tug has lifted the nose gear.
+- The airports' real gate names aren't asked for at every airstrip flown over any more, which had OpenStreetMap's server turn
+  LocalTC away by the time it needed the destination's.
 - **Nobody crosses ahead of an aircraft on the runway:** ground looked only at the arrivals on final, and could clear you
   across with a departure rolling towards you. Now you hold short for anybody rolling on it, taking off or landing, and
   are cleared across once they're by. A crossing given minutes earlier is taken back if somebody's coming as you reach

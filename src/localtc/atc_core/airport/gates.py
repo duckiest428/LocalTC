@@ -232,9 +232,13 @@ def requested(tokens: list[Token]) -> str | None:
     for i, token in enumerate(tokens):
         if token.text not in ("gate", "stand", "to"):
             continue
-        rest = [t for t in tokens[i + 1:i + 5] if t.text not in ("at", "number", "the")][:2]  # "gate at Alpha 73"
+        rest = [t for t in tokens[i + 1:i + 5] if t.text not in ("at", "number", "the")][:3]  # "gate at Alpha 73"
+        # A letter after the number is its own ("gate N60R": Hong Kong has an N60L beside it), not "a" of the next words
+        side = rest[2].text.upper() if len(rest) == 3 and len(rest[2].text) == 1 and rest[2].text.isalpha() \
+            and rest[2].text not in ("a", "i") else ""
+        rest = rest[:2]
         if len(rest) == 2 and len(rest[0].text) == 1 and rest[0].text.isalpha() and rest[1].text.isdigit():
-            found.append((i, rest[0].text.upper() + rest[1].text))
+            found.append((i, rest[0].text.upper() + rest[1].text + side))
         elif token.text in ("gate", "stand") and rest and rest[0].text.isdigit():
             if len(rest) == 2 and len(rest[1].text) == 1 and rest[1].text.isalpha():
                 found.append((i, rest[0].text + rest[1].text.upper()))  # "gate 46B": its letter after it (Los Angeles's 46B was "46")
@@ -261,6 +265,8 @@ def nearest_named(geometry: AirportGeometry, label: str, real: GateData | None, 
     """A gate asked for that the scenery hasn't (Las Vegas's E9, between E8 and E10): the free one of its letter
     numbered nearest to it; None without a letter and a number, or none of that letter free."""
     want = label.upper().replace(" ", "")
+    if len(want) > 2 and want[-1].isalpha() and want[1:-1].isdigit():
+        want = want[:-1]  # no N60R here: N60, or the nearest to it
     letter, digits = want[:1], want[1:]
     if not letter.isalpha() or not digits.isdigit():
         return None

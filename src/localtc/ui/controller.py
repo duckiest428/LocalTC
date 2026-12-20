@@ -576,6 +576,14 @@ class AppController:
             log.debug("Couldn't set the window on top: %s", exc)
 
     def system(self, text: str, level: str = "info") -> None:
+        if level == "warn":
+            # The same warning again: its line counts up ("(12)"), never a line each time, which filled the whole log
+            # with one fault and left no room for the radio.
+            said = next((line for line in reversed(self.radio) if line.get("kind") == "system" and line.get("text") == text), None)
+            if said is not None:
+                said["count"] = said.get("count", 1) + 1
+                self.publish("radio_repeat", {"text": text, "count": said["count"]})
+                return
         self._radio({"kind": "system", "text": text, "level": level, "t": self.live.now() if self.live else None})
 
     def _radio(self, line: dict) -> None:

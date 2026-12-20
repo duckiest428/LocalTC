@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# LocalTC launcher — run from the LocalTC source directory.
+#   ./LocalTC              the windowed app
+#   ./LocalTC --browser    the app in your default browser
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+export PYTHONPATH="$ROOT/src"
+exec "$ROOT/.venv/bin/localtc" app "$@"

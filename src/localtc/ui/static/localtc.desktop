@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=LocalTC
+GenericName=Air Traffic Control for Flight Simulators
+Comment=Offline ATC and copilot for Microsoft Flight Simulator 2020/2024 and X-Plane 12
+Exec=__INSTALL_ROOT__/LocalTC
+Icon=__INSTALL_ROOT__/src/localtc/ui/static/localtc.png
+Terminal=false
+Type=Application
+Categories=Game;Simulation;
+Keywords=atc;flight;simulator;xplane;msfs;aviation;
+StartupNotify=true
+StartupWMClass=LocalTC

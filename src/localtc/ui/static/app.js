@@ -321,6 +321,10 @@ function setOwn(o) {
   S.own = o;
   S.ownAt = Date.now();
   $("#com1").textContent = mhz(o.com1);
+  // LocalTC's own radio (Settings > ATC): COM1 here is LocalTC's, not the aircraft's; the aircraft's two are the network's.
+  const own = !!S.state?.online?.own_radio;
+  $("#pick-com1 .rlabel").textContent = own ? "LocalTC" : "COM1";
+  $("#pick-com1").title = own ? "LocalTC's own radio: click a frequency to set it, or type one in" : "Transmit on COM1";
   FreqTable.now();
   $("#com2").textContent = o.com2 ? mhz(o.com2) : "OFF";
   $("#com1").classList.toggle("active", o.tx !== 2);
@@ -529,10 +533,20 @@ $("#ap-freqs").addEventListener("click", (e) => {
 
 async function tune(f) {
   const radio = S.own?.tx === 2 ? 2 : 1;
-  try { await api("radio/tune", { mhz: f, radio }); toast(radio === 2 ? `COM2 ${mhz(f)}` : `COM1 ${mhz(f)}`); } catch (e) { fail(e); }
+  const name = S.state?.online?.own_radio ? "LocalTC" : radio === 2 ? "COM2" : "COM1";
+  try { await api("radio/tune", { mhz: f, radio }); toast(`${name} ${mhz(f)}`); } catch (e) { fail(e); }
 }
 for (const radio of [1, 2]) {
   $(`#pick-com${radio}`).onclick = async () => {
+    if (S.state?.online?.own_radio) {
+      if (radio !== 1) return;  // the aircraft's COM2 is the network's: nothing of LocalTC's to transmit on
+      const typed = prompt("LocalTC's radio: frequency (118.000-136.990)", S.own?.com1 ? S.own.com1.toFixed(3) : "");
+      const f = Number(String(typed || "").replace(",", "."));
+      if (typed && f >= 118 && f <= 137) {
+        try { await api("radio/tune", { mhz: f, radio: 1 }); toast(`LocalTC ${mhz(f)}`); } catch (e) { fail(e); }
+      } else if (typed) toast(`${typed} isn't a COM frequency`);
+      return;
+    }
     try { await api("radio/select", { radio }); } catch (e) { fail(e); }
   };
 }
@@ -2318,6 +2332,7 @@ const Settings = {
             report, so ATC never gives you conditions you aren't flying in; the ATIS says when the two differ. Each ATIS shows
             where it's from and how old it is. Takes effect on the next flight.</span></label></div>
         <label class="check-row"><input type="checkbox" id="s-online" ${st.atc.online_integration ? "checked" : ""}> VATSIM/IVAO controller integration: on the ATC tab you choose Only LocalTC, VATSIM hybrid or IVAO hybrid for each flight. With a network, its controllers on your route are looked up each minute, the copilot tells you when one covers your airspace and the frequency to set on COM1, and LocalTC's ATC stays quiet while you're on theirs. Where nobody covers you, LocalTC's ATC takes over again. The choice can be changed in flight too, and applies at once</label>
+        <label class="check-row"><input type="checkbox" id="s-own-radio" ${st.atc.own_radio ? "checked" : ""}> LocalTC's own radio, for flying beside VATSIM or IVAO: LocalTC's ATC gets a frequency of its own, a third radio shown in place of COM1 at the top (click it to type one in, or click a frequency on the ATC tab). LocalTC hears you whichever COM your aircraft transmits on and never touches the aircraft's radios, so they stay free for the network (unicom, guard). The copilot, and a handoff you read back, change LocalTC's radio. Takes effect on the next flight</label>
         <label class="check-row"><input type="checkbox" id="s-taxi-ribbon" ${st.atc.taxi_guide ? "checked" : ""}> Taxi guidance: green arrows on the ground along the route ground gave you, a red stop bar short of a runway you aren't cleared onto or across. LocalTC puts its arrows in the sim's Community folder when you turn this on; they show from the sim's next start</label>
         <label class="check-row"><input type="checkbox" id="s-sim-panel" ${st.ui.sim_panel !== false ? "checked" : ""}> LocalTC button on the sim's toolbar: the radio log and the radios in a window inside the sim, for VR. Its package goes in the sim's Community folder; the button shows from the sim's next start, with LocalTC running</label>
       </div>
@@ -2562,6 +2577,9 @@ const Settings = {
     on("#s-strict", "change", (e) => this.save("atc", "strict_callsign", e.target.checked));
     on("#s-fpln-rwy", "change", (e) => this.save("atc", "enforce_fpln_runways", e.target.checked));
     on("#s-real-gates", "change", (e) => this.save("atc", "real_gates", e.target.checked));
+    on("#s-own-radio", "change", async (e) => {
+      if (await this.save("atc", "own_radio", e.target.checked)) S.state.online = { ...(S.state.online || {}), own_radio: e.target.checked };
+    });
     on("#s-online", "change", async (e) => {
       if (!(await this.save("atc", "online_integration", e.target.checked))) return;
       S.state.online = { ...(S.state.online || {}), integration: e.target.checked, ...(e.target.checked ? { network: "local" } : {}) };

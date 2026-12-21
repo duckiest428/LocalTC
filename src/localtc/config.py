@@ -187,6 +187,11 @@ class AtcConfig(_Section):
     # LocalTC's ATC is quiet while COM1 is on one of theirs; it takes the flight back where none is.
     online_integration: bool = False
     online_network: Literal["", "local", "vatsim", "ivao"] = "local"  # ("": from an earlier version, the same as "local")
+    # LocalTC's own radio: a third COM beside the aircraft's two. LocalTC's ATC is on a frequency of its own (set in the
+    # app, by the copilot, or by a handoff read back) and is heard whichever COM the aircraft transmits on; the
+    # aircraft's COM1 and COM2 are left to VATSIM's or IVAO's client (unicom and guard). Off: LocalTC is on the COM
+    # the aircraft transmits on, and tunes the aircraft's radios.
+    own_radio: bool = False
     callsign_check: bool = True  # another aircraft's callsign heard (or one digit off on a new call): "say again your callsign"
     # Each station a controller with a manner of their own (calm, formal, friendly, strict, hurried, dry, conversational):
     # their greetings, acknowledgements, corrections and pace, and how the language model words their replies. The

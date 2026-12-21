@@ -437,7 +437,7 @@ class AppController:
             "whats_new": self._whats_new(),
             # VATSIM/IVAO beside LocalTC: on, the ATC tab has the choice (Only LocalTC unless changed); what's online.
             "online": {"integration": self.cfg.atc.online_integration, "network": self.cfg.atc.online_network or "local",
-                       **self.online_view},
+                       "own_radio": self.cfg.atc.own_radio, **self.online_view},
         }
 
     def _whats_new(self) -> dict | None:

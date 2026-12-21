@@ -146,3 +146,19 @@ def test_the_logbook_line_is_written_as_the_flight_goes(monkeypatch):
 
     asyncio.run(main())
     assert saved
+
+
+def test_localtcs_own_radio_runs_a_whole_session(tmp_path):
+    """[atc] own_radio: the session's ownship carries LocalTC's radio as COM1, transmitting on it, COM2 not listened
+    to; ATC runs on it."""
+    from localtc.sim_api import OwnshipState
+
+    cfg = replay_config(tmp_path)
+    cfg.atc.enabled, cfg.atc.own_radio = True, True
+    cfg.llm.enabled = cfg.cloud.enabled = cfg.tts.enabled = cfg.voice.enabled = False
+    cfg.llm.mode = "off"
+    cfg.traffic.enabled = cfg.crew.enabled = cfg.cabin.enabled = cfg.ground.enabled = False
+    out_dir = asyncio.run(asyncio.wait_for(run_session(cfg, record=True), 120))
+    owns = [e for e in Recording(out_dir).events() if isinstance(e, OwnshipState)]
+    first = next(e.com1_mhz for e in Recording(FIXTURE).events() if isinstance(e, OwnshipState) and e.com1_mhz)
+    assert owns and all(o.com1_mhz == first and o.tx_radio == 1 and not o.com2_rx for o in owns)

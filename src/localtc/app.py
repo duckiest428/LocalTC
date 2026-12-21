@@ -27,6 +27,7 @@ from localtc.bus import EventBus, Subscription, pump
 from localtc.config import AtcConfig, Config, ConfigError, FlightConfig, LlmConfig, data_dir
 from localtc.console import CONSOLE
 from localtc.gate_data import GateStore
+from localtc.own_radio import OwnRadio, inner
 from localtc.recorder import Recorder
 from localtc.recorder.format import AUDIO_DIR
 from localtc.replay import ReplaySource
@@ -137,7 +138,7 @@ async def language_model(cfg: Config, source: SimSource):
     llm = cfg.llm
     if llm.mode == "off" and not llm.phrasing:
         return None
-    if cfg.cloud.enabled and not (isinstance(source, ReplaySource) and llm.replay != "live"):
+    if cfg.cloud.enabled and not (isinstance(inner(source), ReplaySource) and llm.replay != "live"):
         return await cloud_model(cfg, source)
     if not llm.enabled:
         return None
@@ -464,7 +465,7 @@ def cabin_model(cfg: Config, backend):
 async def local_model(cfg: Config, source: SimSource, *, behind_cloud: bool = False):
     llm = cfg.llm
     say = log.info if behind_cloud else log.warning  # behind the cloud, no Ollama is only no last resort
-    if isinstance(source, ReplaySource) and llm.replay != "live":
+    if isinstance(inner(source), ReplaySource) and llm.replay != "live":
         if llm.replay == "off":
             return None
         from localtc.atc_core.llm import RecordedBackend
@@ -693,6 +694,9 @@ async def run_session(
     """
     record = cfg.recorder.enabled if record is None else record
     source = make_source(cfg)
+    if cfg.atc.own_radio:
+        source = OwnRadio(source)  # LocalTC's radio as COM1; the aircraft's two left to VATSIM's or IVAO's client
+        log.info("LocalTC's own radio: on (the aircraft's COM1 and COM2 are left alone)", extra=CONSOLE)
     session = await source.start()
     log.info("Source ready: %s %s %s", session.source_kind, session.sim_product, session.sim_version)
 
@@ -720,8 +724,8 @@ async def run_session(
                 compress=cfg.recorder.compress,
             )
             await recorder.start()
-            if isinstance(source, ReplaySource):
-                _copy_audio(source, recorder)
+            if isinstance(inner(source), ReplaySource):
+                _copy_audio(inner(source), recorder)
             consumers.append(asyncio.create_task(recorder.consume(bus.subscribe())))
         if on_event is not None:
             consumers.append(asyncio.create_task(_dispatch(bus.subscribe(), on_event)))
@@ -893,6 +897,11 @@ async def run_session(
         if cfg.atc.enabled and cfg.session.auto_stop_at_gate and (session.source_kind == "live" or cfg.session.auto_stop_in_replay):
             arrived = asyncio.Event()
             consumers.append(asyncio.create_task(_stop_at_gate(bus.subscribe(FlightArrived), arrived, cfg.session.auto_stop_delay_s)))
+        if cfg.atc.enabled and isinstance(source, OwnRadio):
+            from localtc.own_radio import follow_handoffs
+            from localtc.sim_api import ReadbackEvaluated
+
+            consumers.append(asyncio.create_task(follow_handoffs(source, engine, atc_service, bus.subscribe(ReadbackEvaluated))))
         pump_task = asyncio.create_task(pump(source, bus))
         if on_ready is not None:
             on_ready(LiveSession(cfg=cfg, bus=bus, source=source, session=session, engine=engine, atc=atc_service,

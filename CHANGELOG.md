@@ -7,6 +7,11 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **LocalTC's own radio, for flying beside VATSIM or IVAO:** Settings > ATC > "LocalTC's own radio". LocalTC's ATC
+  gets a frequency of its own, a third radio shown in place of COM1 at the top of the app (click it to type a
+  frequency, or click one on the ATC tab), and hears you whichever COM your aircraft transmits on. It never tunes the
+  aircraft's radios, so COM1 and COM2 stay free for the network's client: unicom, guard, its controllers. The copilot,
+  and a handoff you read back, take LocalTC's radio to the next frequency.
 - **VFR departures to the side:** "request right downwind departure" (or left crosswind) to the tower, or with the
   taxi call, is approved with the takeoff clearance ("right downwind departure approved") instead of straight out.
 - **The ATIS on COM2:** with COM2 on an airport's ATIS frequency and listened to (its receive switch on) while you

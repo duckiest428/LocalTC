@@ -2,13 +2,13 @@
 
 A release carries ``LocalTC-X.Y.Z.zip`` (the source tree the installer set up, see ``.gitattributes``) and
 ``SHA256SUMS``. The check runs at most once a day and says nothing when offline. An update is downloaded
-to ``<data dir>/updates/X.Y.Z``, its hash checked against ``SHA256SUMS``, and applied by a small PowerShell
-script that waits for the app to close, mirrors the new files over the install (keeping ``.venv``, the setup's
-Python, the recordings and SimConnect.dll), reinstalls the package into the same environment and starts the app
-again.
+to ``<data dir>/updates/X.Y.Z``, its hash checked against ``SHA256SUMS``, and applied by a small script (PowerShell on
+Windows, Python on Linux) that waits for the app to close, mirrors the new files over the install (keeping ``.venv``,
+the setup's Python, the recordings and SimConnect.dll), reinstalls the package into the same environment and starts
+the app again.
 
-Only an install made by the installer is updated this way. A git checkout updates with ``git pull``; the
-app just says a new version is out.
+Only an install made by the installer (Windows) or by ``install/install.sh`` from a release zip (Linux) is updated
+this way. A git checkout updates with ``git pull``; the app just says a new version is out.
 """
 
 import hashlib
@@ -124,11 +124,13 @@ def install_root() -> Path:
 def can_apply(root: Path | None = None, platform: str = sys.platform) -> tuple[bool, str]:
     """Whether this copy can update itself, and if not, why."""
     root = root or install_root()
-    if platform != "win32":
-        return False, "Updates install themselves on Windows. Here, update with git pull."
+    if platform not in ("win32", "linux"):
+        return False, "Updates install themselves on Windows and Linux. Here, update with git pull."
     if (root / ".git").exists():
-        return False, "This is a git checkout: update it with git pull (or GitHub Desktop)."
+        return False, "This is a git checkout: update it with git pull (or GitHub Desktop), then run the install again."
     if not (root / ".venv").is_dir() or not (root / "pyproject.toml").is_file():
+        if platform == "linux":
+            return False, "This copy wasn't set up by install/install.sh; unzip the latest release and run it."
         return False, "This copy wasn't set up by the installer; run the latest LocalTC-Setup.exe instead."
     return True, ""
 
@@ -218,12 +220,99 @@ def apply_script(payload: Path, root: Path, pid: int, *, relaunch: bool) -> str:
     return "\r\n".join(lines) + "\r\n"
 
 
+# Linux: the same steps as the PowerShell above, in Python (the install's own, outside what's replaced). On its own:
+# the package it would import is the one being replaced.
+POSIX_SCRIPT = r'''
+import fnmatch, os, shutil, stat, subprocess, sys, time
+from pathlib import Path
+
+PAYLOAD, ROOT, PID, RELAUNCH, REINSTALL = Path(%(payload)r), Path(%(root)r), %(pid)d, %(relaunch)r, %(reinstall)r
+KEEP_DIRS, KEEP_FILES, VERSION_DIR, LOG = %(keep_dirs)r, %(keep_files)r, Path(%(version_dir)r), Path(%(log)r)
+
+
+def say(text):
+    with LOG.open("a", encoding="utf-8") as f:
+        f.write(time.strftime("%%Y-%%m-%%d %%H:%%M:%%S ") + text + "\n")
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def kept(rel):
+    return rel.parts[0] in KEEP_DIRS or any(fnmatch.fnmatch(rel.name, f) for f in KEEP_FILES)
+
+
+deadline = time.monotonic() + 120
+while alive(PID) and time.monotonic() < deadline:
+    time.sleep(0.25)
+wanted = set()
+for src in PAYLOAD.rglob("*"):
+    rel = src.relative_to(PAYLOAD)
+    if kept(rel):
+        continue
+    wanted.add(rel)
+    dst = ROOT / rel
+    if src.is_dir():
+        dst.mkdir(parents=True, exist_ok=True)
+    else:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+for old in sorted(ROOT.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+    rel = old.relative_to(ROOT)
+    if rel in wanted or kept(rel):
+        continue
+    if old.is_dir() and not old.is_symlink():
+        shutil.rmtree(old, ignore_errors=True)
+    else:
+        old.unlink(missing_ok=True)
+for name in ("LocalTC", "install/install.sh"):  # (a zip keeps no file modes)
+    f = ROOT / name
+    if f.is_file():
+        f.chmod(f.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+say("copied " + str(len(wanted)) + " files and folders")
+if REINSTALL:
+    import importlib.util
+    extra = "[cuda]" if importlib.util.find_spec("nvidia") and importlib.util.find_spec("nvidia.cublas") else ""
+    done = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "-e", str(ROOT) + extra],
+                          capture_output=True, text=True)
+    say("pip: " + str(done.returncode) + " " + (done.stderr or "")[-2000:])
+shutil.rmtree(VERSION_DIR, ignore_errors=True)
+if RELAUNCH:
+    subprocess.Popen([str(ROOT / "LocalTC")], cwd=str(ROOT), start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+'''
+
+
+def apply_script_posix(payload: Path, root: Path, pid: int, *, relaunch: bool, reinstall: bool = True) -> str:
+    """Python that waits for the app (``pid``) to exit, then installs ``payload`` over ``root`` (Linux)."""
+    version_dir = next(p for p in (payload, *payload.parents) if (p / "ready").exists() or p == p.parent)
+    return POSIX_SCRIPT % {"payload": str(payload), "root": str(root), "pid": pid, "relaunch": relaunch,
+                           "reinstall": reinstall, "keep_dirs": KEEP_DIRS, "keep_files": KEEP_FILES,
+                           "version_dir": str(version_dir), "log": str(updates_dir() / "apply.log")}
+
+
 def launch_apply(payload: Path, *, relaunch: bool, root: Path | None = None) -> None:
     """Start the apply script, detached, to run once this process has exited."""
     root = root or install_root()
     ok, why = can_apply(root)
     if not ok:
         raise RuntimeError(why)
+    if sys.platform != "win32":
+        script = updates_dir() / "apply.py"
+        script.write_text(apply_script_posix(payload, root, os.getpid(), relaunch=relaunch), encoding="utf-8")
+        python = root / ".venv" / "bin" / "python"
+        subprocess.Popen([str(python if python.exists() else sys.executable), "-I", str(script)], cwd=str(updates_dir()),
+                         start_new_session=True, close_fds=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log.info("Update will be applied from %s after LocalTC exits", payload)
+        return
     script = updates_dir() / "apply.ps1"
     script.write_text(apply_script(payload, root, os.getpid(), relaunch=relaunch), encoding="utf-8")
     # A console of its own, unseen. DETACHED_PROCESS leaves PowerShell no console at all: it exits at once without running

@@ -153,10 +153,13 @@ Settings says it's MSFS's only.
 ## macOS and Linux
 
 The X-Plane bridge is plain Python with no Windows calls: it runs on macOS and Linux as it is (the install path is read
-where X-Plane writes it on each). What's Windows-only is around it: the installer (NSIS), the app's window (WebView2;
-elsewhere the app opens in the browser, which works), the joystick push-to-talk (DirectInput), `tasklist` in auto-detect
-(MSFS only exists on Windows anyway), and the GPU and Ollama components. A macOS or Linux build needs a packaging route
-(a Python venv and a `.app`/`.desktop` launcher) and the push-to-talk on a keyboard key; nothing in ATC or the copilot.
+where X-Plane writes it on each). Linux is installed by `install/install.sh` (from a release zip or a clone): a `.venv`,
+the system's PyGObject linked in for the app's window (pywebview on GTK/WebKitGTK; the browser without it), the CUDA
+extra with an NVIDIA card (`./LocalTC` puts its libraries on `LD_LIBRARY_PATH`), the models, and a `.desktop` entry. A
+release installed that way updates itself (`update.apply_script_posix`). Still Windows-only: the joystick push-to-talk
+(DirectInput), `tasklist` in auto-detect (MSFS only exists on Windows anyway), and installing Ollama and the GPU
+support from the app (on Linux the script does the GPU part, and Ollama comes from ollama.com). The keyboard
+push-to-talk is pynput's X11 hook: under Wayland it hears keys while an X11 window (X-Plane) has focus.
 
 ## Testing
 

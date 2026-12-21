@@ -274,7 +274,19 @@ Options:
 - `-Cpu`
 - `-NoOllama`
 
-On macOS or Linux, run:
+On Linux (X-Plane 12), unzip a release's `LocalTC-X.Y.Z.zip`, or clone the repository, and run:
+
+```bash
+bash install/install.sh
+```
+
+It names the system packages still missing (a compiler and Python's headers for the push-to-talk key, PortAudio, and
+GTK's WebKit for the app's window) with the command for your distribution, then sets up `.venv`, Whisper on an NVIDIA
+card when there is one, the speech and voice models, and LocalTC in the app menu. Start it with `./LocalTC`. A release
+installed this way updates itself from the app; a clone updates with `git pull`, then the script again. Options:
+`--no-models`, `--cpu`.
+
+On macOS (development), the same script sets up `.venv`:
 
 ```bash
 ./install/install.sh

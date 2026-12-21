@@ -22,8 +22,9 @@ dependencies = [
     # Kokoro-82M, the more natural voice on this PC (optional in the settings; its model is downloaded when chosen).
     # kokoro-onnx (MIT) runs it on ONNX Runtime, as Piper does; it brings phonemizer and espeak-ng (GPL-3.0).
     "kokoro-onnx>=0.6,<0.7; python_version < '3.14'",
-    # The app's window (Edge WebView2, built into Windows 10/11). Elsewhere the app opens in the browser.
-    "pywebview>=5.3; sys_platform == 'win32'",
+    # The app's window: Edge WebView2 (built into Windows 10/11), on Linux GTK and WebKitGTK (the system's, linked
+    # in by install/install.sh). Without them the app opens in the browser.
+    "pywebview>=5.3; sys_platform == 'win32' or sys_platform == 'linux'",
     # The optional account's sign-in, kept in Windows Credential Manager / the macOS Keychain.
     "keyring>=25",
     # The companion app finds LocalTC on the local network by Bonjour (_localtc._tcp).

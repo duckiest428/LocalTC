@@ -178,7 +178,7 @@ def _open_window(url: str, *, on_top: bool = False) -> bool:
                     w.destroy()
 
         window.events.closed += close_popouts
-        webview.start(icon=str(ICON))
+        webview.start(icon=str(ICON if sys.platform == "win32" else ICON.with_suffix(".png")))
         return True
     except Exception as exc:  # no WebView2 runtime, no GUI
         log.warning("No app window (%s): opening LocalTC in the browser", exc)

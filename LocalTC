@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
-# LocalTC launcher — run from the LocalTC source directory.
-#   ./LocalTC              the windowed app
+# LocalTC on Linux (and macOS for development), set up by install/install.sh:
+#   ./LocalTC              the app, in its own window (or the browser without one)
 #   ./LocalTC --browser    the app in your default browser
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-export PYTHONPATH="$ROOT/src"
+ROOT="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")" && pwd)"
+if [ ! -x "$ROOT/.venv/bin/localtc" ]; then
+  echo "LocalTC isn't set up here yet: run $ROOT/install/install.sh first." >&2
+  exit 1
+fi
+# Whisper on an NVIDIA card: the CUDA libraries pip installed (the [cuda] extra) are found where ctranslate2 looks.
+for lib in "$ROOT"/.venv/lib/python3*/site-packages/nvidia/*/lib; do
+  [ -d "$lib" ] && LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+done
+export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+cd "$ROOT"
 exec "$ROOT/.venv/bin/localtc" app "$@"

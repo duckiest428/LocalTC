@@ -12,6 +12,7 @@
 /README.md -export-ignore
 /CHANGELOG.md -export-ignore
 /Install[[:space:]]LocalTC.cmd -export-ignore
+/LocalTC -export-ignore
 # Inside those, nothing built or cached.
 __pycache__ export-ignore
 *.pyc export-ignore

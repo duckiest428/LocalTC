@@ -123,12 +123,50 @@ def test_a_git_checkout_is_not_updated_over(tmp_path):
     ok, why = update.can_apply(tmp_path, platform="win32")
     assert not ok and "git pull" in why
     assert not update.can_apply(tmp_path, platform="darwin")[0]
+    assert not update.can_apply(tmp_path, platform="linux")[0]
 
 
 def test_an_installed_copy_can_be(tmp_path):
     (tmp_path / ".venv").mkdir()
     (tmp_path / "pyproject.toml").write_text("")
     assert update.can_apply(tmp_path, platform="win32") == (True, "")
+    assert update.can_apply(tmp_path, platform="linux") == (True, "")
+    assert not update.can_apply(tmp_path, platform="darwin")[0]
+
+
+def test_a_linux_copy_not_set_up_by_install_sh_is_told_how(tmp_path):
+    ok, why = update.can_apply(tmp_path, platform="linux")
+    assert not ok and "install.sh" in why
+
+
+def test_the_linux_update_mirrors_the_release_and_keeps_the_environment(tmp_path, monkeypatch):
+    """The Python that installs an update on Linux, really run: new files in, old ones out, .venv and the
+    recordings untouched, the launcher executable again (a zip keeps no modes), the staged folder removed."""
+    import subprocess
+    import sys
+
+    monkeypatch.setattr(update, "updates_dir", lambda: tmp_path / "updates")
+    root = tmp_path / "LocalTC"
+    for rel, text in {"pyproject.toml": "old", "src/localtc/gone.py": "x", "src/localtc/kept.py": "old",
+                      ".venv/bin/python": "py", "recordings/a.jsonl": "rec"}.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+    staged = tmp_path / "updates" / "9.0.0"
+    payload = staged / "tree" / "LocalTC-9.0.0"
+    for rel, text in {"pyproject.toml": "new", "src/localtc/kept.py": "new", "src/localtc/added.py": "y",
+                      "LocalTC": "#!/bin/sh\n", ".venv/should-not-land": "z"}.items():
+        (payload / rel).parent.mkdir(parents=True, exist_ok=True)
+        (payload / rel).write_text(text)
+    (staged / "ready").write_text("9.0.0")
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    script = update.apply_script_posix(payload, root, gone.pid, relaunch=False, reinstall=False)
+    subprocess.run([sys.executable, "-I", "-c", script], check=True, timeout=60)
+    assert (root / "pyproject.toml").read_text() == "new" and (root / "src/localtc/kept.py").read_text() == "new"
+    assert (root / "src/localtc/added.py").exists() and not (root / "src/localtc/gone.py").exists()
+    assert (root / ".venv/bin/python").read_text() == "py" and not (root / ".venv/should-not-land").exists()
+    assert (root / "recordings/a.jsonl").read_text() == "rec"
+    assert (root / "LocalTC").stat().st_mode & 0o111 and not staged.exists()
 
 
 def test_the_apply_script_keeps_the_environment_and_recordings(tmp_path):
@@ -164,7 +202,7 @@ def test_a_release_carries_only_what_an_install_runs():
                          text=True, check=True).stdout
     shipped = {line.split(":")[0] for line in out.splitlines() if not line.endswith(": set")}
     assert shipped == {"src", "config", "install", "pyproject.toml", "LICENSE", "README.md", "CHANGELOG.md",
-                       "Install LocalTC.cmd"}
+                       "Install LocalTC.cmd", "LocalTC"}
 
 
 def test_a_new_version_is_said_in_a_popup_of_its_own():

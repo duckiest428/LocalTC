@@ -68,6 +68,11 @@ def _same_vk(a, b) -> bool:
     return a_vk is not None and a_vk == b_vk
 
 
+def _is_modifier(key) -> bool:
+    """Shift, Ctrl, Alt (AltGr too) or the Windows key, left or right."""
+    return str(getattr(key, "name", "") or "").startswith(MODIFIERS)
+
+
 class KeyboardPtt:
     """A key held to talk. A modifier key (Alt, Ctrl ...) pressed together with another key is a shortcut, not talking:
     ``on_cancel`` then, instead of ``on_up`` (Alt+Tab with Left Alt as the intercom key made Whisper hear words in the
@@ -80,7 +85,7 @@ class KeyboardPtt:
         self.what = what
         self._on_cancel = on_cancel
         self._modifier = ALIASES.get(key.strip().lower(), key.strip().lower()).startswith(MODIFIERS)
-        self._combo = False
+        self._combo = None  # the other key pressed while this one was held (a shortcut), if any
         self._on_down, self._on_up = on_down, on_up
         self._held = False
         self._listener = None
@@ -106,15 +111,24 @@ class KeyboardPtt:
         return key == self.key or bool(getattr(key, "char", None) and getattr(self.key, "char", None)
                                        and key.char.lower() == self.key.char)
 
-    def _press(self, key) -> None:
+    def _press(self, key, injected: bool = False) -> None:
         if self._matches(key):
             if not self._held:  # ignore auto-repeat while held
-                self._held, self._combo = True, False
+                self._held, self._combo = True, None
                 self._on_down()
-        elif self._held and self._modifier:
-            self._combo = True
+        elif self._held and self._modifier and not injected and not _is_modifier(key):
+            # Only a real key makes it a shortcut (Alt+Tab). Another modifier doesn't: Right Alt on a keyboard with
+            # AltGr (German, French, Polish ...) comes with a Left Ctrl of Windows' own, again at every auto-repeat while
+            # it's held, and every press of the intercom key was thrown away as a shortcut, the copilot hearing nothing.
+            # Nor does a key a program sent (a sim's own, a head tracker's).
+            self._combo = key
 
-    def _release(self, key) -> None:
+    def _release(self, key, injected: bool = False) -> None:
         if self._matches(key) and self._held:
             self._held = False
-            (self._on_cancel if self._combo and self._on_cancel is not None else self._on_up)()
+            if self._combo is not None and self._on_cancel is not None:
+                log.info("%s: %s pressed with %s, a shortcut: nothing sent", self.what, self.key_name,
+                         getattr(self._combo, "name", None) or getattr(self._combo, "char", None) or self._combo)
+                self._on_cancel()
+            else:
+                self._on_up()

@@ -70,6 +70,11 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **The copilot's key works on keyboards with AltGr:** Right Alt (the intercom key) on a German, French, Polish or other
+  keyboard with AltGr comes with a Left Ctrl of Windows' own, again and again while it's held, and LocalTC took every
+  press for a shortcut and threw it away: the key lit up and the copilot heard nothing. Only a real key with it (Alt+Tab)
+  makes a shortcut now. And a press of the copilot's key that comes to nothing says why in the radio log ("held only
+  0.2 s", "the microphone sent only silence", "used in a shortcut").
 - **A 737 nose to nose with you at a junction:** one of LocalTC's coming along the taxiway you're about to turn onto
   now goes by first, at its own speed, and turns off further on to its gate, while ground holds you short ("hold
   position, give way to the WestJet Boeing 737 crossing left to right", then "continue taxi"). It used to stop there

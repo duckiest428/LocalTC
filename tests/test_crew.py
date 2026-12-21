@@ -422,7 +422,7 @@ def test_a_shortcut_on_the_intercom_key_sends_nothing():
     ptt.key, ptt.key_name, ptt.what, ptt._held, ptt._listener = "ALT", "alt_l", "x", False, None
     ptt._on_down, ptt._on_up, ptt._on_cancel = (lambda: calls.append("down")), (lambda: calls.append("up")), \
         (lambda: calls.append("cancel"))
-    ptt._modifier, ptt._combo = True, False
+    ptt._modifier, ptt._combo = True, None
     ptt._matches = lambda key: key == "ALT"
     ptt._press("ALT"), ptt._press("TAB"), ptt._release("TAB"), ptt._release("ALT")
     ptt._press("ALT"), ptt._release("ALT")

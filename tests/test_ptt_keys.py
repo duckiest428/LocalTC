@@ -46,3 +46,19 @@ def test_a_digit_or_sign_is_its_key_with_shift_or_ctrl_held():
     assert not one._matches(KeyCode(vk=0x61, char="1"))  # the keypad's 1
     assert ptt("t")._matches(KeyCode(vk=0x54, char="\x14"))  # Ctrl+T
     assert ptt(";")._matches(KeyCode(vk=parse_key(";").vk, char=":"))
+
+
+def test_right_alt_on_an_altgr_keyboard_isnt_a_shortcut():
+    """Right Alt with AltGr (German, French, Polish ... layouts) comes with a Left Ctrl of Windows' own at the press and
+    every auto-repeat: the intercom key's every press was thrown away as a shortcut, and the copilot heard nothing."""
+    calls = []
+    key = KeyboardPtt("alt_r", lambda: calls.append("down"), lambda: calls.append("up"),
+                      on_cancel=lambda: calls.append("cancel"))
+    for _ in range(3):  # held: auto-repeat
+        key._press(Key.ctrl_l), key._press(Key.alt_gr)
+    key._release(Key.alt_gr), key._release(Key.ctrl_l)
+    assert calls == ["down", "up"]
+    key._press(Key.alt_gr), key._press(Key.tab), key._release(Key.tab), key._release(Key.alt_gr)  # Alt+Tab
+    assert calls[-2:] == ["down", "cancel"]
+    key._press(Key.alt_gr), key._press(Key.tab, True), key._release(Key.alt_gr)  # a key a program sent
+    assert calls[-2:] == ["down", "up"]

@@ -111,3 +111,20 @@ def test_auto_is_sure_first_then_keeps_to_the_language_spoken():
     own.language = ("fr", 0.85)
     hear(s, 1)
     assert radio.calls == ["en", "en", "en"]  # a clearly English call: back to English, and sure again
+
+
+def test_an_intercom_press_that_comes_to_nothing_says_why():
+    """The copilot's key pressed in the sim, nothing heard: the copilot said nothing and the app showed nothing, so the
+    key looked broken. The radio's own empty calls are ATC's to answer ("say again")."""
+    from localtc.sim_api import AtcAlert
+
+    s, _, _ = service(None)
+    alerts = s.bus.subscribe(AtcAlert)
+    s._radio = INTERCOM
+    asyncio.run(s._transcribe(np.zeros(800, dtype=np.float32)))  # 0.05 s
+    s._radio = 1
+    asyncio.run(s._transcribe(np.zeros(800, dtype=np.float32)))
+    got = []
+    while not alerts._queue.empty():
+        got.append(alerts._queue.get_nowait())
+    assert [a.kind for a in got] == ["intercom"] and "held only" in got[0].detail

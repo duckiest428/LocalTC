@@ -70,6 +70,11 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **The copilot stops saying "Say again?" when its model gave no answer:** with the cloud on and no key, the only
+  service is Pollinations, whose free model has been failing on its side for every new question; LocalTC dropped it for
+  the whole flight and the copilot answered everything "Say again?". It's now rested and tried again, and a question
+  the model can't answer gets "Sorry, can't answer that right now." with the reason in the radio log (and, with only
+  Pollinations, that a free Mistral key answers every call).
 - **The copilot's key works on keyboards with AltGr:** Right Alt (the intercom key) on a German, French, Polish or other
   keyboard with AltGr comes with a Left Ctrl of Windows' own, again and again while it's held, and LocalTC took every
   press for a shortcut and threw it away: the key lit up and the copilot heard nothing. Only a real key with it (Alt+Tab)

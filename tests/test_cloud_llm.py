@@ -337,3 +337,16 @@ def test_the_app_builds_your_own_service_from_the_settings():
     cfg.cloud.custom_url, cfg.cloud.custom_models = "https://openrouter.ai/api/v1", ["openai/gpt-4.1-mini"]
     found = cloud_routes(cfg, keys={"custom": "k"})
     assert found[0].name == "custom/openai/gpt-4.1-mini" and found[0].provider.base_url == "https://openrouter.ai/api/v1"
+
+
+def test_the_keyless_services_model_called_invalid_is_rested_not_dropped():
+    """Pollinations sent "openai-fast" on to a model it didn't have ("Invalid model or alias"), and LocalTC dropped its
+    only model for the flight: with no key and no local model the copilot had nothing at all. Its fault: tried later."""
+    clock = Clock()
+    bad = (400, {}, b'{"error": {"message": "Invalid model or alias: \\"openai/gpt-6-luna:classic\\""}}')
+    net = Net({"pollinations": [bad, ok()]})
+    backend = CloudBackend(routes(["pollinations"], {}), transport=net, clock=clock)
+    assert backend.complete(REQ, timeout_s=5).text is None
+    assert not backend.routes[0].dead
+    clock.t += cloud.COOLDOWN_S + 1
+    assert backend.complete(REQ, timeout_s=5).text

@@ -380,6 +380,11 @@ class CloudBackend:
     def _failed(self, route: Route, exc: CloudError) -> None:
         with self._lock:
             route.last_error = exc.detail
+            if exc.kind == "model" and route.provider.key == "none":
+                # The service with no key has only its one model, and when it says that's "invalid" the fault is its own
+                # (Pollinations' "openai-fast" was sent on to a model it didn't have, for every new question): rested and
+                # tried again, never out for the flight.
+                exc = CloudError("down", exc.detail, exc.retry_after)
             if exc.kind in ("auth", "model"):
                 route.dead = exc.detail
                 if exc.kind == "auth":  # the key is the service's: every model there is out

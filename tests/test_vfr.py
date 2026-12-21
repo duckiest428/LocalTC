@@ -79,6 +79,11 @@ def intent(text: str):
     ("Tower, CPWL, request transition through the zone northbound at 2000", "request_transition",
      {"direction": "northbound", "altitude": 2000}),
     ("Tower, CPWL, abeam the numbers", "position_report", {}),
+    # Montgomery's tower had only "straight-out" to give.
+    ("Montgomery Tower, N4321, holding short 28R, request right downwind departure", "ready_for_departure",
+     {"direction": "right downwind"}),
+    ("Montgomery Ground, N4321, at the terminal, ready to taxi, left crosswind departure", "ready_to_taxi",
+     {"direction": "left crosswind"}),
     ("Met Ground, Request flight following.", "request_flight_following", {}),
 ])
 def test_vfr_calls(text, expected, values):
@@ -213,6 +218,29 @@ def test_flight_following_asked_on_the_ground_gets_a_code_and_departures_frequen
     assert "squawk" in out[0].text and "departure" in out[0].text and engine.vfr.following
 
 
+
+def test_flight_following_asked_with_the_taxi_gets_the_code_too():
+    """"Ready to taxi, request flight following": only the taxi was given, and nothing was said of the flight
+    following until SoCal answered in the air."""
+    from test_engine import say
+
+    engine, own = vfr_parked()
+    out = said_by_atc(say(engine, own, 5, "Paine Ground, N172LT, at the ramp, ready to taxi, VFR to the south, "
+                                          "request flight following"))
+    ids = [o.instruction_id for o in out]
+    assert ids[0] == "vfr.following_ground" and any(i.startswith("ground.taxi_out") for i in ids[1:]), ids
+    assert engine.vfr.following and engine.state.assignments.squawk
+
+
+def test_a_right_downwind_departure_is_approved_with_the_takeoff():
+    from test_engine import say
+
+    engine, own = vfr_parked()
+    say(engine, own, 5, "Paine Ground, N172LT, at the ramp, ready to taxi, right downwind departure")
+    assert engine.vfr.direction == "right downwind"
+    template, slots = engine._vfr_takeoff("34L")
+    assert template == "vfr.takeoff" and slots["direction"] == "right downwind"
+
 def test_touch_and_goes_asked_from_the_ramp_are_a_taxi_for_closed_traffic():
     from test_engine import say
 
@@ -269,3 +297,19 @@ def test_the_copilots_vfr_words_for_a_local_flight_and_closed_traffic():
     engine.vfr.direction = "closed-traffic"
     assert copilot._taxi_request(ground).startswith("Paine Ground, N172LT, closed traffic, ready to taxi")
     assert copilot._ready_for_departure(engine.facility("tower")).endswith("ready for departure, closed traffic")
+
+
+def test_a_short_hop_still_in_the_departure_phase_gets_the_pattern_entry():
+    """No cruise at 3,500 feet on a short VFR hop, so the phase was still "departure" when the pilot called the tower
+    ahead: no pattern entry ("didn't get an integration message"), only the landing clearance at "long final"."""
+    from test_engine import parked_engine
+
+    engine, own = parked_engine(com1=121.8, destination="KBFI", rules="VFR", callsign="N172LT")
+    bfi = engine.geometry("KBFI")
+    tower = next(f for f in engine.facilities if f.airport == "KBFI" and f.controller == "tower")
+    flying = msgspec.structs.replace(own, t=600.0, lat=bfi.airport.lat + 0.12, lon=bfi.airport.lon, on_ground=False,
+                                     alt_msl_ft=3500, alt_indicated_ft=3500, alt_agl_ft=3480, ias_kt=110, gs_kt=110,
+                                     hdg_true=180, com1_mhz=tower.mhz, squawk="1200", xpdr_mode="alt")
+    engine.state.aircraft, engine.state.phase = flying, "DEPARTURE"
+    assert engine._vfr_checkin(600.0, tower, flying)
+    assert any(s.instruction_id in ("vfr.enter_downwind", "vfr.straight_in") for s in engine._scheduled)

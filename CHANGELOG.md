@@ -7,6 +7,8 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **VFR departures to the side:** "request right downwind departure" (or left crosswind) to the tower, or with the
+  taxi call, is approved with the takeoff clearance ("right downwind departure approved") instead of straight out.
 - **The ATIS on COM2:** with COM2 on an airport's ATIS frequency and listened to (its receive switch on) while you
   talk on COM1, the ATIS plays, ATC on COM1 talking over it, and it starts again when they're done. It stops when
   COM2 leaves it or you stop listening.
@@ -73,6 +75,12 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **The tower's pattern entry on a short VFR hop:** a flight that never levels off for long stays in its departure
+  phase, and calling the tower ahead got only a "roger", then the landing clearance at "long final". It now gets the
+  pattern entry ("enter right downwind runway 28R"), with the runway in use there, not the one you left.
+- **Flight following with the taxi call:** "ready to taxi, VFR to Montgomery, request flight following" got the taxi
+  but no squawk code; ground now gives both. Asked of the tower just after takeoff, it's given there too, not first by
+  departure.
 - **The copilot stops saying "Say again?" when its model gave no answer:** with the cloud on and no key, the only
   service is Pollinations, whose free model has been failing on its side for every new question; LocalTC dropped it for
   the whole flight and the copilot answered everything "Say again?". It's now rested and tried again, and a question

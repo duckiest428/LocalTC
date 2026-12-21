@@ -266,7 +266,9 @@ def tail_side(tokens: list[Token]) -> str | None:
     themselves: "tail left. Actually, sorry, can we get a tail right?" wants the right."""
     said = [(i, token.text) for i, token in enumerate(tokens)
             if token.text in ("left", "right") and any(t.text in ("tail", "tails", "tailing", "to", "towards")
-                                                       for t in tokens[max(0, i - 3):i])]
+                                                       for t in tokens[max(0, i - 3):i])
+            # ("ready to taxi, left crosswind departure": a pattern leg, not the tail)
+            and not (i + 1 < len(tokens) and tokens[i + 1].text in ("downwind", "crosswind", "base", "traffic", "pattern", "turn"))]
     if not said:
         return None
     first = said[0]
@@ -337,6 +339,13 @@ def _vfr_direction(tokens: list[Token]) -> str | None:
         return "straight-out"
     if _has_any(tokens, *CLOSED_WORDS):
         return "closed-traffic"
+    if _has_any(tokens, ("departure",), ("depart",), ("departing",), ("departures",)):
+        # "Right downwind departure" (Montgomery's tower had only straight out to give): the side and the leg flown out.
+        # Only with "departure": "entering right downwind" is the way in, and pattern work keeps its closed traffic.
+        for side in ("left", "right"):
+            for leg in ("downwind", "crosswind"):
+                if _has_any(tokens, (side, leg)):
+                    return f"{side} {leg}"
     words = [t.text for t in tokens]
     for word in words:
         for point in COMPASS:
@@ -482,7 +491,7 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
             tokens, ("taxi",), ("via",), ("cleared",), ("hold", "position"), ("holding", "position")):
         # "Tower, holding short runway 06L" / "holding point Charlie 1" is a departure request; a taxi
         # readback names a route instead.
-        add("ready_for_departure", runway=_any_runway(tokens))
+        add("ready_for_departure", runway=_any_runway(tokens), **vfr)
     # (Strictly: "holding short" heard as "holding shore", with "we'd like to get the departure", is no hold.)
     holding = _has_any(tokens, ("hold",), ("holding",)) and not _has_any(tokens, *NOT_A_HOLD, ("runway",))
     if holding and _has_any(tokens, *LEAVE_HOLD) or _has_any(tokens, *LEAVE_HOLD[:4]):
@@ -510,7 +519,8 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
                         or landing):
         add("report_final", runway=_any_runway(tokens), option=option)  # also "are we cleared to land?"
     elif _has_any(tokens, *(PATTERN_LEGS if direction == "closed-traffic" else PATTERN_WORDS)) and not _instructed(tokens) \
-            and not _has_any(tokens, ("enter",), ("join",), ("make",)):
+            and not _has_any(tokens, ("enter",), ("join",), ("make",)) \
+            and not (direction or "").endswith(("downwind", "crosswind")):  # ("right downwind departure": the way out)
         add("position_report", option=option)  # "midfield left downwind 27": a pattern report
     wanted = altitudes(tokens) or ([n for n in _reported_altitudes(tokens) if n >= 1000]
                                    if _has_any(tokens, ("higher",), ("lower",), ("climb",), ("descend",)) else []) \

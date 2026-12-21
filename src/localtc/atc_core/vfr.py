@@ -182,6 +182,11 @@ class VfrMixin:
         if values.get("direction"):
             self.vfr.direction = values["direction"]
         if values.get("flight_following"):
+            if intent != "request_flight_following" and (own is None or own.on_ground) and not self.state.assignments.squawk \
+                    and facility.controller in ("ground", "clearance", "tower"):
+                # "Ready to taxi, request flight following": the code and departure's frequency, then the taxi. Only
+                # the taxi was given, and nothing said of the flight following until SoCal answered in the air.
+                self._vfr_following_on_ground(t, facility, readback=False)
             self.vfr.following = True
         if values.get("option"):
             self.vfr.option = values["option"]
@@ -242,7 +247,10 @@ class VfrMixin:
         if intent == "request_flight_following":
             if airborne and facility.controller in AIRBORNE_CONTROLLERS:
                 self._vfr_follow(t, facility, own)
-            elif not airborne and facility.controller in ("ground", "clearance", "tower"):
+            elif facility.controller in ("ground", "clearance") and not airborne or facility.controller == "tower" \
+                    and (not airborne or self.state.flight.origin == facility.airport and not self._arriving):
+                # Tower, just off its runway, too: the code, and departure's frequency (it was "roger" and nothing more,
+                # until the pilot called SoCal themselves).
                 self._vfr_following_on_ground(t, facility)
             else:
                 self._schedule(t, "common.roger", {}, facility, expects_readback=False)
@@ -291,10 +299,21 @@ class VfrMixin:
             else:
                 self._vfr_follow(t, facility, own)
             return True
-        if facility.controller == "tower" and P(self.state.phase) in (P.ARRIVAL, P.APPROACH, P.CRUISE):
+        st = self.state
+        inbound = P(st.phase) in (P.ARRIVAL, P.APPROACH, P.CRUISE) or P(st.phase) is P.DEPARTURE and (
+            facility.airport != st.flight.origin or st.flight.destination == st.flight.origin and self._back_at_origin(own))
+        if facility.controller == "tower" and inbound and (not st.flight.destination or facility.airport == st.flight.destination
+                                                         or facility.airport != st.flight.origin):
+            # A short VFR hop never leaves the departure phase (no cruise at 3,500 feet): the call to the tower ahead
+            # was still inbound, and it got no pattern entry, only the landing clearance at "long final".
             self._vfr_enter_pattern(t, facility, own)
             return True
         return False
+
+    def _back_at_origin(self, own: OwnshipState) -> bool:
+        """A local flight coming back: away from the field at least once, and now heading for it."""
+        geo = self.geometry(self.state.flight.origin)
+        return geo is not None and "vfr_departed" in self.state.flags and geo.distance_nm(own.lat, own.lon) <= 15.0
 
     # --- ATC's side --------------------------------------------------------------------------------------
 
@@ -311,7 +330,8 @@ class VfrMixin:
         squawk = st.assignments.squawk or self._squawk()
         self._schedule(
             t, "vfr.class_b_departure",
-            {"direction": self.vfr.direction or "on course", "altitude": limit, "frequency": departure.mhz, "squawk": squawk},
+            {"direction": self.vfr.direction if self.vfr.direction and self.vfr.direction.endswith("bound") else "on course",
+             "altitude": limit, "frequency": departure.mhz, "squawk": squawk},
             facility, clearance="vfr_departure",
             on_issue=lambda: self._assign(squawk=squawk, altitude_ft=limit, departure_mhz=departure.mhz),
         )
@@ -333,20 +353,22 @@ class VfrMixin:
         level = int(altitude) if isinstance(altitude, (int, float)) and 500 <= altitude <= 12500 \
             else int(round(own.alt_indicated_ft / 500) * 500) or 2500
         self.vfr.transit = facility.airport
-        self._schedule(t, "vfr.transition", {"direction": self.vfr.direction if self.vfr.direction not in (None, "closed-traffic", "straight-out")
+        self._schedule(t, "vfr.transition", {"direction": self.vfr.direction if self.vfr.direction and self.vfr.direction.endswith("bound")
                                              else "as requested", "altitude": level}, facility)
 
-    def _vfr_following_on_ground(self, t: float, facility: "Facility") -> None:
+    def _vfr_following_on_ground(self, t: float, facility: "Facility", readback: bool = True) -> None:
         """Flight following asked for before departure: the code now, and departure's frequency for once airborne
-        ("squawk 4521, departure frequency 124.65"); tower hands it over after takeoff. It got "roger" at St-Hubert."""
+        ("squawk 4521, departure frequency 124.65"); tower hands it over after takeoff. It got "roger" at St-Hubert.
+        ``readback`` False: said with the taxi it came with, whose readback is the one waited for."""
         self.vfr.following = True
         squawk = self.state.assignments.squawk or self._squawk()
         departure = self.facility("departure") or self._center()
         if departure is None:
-            self._schedule(t, "vfr.squawk", {"squawk": squawk}, facility, on_issue=lambda: self._assign(squawk=squawk))
+            self._schedule(t, "vfr.squawk", {"squawk": squawk}, facility, on_issue=lambda: self._assign(squawk=squawk),
+                           expects_readback=readback)
             return
         self._schedule(t, "vfr.following_ground", {"squawk": squawk, "frequency": departure.mhz}, facility,
-                       on_issue=lambda: self._assign(squawk=squawk, departure_mhz=departure.mhz))
+                       on_issue=lambda: self._assign(squawk=squawk, departure_mhz=departure.mhz), expects_readback=readback)
 
     def _vfr_follow(self, t: float, facility: "Facility", own: OwnshipState) -> None:
         """Flight following: a code first, then "radar contact" once the transponder shows it."""
@@ -576,6 +598,10 @@ class VfrMixin:
         geo = self.geometry(st.flight.destination) or self.tracker.context.airport
         runway = st.assignments.arrival_runway or (
             (self._landing_runway(own) or self._runway_in_use(own)) if geo is not None else None)
+        if geo is not None and (not runway or geo.end(runway) is None) and (plan := self._arrival_plan(own)):
+            # Not "arriving" yet (a short hop still in its departure phase): the runway in use was the one left, which
+            # this field hasn't got, and the tower ahead only said "roger". Its own runway for landing.
+            runway = plan["approach"].landing_runway
         end = geo.end(runway) if geo is not None and runway else None
         if end is None:
             self._schedule(t, "common.roger", {}, facility, expects_readback=False)

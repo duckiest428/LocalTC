@@ -413,7 +413,7 @@ def test_the_fuel_predictions_stop_when_the_captain_says_theyre_off():
 # --- the model -------------------------------------------------------------------------------------------------------
 
 
-def test_a_slow_model_gets_say_again_not_a_guess():
+def test_a_slow_model_gets_no_guess_and_isnt_say_again():
     class Slow(FakeBackend):
         def complete(self, request, *, timeout_s):
             from localtc.atc_core.llm.backend import LlmReply
@@ -422,7 +422,8 @@ def test_a_slow_model_gets_say_again_not_a_guess():
     pm = started()
     pm.model = CrewModel(Slow("{}"), mode="llm")
     out = heard(pm, 1.0, "do you reckon they'll give us a shortcut")
-    assert said(out) == ["Say again?"] and not sent(out)
+    # (the pilot was heard: "say again?" would have them repeat what the model won't answer either)
+    assert said(out) == ["Sorry, can't answer that right now."] and not sent(out)
 
 
 def test_a_model_command_waits_for_yes_and_a_changed_phase_cancels_it():

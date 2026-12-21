@@ -173,6 +173,29 @@ def test_the_atis_repeats_until_tuned_away():
     assert len(synth.said) == 1  # synthesized once, replayed
 
 
+
+def test_the_atis_on_com2_plays_beside_com1_until_com2_leaves_it():
+    """COM2's ATIS isn't stopped by COM1 being tuned (that's the other radio), only by its own empty broadcast."""
+    atis = AtisBroadcast(t=1.0, airport="KPAE", station="Paine Field", frequency_mhz=128.65, letter="C",
+                         text="Paine Field information Charlie.", spoken="paine field information charlie.", radio=2)
+    synth, player = speak([atis, RadioTuned(t=2.0, frequency_mhz=121.8, controller="ground", station="Paine Ground"),
+                           AtisBroadcast(t=9.0, airport="KPAE", station="", frequency_mhz=128.65, letter="", text="",
+                                         spoken="", radio=2)], settle=2.5)
+    assert player.played and all(c.kind == "atis2" for c in player.played)
+    assert "atis2" in player.cuts and len(synth.said) == 1
+
+
+def test_atc_on_com1_talks_over_the_atis_on_com2():
+    import numpy as np
+
+    from localtc.tts.player import AudioPlayer, Clip, _Lane
+
+    player = AudioPlayer.__new__(AudioPlayer)  # (no sound device: only the queue is looked at)
+    player.radio, player._copilot_radio, player.start = _Lane(player, "radio"), [], lambda: None
+    atis = player.play(Clip(np.zeros(10, dtype=np.float32), 22050, "atis2"))
+    player.play(Clip(np.zeros(10, dtype=np.float32), 22050, "atc"))
+    assert atis.done.is_set() and player.radio.queue.get_nowait().kind == "atc" and player.radio.queue.empty()
+
 # --- pacing: ATC waits for its own words --------------------------------------------------------------------------
 
 

@@ -145,6 +145,8 @@ def radio_line(ev: BusEvent) -> dict | None:
         who = ev.station if ev.speaker == "atc" else ev.callsign
         return {"kind": "chatter", "t": t, "station": who, "mhz": ev.frequency_mhz, "text": ev.text, "atc": ev.speaker == "atc",
                 "callsign": ev.callsign, "ident": ev.ident}
+    if isinstance(ev, AtisBroadcast) and not ev.spoken:
+        return None  # (COM2 off an ATIS: nothing said)
     if isinstance(ev, AtisBroadcast):
         return {"kind": "atis", "t": t, "station": f"{ev.station} information {ev.letter}"
                 + (f" · {ev.source}" if ev.source else ""), "mhz": ev.frequency_mhz,

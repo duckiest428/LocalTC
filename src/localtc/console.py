@@ -136,6 +136,8 @@ class FlightConsole:
             self._station = ev.station
             who = ev.station or "no ATC here"
             return [f"{when}  {s('COM' + str(ev.radio), BOLD)}  {ev.frequency_mhz:.3f}  {s(who, BOLD if ev.station else DIM)}"]
+        if isinstance(ev, AtisBroadcast) and not ev.spoken:
+            return []  # (COM2 off an ATIS)
         if isinstance(ev, AtisBroadcast):
             key = (ev.station, ev.letter)
             if key == self._atis:

@@ -7,6 +7,9 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **The ATIS on COM2:** with COM2 on an airport's ATIS frequency and listened to (its receive switch on) while you
+  talk on COM1, the ATIS plays, ATC on COM1 talking over it, and it starts again when they're done. It stops when
+  COM2 leaves it or you stop listening.
 - **LocalTC on Linux, with X-Plane 12** (thanks to Szarikow): unzip the release's `LocalTC-X.Y.Z.zip` and run
   `bash install/install.sh`. It names what your system still needs with the command for your distribution (a
   compiler and Python's headers for the push-to-talk key, PortAudio, GTK's WebKit for the app's window), then sets up

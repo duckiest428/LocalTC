@@ -1000,6 +1000,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                               region=regions.forced(self.cfg.phraseology, self.cfg.transition_ft))
         self._atis_checked_t = -math.inf
         self._atis_tuned: str | None = None  # airport whose ATIS COM1 is on
+        self._atis2: str | None = None  # airport whose ATIS COM2 is on, listened to while COM1 transmits
         self._t = 0.0
         self._answering = False  # handling a pilot's transmission: what's scheduled is a reply
         self._chatter: chatter.Chatter | None = None
@@ -1619,16 +1620,17 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 else "departure"
         return self.atis.current.get(f"{icao}/{kind}")
 
-    def _refresh_atis(self, own: OwnshipState, *, force: bool = False) -> list[BusEvent]:
-        """Keep the flight's airports' ATIS current (every ``ATIS_CHECK_S``); broadcast the tuned one."""
-        if not force and own.t - self._atis_checked_t < ATIS_CHECK_S:
+    def _refresh_atis(self, own: OwnshipState, *, force: bool = False, force2: bool = False) -> list[BusEvent]:
+        """Keep the flight's airports' ATIS current (every ``ATIS_CHECK_S``); broadcast the tuned one, and the one COM2
+        listens to (``force2``: just tuned there)."""
+        if not force and not force2 and own.t - self._atis_checked_t < ATIS_CHECK_S:
             return []
         self._atis_checked_t = own.t
         self._take_up_atis()
         st = self.state
         airports = self.tracker.context_builder.airports
         out: list[BusEvent] = []
-        for icao in dict.fromkeys(a for a in (st.flight.origin, st.flight.destination, self._atis_tuned) if a):
+        for icao in dict.fromkeys(a for a in (st.flight.origin, st.flight.destination, self._atis_tuned, self._atis2) if a):
             geo = airports.get(icao)
             if geo is None:
                 continue
@@ -1648,6 +1650,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                                         planned_departure=self._planned_departure(icao))
                 atis_reach = self._reach(Facility("atis", "ATIS", 0.0, icao), own)
                 tuned_here = icao == self._atis_tuned and (kind == "both" or channel_khz(mhz) == channel_khz(own.tx_mhz))
+                on_com2 = icao == self._atis2 and (kind == "both" or channel_khz(mhz) == channel_khz(own.com2_mhz))
                 if key in self.atis.current:
                     # An AWOS or ASOS and no ATIS: an automated observation (the field's real METAR, as an ATIS has),
                     # read as one. A real ATIS for it (ATIS.guru's) is read as the ATIS it is.
@@ -1657,12 +1660,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                     # Tuned and nothing to hear (San Juan's at FL390, 150 miles out: "no ATIS?"): why, once a minute.
                     out.append(self._alert(own.t, "out_of_range", f"{self._airport_name(icao)} ATIS is "
                                            f"{atis_reach.distance_nm:.0f} nm away; it reaches about {atis_reach.range_nm:.0f} nm"))
-                if tuned_here and (info is not None or force) and (atis_reach is None or atis_reach.in_range):
-                    current = self.atis.current[key]
-                    out.append(AtisBroadcast(t=own.t, airport=icao, station=current.name, frequency_mhz=mhz or own.tx_mhz,
-                                             letter=current.letter, text=current.text, spoken=current.spoken,
-                                             variants=current.variants, locale=regions.accent(icao),
-                                             source=self.atis_source_text(current, own)))
+                for radio, here, again in ((1, tuned_here, force), (2, on_com2, force2)):
+                    if here and (info is not None or again) and (atis_reach is None or atis_reach.in_range):
+                        current = self.atis.current[key]
+                        out.append(AtisBroadcast(t=own.t, airport=icao, station=current.name,
+                                                 frequency_mhz=mhz or (own.tx_mhz if radio == 1 else own.com2_mhz),
+                                                 letter=current.letter, text=current.text, spoken=current.spoken,
+                                                 variants=current.variants, locale=regions.accent(icao),
+                                                 source=self.atis_source_text(current, own), radio=radio))
         return out
 
     def _turns_round(self, icao: str, new: real_atis.RealAtis) -> bool:
@@ -2182,7 +2187,17 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                                       controller=tuned.controller if tuned else None, station=tuned.station if tuned else None))
             if early is not None:
                 out += self._on_pilot(early)
-        out += self._refresh_atis(own, force=self._atis_tuned is not None and self._atis_tuned != previous[2])
+        # COM2 listened to on an ATIS while COM1 transmits: heard as well ("unable to listen to ATIS on COM2" on a VFR
+        # flight, tower on COM1). Not on the transmitting radio's own ATIS, already heard.
+        atis2_was = self._atis2
+        listening2 = own.com2_rx and own.tx_radio == 1 and own.com2_mhz > 0 \
+            and channel_khz(own.com2_mhz) != channel_khz(own.tx_mhz)
+        self._atis2 = self._atis_airport(own.com2_mhz) if listening2 and self._facility_for(own.com2_mhz) is None else None
+        if atis2_was is not None and self._atis2 != atis2_was:
+            out.append(AtisBroadcast(t=own.t, airport=atis2_was, station="", frequency_mhz=own.com2_mhz, letter="",
+                                     text="", spoken="", radio=2))  # (COM2 off it: no longer heard)
+        out += self._refresh_atis(own, force=self._atis_tuned is not None and self._atis_tuned != previous[2],
+                                  force2=self._atis2 is not None and self._atis2 != atis2_was)
 
         if change is not None:
             st.phase, st.phase_since_t = change.phase, change.t

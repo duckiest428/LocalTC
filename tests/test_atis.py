@@ -141,6 +141,22 @@ def test_tuning_the_atis_frequency_broadcasts_it():
     assert any(isinstance(e, AtisBroadcast) for e in again)
 
 
+
+def test_the_atis_on_com2_is_heard_while_com1_talks_to_ground():
+    """A VFR flight with ground on COM1 and the ATIS on COM2, listened to: "unable to listen to ATIS on COM2". Heard on
+    COM2 now, ground still the one talked to; COM2 off it (or not listened to), it stops."""
+    engine, own = engine_at_kpae()
+    own = msgspec.structs.replace(own, com1_mhz=121.8, com2_mhz=128.65, com2_rx=True)
+    out = engine.handle(msgspec.structs.replace(own, t=own.t + 1))
+    atis = [e for e in out if isinstance(e, AtisBroadcast)]
+    assert [(a.radio, a.airport) for a in atis] == [(2, "KPAE")] and atis[0].spoken
+    assert engine.state.comms.tuned is not None and engine.state.comms.tuned.station == "Paine Ground"
+    out = engine.handle(msgspec.structs.replace(own, t=own.t + 2, com2_rx=False))
+    stop = [e for e in out if isinstance(e, AtisBroadcast)]
+    assert [(a.radio, a.spoken) for a in stop] == [(2, "")]
+    out = engine.handle(msgspec.structs.replace(own, t=own.t + 3))
+    assert [a.radio for a in out if isinstance(a, AtisBroadcast)] == [2]  # back on: again from the start
+
 def test_taxi_clearance_gives_the_atis_only_to_a_pilot_without_it():
     for report, expect_note in (("", True), (", with information {letter}", False)):
         engine, own = engine_at_kpae()

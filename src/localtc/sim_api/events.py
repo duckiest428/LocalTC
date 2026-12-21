@@ -746,6 +746,9 @@ class AtisBroadcast(Event, tag="atis_broadcast"):
     variants: tuple[str, ...] = ()
     locale: str = ""  # the region's English, for the voice
     source: str = ""  # where it's from and how old ("real ATIS 1756Z", "METAR 1753Z", "simulator, observed 2 min ago")
+    # The radio it's heard on: 1 the one transmitting, 2 COM2 listened to while transmitting on COM1. An empty broadcast
+    # (no ``spoken``) on 2: COM2 has left that ATIS, and it's no longer heard.
+    radio: int = 1
 
 
 class RadioChatter(Event, tag="radio_chatter"):

@@ -31,7 +31,7 @@ INTERCOM_WAIT_S = 45.0  # (a long clearance takes half a minute)
 # The mixer's channels: who is heard, each with its own volume ([mixer]).
 CHANNELS = ("atc", "atis", "chatter", "copilot_radio", "copilot", "cabin", "effects", "sidetone")
 # A clip's channel when it doesn't say: by its kind.
-KIND_CHANNEL = {"atc": "atc", "atis": "atis", "pilot": "copilot_radio", "intercom": "copilot", "effect": "effects",
+KIND_CHANNEL = {"atc": "atc", "atis": "atis", "atis2": "atis", "pilot": "copilot_radio", "intercom": "copilot", "effect": "effects",
                 "pa": "cabin", "interphone": "cabin", "deck": "cabin", "chime": "cabin", "ambience": "cabin"}
 CABIN = ("pa", "interphone", "deck", "chime")  # the cabin crew and their chimes, one after another
 # What waits for ATC to finish: the crew talking to the flight deck. An announcement to the cabin carries on whoever's on
@@ -225,6 +225,8 @@ class AudioPlayer:
                 self.cabin if clip.kind in CABIN else self.ambience if clip.kind == "ambience" else self.radio)
         if clip.kind == "pilot":
             self._copilot_radio = [c for c in self._copilot_radio if not c.done.is_set()] + [clip]
+        if clip.kind in RADIO:  # the frequency talked on comes first: COM2's ATIS stops for it, and starts again after
+            self.radio.drop(lambda c: c.kind == "atis2")
         lane.queue.put(clip)
         return clip
 

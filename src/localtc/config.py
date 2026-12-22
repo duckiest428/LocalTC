@@ -351,6 +351,9 @@ class TrafficConfig(_Section):
     # ATC, so the jetway docks, on the stand the sim picks for it: the parked ones, the departures until their push (the
     # jetway goes back first), and the arrivals LocalTC lands, which taxi in to the stand the sim gives them.
     jetways: bool = False
+    # Flown beside VATSIM or IVAO (online_network): LocalTC's traffic as well as the network's aircraft. Off: the
+    # network's are the only ones, as its controllers and other pilots see it.
+    with_network: bool = False
     live_delay_s: float = 30.0  # each real flight shown this far behind, between two positions known
     # Where the live feed has nobody moving on the airport's ground (most airports: the receivers don't hear that low),
     # today's real departures from it are replayed 75 minutes late: each at a gate 45 minutes before its push, then

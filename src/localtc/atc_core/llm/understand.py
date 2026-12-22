@@ -804,7 +804,14 @@ class LlmInterpreter:
         mismatched: dict[str, Any] = {}
         unclear: dict[str, Any] = {}
         missing: list[str] = []
+        said_callsign = False
         for element in (*pending.required, *pending.optional):
+            if element == "callsign":  # (asked for alone after a readback without it: the grammar's the one who knows it)
+                if grammar.callsign_heard:
+                    said_callsign = True
+                elif element in pending.required:
+                    missing.append(element)
+                continue
             expected = pending.expected.get(element, True)
             candidates = find_candidates(element, tokens, expected)
             from_grammar = next((c for c in candidates if values_equal(element, c, expected)), None)
@@ -826,15 +833,15 @@ class LlmInterpreter:
                 continue
             elif element in pending.required:
                 missing.append(element)
-        if not heard and not mismatched and not unclear:
+        if not heard and not mismatched and not unclear and not said_callsign:
             return None
-        if "callsign" in grammar.missing:
+        if "callsign" in grammar.missing and "callsign" not in missing:
             missing.append("callsign")
         status: Status = "incorrect" if mismatched else ("unclear" if unclear else ("incomplete" if missing else "correct"))
         total = len(pending.required) + len(pending.optional)
         return Interpretation(
             kind="readback", intent=pending.instruction_id, values=heard, status=status, missing=tuple(missing),
             mismatched=mismatched, unclear=unclear, callsign_heard=grammar.callsign_heard,
-            confidence=(len(heard) + len(mismatched) + len(unclear)) / total if total else 1.0,
+            confidence=(len(heard) + len(mismatched) + len(unclear) + said_callsign) / total if total else 1.0,
             needs_fallback=False, source="llm", text=text,
         )

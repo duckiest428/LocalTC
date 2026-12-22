@@ -57,7 +57,10 @@ class OwnRadio:
         if self.mhz is None and own.com1_mhz:
             self.mhz = own.com1_mhz
             log.info("LocalTC's own radio: on %.3f (the aircraft's COM1 at the start)", self.mhz)
-        return replace(own, com1_mhz=self.mhz or own.com1_mhz, com1_tx=True, com2_tx=False, com2_rx=False)
+        # (The aircraft's own go along: whether the pilot's with a VATSIM controller is told by those. Without them LocalTC
+        # kept saying "set 135.5 on COM1" to a pilot on it, and never went quiet for the controller.)
+        radios = (own.tx_mhz, own.com1_mhz if own.tx_radio == 2 else own.com2_mhz)
+        return replace(own, com1_mhz=self.mhz or own.com1_mhz, com1_tx=True, com2_tx=False, com2_rx=False, aircraft_mhz=radios)
 
     async def send(self, command: SimCommand) -> None:
         if self.keeps(command):

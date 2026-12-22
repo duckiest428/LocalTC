@@ -150,7 +150,6 @@
 "CABIN": "CABINE",
 "COM": "COM",
 "COM1": "COM1",
-"COM1 {0}": "COM1 {0}",
 "COM2": "COM2",
 "COM{0} {1} {2}": "COM{0} {1} {2}",
 "COPILOT": "COPILOTE",
@@ -1217,7 +1216,6 @@
 "Your copilot, the cabin crew and the ground crew.": "Votre copilote, l'équipage de cabine et l'équipe au sol.",
 "Your microphone and what you hear.": "Votre micro et ce que vous entendez.",
 "Transmit on COM2": "Émettre sur COM2",
-"COM2 {0}": "COM2 {0}",
 "The flight plan's on-block time, and how far off it is by the sim's clock: + late, - to go": "L'heure d'arrivée au poste du plan de vol, et l'écart selon l'horloge du simulateur : + en retard, - restant",
 "IBT": "IBT",
 "1. The clearance": "1. La clairance",
@@ -1653,5 +1651,12 @@
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Chaque avion de ligne à une porte est stationné par l'ATC du simulateur lui-même, pour que la passerelle de la porte vienne à lui, et c'est le simulateur qui choisit la porte. Les arrivées que LocalTC pose roulent jusqu'à la porte que le simulateur leur donne, et la passerelle d'un départ se retire avant le repoussage. À partir du prochain avion créé.",
 "The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "Le premier « Jusqu'à » compte tous les avions statiques, sur les aires de trafic et aux portes ensemble ; le second, combien d’entre eux aux portes au plus. Les vrais vols à leurs portes n'y comptent jamais.",
 "{0} real flights ({1} at their gates)": "{0} vrais vols ({1} à leurs portes)",
-"{0} static": "{0} statiques"
+"{0} static": "{0} statiques",
+"LocalTC {0}": "LocalTC {0}",
+"LocalTC's own radio, for flying beside VATSIM or IVAO: LocalTC's ATC gets a frequency of its own, a third radio shown in place of COM1 at the top (click it to type one in, or click a frequency on the ATC tab). LocalTC hears you whichever COM your aircraft transmits on and never touches the aircraft's radios, so they stay free for the network (unicom, guard). The copilot, and a handoff you read back, change LocalTC's radio. Takes effect on the next flight": "La radio propre à LocalTC, pour voler à côté de VATSIM ou d'IVAO : l'ATC de LocalTC a sa propre fréquence, une troisième radio affichée en haut à la place de COM1 (cliquez dessus pour en saisir une, ou cliquez sur une fréquence de l'onglet ATC). LocalTC vous entend quel que soit le COM sur lequel votre avion émet et ne touche jamais aux radios de l'avion, qui restent libres pour le réseau (unicom, garde). Le copilote, et un transfert que vous collationnez, changent la radio de LocalTC. S'applique au prochain vol",
+"LocalTC's own radio: click a frequency to set it, or type one in": "La radio propre à LocalTC : cliquez sur une fréquence pour la régler, ou saisissez-en une",
+"LocalTC's radio: frequency (118.000-136.990)": "Radio de LocalTC : fréquence (118.000-136.990)",
+"LocalTC's traffic with VATSIM or IVAO too": "Le trafic de LocalTC aussi avec VATSIM ou IVAO",
+"With VATSIM or IVAO hybrid chosen on the ATC tab, the network's aircraft are the traffic and LocalTC's stays off. On, you get both: the network's controllers and other pilots don't see LocalTC's aircraft.": "Avec l'hybride VATSIM ou IVAO choisi dans l'onglet ATC, les avions du réseau sont le trafic et celui de LocalTC reste coupé. Activé, vous avez les deux : les contrôleurs et les autres pilotes du réseau ne voient pas les avions de LocalTC.",
+"{0} isn't a COM frequency": "{0} n'est pas une fréquence COM"
 }

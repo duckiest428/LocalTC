@@ -661,3 +661,9 @@ def test_a_yes_answers_their_boarding_offer_but_not_a_request_that_starts_with_o
     assert not _yes_to_boarding("yeah, can we speed up boarding just a tad bit?", status)
     assert not _yes_to_boarding("yeah, can we speed up boarding just a tad bit?", offer)
     assert not _yes_to_boarding("yes", status)  # (not an offer: nothing to say yes to)
+
+
+def test_a_domestic_flight_isnt_told_which_country_its_going_to():
+    portland, salt_lake, london = city_of(45.5887, -122.598), city_of(40.788, -111.978), city_of(51.47, -0.454)
+    assert describe(portland, salt_lake) == portland.name
+    assert describe(portland, london) == describe(portland) == f"{portland.name}, in the United States"

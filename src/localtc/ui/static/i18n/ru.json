@@ -150,7 +150,6 @@
 "CABIN": "САЛОН",
 "COM": "COM",
 "COM1": "COM1",
-"COM1 {0}": "COM1 {0}",
 "COM2": "COM2",
 "COM{0} {1} {2}": "COM{0} {1} {2}",
 "COPILOT": "ВТОРОЙ ПИЛОТ",
@@ -1217,7 +1216,6 @@
 "Your copilot, the cabin crew and the ground crew.": "Ваш второй пилот, бортпроводники и наземная служба.",
 "Your microphone and what you hear.": "Ваш микрофон и то, что вы слышите.",
 "Transmit on COM2": "Передавать на COM2",
-"COM2 {0}": "COM2 {0}",
 "The flight plan's on-block time, and how far off it is by the sim's clock: + late, - to go": "Время прибытия на стоянку по плану полёта и отклонение по часам симулятора: + опоздание, - осталось",
 "IBT": "IBT",
 "1. The clearance": "1. Разрешение",
@@ -1653,5 +1651,12 @@
 "Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.": "Каждый авиалайнер у гейта ставит на стоянку сам УВД симулятора, поэтому телетрап гейта подъезжает к нему, а гейт выбирает симулятор. Прибывающие, которых сажает LocalTC, рулят к гейту, который им даёт симулятор, а телетрап вылетающего отъезжает перед буксировкой. Со следующего созданного самолёта.",
 "The first “Up to” is every static aircraft, on the ramps and at the gates together; the second, how many of them at the gates at most. Real flights at their gates are never counted in it.": "Первое «До» — все статичные самолёты вместе, на перронах и у гейтов; второе — сколько из них самое большее у гейтов. Реальные рейсы у своих выходов никогда не учитываются.",
 "{0} real flights ({1} at their gates)": "Реальных рейсов: {0} (у своих выходов: {1})",
-"{0} static": "Статичных: {0}"
+"{0} static": "Статичных: {0}",
+"LocalTC {0}": "LocalTC {0}",
+"LocalTC's own radio, for flying beside VATSIM or IVAO: LocalTC's ATC gets a frequency of its own, a third radio shown in place of COM1 at the top (click it to type one in, or click a frequency on the ATC tab). LocalTC hears you whichever COM your aircraft transmits on and never touches the aircraft's radios, so they stay free for the network (unicom, guard). The copilot, and a handoff you read back, change LocalTC's radio. Takes effect on the next flight": "Собственная радиостанция LocalTC, для полётов вместе с VATSIM или IVAO: у диспетчеров LocalTC своя частота, третья радиостанция, показанная вверху вместо COM1 (нажмите на неё, чтобы ввести частоту, или нажмите на частоту на вкладке ATC). LocalTC слышит вас, на какой бы COM ни передавал самолёт, и никогда не трогает радиостанции самолёта: они остаются свободны для сети (unicom, аварийная). Второй пилот и повторённая вами передача управления перестраивают радиостанцию LocalTC. Действует со следующего полёта",
+"LocalTC's own radio: click a frequency to set it, or type one in": "Собственная радиостанция LocalTC: нажмите на частоту, чтобы установить её, или введите свою",
+"LocalTC's radio: frequency (118.000-136.990)": "Радиостанция LocalTC: частота (118.000-136.990)",
+"LocalTC's traffic with VATSIM or IVAO too": "Трафик LocalTC также с VATSIM или IVAO",
+"With VATSIM or IVAO hybrid chosen on the ATC tab, the network's aircraft are the traffic and LocalTC's stays off. On, you get both: the network's controllers and other pilots don't see LocalTC's aircraft.": "Если на вкладке ATC выбран гибрид с VATSIM или IVAO, трафик составляют самолёты сети, а трафик LocalTC выключен. Если включить, будут оба: диспетчеры и другие пилоты сети не видят самолёты LocalTC.",
+"{0} isn't a COM frequency": "{0} не является частотой COM"
 }

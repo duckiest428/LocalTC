@@ -78,7 +78,13 @@ def range_of(kind: str, given_nm: float = 0.0) -> float:
 
 
 def same_mhz(a: float, b: float) -> bool:
-    return abs(a - b) < SAME_MHZ
+    return abs(a - b) < SAME_MHZ or _carrier_khz(a) == _carrier_khz(b)
+
+
+def _carrier_khz(mhz: float) -> int:
+    """135.505 is 135.500 by its 8.33 kHz name: the same frequency (.x05, .x30, .x55, .x80)."""
+    khz = round(mhz * 1000)
+    return khz - 5 if khz % 25 == 5 else khz
 
 
 def area_of(c: OnlineController) -> Area | None:
@@ -143,7 +149,8 @@ def covers(c: OnlineController, own: OwnshipState) -> bool:
     area = area_of(c)
     if area is not None:
         return _inside(area, own)
-    if distance_nm(own.lat, own.lon, c.lat, c.lon) > c.range_nm:
+    if min(distance_nm(own.lat, own.lon, c.lat, c.lon),
+           distance_nm(own.lat, own.lon, *airport_of(c)) if c.kind == "APP" else float("inf")) > c.range_nm:
         return False
     # No outline: a circle, and never across into another FIR (Zurich's approach doesn't work Milan's airports).
     return c.kind != "APP" or _same_fir(airport_of(c), (own.lat, own.lon))
@@ -225,7 +232,11 @@ def _reaches(c: OnlineController, own: OwnshipState) -> bool:
     near = c.range_nm * TUNED_SLACK if area is None else TUNED_AREA_NM
     if area is not None:  # just across the line: the distance to its nearest point
         return _near_outline(area, own, near)
-    return distance_nm(own.lat, own.lon, c.lat, c.lon) <= near
+    if distance_nm(own.lat, own.lon, c.lat, c.lon) <= near:
+        return True
+    # From their airport too: a controller with transceivers all over the FIR is "placed" between them (Salt Lake's
+    # ground 140 nm north of it, and the pilot parked there on its frequency was "out of VATSIM coverage").
+    return c.kind in ("DEL", "GND", "TWR", "APP") and distance_nm(own.lat, own.lon, *airport_of(c)) <= near
 
 
 def _near_outline(area: Area, own: OwnshipState, nm: float) -> bool:
@@ -236,8 +247,9 @@ def _near_outline(area: Area, own: OwnshipState, nm: float) -> bool:
 
 
 def tuned_to(controllers: Iterable[OnlineController], own: OwnshipState) -> OnlineController | None:
-    """The online controller COM1 (the radio transmitting) is on, within reach of them; None: none of theirs."""
-    mhz = own.tx_mhz
+    """The online controller COM1 (the radio transmitting; the aircraft's, with LocalTC's own radio beside it) is on,
+    within reach of them; None: none of theirs."""
+    mhz = own.network_mhz
     near = [c for c in controllers if same_mhz(c.frequency_mhz, mhz) and _reaches(c, own)]
     return min(near, key=lambda c: (_specific(c), distance_nm(own.lat, own.lon, c.lat, c.lon))) if near else None
 

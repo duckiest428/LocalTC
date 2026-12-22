@@ -7,6 +7,9 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **LocalTC's traffic with VATSIM or IVAO too:** Settings > Traffic. With a network hybrid its aircraft are the
+  traffic and LocalTC's stays off, as before; turned on, you get both. When LocalTC's traffic is left out for a
+  network, the radio log says so as the flight starts.
 - **LocalTC's own radio, for flying beside VATSIM or IVAO:** Settings > ATC > "LocalTC's own radio". LocalTC's ATC
   gets a frequency of its own, a third radio shown in place of COM1 at the top of the app (click it to type a
   frequency, or click one on the ATC tab), and hears you whichever COM your aircraft transmits on. It never tunes the
@@ -80,6 +83,18 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Delta's callsign in a readback:** with "Readbacks must include the callsign" on, no readback of a Delta flight ever
+  passed, by voice, typed or the copilot's ("I still need the readback of callsign"): "Delta" was taken for the letter
+  D. A callsign speech-to-text only half got counts too, as it does on a first call.
+- **ATC silent after asking for the callsign:** with a language model, the readback that followed made ATC fail, and
+  nothing was answered.
+- **The copilot says a VATSIM or IVAO frequency once**, not every ten minutes. With LocalTC's own radio, LocalTC now goes
+  by the aircraft's radios for who you're with on the network: on one of its controllers it's quiet, and nobody tells
+  you to set the frequency you're on. 135.505 counts as 135.500.
+- **"Out of VATSIM coverage" while on their ground or tower:** a controller with transceivers across a whole region was
+  placed in the middle of them, far from their airport.
+- **"In the United States" on a domestic flight:** the cabin crew name the country only on a flight from another one.
+- **Real gate names came back "Not Acceptable"** from OpenStreetMap's server, so airports kept the scenery's.
 - **The tower's pattern entry on a short VFR hop:** a flight that never levels off for long stays in its departure
   phase, and calling the tower ahead got only a "roger", then the landing clearance at "long final". It now gets the
   pattern entry ("enter right downwind runway 28R"), with the runway in use there, not the one you left.

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal, Protocol
 
+from localtc.atc_core.readback.callsign_check import judge
 from localtc.atc_core.readback.extract import (
     CONTRARY_TO_HOLDING,
     ELEMENTS,
@@ -173,6 +174,10 @@ class GrammarInterpreter:
     def interpret(self, text: str, pending: PendingReadback | None, context: InterpretContext) -> Interpretation:
         tokens = normalize(text)
         callsign_heard = bool(ELEMENTS["callsign"](tokens, context.callsign))
+        if context.strict_callsign and not callsign_heard and context.callsign is not None:
+            # Held to saying it, not to how speech-to-text spelled it ("Canada 779"): what's taken for ours on a first
+            # call is ours in a readback too.
+            callsign_heard = judge(tokens, context.callsign) == "ours"
         chosen, ambiguous = requested(tokens, context.station_role, context.phase)
         if chosen is not None and chosen.intent == "request_ifr_clearance" and asks(text) \
                 and not _has_any(tokens, *CLEARANCE_ASKED) and not _has_any(plainly(tokens), *CLEARANCE_ASKED):

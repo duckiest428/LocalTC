@@ -591,11 +591,12 @@ FACTS = {
 }
 
 
-def describe(city: City | None) -> str:
-    """ "Munich, the capital of Bavaria, ..." or "Leeds, in the United Kingdom"; "" for no city."""
+def describe(city: City | None, origin: City | None = None) -> str:
+    """ "Munich, the capital of Bavaria, ..." or "Leeds, in the United Kingdom" (only "Leeds" on a flight from the same
+    country: nobody on a flight from Salt Lake City is told Portland's in the United States); "" for no city."""
     if city is None:
         return ""
     if city.name in FACTS:
         return f"{city.name}, {FACTS[city.name]}"
-    country = COUNTRIES.get(city.country, "")
+    country = COUNTRIES.get(city.country, "") if origin is None or origin.country != city.country else ""
     return f"{city.name}, in {country}" if country else city.name

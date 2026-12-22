@@ -193,7 +193,6 @@ STAR_FLOOR_MAX_FT = 18000  # a plan's last arrival altitude above this is its pr
 # COM1 on an online network's controller: what LocalTC's ATC would have said, it doesn't (``AtcEngine.online_muted``).
 ONLINE_QUIET = (AtcTransmission, RadioChatter, AtcThinking, ReadbackEvaluated)
 ONLINE_RELEASED_S = 1200.0  # an online airspace that let the flight go isn't proposed again for this long
-ONLINE_TELL_AGAIN_S = 600.0  # a controller the pilot was told of and didn't call: said again after this long
 # The calls to LocalTC's real flights (``traffic_call``), and the controller who makes each.
 TRAFFIC_CALLS = {"clearance": "clearance", "pushback": "ground", "taxi_out": "ground", "taxi_in": "ground", "cross": "ground",
                  "handoff_tower": "ground",
@@ -1028,7 +1027,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self.online_tuned: OnlineController | None = None
         self.online_gap: Facility | None = None  # LocalTC's controller for what nobody online works now
         self.online_back_to: Facility | None = None  # ... and the one to go to, just off the network's frequency
-        self._online_told: dict[str, float] = {}  # callsign: when the pilot was told to call them
+        self._online_told: dict[str, float] = {}  # a controller's frequency: when the pilot was told of it
         # The airspaces whose online controllers released the flight ("contact unicom"): none of that airspace's
         # controllers (Wien's other sector too) is proposed again until the flight has left it (their outline round
         # the flight is a guess; their word that it's left is not). By ``online_atc.airspace_of``.
@@ -1132,7 +1131,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
 
     def _as_online(self, event: BusEvent) -> BusEvent:
         """COM1 tuned to the online controller: the radio log names them."""
-        if isinstance(event, RadioTuned) and (c := self.online_tuned) is not None:
+        if isinstance(event, RadioTuned) and (c := self.online_tuned) is not None \
+                and online_atc.same_mhz(event.frequency_mhz, c.frequency_mhz):  # (not LocalTC's own radio beside it)
             return RadioTuned(t=event.t, radio=event.radio, frequency_mhz=event.frequency_mhz, controller="online",
                               station=f"{c.callsign} ({online_atc.network_name(self.cfg.online_network)})")
         return event
@@ -2306,13 +2306,15 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self.online_gap = None
         if tuned is not None:
             self.online_back_to = None
-        if best is not None and not served and not online_atc.same_mhz(own.tx_mhz, best.frequency_mhz) \
-                and own.t - self._online_told.get(best.callsign, -ONLINE_TELL_AGAIN_S) >= ONLINE_TELL_AGAIN_S:
+        frequency = online_atc.frequency_text(best.frequency_mhz) if best is not None else ""
+        on_theirs = best is not None and any(online_atc.same_mhz(mhz, best.frequency_mhz)
+                                             for mhz in own.aircraft_mhz or (own.tx_mhz,))
+        if best is not None and not served and not on_theirs and frequency not in self._online_told:
             # On one of LocalTC's controllers: they hand over, and the copilot says it's the network's after the
             # readback. Nobody of LocalTC's to say it (unicom): the copilot, now.
-            if not self._online_handoff(own, best, needed) and self._online_tell(best.callsign, own.t):
+            if not self._online_handoff(own, best, needed) and self._online_tell(frequency, own.t):
                 out.append(self._alert(own.t, "online", f"{net} connection for this airspace: {best.callsign}, set "
-                                                        f"{online_atc.frequency_text(best.frequency_mhz)} on COM1"))
+                                                        f"{frequency} on COM1"))
         elif best is None and tuned is not None and not served:
             # On a network frequency whose controller doesn't work this (ground, with the flight at the runway and no
             # tower, approach or centre online): LocalTC's controller for it, and where.
@@ -2327,6 +2329,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         contact Milano Radar 126.750, online on VATSIM" (the airspace by LocalTC's name for it). Only when the pilot
         is on one of LocalTC's controllers and nothing else is being said to them."""
         tuned = self.state.comms.tuned
+        if own.aircraft_mhz:
+            return False  # LocalTC's own radio: the readback would take that one to VATSIM's frequency, not the aircraft's
         if tuned is None or not tuned.matches(own.tx_mhz) or self.online_tuned is not None \
                 or online_atc.same_mhz(own.tx_mhz, to.frequency_mhz) \
                 or any(item.handoff_to is not None for item in self._scheduled):
@@ -2340,8 +2344,9 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         return True
 
     def _online_tell(self, key: str, t: float) -> bool:
-        """Once, and again after ``ONLINE_TELL_AGAIN_S`` if nothing came of it."""
-        if t - self._online_told.get(key, -ONLINE_TELL_AGAIN_S) < ONLINE_TELL_AGAIN_S:
+        """Once a frequency: the pilot heard it (it came every ten minutes, "constantly reminding us", over the
+        controllers they were already talking to)."""
+        if key in self._online_told:
             return False
         self._online_told[key] = t
         return True
@@ -9496,7 +9501,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             handoff_to = Facility(handoff_to.controller, handoff_to.station, online.frequency_mhz, handoff_to.airport)
             slots = {**slots, "frequency": online.frequency_mhz}
             net = online_atc.network_name(self.cfg.online_network)
-            if self._online_tell(online.callsign, t):
+            if self._online_tell(online_atc.frequency_text(online.frequency_mhz), t):
                 self._online_after_readback[instruction_id] = (
                     online.callsign, f"{net} connection for this airspace: {online.callsign}, set "
                                      f"{online_atc.frequency_text(online.frequency_mhz)} on COM1")

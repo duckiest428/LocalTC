@@ -86,6 +86,34 @@ def test_the_pilot_is_told_and_localtc_is_quiet_on_their_frequency_then_back():
     assert clearance.instruction_id == "clearance.ifr"
 
 
+def test_with_localtcs_own_radio_the_aircrafts_radio_says_whos_on_vatsim():
+    """LocalTC's own radio stood in for COM1, so a pilot on VATSIM's approach was told "set 135.5 on COM1" every ten
+    minutes, over the controller, and LocalTC never went quiet."""
+    engine, own = parked_engine(online_network="vatsim")
+    ltc = msgspec.structs.replace(own, com1_mhz=119.99, aircraft_mhz=(122.8, 121.5))
+    engine.handle(OnlineAtc(t=1, network="vatsim", controllers=(ctl("KPAE_GND", 135.5),)))
+    told = [o for t in range(2, 2000, 60) for o in engine.handle(msgspec.structs.replace(ltc, t=t))]
+    assert len(alerts(told, "online")) == 1 and not engine.online_muted  # once, not every ten minutes
+    on_them = msgspec.structs.replace(ltc, t=2100, aircraft_mhz=(135.505, 121.5))  # (135.505: 135.500's 8.33 name)
+    engine.handle(on_them)
+    assert engine.online_muted and engine.online_tuned.callsign == "KPAE_GND"
+
+
+def test_the_aircrafts_radio_already_on_theirs_is_never_told():
+    engine, own = parked_engine(online_network="vatsim")
+    com2 = msgspec.structs.replace(own, com1_mhz=119.99, aircraft_mhz=(122.8, 135.5))  # on COM2, talking on COM1
+    engine.handle(OnlineAtc(t=1, network="vatsim", controllers=(ctl("KPAE_GND", 135.5),)))
+    assert alerts([o for t in range(2, 60) for o in engine.handle(msgspec.structs.replace(com2, t=t))], "online") == []
+
+
+def test_a_ground_controller_whose_transceivers_are_all_over_the_fir_is_at_their_airport():
+    """Salt Lake's ground was placed 140 nm north of it, between their transceivers: "out of VATSIM coverage"."""
+    engine, own = parked_engine(online_network="vatsim")
+    engine.handle(OnlineAtc(t=1, network="vatsim", controllers=(ctl("KPAE_GND", 123.775, lat=LAT + 2.3),)))
+    engine.handle(msgspec.structs.replace(own, t=2, com1_mhz=123.775))
+    assert engine.online_muted
+
+
 def test_localtc_takes_over_when_the_online_controller_leaves():
     engine, own = parked_engine(online_network="ivao")
     engine.handle(OnlineAtc(t=1, network="ivao", controllers=(ctl("KPAE_GND", 121.8),)))

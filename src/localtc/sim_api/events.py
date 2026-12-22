@@ -71,6 +71,9 @@ class OwnshipState(Event, tag="ownship_state"):
     precip_rate_mm: float | None = None  # AMBIENT PRECIP RATE, mm/h
     in_smoke: bool = False
     local_s: float | None = None  # the sim's local time of day where the aircraft is, seconds (0.6; None before)
+    # With LocalTC's own radio (own_radio.py: COM1 above is LocalTC's): the aircraft's real radios, the one it transmits
+    # on first. The network's client is on those. Empty without it (0.6.4).
+    aircraft_mhz: tuple[float, ...] = ()
 
     @property
     def tx_radio(self) -> int:
@@ -80,6 +83,11 @@ class OwnshipState(Event, tag="ownship_state"):
     @property
     def tx_mhz(self) -> float:
         return self.com2_mhz if self.tx_radio == 2 else self.com1_mhz
+
+    @property
+    def network_mhz(self) -> float:
+        """What VATSIM's or IVAO's client is on: the aircraft's own radio, which LocalTC's isn't with [atc] own_radio."""
+        return self.aircraft_mhz[0] if self.aircraft_mhz else self.tx_mhz
 
     def mhz_of(self, radio: int) -> float:
         """A transmission's frequency: COM2 if it was on COM2, otherwise what's selected (a push-to-talk key says 1 for "the radio")."""

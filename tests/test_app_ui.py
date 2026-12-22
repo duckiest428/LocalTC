@@ -472,3 +472,16 @@ def test_the_old_model_goes_only_once_the_new_one_is_in(tmp_path, monkeypatch):
     assert deleted == []
     c = asyncio.run(answer("old"))
     assert c.cfg.llm.model == "llama3.2:3b"
+
+
+def test_localtcs_traffic_is_left_out_with_a_network_unless_asked_for(tmp_path):
+    from localtc.ui.controller import traffic_left_out
+
+    cfg = Config()
+    cfg.traffic.enabled = cfg.atc.online_integration = True
+    controller = AppController(cfg, plan_path=tmp_path / "plan.json")
+    assert controller.flight_config().traffic.enabled and not traffic_left_out(cfg)  # only LocalTC
+    cfg.atc.online_network = "vatsim"
+    assert not controller.flight_config().traffic.enabled and traffic_left_out(cfg)  # (and the pilot's told)
+    cfg.traffic.with_network = True
+    assert controller.flight_config().traffic.enabled and not traffic_left_out(cfg)

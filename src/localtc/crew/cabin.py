@@ -609,7 +609,8 @@ class CabinCrew:
             text["flight"] = number
         if city is not None:
             text["dest"] = city.name
-            text["dest_about"] = describe(city)
+            origin = city_of(f.origin_lat, f.origin_lon) if f.origin_lat is not None and f.origin_lon is not None else None
+            text["dest_about"] = describe(city, origin)
         planned = self._planned_s()
         if planned:
             text["time"] = duration_words(planned)

@@ -15,9 +15,12 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from localtc import __version__
 from localtc.atc_core.airport.real_gates import GateData, StaleGates, parse_overpass
 
 log = logging.getLogger(__name__)
+
+USER_AGENT = f"LocalTC/{__version__} (+https://localtc.tech)"  # (only "LocalTC": Overpass answers 406 Not Acceptable)
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 # Around the airport's outline, or 3 km round it where OpenStreetMap has it as a point: 500 m round Detroit's point had
@@ -37,7 +40,7 @@ TIMEOUT_S = 90.0
 
 def fetch(icao: str, *, timeout_s: float = TIMEOUT_S) -> GateData:
     body = urllib.parse.urlencode({"data": QUERY.format(icao=icao.upper())}).encode()
-    request = urllib.request.Request(OVERPASS_URL, data=body, headers={"User-Agent": "LocalTC"})
+    request = urllib.request.Request(OVERPASS_URL, data=body, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
     with urllib.request.urlopen(request, timeout=timeout_s) as response:
         return parse_overpass(icao, json.loads(response.read()))
 
@@ -49,6 +52,7 @@ class GateStore:
         self.background = background
         self._memory: dict[str, GateData] = {}
         self._failed: dict[str, float] = {}
+        self._older: dict[str, GateData | None] = {}  # an earlier LocalTC's caches, read once (it was four times a second)
         self._in_a_row, self._rest_until = 0, -math.inf  # fetches failed one after another; nothing asked until then
         self._fetching: set[str] = set()
         self._lock = threading.Lock()
@@ -74,12 +78,14 @@ class GateStore:
                     self._memory[icao] = data
                 return data
         except StaleGates:
-            try:
-                older = GateData.from_json(json.loads(path.read_text(encoding="utf-8")), older=True)
-            except (OSError, ValueError, KeyError, TypeError):
-                older = None
-            log.info("gate cache for %s from an earlier LocalTC: fetching it again (its %d gates meanwhile)", icao,
-                     len(older.gates) if older else 0)
+            if icao not in self._older:
+                try:
+                    self._older[icao] = GateData.from_json(json.loads(path.read_text(encoding="utf-8")), older=True)
+                except (OSError, ValueError, KeyError, TypeError):
+                    self._older[icao] = None
+                log.info("gate cache for %s from an earlier LocalTC: fetching it again (its %d gates meanwhile)", icao,
+                         len(self._older[icao].gates) if self._older[icao] else 0)
+            older = self._older[icao]
         except (OSError, ValueError, KeyError, TypeError):
             log.warning("gate cache for %s unreadable; fetching it again", icao)
         with self._lock:

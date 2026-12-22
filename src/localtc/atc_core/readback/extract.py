@@ -9,6 +9,7 @@ import difflib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any
 
 from localtc.atc_core.readback.normalize import FILLERS, Token, normalize
@@ -812,17 +813,27 @@ def _compact_segments(tokens: list[Token]) -> list[str]:
     return segments
 
 
+@lru_cache(maxsize=256)
+def _telephony_forms(telephony: str) -> tuple[tuple[str, ...], ...]:
+    """The airline's radio name as the tokens may have it: as written, and as normalize() leaves it. "Delta" is a
+    letter of the spelling alphabet and comes out "d": no Delta flight's callsign was ever heard."""
+    written = tuple(telephony.lower().split())
+    heard = tuple(t.text.lower() for t in normalize(telephony))
+    return (written, heard) if heard and heard != written else (written,)
+
+
 def callsigns(tokens: list[Token], expected: Callsign | None = None) -> list[Callsign]:
-    if expected is None:
+    if not isinstance(expected, Callsign):
         return []
     words = _words(tokens)
     if expected.is_airline:
-        telephony = expected.telephony.lower().split()
-        n = len(telephony)
-        for i in range(len(words) - n + 1):
-            if words[i : i + n] == telephony and (_flight_number_end(tokens, i + n, expected.flight_number) is not None
-                                                  or ((num := _number(tokens, i + n)) and num.lstrip("0") == expected.flight_number.lstrip("0"))):
-                return [expected]
+        for telephony in _telephony_forms(expected.telephony):
+            n = len(telephony)
+            for i in range(len(words) - n + 1):
+                if tuple(words[i : i + n]) == telephony and (
+                        _flight_number_end(tokens, i + n, expected.flight_number) is not None
+                        or ((num := _number(tokens, i + n)) and num.lstrip("0") == expected.flight_number.lstrip("0"))):
+                    return [expected]
         if _code_and_number(tokens, expected) is not None:
             return [expected]
         return []
@@ -879,15 +890,17 @@ def without_callsign(tokens: list[Token], callsign: Callsign | None) -> list[Tok
         return tokens
     if callsign.is_airline:
         # "Air Canada 216, flight level 350": the flight number is not an altitude, a heading or a speed.
-        telephony = callsign.telephony.lower().split()
-        number = callsign.flight_number.lstrip("0")
         words = _words(tokens)
-        for i in range(len(words) - len(telephony)):
-            if words[i : i + len(telephony)] == telephony:
+        for telephony in _telephony_forms(callsign.telephony):
+            for i in range(len(words) - len(telephony)):
+                if tuple(words[i : i + len(telephony)]) != telephony:
+                    continue
                 end = i + len(telephony)
                 # (All of it: "via V, D, A, Emirates ninety-eight papa" left "98 P", read as taxiways A98 and P.)
-                end = _flight_number_end(tokens, end, callsign.flight_number) or end
-                return tokens[:i] + tokens[end:]
+                number_end = _flight_number_end(tokens, end, callsign.flight_number)
+                if number_end is None and all(len(name) == 1 for name in telephony):
+                    continue  # "via D5": the taxiway, not Delta without its number
+                return tokens[:i] + tokens[number_end or end:]
         if (span := _code_and_number(tokens, callsign)) is not None:
             return tokens[:span[0]] + tokens[span[1]:]
         return tokens

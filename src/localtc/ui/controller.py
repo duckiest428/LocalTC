@@ -601,10 +601,9 @@ class AppController:
         cfg.source.kind = self.source_kind
         if self.plan is not None:
             apply_plan(self.plan, cfg.flight)
-        if online_network(cfg):
-            # VATSIM / IVAO hybrid: the network's aircraft are the traffic (the pilot client puts them in the sim, and
-            # ATC sees them there). LocalTC's real-world flights on top would be a second, different sky.
-            cfg.traffic.enabled = False
+        # VATSIM / IVAO hybrid: the network's aircraft are the traffic (the pilot client puts them in the sim, and
+        # ATC sees them there). LocalTC's real-world flights on top would be a second, different sky: only if asked for.
+        cfg.traffic.enabled = traffic_flown(cfg)
         return cfg
 
     @property
@@ -651,6 +650,8 @@ class AppController:
             self.system({"msfs": "Connecting to MSFS (2020 or 2024, whichever is running) ...",
                          "xplane": "Connecting to X-Plane 12 ..."}.get(
                 cfg.live.sim, "Connecting to the simulator (MSFS 2020 or 2024, or X-Plane 12: whichever is running) ..."))
+            if traffic_left_out(self.cfg):
+                self.system(NO_TRAFFIC.format(net=self.cfg.atc.online_network.upper()), "warn")
             if cfg.atc.taxi_guide:
                 # A new version of the arrows' package: put in only with the sim closed (put in under a running sim,
                 # it had the old one with its files gone, and showed no arrows all flight). No word of it: the pilot
@@ -1469,9 +1470,13 @@ class AppController:
             if crew.model is not None:  # the copilot's model: its use and its checks from the next question
                 crew.model.mode = "off" if cfg.crew.llm == "off" else cfg.crew.mode
                 crew.model.beyond_facts = cfg.crew.beyond_facts
-        hybrid = online_network(cfg)  # with a network, its aircraft are the traffic: LocalTC's never started then
-        if cfg.traffic.enabled != self.cfg.traffic.enabled and self.live is not None and not (cfg.traffic.enabled and hybrid):
-            await self._traffic_on(cfg)
+        # (With a network, its aircraft are the traffic: LocalTC's only with [traffic] with_network.)
+        if self.live is not None and traffic_flown(cfg) != traffic_flown(self.cfg):
+            flying = msgspec.convert(msgspec.to_builtins(cfg), Config)
+            flying.traffic.enabled = traffic_flown(cfg)
+            await self._traffic_on(flying)
+        if self.live is not None and traffic_left_out(cfg) and not traffic_left_out(self.cfg):
+            self.system(NO_TRAFFIC.format(net=cfg.atc.online_network.upper()), "warn")
         if cfg.atc.taxi_guide and not self.cfg.atc.taxi_guide:
             from localtc import simpkg
 
@@ -1489,10 +1494,6 @@ class AppController:
             await guide.set_enabled(cfg.atc.taxi_guide)
         if self.live is not None and online_network(cfg) != online_network(self.cfg):
             self.live.set_online_network(online_network(cfg))  # Only LocalTC / VATSIM / IVAO hybrid: at once, in flight
-            if cfg.traffic.enabled:  # LocalTC's traffic off with a network (its aircraft are the traffic), back without
-                flying = msgspec.convert(msgspec.to_builtins(cfg), Config)
-                flying.traffic.enabled = not online_network(cfg)
-                await self._traffic_on(flying)
         CLIPS.enabled = cfg.ui.replay_audio
         if not CLIPS.enabled:
             CLIPS.clear()
@@ -1922,6 +1923,20 @@ def online_network(cfg: Config) -> str:
     """The network a flight is flown beside ("vatsim", "ivao"), or "": LocalTC only (the integration off, or chosen)."""
     atc = cfg.atc
     return atc.online_network if atc.online_integration and atc.online_network in ("vatsim", "ivao") else ""
+
+
+NO_TRAFFIC = ("LocalTC's traffic is off for this flight: with {net} hybrid the network's aircraft are the traffic. "
+              "To have both: Settings > Traffic > \"LocalTC's traffic with VATSIM or IVAO too\"")
+
+
+def traffic_flown(cfg: Config) -> bool:
+    """LocalTC's traffic is in the sim: on, and not left out for a network's."""
+    return cfg.traffic.enabled and (cfg.traffic.with_network or not online_network(cfg))
+
+
+def traffic_left_out(cfg: Config) -> bool:
+    """On in Settings, but left out for the network's aircraft: the pilot is told ("no injected traffic")."""
+    return cfg.traffic.enabled and not traffic_flown(cfg)
 
 
 def airline_iata(callsign: str | None) -> str | None:

@@ -3,7 +3,7 @@ sim's PC, at the price of the flight's words leaving it (to the service answerin
 
 Every service here speaks the OpenAI chat-completions API, so one client serves them all. Each is a ``Provider``: its
 address, whether it needs a key, and the models to try there, in order. A *route* is one model at one service; a call
-goes down the routes in priority order (Mistral first, for its generous free limits; the no-key one last),
+goes down the routes in priority order (Mistral first, for its generous free limits),
 and a route that fails steps aside for a while:
 
 - rate limited or out of free allowance (429, 402): that model, until its ``Retry-After``, else 30 s, doubling each
@@ -48,7 +48,7 @@ class Provider:
     name: str
     base_url: str  # up to and including the version: ".../v1"; "/chat/completions" is added
     models: tuple[str, ...]
-    # "none": works without one; "free": a free account's key; "required": a paid or trial key; "optional": one if it
+    # "free": a free account's key; "required": a paid or trial key; "optional": one if it
     # wants one (your own service: a server on this PC or your network often needs none)
     key: str = "required"
     signup: str = ""  # where to get a key
@@ -59,14 +59,10 @@ class Provider:
     def needs_key(self) -> bool:
         return self.key in ("free", "required")
 
-    @property
-    def takes_key(self) -> bool:
-        return self.key != "none"
 
-
-# Priority order: Mistral first (the most generous free limits), the other free keys, Pollinations (no key, the tightest
-# and least reliable allowance) last. Model names
-# are the services' own, best first; when a flight starts, each keyed service's own model list is read (``discover``)
+# Priority order: Mistral first (the most generous free limits), then the other free keys. (Pollinations, the one
+# with no key, is gone: one answer every 45 seconds at best, then none.)
+# Model names are the services' own, best first; when a flight starts, each service's model list is read (``discover``)
 # and a model it doesn't have is dropped ([cloud] models replaces a service's list).
 PROVIDERS: tuple[Provider, ...] = (
     # The free Experiment plan allows ministral at 30-750 requests a minute; mistral-small and -medium show a
@@ -91,10 +87,6 @@ PROVIDERS: tuple[Provider, ...] = (
              key="free", signup="https://build.nvidia.com", note="Free developer access."),
     Provider("siliconflow", "SiliconFlow", "https://api.siliconflow.com/v1", ("Qwen/Qwen3-8B", "deepseek-ai/DeepSeek-V3"),
              key="free", signup="https://cloud.siliconflow.com", note="Some models free; the rest from credits."),
-    Provider("pollinations", "Pollinations", "https://text.pollinations.ai/openai", ("openai-fast",), key="none",
-             signup="https://enter.pollinations.ai",
-             note="No key, no account. Its anonymous allowance is small and comes and goes: when it's used up, the "
-                  "next service answers."),
 )
 BY_ID = {p.id: p for p in PROVIDERS}
 
@@ -380,11 +372,6 @@ class CloudBackend:
     def _failed(self, route: Route, exc: CloudError) -> None:
         with self._lock:
             route.last_error = exc.detail
-            if exc.kind == "model" and route.provider.key == "none":
-                # The service with no key has only its one model, and when it says that's "invalid" the fault is its own
-                # (Pollinations' "openai-fast" was sent on to a model it didn't have, for every new question): rested and
-                # tried again, never out for the flight.
-                exc = CloudError("down", exc.detail, exc.retry_after)
             if exc.kind in ("auth", "model"):
                 route.dead = exc.detail
                 if exc.kind == "auth":  # the key is the service's: every model there is out
@@ -396,10 +383,6 @@ class CloudBackend:
             route.strikes += 1
             wait = exc.retry_after if exc.retry_after else min(COOLDOWN_S * 2 ** (route.strikes - 1), COOLDOWN_MAX_S)
             route.until = self._clock() + wait
-            if exc.kind == "limit" and route.provider.key == "none":  # an anonymous allowance is the service's
-                for r in self.routes:
-                    if r.provider.id == route.provider.id:
-                        r.until = max(r.until, route.until)
             log.info("Cloud model %s resting %.0f s: %s", route.name, wait, exc.detail)
 
     # --- for the settings page --------------------------------------------------------------------------------
@@ -481,7 +464,7 @@ class KeyStore:
             self.tokens.delete(f"cloud:{provider}")
 
     def all(self) -> dict[str, str]:
-        found = {p.id: k for p in PROVIDERS if p.takes_key and (k := self.get(p.id))}
+        found = {p.id: k for p in PROVIDERS if (k := self.get(p.id))}
         if k := self.get(CUSTOM):
             found[CUSTOM] = k
         return found

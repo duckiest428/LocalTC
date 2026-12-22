@@ -1161,8 +1161,8 @@ class PilotMonitoring:
                                                  text.lower())
                 return [*exchanges, self._say(t, "Can't tell that from here." if asked else "Copy.")]
             if exchanges and exchanges[-1].outcome in ("timeout", "error"):
-                # No reply at all: the words were heard well, so not "Say again?" (a cloud with only Pollinations, which
-                # answers about once in 45 seconds, had the copilot say it to every question). Said so, and why.
+                # No reply at all: the words were heard well, so not "Say again?" (with the
+                # cloud's only service down, the copilot said it to every question). Said so, and why.
                 return [*exchanges, *self._unanswered(t, exchanges[-1])]
             return [*exchanges, self._say(t, "Say again?")]  # a command it couldn't make out
         if reading.command is None:
@@ -1187,13 +1187,7 @@ class PilotMonitoring:
         if t - self._unanswered_t >= UNANSWERED_TOLD_S:
             self._unanswered_t = t
             why = "it took too long" if failed.outcome == "timeout" else (failed.detail or "its service failed")
-            routes = getattr(getattr(self.model, "backend", None), "routes", None) or []
-            only_pollinations = bool(routes) and all(getattr(r.provider, "id", "") == "pollinations" for r in routes) \
-                and getattr(self.model.backend, "fallback", None) is None
-            hint = (" The cloud has only Pollinations, the service with no key, which allows one answer every 45 seconds "
-                    "and is often at its limit or down: a free Mistral key (Settings > Cloud, no card needed) answers "
-                    "every call.") if only_pollinations else ""
-            out.append(AtcAlert(t=t, kind="copilot", detail=f"its language model didn't answer ({why}).{hint}"))
+            out.append(AtcAlert(t=t, kind="copilot", detail=f"its language model didn't answer ({why})."))
         return out
 
     def _do(self, t: float, cmd: Command) -> list[Any]:

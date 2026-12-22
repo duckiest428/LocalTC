@@ -296,7 +296,7 @@ class LlmConfig(_Section):
     replay: Literal["recorded", "live", "off"] = "recorded"  # model answers during a replay
 
 
-CLOUD_ORDER = ["mistral", "groq", "aistudio", "cloudflare", "nvidia", "siliconflow", "pollinations"]
+CLOUD_ORDER = ["mistral", "groq", "aistudio", "cloudflare", "nvidia", "siliconflow"]
 
 
 class CloudConfig(_Section):
@@ -305,7 +305,7 @@ class CloudConfig(_Section):
     here."""
 
     enabled: bool = False
-    # The services to try, first to last: Mistral (the most generous free limits), then the one needing no key. A service that needs a key and has none is skipped.
+    # The services to try, first to last: Mistral (the most generous free limits) first. A service that needs a key and has none is skipped.
     order: list[str] = msgspec.field(default_factory=lambda: list(CLOUD_ORDER))
     models: dict[str, list[str]] = msgspec.field(default_factory=dict)  # a service's models, replacing its own list
     # Your own service speaking the OpenAI chat-completions API (OpenAI, OpenRouter, LM Studio, vLLM ...): its address
@@ -748,6 +748,9 @@ def _migrate(data: dict) -> dict:
         data["ground"].pop("ramp_mhz", None)  # (it's always sim_api.ramp.RAMP_MHZ now)
     if isinstance(data.get("ui"), dict):
         data["ui"].pop("chart_source", None)  # (the in-game charts are gone: the EFB's are ChartFox's)
+    cloud = data.get("cloud")
+    if isinstance(cloud, dict) and "pollinations" in (cloud.get("order") or ()):  # (gone: it hardly ever answered)
+        data = {**data, "cloud": {**cloud, "order": [p for p in cloud["order"] if p != "pollinations"]}}
     llm = data.get("llm")
     if isinstance(llm, dict) and "understanding" in llm:
         llm = dict(llm)

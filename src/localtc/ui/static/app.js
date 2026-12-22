@@ -1914,14 +1914,14 @@ const Settings = {
   // Cloud language models: optional, off by default, recommended for quality. Keys go to the system's credential
   // store through the app and never come back to the page.
   hasCloud(st) {
-    return !!st.cloud?.enabled && (S.cloud?.providers || []).some((p) => p.key === "none" || p.has_key);
+    return !!st.cloud?.enabled && (S.cloud?.providers || []).some((p) => (p.custom ? p.set_up : p.has_key));
   },
   cloudCard(st) {
     const c = S.cloud;
     if (!c) return "";
     const on = !!st.cloud?.enabled;
-    const kinds = { none: ["No key", "ok"], free: ["Free key", ""], required: ["Paid key", "muted"], optional: ["Your own", ""] };
-    const ready = (p) => (p.custom ? p.set_up : p.key === "none" || p.has_key);
+    const kinds = { free: ["Free key", ""], required: ["Paid key", "muted"], optional: ["Your own", ""] };
+    const ready = (p) => (p.custom ? p.set_up : p.has_key);
     const live = Object.fromEntries((c.live || []).map((r) => [r.route.split("/")[0], r]));
     const state = (p) => {
       const r = live[p.id];
@@ -1937,7 +1937,7 @@ const Settings = {
           better than one small enough to run beside the sim, and it's given the whole flight (the route, every clearance,
           the ATIS, what was said) where the model on this PC gets only the essentials. Off unless you turn it on: while it's
           on, what you say and your flight's details go to the service answering. Mistral is tried first (the most generous free
-          limits), Pollinations (no key) last; one that's busy, out of allowance or down steps aside and the next answers.</p>
+          limits); one that's busy, out of allowance or down steps aside and the next answers.</p>
         <label class="check-row"><input type="checkbox" id="s-cloud" ${on ? "checked" : ""}> Use cloud language models (from the next flight)</label>
         <label class="check-row"><input type="checkbox" id="s-cloud-local" ${st.cloud?.local_fallback ? "checked" : ""}> When every cloud service fails, the model on this PC answers (if Ollama is running)</label>
         ${c.via ? `<p class="small">This flight's last answer came from <b>${esc(c.via)}</b>.</p>` : ""}
@@ -1946,11 +1946,11 @@ const Settings = {
         <div class="cloud-list">${c.providers.map((p) => `<details class="cloud-row" data-provider="${p.id}" data-cloud-fold="${p.id}" ${this.cloudOpen?.has(p.id) ? "open" : ""}>
           <summary class="cloud-name"><b>${esc(p.name)}</b> <span class="cloud-kind ${kinds[p.key][1]}">${kinds[p.key][0]}</span> ${state(p)}</summary>
           <div class="cloud-body">
-            ${p.custom ? this.customCloud(p) : `<div class="small muted">${esc(p.note)} ${p.signup && p.key !== "none" ? `<a href="${esc(p.signup)}">Get a key</a>` : ""}</div>
+            ${p.custom ? this.customCloud(p) : `<div class="small muted">${esc(p.note)} ${p.signup ? `<a href="${esc(p.signup)}">Get a key</a>` : ""}</div>
             <div class="small muted">Models, in order: ${p.models.map(esc).join(", ")}</div>`}
-          <div class="cloud-key">${p.key === "none" ? "" : `<input type="password" autocomplete="off" spellcheck="false"
+          <div class="cloud-key"><input type="password" autocomplete="off" spellcheck="false"
               placeholder="${p.has_key ? "Key saved: paste a new one to replace it" : p.id === "cloudflare" ? "ACCOUNT_ID:API_TOKEN" : p.custom ? "Its API key, if it needs one" : "Paste your API key"}" data-key="${p.id}">
-            <button class="btn small" data-key-save="${p.id}">Save</button>${p.has_key ? `<button class="btn small" data-key-clear="${p.id}">Remove</button>` : ""}`}
+            <button class="btn small" data-key-save="${p.id}">Save</button>${p.has_key ? `<button class="btn small" data-key-clear="${p.id}">Remove</button>` : ""}
             <button class="btn small" data-cloud-test="${p.id}" ${ready(p) ? "" : "disabled"}>Test</button></div>
           <div class="small cloud-test" id="cloud-test-${p.id}"></div></div></details>`).join("")}</div>
         </details>

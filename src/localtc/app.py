@@ -166,17 +166,12 @@ async def cloud_model(cfg: Config, source: SimSource):
     found = await asyncio.to_thread(lambda: discover(cloud_routes(cfg)))
     local = await local_model(cfg, source, behind_cloud=True) if cfg.cloud.local_fallback and cfg.llm.enabled else None
     if not found:
-        log.warning("Cloud language models are on, but no service can be used (each needs a key in Settings > Cloud)%s",
-                    ": using the local model" if local is not None else "")
+        log.warning("Cloud language models are on, but no service has a key, so %s. A free Mistral key (Settings > Cloud, "
+                    "no card needed) turns them on.", "the model on this PC answers" if local is not None else
+                    "ATC and the copilot have the script's words only")
         return local
     services = list(dict.fromkeys(r.provider.name for r in found))
     log.info("Cloud language models: %s%s", ", ".join(services), ", then the local model" if local is not None else "")
-    if services == ["Pollinations"]:
-        # The one needing no key answers once every 45 s: about every other call fell to the local model (or to
-        # nothing), and the call waited for Pollinations first.
-        log.warning("The cloud has only Pollinations, which answers once every 45 seconds: most calls in a busy moment "
-                    "go to the %s. A free Mistral key (Settings > Cloud, no card needed) answers every call.",
-                    "local model instead, on this PC" if local is not None else "script instead", extra=CONSOLE)
     return CloudBackend(found, fallback=local)
 
 

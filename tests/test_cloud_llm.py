@@ -26,6 +26,9 @@ def ok(content: str = '{"reply": "altimeter 29.92"}'):
     return 200, {}, json.dumps({"choices": [{"message": {"content": content}}]}).encode()
 
 
+FREE = cloud.custom_provider("https://free.example/v1", ["some-model"])  # a service that needs no key
+
+
 class Net:
     """A fake internet: each host answers from its script, and every call is noted."""
 
@@ -58,11 +61,19 @@ class Local:
         return LlmReply(self.text, 10.0) if self.text else LlmReply(None, 10.0, "timeout")
 
 
-def test_keyed_services_come_first_pollinations_last_and_keyless_ones_are_skipped():
-    found = routes(CLOUD_ORDER, {"groq": "k1"})
-    assert [r.provider.id for r in found][0] == "groq" and found[-1].provider.id == "pollinations"
-    assert {r.provider.id for r in found} == {"pollinations", "groq"}  # no key, no Mistral
+def test_only_the_services_with_a_key_are_tried_in_order():
+    found = routes(CLOUD_ORDER, {"groq": "k1", "nvidia": "k2"})
+    assert list(dict.fromkeys(r.provider.id for r in found)) == ["groq", "nvidia"]  # no key, no Mistral
     assert all(r.key == "k1" for r in found if r.provider.id == "groq")
+    assert routes(CLOUD_ORDER, {}) == []
+
+
+def test_pollinations_goes_from_a_saved_order(tmp_path):
+    from localtc.config import _migrate
+
+    old = {"cloud": {"enabled": True, "order": ["groq", "pollinations"]}}
+    assert _migrate(old)["cloud"] == {"enabled": True, "order": ["groq"]}
+    assert "pollinations" not in CLOUD_ORDER
 
 
 def test_models_setting_replaces_a_services_list():
@@ -75,39 +86,39 @@ def test_cloud_is_off_by_default():
 
 
 def test_first_route_answers_with_the_full_context_and_the_schema():
-    net = Net({"pollinations": [ok()]})
-    backend = CloudBackend(routes(["pollinations"], {}), transport=net)
+    net = Net({"free.example": [ok()]})
+    backend = CloudBackend(routes(["custom"], {}, custom=FREE), transport=net)
     reply = backend.complete(REQ, timeout_s=5)
     assert reply.text == '{"reply": "altimeter 29.92"}'
     system = net.calls[0][1]["messages"][0]["content"]
     assert "- altimeter: 29.92" in system and "JSON schema" in system
     assert net.calls[0][1]["max_tokens"] >= 1024  # room for models that think first
     assert "Authorization" not in net.calls[0][2]  # no key, none sent
-    assert backend.last_via == "pollinations/openai-fast"
+    assert backend.last_via == "custom/some-model"
 
 
 def test_rate_limit_falls_through_and_the_service_rests():
     clock = Clock()
-    net = Net({"pollinations": [(402, {}, b"{}")], "groq": [ok()]})
-    backend = CloudBackend(routes(["pollinations", "groq"], {"groq": "k"}), transport=net, clock=clock)
+    net = Net({"free.example": [(402, {}, b"{}")], "groq": [ok()]})
+    backend = CloudBackend(routes(["custom", "groq"], {"groq": "k"}, custom=FREE), transport=net, clock=clock)
     assert backend.complete(REQ, timeout_s=5).text
     assert backend.complete(REQ, timeout_s=5).text
     hosts = net.hosts()
-    assert hosts[0].startswith("text.pollinations.ai") and hosts[1].startswith("api.groq.com")
-    assert hosts[2].startswith("api.groq.com")  # pollinations resting: not asked again
+    assert hosts[0].startswith("free.example") and hosts[1].startswith("api.groq.com")
+    assert hosts[2].startswith("api.groq.com")  # resting: not asked again
     assert net.calls[1][2]["Authorization"] == "Bearer k"
     clock.t += cloud.COOLDOWN_S + 1
     backend.complete(REQ, timeout_s=5)
-    assert net.hosts()[3].startswith("text.pollinations.ai")  # rested: first again
+    assert net.hosts()[3].startswith("free.example")  # rested: first again
 
 
 def test_rest_doubles_and_honours_retry_after():
     clock = Clock()
-    net = Net({"pollinations": [(429, {"Retry-After": "7"}, b"{}")]})
-    backend = CloudBackend(routes(["pollinations"], {}), transport=net, clock=clock)
+    net = Net({"free.example": [(429, {"Retry-After": "7"}, b"{}")]})
+    backend = CloudBackend(routes(["custom"], {}, custom=FREE), transport=net, clock=clock)
     backend.complete(REQ, timeout_s=5)
     assert backend.routes[0].until == pytest.approx(clock.t + 7)
-    net.answers["pollinations"] = [(503, {}, b"{}")]
+    net.answers["free.example"] = [(503, {}, b"{}")]
     clock.t += 8
     backend.complete(REQ, timeout_s=5)
     assert backend.routes[0].until == pytest.approx(clock.t + 2 * cloud.COOLDOWN_S)  # second strike
@@ -135,8 +146,8 @@ def test_prose_or_fenced_json_is_taken_and_non_json_moves_on():
     assert extract_json('Sure! ```json\n{"a": 1}\n```') == '{"a": 1}'
     assert extract_json('<think>hmm {x}</think>{"a": 2}') == '{"a": 2}'
     assert extract_json("no json here") is None
-    net = Net({"pollinations": [ok("I can't help with that")], "mistral": [ok('{"reply": "ok"}')]})
-    backend = CloudBackend(routes(["pollinations", "mistral"], {"mistral": "k"}), transport=net)
+    net = Net({"free.example": [ok("I can't help with that")], "mistral": [ok('{"reply": "ok"}')]})
+    backend = CloudBackend(routes(["custom", "mistral"], {"mistral": "k"}, custom=FREE), transport=net)
     assert backend.complete(REQ, timeout_s=5).text == '{"reply": "ok"}'
 
 
@@ -149,16 +160,16 @@ def test_a_service_without_json_mode_is_asked_again_without_it():
 
 
 def test_one_slow_service_never_takes_the_whole_wait():
-    net = Net({"pollinations": [TimeoutError()], "mistral": [ok()]})
-    backend = CloudBackend(routes(["pollinations", "mistral"], {"mistral": "k"}), transport=net)
+    net = Net({"free.example": [TimeoutError()], "mistral": [ok()]})
+    backend = CloudBackend(routes(["custom", "mistral"], {"mistral": "k"}, custom=FREE), transport=net)
     assert backend.complete(REQ, timeout_s=6).text
     assert net.calls[0][3] == pytest.approx(3.0)  # half, leaving the rest for the next
 
 
 def test_everything_down_falls_back_to_the_local_model_with_the_lean_prompt():
     local = Local()
-    net = Net({"pollinations": [OSError("no route")]})
-    backend = CloudBackend(routes(["pollinations"], {}), fallback=local, transport=net)
+    net = Net({"free.example": [OSError("no route")]})
+    backend = CloudBackend(routes(["custom"], {}, custom=FREE), fallback=local, transport=net)
     reply = backend.complete(REQ, timeout_s=5)
     assert reply.text == '{"reply": "local"}' and backend.last_via == "local"
     assert local.calls[0][0] is REQ  # the local backend reads only what it can (it ignores ``context``)
@@ -168,10 +179,10 @@ def test_everything_down_falls_back_to_the_local_model_with_the_lean_prompt():
 
 
 def test_everything_failing_is_an_error_with_reasons():
-    net = Net({"pollinations": [(500, {}, b"{}")]})
-    reply = CloudBackend(routes(["pollinations"], {}), transport=net).complete(REQ, timeout_s=5)
-    assert reply.text is None and "pollinations/openai-fast" in reply.error
-    timed_out = CloudBackend(routes(["pollinations"], {}), transport=Net({"pollinations": [TimeoutError()]}))
+    net = Net({"free.example": [(500, {}, b"{}")]})
+    reply = CloudBackend(routes(["custom"], {}, custom=FREE), transport=net).complete(REQ, timeout_s=5)
+    assert reply.text is None and "custom/some-model" in reply.error
+    timed_out = CloudBackend(routes(["custom"], {}, custom=FREE), transport=Net({"free.example": [TimeoutError()]}))
     assert timed_out.complete(REQ, timeout_s=5).error == "timeout"
 
 
@@ -203,9 +214,9 @@ def test_keys_live_in_the_credential_store():
 
 
 def test_check_reports_each_route():
-    net = Net({"pollinations": [ok('{"ok": true}')], "mistral": [(401, {}, b"{}")]})
-    results = cloud.check(routes(["pollinations", "mistral"], {"mistral": "k"}), transport=net)
-    assert [(r.route.split("/")[0], r.ok) for r in results][:2] == [("pollinations", True), ("mistral", False)]
+    net = Net({"free.example": [ok('{"ok": true}')], "mistral": [(401, {}, b"{}")]})
+    results = cloud.check(routes(["custom", "mistral"], {"mistral": "k"}, custom=FREE), transport=net)
+    assert [(r.route.split("/")[0], r.ok) for r in results][:2] == [("custom", True), ("mistral", False)]
 
 
 def test_a_limit_of_zero_drops_the_model_and_the_next_model_answers():
@@ -224,14 +235,14 @@ def test_a_limit_of_zero_drops_the_model_and_the_next_model_answers():
 
 
 def test_discover_drops_models_the_service_doesnt_offer():
-    found = routes(["mistral", "pollinations"], {"mistral": "k"}, {"mistral": ["gone-model", "ministral-8b-latest"]})
+    found = routes(["mistral", "custom"], {"mistral": "k"}, {"mistral": ["gone-model", "ministral-8b-latest"]}, FREE)
 
     def get(url, headers, timeout_s):
         assert url == "https://api.mistral.ai/v1/models" and headers["Authorization"] == "Bearer k"
         return 200, json.dumps({"data": [{"id": "ministral-8b-latest"}]}).encode()
 
     kept = cloud.discover(found, get=get)
-    assert [r.name for r in kept] == ["mistral/ministral-8b-latest", "pollinations/openai-fast"]
+    assert [r.name for r in kept] == ["mistral/ministral-8b-latest", "custom/some-model"]
     # A service that can't say keeps its list.
     assert len(cloud.discover(found, get=lambda *a: (500, b""))) == 3
 
@@ -246,8 +257,7 @@ def test_cloudflare_key_holds_the_account_and_the_token():
 
 
 def test_the_paid_and_dropped_services_are_gone():
-    assert {p.id for p in cloud.PROVIDERS} == {"mistral", "pollinations", "groq", "aistudio", "cloudflare", "nvidia",
-                                               "siliconflow"}
+    assert {p.id for p in cloud.PROVIDERS} == {"mistral", "groq", "aistudio", "cloudflare", "nvidia", "siliconflow"}
 
 
 def test_the_copilot_gets_its_own_cloud_connection_or_the_local_model():
@@ -337,16 +347,3 @@ def test_the_app_builds_your_own_service_from_the_settings():
     cfg.cloud.custom_url, cfg.cloud.custom_models = "https://openrouter.ai/api/v1", ["openai/gpt-4.1-mini"]
     found = cloud_routes(cfg, keys={"custom": "k"})
     assert found[0].name == "custom/openai/gpt-4.1-mini" and found[0].provider.base_url == "https://openrouter.ai/api/v1"
-
-
-def test_the_keyless_services_model_called_invalid_is_rested_not_dropped():
-    """Pollinations sent "openai-fast" on to a model it didn't have ("Invalid model or alias"), and LocalTC dropped its
-    only model for the flight: with no key and no local model the copilot had nothing at all. Its fault: tried later."""
-    clock = Clock()
-    bad = (400, {}, b'{"error": {"message": "Invalid model or alias: \\"openai/gpt-6-luna:classic\\""}}')
-    net = Net({"pollinations": [bad, ok()]})
-    backend = CloudBackend(routes(["pollinations"], {}), transport=net, clock=clock)
-    assert backend.complete(REQ, timeout_s=5).text is None
-    assert not backend.routes[0].dead
-    clock.t += cloud.COOLDOWN_S + 1
-    assert backend.complete(REQ, timeout_s=5).text

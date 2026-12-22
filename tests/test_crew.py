@@ -554,7 +554,7 @@ def test_right_alt_is_right_alt_under_either_of_its_names():
 
 
 def test_no_reply_from_the_model_isnt_say_again():
-    """The cloud with only Pollinations (its one model broken on its side) had the copilot say "Say again?" to every
+    """The cloud with its only service down had the copilot say "Say again?" to every
     question asked clearly. It says it can't answer now, and the radio log says why, once in a while."""
     from localtc.atc_core.llm.backend import LlmReply
     from localtc.crew.model import CrewModel
@@ -563,13 +563,13 @@ def test_no_reply_from_the_model_isnt_say_again():
 
     class Down(CloudBackend):
         def complete(self, request, *, timeout_s):
-            return LlmReply(None, 10.0, "error: pollinations/openai-fast: service error (503)")
+            return LlmReply(None, 10.0, "error: groq/openai/gpt-oss-20b: service error (503)")
 
     pm = started()
-    pm.model = CrewModel(Down([Route(BY_ID["pollinations"], "openai-fast", "")]))
+    pm.model = CrewModel(Down([Route(BY_ID["groq"], "openai/gpt-oss-20b", "k")]))
     out = pm.observe(IntercomHeard(t=2.0, text="anything interesting coming up"))
     assert said(out) == ["Sorry, can't answer that right now."]
     alerts = [o for o in out if isinstance(o, AtcAlert)]
-    assert len(alerts) == 1 and "Mistral" in alerts[0].detail
+    assert len(alerts) == 1 and "503" in alerts[0].detail
     out = pm.observe(IntercomHeard(t=20.0, text="what do you think of this airline"))
     assert said(out) == ["Sorry, can't answer that right now."] and not [o for o in out if isinstance(o, AtcAlert)]

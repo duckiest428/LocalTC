@@ -448,7 +448,7 @@ The grammar makes the decision. The language model is used only for calls the gr
 
 A timeout or invalid model result falls back to the grammar. Recorded model exchanges allow replay to reproduce a prior flight without making a live model call.
 
-Cloud models are optional and require the user's own API key. Supported services include Mistral, Groq, Google AI Studio, Cloudflare Workers AI, NVIDIA NIM, SiliconFlow, and Pollinations. Custom OpenAI-compatible services can also be configured.
+Cloud models are optional and require the user's own API key. Supported services include Mistral, Groq, Google AI Studio, Cloudflare Workers AI, NVIDIA NIM, and SiliconFlow. Custom OpenAI-compatible services can also be configured.
 
 For the full model timing and fallback behavior, see `config/localtc.toml` and [docs/architecture.md](docs/architecture.md).
 

@@ -79,6 +79,9 @@ a new minor version adds features, a patch fixes them.
   ground. The map moves your aircraft on in between.
 
 ### Removed
+- **Pollinations is gone from the cloud language models:** the one service with no key answered once every 45 seconds at
+  best, and lately not at all. The cloud needs a key now, and Mistral's is free (no card). With the cloud on and no key,
+  the radio log says so as the flight starts.
 - **The in-game charts:** MSFS 2024's own charts are out of the EFB and of LocalTC's window in the sim: they
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
@@ -101,11 +104,8 @@ a new minor version adds features, a patch fixes them.
 - **Flight following with the taxi call:** "ready to taxi, VFR to Montgomery, request flight following" got the taxi
   but no squawk code; ground now gives both. Asked of the tower just after takeoff, it's given there too, not first by
   departure.
-- **The copilot stops saying "Say again?" when its model gave no answer:** with the cloud on and no key, the only
-  service is Pollinations, whose free model has been failing on its side for every new question; LocalTC dropped it for
-  the whole flight and the copilot answered everything "Say again?". It's now rested and tried again, and a question
-  the model can't answer gets "Sorry, can't answer that right now." with the reason in the radio log (and, with only
-  Pollinations, that a free Mistral key answers every call).
+- **The copilot stops saying "Say again?" when its model gave no answer:** it says "Sorry, can't answer that right now."
+  and the radio log says why.
 - **The copilot's key works on keyboards with AltGr:** Right Alt (the intercom key) on a German, French, Polish or other
   keyboard with AltGr comes with a Left Ctrl of Windows' own, again and again while it's held, and LocalTC took every
   press for a shortcut and threw it away: the key lit up and the copilot heard nothing. Only a real key with it (Alt+Tab)

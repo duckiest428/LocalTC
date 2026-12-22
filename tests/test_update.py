@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import re
+import sys
 import tomllib
 import zipfile
 from pathlib import Path
@@ -139,11 +140,12 @@ def test_a_linux_copy_not_set_up_by_install_sh_is_told_how(tmp_path):
     assert not ok and "install.sh" in why
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux's updater: os.kill(pid, 0) there asks if LocalTC still runs, "
+                                                    "on Windows it's a Ctrl+C (Windows has its own, apply_script)")
 def test_the_linux_update_mirrors_the_release_and_keeps_the_environment(tmp_path, monkeypatch):
     """The Python that installs an update on Linux, really run: new files in, old ones out, .venv and the
     recordings untouched, the launcher executable again (a zip keeps no modes), the staged folder removed."""
     import subprocess
-    import sys
 
     monkeypatch.setattr(update, "updates_dir", lambda: tmp_path / "updates")
     root = tmp_path / "LocalTC"

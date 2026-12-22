@@ -12,7 +12,7 @@ import sys
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import msgspec
 
@@ -297,6 +297,9 @@ class LlmConfig(_Section):
 
 
 CLOUD_ORDER = ["mistral", "groq", "aistudio", "cloudflare", "nvidia", "siliconflow"]
+CHATGPT_SERVICE = "chatgpt-plan"
+CHATGPT_DEFAULT_MODEL = "gpt-6-luna"
+ChatGPTEffort = Literal["model", "none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
 
 class CloudConfig(_Section):
@@ -307,6 +310,12 @@ class CloudConfig(_Section):
     enabled: bool = False
     # The services to try, first to last: Mistral (the most generous free limits) first. A service that needs a key and has none is skipped.
     order: list[str] = msgspec.field(default_factory=lambda: list(CLOUD_ORDER))
+    disabled: list[str] = msgspec.field(default_factory=lambda: [CHATGPT_SERVICE])  # services switched off, keys kept
+    # The pilot's own ChatGPT plan (llm.chatgpt_plan; Windows), tried first when it's on: the model, and how hard it
+    # thinks for ATC (quick) and for the crew.
+    chatgpt_model: Annotated[str, msgspec.Meta(pattern=r"^[^\s]+$", max_length=200)] = CHATGPT_DEFAULT_MODEL
+    chatgpt_atc_effort: ChatGPTEffort = "none"
+    chatgpt_crew_effort: ChatGPTEffort = "low"
     models: dict[str, list[str]] = msgspec.field(default_factory=dict)  # a service's models, replacing its own list
     # Your own service speaking the OpenAI chat-completions API (OpenAI, OpenRouter, LM Studio, vLLM ...): its address
     # up to the version (".../v1"; https, or http on this PC or your network), its models, first to last, and a name
@@ -744,6 +753,14 @@ def _managed(data: dict) -> dict:
 def _migrate(data: dict) -> dict:
     """One file's settings from an older version, in today's names: ``[llm] understanding`` is ``[llm] mode`` (the
     app's next save writes it so). Each file on its own, so a saved choice still wins over the config file's."""
+    if isinstance(data.get("cloud"), dict):
+        c = data["cloud"] = dict(data["cloud"])
+        if c.pop("backend", None) == "chatgpt" and "disabled" not in c:
+            # The previous ChatGPT mode only used the subscription and the optional local fallback.
+            c["disabled"] = ["custom", *CLOUD_ORDER]
+        if (effort := c.pop("chatgpt_effort", None)) is not None:
+            c.setdefault("chatgpt_atc_effort", "none" if effort == "localtc" else effort)
+            c.setdefault("chatgpt_crew_effort", "low" if effort == "localtc" else effort)
     if isinstance(data.get("ground"), dict):
         data["ground"].pop("ramp_mhz", None)  # (it's always sim_api.ramp.RAMP_MHZ now)
     if isinstance(data.get("ui"), dict):

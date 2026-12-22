@@ -79,7 +79,7 @@ It runs on your own PC, works offline, and is free. There is no subscription.
 </td>
 <td valign="top">
 <h3>Local and private</h3>
-<p>The main features run entirely on your PC. A cloud language model or cloud voice is optional and uses a key from the account you choose. Voice and flight data do not pass through a LocalTC server.</p>
+<p>The main features run entirely on your PC. Cloud language models and cloud voices are optional. Voice and flight data do not pass through a LocalTC server.</p>
 </td>
 </tr>
 <tr>
@@ -448,7 +448,7 @@ The grammar makes the decision. The language model is used only for calls the gr
 
 A timeout or invalid model result falls back to the grammar. Recorded model exchanges allow replay to reproduce a prior flight without making a live model call.
 
-Cloud models are optional and require the user's own API key. Supported services include Mistral, Groq, Google AI Studio, Cloudflare Workers AI, NVIDIA NIM, and SiliconFlow. Custom OpenAI-compatible services can also be configured.
+Cloud models are optional. Configure services such as Mistral, Groq, Google AI Studio, Cloudflare Workers AI, NVIDIA NIM, or SiliconFlow with your own API key in **Settings → AI & models → Cloud language models → Services**. You can also configure an OpenAI-compatible service. On Windows, sign in with an eligible ChatGPT account and enable **ChatGPT subscription** in the same list. Load the account's model list or enter a model name, then set the ATC and crew reasoning efforts separately. **Test connection** uses the saved model and efforts. Service changes apply from the next flight.
 
 For the full model timing and fallback behavior, see `config/localtc.toml` and [docs/architecture.md](docs/architecture.md).
 

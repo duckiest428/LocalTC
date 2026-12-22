@@ -7,6 +7,11 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **Use your ChatGPT plan** (Windows, thanks to Alex Henry): Settings > AI & models > Cloud language models > Services >
+  ChatGPT subscription. Sign in with ChatGPT in your browser, no API key, and ATC and the crew are answered from your
+  Plus or Pro plan. Pick the model from your account's list, set how hard it thinks for ATC and for the crew
+  separately, and test it there. Off until you turn it on.
+- **Each cloud service can be switched off** in the same list, its key kept: only the ones switched on answer.
 - **LocalTC's traffic with VATSIM or IVAO too:** Settings > Traffic. With a network hybrid its aircraft are the
   traffic and LocalTC's stays off, as before; turned on, you get both. When LocalTC's traffic is left out for a
   network, the radio log says so as the flight starts.

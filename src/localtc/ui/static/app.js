@@ -1896,8 +1896,9 @@ const Settings = {
   },
   async save(section, key, value) {
     try {
-      const r = await api("settings", { settings: { [section]: { [key]: value } } });
-      if (S.settings) S.settings.settings[section][key] = value;
+      const changes = typeof key === "string" ? { [key]: value } : key;
+      const r = await api("settings", { settings: { [section]: changes } });
+      if (S.settings) Object.assign(S.settings.settings[section], changes);
       if ($("#restart-bar")) $("#restart-bar").hidden = !r.restart;
       if ($("#saved-note")) {
         $("#saved-note").textContent = "Saved";
@@ -1914,21 +1915,71 @@ const Settings = {
   // Cloud language models: optional, off by default, recommended for quality. Keys go to the system's credential
   // store through the app and never come back to the page.
   hasCloud(st) {
-    return !!st.cloud?.enabled && (S.cloud?.providers || []).some((p) => (p.custom ? p.set_up : p.has_key));
+    if (!st.cloud?.enabled) return false;
+    return (S.cloud?.providers || []).some((p) => this.cloudServiceEnabled(st, p) && this.cloudServiceReady(p));
+  },
+  cloudServiceEnabled(st, p) {
+    return !st.cloud.disabled.includes(p.id) && (p.subscription || p.custom || st.cloud.order.includes(p.id));
+  },
+  cloudServiceReady(p) {
+    if (p.subscription) return S.cloud.chatgpt?.state === "connected";
+    return p.custom ? p.set_up : p.has_key;
+  },
+  chatgptControls(chatgpt, cloud) {
+    const state = chatgpt.state;
+    const busy = ["signing-in", "cancelling", "disconnecting"].includes(state);
+    const ready = state === "connected";
+    const efforts = [["model", "Model default"],
+      ["none", "None"], ["minimal", "Minimal"], ["low", "Low"], ["medium", "Medium"], ["high", "High"],
+      ["xhigh", "Extra high"], ["max", "Maximum"]];
+    const effortOptions = (selected) => efforts.map(([value, label]) =>
+      `<option value="${value}" ${value === selected ? "selected" : ""}>${esc(label)}</option>`).join("");
+    const statuses = {
+      connected: "Connected", disconnected: "Not connected", consent: "Plan usage needs approval",
+      unreadable: "Saved connection unavailable", unsupported: "Available on Windows",
+      "signing-in": "Finish signing in in your browser…", cancelling: "Cancelling…", disconnecting: "Disconnecting…",
+    };
+    return `<div id="cloud-chatgpt">
+        <div class="small muted">Use your ChatGPT plan for eligible AI requests.</div>
+        <div class="small" role="status">${esc(statuses[state] || "Not connected")}${chatgpt.detail ? ` · ${esc(chatgpt.detail)}` : ""}</div>
+        <div class="cloud-key">
+          ${(!busy && ["connected", "disconnected", "consent"].includes(state)) ? `<button class="btn small" data-chatgpt-action="sign-in">${ready ? "Sign in again" : "Sign in with ChatGPT"}</button>` : ""}
+          ${state === "signing-in" ? '<button class="btn small" data-chatgpt-action="cancel">Cancel</button>' : ""}
+          ${ready ? '<button class="btn small" data-cloud-test="chatgpt-plan">Test connection</button>' : ""}
+          ${["connected", "consent", "unreadable"].includes(state) ? '<button class="btn small" data-chatgpt-action="disconnect">Disconnect</button>' : ""}
+          ${state !== "unsupported" ? '<a class="small" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage</a>' : ""}
+        </div>
+        <div class="small cloud-test" id="cloud-test-chatgpt-plan" role="status"></div>
+        ${state === "unsupported" ? "" : `<form class="chatgpt-model-settings" id="chatgpt-model-settings">
+          <div class="chatgpt-model-fields">
+            <label class="chatgpt-model-name">Model name<input id="chatgpt-model" value="${esc(cloud.chatgpt_model)}" maxlength="200" spellcheck="false" required></label>
+            <label class="chatgpt-effort">ATC effort<select id="chatgpt-atc-effort">${effortOptions(cloud.chatgpt_atc_effort)}</select></label>
+            <label class="chatgpt-effort">Copilot / crew effort<select id="chatgpt-crew-effort">${effortOptions(cloud.chatgpt_crew_effort)}</select></label>
+            <button type="submit" class="btn small">Save settings</button>
+            ${ready ? '<button type="button" id="chatgpt-load-models" class="btn small" aria-controls="chatgpt-model-picker" aria-expanded="false">Load available models</button>' : ""}
+          </div>
+          <label class="chatgpt-model-picker" id="chatgpt-model-picker" hidden>Available models<select id="chatgpt-models" size="6"></select></label>
+        </form>
+        <div class="small muted" id="chatgpt-model-status" role="status">Save to apply from the next flight. Test connection uses the saved settings.</div>`}
+      </div>`;
   },
   cloudCard(st) {
     const c = S.cloud;
     if (!c) return "";
     const on = !!st.cloud?.enabled;
+    const chatgpt = c.chatgpt || { state: "unsupported" };
     const kinds = { free: ["Free key", ""], required: ["Paid key", "muted"], optional: ["Your own", ""] };
-    const ready = (p) => (p.custom ? p.set_up : p.has_key);
+    const enabled = (p) => this.cloudServiceEnabled(st, p);
+    const ready = (p) => enabled(p) && this.cloudServiceReady(p);
     const live = Object.fromEntries((c.live || []).map((r) => [r.route.split("/")[0], r]));
     const state = (p) => {
       const r = live[p.id];
+      if (!enabled(p)) return '<span class="mstatus muted">disabled</span>';
       if (r?.dead) return `<span class="mstatus missing">${esc(r.dead)}</span>`;
       if (r?.resting_s) return `<span class="mstatus missing">resting ${r.resting_s} s</span>`;
       if (r?.ok) return `<span class="mstatus ok">&#10003; ${r.ok} answers</span>`;
       if (ready(p)) return '<span class="mstatus ok">ready</span>';
+      if (p.subscription) return '<span class="mstatus muted">needs ChatGPT sign-in</span>';
       return p.custom ? '<span class="mstatus muted">needs an address and a model</span>' : '<span class="mstatus muted">needs a key</span>';
     };
     return `<div class="card" id="cloud-card" data-section="models">
@@ -1936,27 +1987,27 @@ const Settings = {
         <p class="muted small">A large model in the cloud understands your calls and words ATC's and the copilot's replies far
           better than one small enough to run beside the sim, and it's given the whole flight (the route, every clearance,
           the ATIS, what was said) where the model on this PC gets only the essentials. Off unless you turn it on: while it's
-          on, what you say and your flight's details go to the service answering. Mistral is tried first (the most generous free
-          limits); one that's busy, out of allowance or down steps aside and the next answers.</p>
+          on, what you say and your flight's details go to the service answering. One that's
+          busy, out of allowance or down steps aside and the next answers.</p>
         <label class="check-row"><input type="checkbox" id="s-cloud" ${on ? "checked" : ""}> Use cloud language models (from the next flight)</label>
         <label class="check-row"><input type="checkbox" id="s-cloud-local" ${st.cloud?.local_fallback ? "checked" : ""}> When every cloud service fails, the model on this PC answers (if Ollama is running)</label>
         ${c.via ? `<p class="small">This flight's last answer came from <b>${esc(c.via)}</b>.</p>` : ""}
         <details class="cloud-services" ${this.cloudOpen?.has("_all") ? "open" : ""} data-cloud-fold="_all">
           <summary><b>Services</b> <span class="muted small">${c.providers.filter(ready).length} of ${c.providers.length} ready</span></summary>
         <div class="cloud-list">${c.providers.map((p) => `<details class="cloud-row" data-provider="${p.id}" data-cloud-fold="${p.id}" ${this.cloudOpen?.has(p.id) ? "open" : ""}>
-          <summary class="cloud-name"><b>${esc(p.name)}</b> <span class="cloud-kind ${kinds[p.key][1]}">${kinds[p.key][0]}</span> ${state(p)}</summary>
+          <summary class="cloud-name"><b>${esc(p.name)}</b> ${p.subscription ? '<span class="cloud-kind">Subscription</span>' : `<span class="cloud-kind ${kinds[p.key][1]}">${kinds[p.key][0]}</span>`} ${state(p)}</summary>
           <div class="cloud-body">
-            ${p.custom ? this.customCloud(p) : `<div class="small muted">${esc(p.note)} ${p.signup ? `<a href="${esc(p.signup)}">Get a key</a>` : ""}</div>
+            <label class="check-row"><input type="checkbox" data-cloud-enabled="${esc(p.id)}" ${enabled(p) ? "checked" : ""} ${p.subscription && chatgpt.state === "unsupported" ? "disabled" : ""}> Use ${esc(p.name)} for cloud requests</label>
+            ${p.subscription ? this.chatgptControls(chatgpt, st.cloud) : `${p.custom ? this.customCloud(p) : `<div class="small muted">${esc(p.note)} ${p.signup ? `<a href="${esc(p.signup)}">Get a key</a>` : ""}</div>
             <div class="small muted">Models, in order: ${p.models.map(esc).join(", ")}</div>`}
           <div class="cloud-key"><input type="password" autocomplete="off" spellcheck="false"
               placeholder="${p.has_key ? "Key saved: paste a new one to replace it" : p.id === "cloudflare" ? "ACCOUNT_ID:API_TOKEN" : p.custom ? "Its API key, if it needs one" : "Paste your API key"}" data-key="${p.id}">
             <button class="btn small" data-key-save="${p.id}">Save</button>${p.has_key ? `<button class="btn small" data-key-clear="${p.id}">Remove</button>` : ""}
             <button class="btn small" data-cloud-test="${p.id}" ${ready(p) ? "" : "disabled"}>Test</button></div>
-          <div class="small cloud-test" id="cloud-test-${p.id}"></div></div></details>`).join("")}</div>
+          <div class="small cloud-test" id="cloud-test-${p.id}"></div>`}</div></details>`).join("")}</div>
         </details>
-        <p class="muted small">Qwen Chat's, Qoder's and OpenCode's own unlimited free use is only for their own apps, so LocalTC
-          can't use them. The order and each
-          service's models can be changed in the settings file ([cloud] order, models).</p>
+        <p class="muted small">Service changes apply from the next flight. Only enabled services can answer or act as a fallback.
+          Change the provider order and configured models in the settings file ([cloud] order, models).</p>
       </div>`;
   },
   // Your own service speaking the OpenAI chat-completions API: its address, its models and a name (the key below, kept
@@ -2087,7 +2138,128 @@ const Settings = {
   },
   bindCloud() {
     const on = (id, ev, fn) => $(id)?.addEventListener(ev, fn);
+    this.chatgptPickerEvents?.abort();
+    this.chatgptPickerEvents = null;
     on("#s-cloud", "change", (e) => this.save("cloud", "enabled", e.target.checked));
+    on("#chatgpt-model-settings", "submit", async (event) => {
+      event.preventDefault();
+      const button = event.submitter || $("#chatgpt-model-settings button[type=submit]");
+      const input = $("#chatgpt-model");
+      const status = $("#chatgpt-model-status");
+      const model = input.value.trim();
+      if (!model || /\s/.test(model)) {
+        status.textContent = "Enter a model name without spaces.";
+        input.focus();
+        return;
+      }
+      button.disabled = true;
+      if (await this.save("cloud", { chatgpt_model: model, chatgpt_atc_effort: $("#chatgpt-atc-effort").value,
+        chatgpt_crew_effort: $("#chatgpt-crew-effort").value })) {
+        input.value = model;
+        status.textContent = "Model settings saved. Test the connection now or use them from the next flight.";
+        $("#cloud-test-chatgpt-plan").textContent = "";
+      }
+      button.disabled = false;
+    });
+    const picker = $("#chatgpt-model-picker"), modelsButton = $("#chatgpt-load-models");
+    const list = $("#chatgpt-models"), modelStatus = $("#chatgpt-model-status");
+    const closePicker = (message = "Save to apply from the next flight. Test connection uses the saved settings.") => {
+      this.chatgptPickerEvents?.abort();
+      this.chatgptPickerEvents = null;
+      picker.hidden = true;
+      modelsButton.setAttribute("aria-expanded", "false");
+      modelStatus.textContent = message;
+    };
+    const chooseModel = () => {
+      if (!list.value) return;
+      const input = $("#chatgpt-model");
+      input.value = list.value;
+      closePicker("Model selected. Save settings to apply it.");
+      input.focus();
+    };
+    on("#chatgpt-models", "click", (event) => {
+      // Native listboxes can dispatch clicks to the select itself. Leave its scrollbar alone.
+      if (event.target.tagName === "OPTION" || event.clientX < list.getBoundingClientRect().left + list.clientLeft + list.clientWidth) {
+        chooseModel();
+      }
+    });
+    on("#chatgpt-models", "keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        chooseModel();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        closePicker();
+        modelsButton.focus();
+      }
+    });
+    on("#chatgpt-load-models", "click", async () => {
+      if (!picker.hidden) { closePicker(); return; }
+      const button = modelsButton, status = modelStatus;
+      button.disabled = true;
+      status.textContent = "Loading models…";
+      try {
+        const { models } = await api("cloud/chatgpt/models", {});
+        if (!list.isConnected) return;
+        list.replaceChildren(...models.map(({ label, slug }) => new Option(label === slug ? slug : `${label} (${slug})`, slug)));
+        list.selectedIndex = -1;
+        list.size = Math.max(2, Math.min(6, models.length));
+        status.textContent = models.length ? `${models.length} available. Choose a model or enter its name.` : "No models were listed for this account.";
+        if (models.length) {
+          picker.hidden = false;
+          button.setAttribute("aria-expanded", "true");
+          this.chatgptPickerEvents = new AbortController();
+          const dismissOutside = (event) => {
+            if (!picker.contains(event.target) && !button.contains(event.target)) closePicker();
+          };
+          document.addEventListener("click", dismissOutside, { signal: this.chatgptPickerEvents.signal });
+          document.addEventListener("focusin", dismissOutside, { signal: this.chatgptPickerEvents.signal });
+          list.focus();
+        }
+      } catch (err) { status.textContent = err.message; }
+      finally { button.disabled = false; }
+    });
+    const renderCloud = () => {
+      if ($("#cloud-card")) {
+        const restart = $("#restart-bar")?.hidden === false;
+        this.render();
+        if (restart) $("#restart-bar").hidden = false;
+      }
+    };
+    let savingService = false;
+    $$('[data-cloud-enabled]').forEach((input) => (input.onchange = async () => {
+      if (savingService) { input.checked = !input.checked; return; }
+      savingService = true;
+      const id = input.dataset.cloudEnabled;
+      const { disabled, order } = S.settings.settings.cloud;
+      const changes = { disabled: input.checked ? disabled.filter((pid) => pid !== id) : [...new Set([...disabled, id])] };
+      if (input.checked && !order.includes(id) && id !== "chatgpt-plan" && id !== "custom") changes.order = [...order, id];
+      if (await this.save("cloud", changes)) renderCloud();
+      else input.checked = !input.checked;
+      savingService = false;
+    }));
+    const refreshChatgpt = (status) => {
+      S.cloud.chatgpt = status;
+      renderCloud();
+    };
+    const pollChatgpt = () => {
+      if (this.chatgptPoll || !["signing-in", "cancelling", "disconnecting"].includes(S.cloud?.chatgpt?.state)) return;
+      this.chatgptPoll = setTimeout(async () => {
+        try {
+          const status = await api("cloud/chatgpt");
+          if (status.state !== S.cloud.chatgpt.state || status.detail !== S.cloud.chatgpt.detail) refreshChatgpt(status);
+        } catch (err) { fail(err); return; }
+        finally { this.chatgptPoll = null; }
+        if ($("#cloud-chatgpt")) pollChatgpt();
+      }, 1000);
+    };
+    pollChatgpt();
+    $$("[data-chatgpt-action]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try { refreshChatgpt(await api("cloud/chatgpt", { action: b.dataset.chatgptAction })); }
+      catch (err) { fail(err); }
+      finally { b.disabled = false; }
+    }));
     const ttsRefresh = async (v) => { S.tts = v || await api("tts"); this.render(); };
     on("#s-kokoro-get", "click", async () => {
       try { await api("models/install", { kinds: ["kokoro"] }); toast("Downloading the voice library ..."); } catch (e) { fail(e); }
@@ -2132,7 +2304,7 @@ const Settings = {
       const id = b.dataset.cloudTest, out = $(`#cloud-test-${id}`);
       b.disabled = true; out.textContent = "Asking ...";
       try {
-        const { results } = await api("cloud/test", { provider: id });
+        const { results } = id === "chatgpt-plan" ? await api("cloud/chatgpt/test", {}) : await api("cloud/test", { provider: id });
         out.innerHTML = results.length ? results.map((r) => r.ok
           ? `<span class="ok">&#10003; ${esc(r.route)} answered in ${(r.ms / 1000).toFixed(1)} s</span>`
           : `<span class="bad">&#10007; ${esc(r.route)}: ${esc(r.detail)}</span>`).join("<br>") : "Nothing to test: it needs a key.";

@@ -169,6 +169,10 @@ class AppController:
         self._notes: str | None = None  # this version's CHANGELOG section, read once for "what's new"
         self.traffic_control: dict | None = None  # EXPERIMENTAL traffic control's last status  # show the one-time account suggestion (after the third flight)
         self._task: asyncio.Task | None = None
+        self._chatgpt_signin: asyncio.Task | None = None
+        self._chatgpt_cancel: threading.Event | None = None
+        self._chatgpt_detail = ""
+        self._chatgpt_disconnecting = False
         self._starting = False  # a flight is being started: not in ``_task`` yet
         self._stop: asyncio.Event | None = None
         self._ticker: asyncio.Task | None = None
@@ -233,6 +237,10 @@ class AppController:
             (get, "cloud"): self.api_cloud,
             (post, "cloud/key"): self.api_cloud_key,
             (post, "cloud/test"): self.api_cloud_test,
+            (get, "cloud/chatgpt"): self.api_chatgpt_status,
+            (post, "cloud/chatgpt"): self.api_chatgpt_action,
+            (post, "cloud/chatgpt/test"): self.api_chatgpt_test,
+            (post, "cloud/chatgpt/models"): self.api_chatgpt_models,
             (get, "tts"): self.api_tts,
             (post, "models/install"): self.api_install,
             (post, "models/profile"): self.api_profile,
@@ -761,6 +769,8 @@ class AppController:
                     await asyncio.wait_for(self._task, timeout=10)
 
     async def shutdown(self) -> None:
+        if self._chatgpt_cancel is not None:
+            self._chatgpt_cancel.set()
         with suppress(asyncio.TimeoutError, TimeoutError):
             await asyncio.wait_for(self.pilot.sky_stop(ended=True), timeout=3)  # off Live Flights' map now
         await self.stop()
@@ -1585,20 +1595,78 @@ class AppController:
         """The cloud services: which there are, which have a key (never the key itself), and how each is doing in
         this flight."""
         from localtc.app import cloud_keys
+        from localtc.llm.chatgpt_plan import subscription_provider
         from localtc.llm.cloud import CUSTOM, CUSTOM_NAME, PROVIDERS, custom_provider
 
         keys = await asyncio.to_thread(lambda: cloud_keys().all())
         c = self.cfg.cloud
+        chatgpt_provider = subscription_provider(c.chatgpt_model)
         own = custom_provider(c.custom_url, c.custom_models, c.custom_name)
         backend = getattr(getattr(self.live.engine, "phraser", None) or getattr(self.live.engine, "interpreter", None),
                           "backend", None) if self.live is not None else None
         live = backend.status() if getattr(backend, "rich", False) else []
-        return {"providers": [{"id": p.id, "name": p.name, "key": p.key, "has_key": p.id in keys, "signup": p.signup,
+        return {"providers": [{"id": chatgpt_provider.id, "name": chatgpt_provider.name, "subscription": True,
+                               "models": list(chatgpt_provider.models)}]
+                + [{"id": p.id, "name": p.name, "key": p.key, "has_key": p.id in keys, "signup": p.signup,
                                "note": p.note, "models": list(self.cfg.cloud.models.get(p.id) or p.models)} for p in PROVIDERS]
                 + [{"id": CUSTOM, "name": c.custom_name.strip() or CUSTOM_NAME, "key": "optional", "has_key": CUSTOM in keys,
                     "signup": "", "note": "", "models": list(c.custom_models), "custom": True, "url": c.custom_url,
                     "label": c.custom_name, "set_up": own is not None}],
-                "live": live, "via": getattr(backend, "last_via", "") if live else ""}
+                "live": live, "via": getattr(backend, "last_via", "") if live else "",
+                "chatgpt": await self.api_chatgpt_status({})}
+
+    async def api_chatgpt_status(self, args: dict) -> dict:
+        from localtc.llm.chatgpt_plan import connection_status
+
+        if self._chatgpt_disconnecting:
+            state = "disconnecting"
+        elif self._chatgpt_signin is not None and not self._chatgpt_signin.done():
+            state = "cancelling" if self._chatgpt_cancel.is_set() else "signing-in"
+        else:
+            state = await asyncio.to_thread(connection_status)
+        return {"state": state, "detail": self._chatgpt_detail}
+
+    async def _sign_in_chatgpt(self, cancel: threading.Event) -> None:
+        from localtc.llm.chatgpt_plan import sign_in, sign_in_problem
+
+        try:
+            await asyncio.to_thread(sign_in, cancel)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            if not cancel.is_set():
+                self._chatgpt_detail = sign_in_problem(exc)
+        finally:
+            if cancel.is_set():
+                self._chatgpt_detail = "ChatGPT sign-in cancelled."
+
+    async def api_chatgpt_action(self, args: dict) -> dict:
+        from localtc.llm.chatgpt_plan import sign_in_problem, sign_out, supported
+
+        if not supported():
+            raise HttpError(400, "ChatGPT subscription is available on Windows.")
+        action = args.get("action")
+        signing_in = self._chatgpt_signin is not None and not self._chatgpt_signin.done()
+        if action == "cancel":
+            if signing_in:
+                self._chatgpt_cancel.set()
+        elif action in ("sign-in", "disconnect"):
+            if signing_in or self._chatgpt_disconnecting:
+                raise HttpError(409, "A ChatGPT account action is still running.")
+            self._chatgpt_detail = ""
+            if action == "sign-in":
+                self._chatgpt_cancel = threading.Event()
+                self._chatgpt_signin = asyncio.create_task(self._sign_in_chatgpt(self._chatgpt_cancel))
+            else:
+                self._chatgpt_disconnecting = True
+                try:
+                    if not await asyncio.to_thread(sign_out):
+                        self._chatgpt_detail = "Removed from LocalTC. Revoke access in ChatGPT settings."
+                except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+                    self._chatgpt_detail = sign_in_problem(exc)
+                finally:
+                    self._chatgpt_disconnecting = False
+        else:
+            raise HttpError(400, "Choose a valid ChatGPT account action.")
+        return await self.api_chatgpt_status({})
 
     async def api_cloud_key(self, args: dict) -> dict:
         from localtc.app import cloud_keys
@@ -1609,6 +1677,40 @@ class AppController:
             raise HttpError(400, f"unknown service {provider!r}")
         await asyncio.to_thread(cloud_keys().set, provider, str(args.get("key") or ""))
         return await self.api_cloud({})
+
+    async def api_chatgpt_test(self, args: dict) -> dict:
+        from localtc.llm.chatgpt_plan import ChatGPTBackend, Session, sign_in_problem
+        from localtc.llm.cloud import TestResult, check
+
+        config = self.cfg.cloud
+
+        def test_chatgpt():
+            try:
+                session = Session()
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+                return [TestResult("ChatGPT subscription", False, detail=sign_in_problem(exc))]
+            atc, crew = config.chatgpt_atc_effort, config.chatgpt_crew_effort
+            profiles = [("ATC and crew", atc)] if atc == crew else [("ATC", atc), ("Crew", crew)]
+            results = []
+            for label, effort in profiles:
+                backend = ChatGPTBackend(session, effort, model=config.chatgpt_model)
+                result, = check(backend.routes, timeout_s=15.0, backend=backend)
+                results.append(TestResult(f"{label} · {result.route}", result.ok, result.ms, result.detail))
+            return results
+
+        results = await asyncio.to_thread(test_chatgpt)
+        return {"results": [r.__dict__ for r in results]}
+
+    async def api_chatgpt_models(self, args: dict) -> dict:
+        from localtc.llm.chatgpt_plan import Session, available_models, sign_in_problem
+
+        def list_models():
+            return available_models(Session())
+
+        try:
+            return {"models": await asyncio.to_thread(list_models)}
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            raise HttpError(400, sign_in_problem(exc)) from None
 
     async def api_cloud_test(self, args: dict) -> dict:
         """Each service asked once, now: which answer, how fast, and why not."""

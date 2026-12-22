@@ -48,7 +48,7 @@ class Provider:
     name: str
     base_url: str  # up to and including the version: ".../v1"; "/chat/completions" is added
     models: tuple[str, ...]
-    # "free": a free account's key; "required": a paid or trial key; "optional": one if it
+    # "sign-in": the account signed in to in the browser (chatgpt_plan), no key; "free": a free account's key; "required": a paid or trial key; "optional": one if it
     # wants one (your own service: a server on this PC or your network often needs none)
     key: str = "required"
     signup: str = ""  # where to get a key
@@ -170,7 +170,7 @@ def _urllib(url: str, body: dict, headers: dict[str, str], timeout_s: float) -> 
 
 
 def routes(order: Iterable[str], keys: dict[str, str], models: dict[str, list[str]] | None = None,
-           custom: Provider | None = None) -> list[Route]:
+           custom: Provider | None = None, subscription: Provider | None = None) -> list[Route]:
     """The routes to try, in order: each service in ``order`` that can be used (no key needed, or one given), each of
     its models. ``custom``: your own service, first unless ``order`` names it."""
     order = list(order)
@@ -179,6 +179,8 @@ def routes(order: Iterable[str], keys: dict[str, str], models: dict[str, list[st
     out = []
     for pid in order:
         p = custom if pid == CUSTOM else BY_ID.get(pid)
+        if subscription is not None and pid == subscription.id:
+            p = subscription
         if p is None and pid == CUSTOM:
             continue  # (named in the order, not set up)
         if p is None:
@@ -187,7 +189,7 @@ def routes(order: Iterable[str], keys: dict[str, str], models: dict[str, list[st
         key = (keys.get(pid) or "").strip()
         if p.needs_key and not key:
             continue
-        for model in ((models or {}).get(pid) if p is not custom else None) or p.models:
+        for model in ((models or {}).get(pid) if p is not custom and p is not subscription else None) or p.models:
             out.append(Route(p, model, key, json_mode=p.json_mode))
     return out
 
@@ -431,12 +433,13 @@ class TestResult:
     detail: str = ""
 
 
-def check(routes: list[Route], *, timeout_s: float = 20.0, transport: Transport = _urllib) -> list[TestResult]:
+def check(routes: list[Route], *, timeout_s: float = 20.0, transport: Transport = _urllib,
+          backend: CloudBackend | None = None) -> list[TestResult]:
     """Each route asked a tiny question once (the settings page's Test): which work, how fast, and why not."""
     request = LlmRequest("check", "You check that the line works.", (("user", 'Answer {"ok": true}'),),
                          {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}, max_tokens=20)
     out = []
-    backend = CloudBackend([], transport=transport)
+    backend = backend if backend is not None else CloudBackend([], transport=transport)
     for route in routes:
         started = time.monotonic()
         try:

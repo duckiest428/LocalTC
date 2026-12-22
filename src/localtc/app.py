@@ -152,26 +152,54 @@ def cloud_keys():
     return KeyStore(TokenStore())
 
 
-def cloud_routes(cfg: Config, keys: dict[str, str] | None = None):
-    from localtc.llm.cloud import custom_provider, routes
+def cloud_service_order(cfg: Config) -> list[str]:
+    from localtc.config import CHATGPT_SERVICE
+    from localtc.llm.cloud import CUSTOM
 
     c = cfg.cloud
-    return routes(c.order, cloud_keys().all() if keys is None else keys, c.models,
-                  custom=custom_provider(c.custom_url, c.custom_models, c.custom_name))
+    order = list(dict.fromkeys(c.order))
+    for provider in (CHATGPT_SERVICE, CUSTOM):
+        if provider not in order:
+            order.insert(0, provider)
+    return [provider for provider in order if provider not in c.disabled]
+
+
+def cloud_routes(cfg: Config, keys: dict[str, str] | None = None, *, subscription=None):
+    from localtc.config import CHATGPT_SERVICE
+    from localtc.llm.cloud import CUSTOM, custom_provider, routes
+
+    c = cfg.cloud
+    order = [pid for pid in cloud_service_order(cfg) if subscription is not None or pid != CHATGPT_SERVICE]
+    custom = custom_provider(c.custom_url, c.custom_models, c.custom_name) if CUSTOM in order else None
+    if keys is None:
+        keys = cloud_keys().all() if any(pid != CHATGPT_SERVICE and (pid != CUSTOM or custom) for pid in order) else {}
+    return routes(order, keys, c.models, custom=custom, subscription=subscription)
 
 
 async def cloud_model(cfg: Config, source: SimSource):
+    from localtc.config import CHATGPT_SERVICE
+    from localtc.llm.chatgpt_plan import ChatGPTBackend, Session, sign_in_problem, subscription_provider
     from localtc.llm.cloud import CloudBackend, discover
 
-    found = await asyncio.to_thread(lambda: discover(cloud_routes(cfg)))
     local = await local_model(cfg, source, behind_cloud=True) if cfg.cloud.local_fallback and cfg.llm.enabled else None
+    session = None
+    if CHATGPT_SERVICE in cloud_service_order(cfg):
+        try:
+            session = await asyncio.to_thread(Session)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            log.warning("ChatGPT subscription unavailable: %s", sign_in_problem(exc))
+
+    subscription = subscription_provider(cfg.cloud.chatgpt_model) if session is not None else None
+    found = await asyncio.to_thread(lambda: discover(cloud_routes(cfg, subscription=subscription)))
     if not found:
-        log.warning("Cloud language models are on, but no service has a key, so %s. A free Mistral key (Settings > Cloud, "
+        log.warning("Cloud language models are on, but no service is set up, so %s. A free Mistral key (Settings > Cloud, "
                     "no card needed) turns them on.", "the model on this PC answers" if local is not None else
                     "ATC and the copilot have the script's words only")
         return local
     services = list(dict.fromkeys(r.provider.name for r in found))
     log.info("Cloud language models: %s%s", ", ".join(services), ", then the local model" if local is not None else "")
+    if session is not None:
+        return ChatGPTBackend(session, cfg.cloud.chatgpt_atc_effort, fallback=local, routes=found)
     return CloudBackend(found, fallback=local)
 
 
@@ -350,15 +378,22 @@ def copilot_model(cfg: Config, backend):
     """The copilot's own language model. With the cloud on for it: a connection of its own to the same services (its
     rests and waits never hold up ATC's), the same local model behind it; with the cloud off for it: the local model
     only. Without the cloud, ATC's model."""
-    from localtc.llm.cloud import CloudBackend, Route
-
     if not getattr(backend, "rich", False):
         return backend
     local = backend.fallback
     if not cfg.cloud.copilot:
         return local
+    return crew_cloud_model(cfg, backend, fallback=local)
+
+
+def crew_cloud_model(cfg: Config, backend, fallback=None):
+    from localtc.llm.chatgpt_plan import ChatGPTBackend
+    from localtc.llm.cloud import CloudBackend, Route
+
     own = [Route(r.provider, r.model, r.key, json_mode=r.json_mode, dead=r.dead) for r in backend.routes]
-    return CloudBackend(own, fallback=local)
+    if isinstance(backend, ChatGPTBackend):
+        return ChatGPTBackend(backend.session, cfg.cloud.chatgpt_crew_effort, fallback=fallback, routes=own)
+    return CloudBackend(own, fallback=fallback)
 
 
 RAMP_STYLE = ("Ramp, catering, fuel and a GPU please. Pushback, nose left. Tail right. What's still outstanding? Cancel catering. "
@@ -436,9 +471,7 @@ def start_ground(cfg: Config, engine, source, bus, backend, get_cabin):
                     language=talked.code if talked is not None else "")
     model = None
     if g.llm != "scripted" and getattr(backend, "rich", False):  # a cloud model only: without one, the grammar
-        from localtc.llm.cloud import CloudBackend, Route
-
-        model = RampModel(CloudBackend([Route(r.provider, r.model, r.key, json_mode=r.json_mode, dead=r.dead) for r in backend.routes]),
+        model = RampModel(crew_cloud_model(cfg, backend),
                           g.llm, wait_s=cfg.cloud.timeout_s, language=talked.english if talked is not None else "")
     log.info("Ground crew: on %.3f, by %s, %s", RAMP_MHZ, adapter.name, "the cloud model too" if model else "the grammar", extra=CONSOLE)
     return GroundService(crew, adapter, bus, source, model=model, clock=source.clock.now, intercom=not cfg.crew.enabled)
@@ -450,11 +483,9 @@ COPILOT_RELAY = {"boarding_start": "Ramp's starting boarding.", "deboarding_star
 
 def cabin_model(cfg: Config, backend):
     """The cabin crew's language model: a connection of its own to the cloud services, or none (the script's words)."""
-    from localtc.llm.cloud import CloudBackend, Route
-
     if cfg.cabin.llm == "scripted" or not getattr(backend, "rich", False):
         return None
-    return CloudBackend([Route(r.provider, r.model, r.key, json_mode=r.json_mode, dead=r.dead) for r in backend.routes])
+    return crew_cloud_model(cfg, backend)
 
 
 async def local_model(cfg: Config, source: SimSource, *, behind_cloud: bool = False):
@@ -608,6 +639,7 @@ def build_engine(cfg: Config, backend=None):  # noqa: C901
     """The ATC engine, with the language model when there is one."""
     from localtc.atc_core.engine import AtcEngine
     from localtc.atc_core.llm import LlmInterpreter, LlmPhraser
+    from localtc.llm.chatgpt_plan import ChatGPTBackend
 
     llm = cfg.llm
     interpreter = phraser = None
@@ -616,7 +648,7 @@ def build_engine(cfg: Config, backend=None):  # noqa: C901
     timeout_s = llm.timeout_s * slower
     budget_s = max(llm.budget_s, llm.timeout_s) * slower  # (a budget shorter than one call would cut every call short)
     if getattr(backend, "rich", False):  # the cloud: the call's time is shared out among its services
-        timeout_s = max(timeout_s, cfg.cloud.timeout_s)
+        timeout_s = max(timeout_s, 8.0 if isinstance(backend, ChatGPTBackend) else cfg.cloud.timeout_s)
         budget_s = max(budget_s, timeout_s)
     if backend is not None and llm.mode != "off":
         interpreter = LlmInterpreter(backend, mode=llm.mode, timeout_s=timeout_s,
@@ -823,8 +855,11 @@ async def run_session(
                 from localtc.crew.personalities import get as copilot_personality
 
                 crew_backend = copilot_model(cfg, backend)
+                from localtc.llm.chatgpt_plan import ChatGPTBackend
+
                 on_cpu = not getattr(crew_backend, "rich", False) and getattr(crew_backend, "cpu_only", False) is True
                 crew_wait = max(cfg.crew.timeout_s * (2.0 if on_cpu else 1.0),
+                                12.0 if isinstance(crew_backend, ChatGPTBackend) else
                                 cfg.cloud.timeout_s if getattr(crew_backend, "rich", False) else 0.0)
                 crew_model = (CrewModel(crew_backend, mode="off" if cfg.crew.llm == "off" else cfg.crew.mode,
                                         timeout_s=crew_wait,

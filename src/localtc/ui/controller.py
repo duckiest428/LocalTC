@@ -32,9 +32,11 @@ from localtc.config import (
     Config,
     ConfigError,
     data_dir,
+    flown_network,
     load_config,
     save_settings,
     settings_path,
+    static_traffic_only,
     tidy_settings,
 )
 from localtc.console import PHASES, log_dir
@@ -1412,7 +1414,8 @@ class AppController:
             live.traffic = start_traffic(cfg, live.engine, live.source, live.bus)
             self._traffic_task = asyncio.ensure_future(live.traffic.run())
         elif live.traffic is not None:
-            await live.traffic.set_on(cfg.traffic.enabled)
+            await live.traffic.set_on(cfg.traffic.enabled, static_only=static_traffic_only(cfg),
+                                      beside_network=bool(flown_network(cfg)))
         if not cfg.traffic.enabled:
             self.traffic_control = {"mode": "off"}
             self.publish("traffic_control", self.traffic_control)
@@ -1481,7 +1484,7 @@ class AppController:
                 crew.model.mode = "off" if cfg.crew.llm == "off" else cfg.crew.mode
                 crew.model.beyond_facts = cfg.crew.beyond_facts
         # (With a network, its aircraft are the traffic: LocalTC's only with [traffic] with_network.)
-        if self.live is not None and traffic_flown(cfg) != traffic_flown(self.cfg):
+        if self.live is not None and _traffic_scope(cfg) != _traffic_scope(self.cfg):
             flying = msgspec.convert(msgspec.to_builtins(cfg), Config)
             flying.traffic.enabled = traffic_flown(cfg)
             await self._traffic_on(flying)
@@ -1502,8 +1505,8 @@ class AppController:
                             "sim's next start", "warn")
         if (guide := getattr(self.live, "guide", None) if self.live is not None else None) is not None:
             await guide.set_enabled(cfg.atc.taxi_guide)
-        if self.live is not None and online_network(cfg) != online_network(self.cfg):
-            self.live.set_online_network(online_network(cfg))  # Only LocalTC / VATSIM / IVAO hybrid: at once, in flight
+        if self.live is not None and flown_network(cfg) != flown_network(self.cfg):
+            self.live.set_online_network(flown_network(cfg))  # Only LocalTC / VATSIM / IVAO hybrid: at once, in flight
         CLIPS.enabled = cfg.ui.replay_audio
         if not CLIPS.enabled:
             CLIPS.clear()
@@ -2021,19 +2024,18 @@ class AppController:
 # --- views ----------------------------------------------------------------------------------------------------
 
 
-def online_network(cfg: Config) -> str:
-    """The network a flight is flown beside ("vatsim", "ivao"), or "": LocalTC only (the integration off, or chosen)."""
-    atc = cfg.atc
-    return atc.online_network if atc.online_integration and atc.online_network in ("vatsim", "ivao") else ""
-
-
 NO_TRAFFIC = ("LocalTC's traffic is off for this flight: with {net} hybrid the network's aircraft are the traffic. "
-              "To have both: Settings > Traffic > \"LocalTC's traffic with VATSIM or IVAO too\"")
+              "For parked aircraft at the gates, or all of LocalTC's: Settings > Traffic > \"With VATSIM or IVAO\".")
 
 
 def traffic_flown(cfg: Config) -> bool:
     """LocalTC's traffic is in the sim: on, and not left out for a network's."""
-    return cfg.traffic.enabled and (cfg.traffic.with_network or not online_network(cfg))
+    return cfg.traffic.enabled and (cfg.traffic.with_network != "off" or not flown_network(cfg))
+
+
+def _traffic_scope(cfg: Config) -> tuple[bool, ...]:
+    """What of LocalTC's traffic is flown, to tell when a setting changes it in flight; empty: none of it."""
+    return (static_traffic_only(cfg), bool(flown_network(cfg))) if traffic_flown(cfg) else ()
 
 
 def traffic_left_out(cfg: Config) -> bool:

@@ -1652,8 +1652,6 @@
 "LocalTC's own radio, for flying beside VATSIM or IVAO: LocalTC's ATC gets a frequency of its own, a third radio shown in place of COM1 at the top (click it to type one in, or click a frequency on the ATC tab). LocalTC hears you whichever COM your aircraft transmits on and never touches the aircraft's radios, so they stay free for the network (unicom, guard). The copilot, and a handoff you read back, change LocalTC's radio. Takes effect on the next flight": "La radio propre à LocalTC, pour voler à côté de VATSIM ou d'IVAO : l'ATC de LocalTC a sa propre fréquence, une troisième radio affichée en haut à la place de COM1 (cliquez dessus pour en saisir une, ou cliquez sur une fréquence de l'onglet ATC). LocalTC vous entend quel que soit le COM sur lequel votre avion émet et ne touche jamais aux radios de l'avion, qui restent libres pour le réseau (unicom, garde). Le copilote, et un transfert que vous collationnez, changent la radio de LocalTC. S'applique au prochain vol",
 "LocalTC's own radio: click a frequency to set it, or type one in": "La radio propre à LocalTC : cliquez sur une fréquence pour la régler, ou saisissez-en une",
 "LocalTC's radio: frequency (118.000-136.990)": "Radio de LocalTC : fréquence (118.000-136.990)",
-"LocalTC's traffic with VATSIM or IVAO too": "Le trafic de LocalTC aussi avec VATSIM ou IVAO",
-"With VATSIM or IVAO hybrid chosen on the ATC tab, the network's aircraft are the traffic and LocalTC's stays off. On, you get both: the network's controllers and other pilots don't see LocalTC's aircraft.": "Avec l'hybride VATSIM ou IVAO choisi dans l'onglet ATC, les avions du réseau sont le trafic et celui de LocalTC reste coupé. Activé, vous avez les deux : les contrôleurs et les autres pilotes du réseau ne voient pas les avions de LocalTC.",
 "{0} isn't a COM frequency": "{0} n'est pas une fréquence COM",
 "ATC effort": "Effort de l'ATC",
 "Available models": "Modèles disponibles",
@@ -1692,5 +1690,10 @@
 "Use {0} for cloud requests": "Utiliser {0} pour les requêtes cloud",
 "disabled": "désactivé",
 "needs ChatGPT sign-in": "connexion à ChatGPT requise",
-"{0} available. Choose a model or enter its name.": "{0} disponibles. Choisis un modèle ou saisis son nom."
+"{0} available. Choose a model or enter its name.": "{0} disponibles. Choisis un modèle ou saisis son nom.",
+"With VATSIM or IVAO": "Avec VATSIM ou IVAO",
+"Off: the network's aircraft only": "Désactivé : seulement les avions du réseau",
+"Static aircraft: parked at the gates and on the ramps, nothing moving": "Avions statiques : stationnés aux portes et sur les aires, rien ne bouge",
+"All of it: the live flights too": "Tout : les vols en direct aussi",
+"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "Pour les vols avec l'hybride VATSIM ou IVAO choisi dans l'onglet ATC. Toi seul vois les avions de LocalTC : pas les contrôleurs ni les autres pilotes du réseau. Un avion statique disparaît quand un pilote du réseau arrive à son poste. S'applique aussitôt, en vol aussi."
 }

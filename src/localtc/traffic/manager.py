@@ -325,6 +325,9 @@ NATIVE_NOTE = ("MSFS's own traffic is on as well: set its air traffic to off (Op
 NO_FEED_NOTE = "No live positions: no internet, or the free sources are busy. Trying again."
 PARKED_NOTE = ("MSFS's own parked aircraft are on: set them to off as well (Options > General > Traffic, parked or "
                "static aircraft) so LocalTC fills the gates with the airlines that fly here.")
+# Beside VATSIM or IVAO, one parked to fill a stand goes when a pilot of the network is this close to it (beyond its
+# radius), or this far off on the ground with it straight ahead
+NETWORK_STAND_M, NETWORK_ONTO_M, NETWORK_ONTO_DEG = 8.0, 90.0, 15.0
 NATIVE_PARKED = 6  # this many of the sim's own standing about: its parked aircraft are on
 # How full an airport's gates are, by the hour (local): overnight nearly all aircraft are home; through the day
 # a third or more are out flying.
@@ -446,6 +449,8 @@ JETWAY_FIRST_M = 16.0  # a gate this size takes a regional jet: one that takes a
 
 @dataclass(frozen=True)
 class TrafficSettings:
+    static_only: bool = False  # only the parked ones, nothing moving: beside VATSIM or IVAO ([traffic] with_network "static")
+    beside_network: bool = False  # flown beside VATSIM or IVAO: the aircraft that aren't LocalTC's are the network's pilots
     radius_nm: float = 60.0
     max_live: int = 120  # the most, with frames to spare (START_LIVE to begin with)
     parked: bool = True
@@ -1315,6 +1320,34 @@ class TrafficManager:
 
     # --- every second ------------------------------------------------------------------------------------------
 
+    def set_scope(self, on: bool, *, static_only: bool, beside_network: bool) -> list[Any]:
+        """On or off, and what of it is flown (beside a network: all of it, or only the parked ones). What it is
+        changing in flight, everything goes and comes back as it is now."""
+        out: list[Any] = []
+        if (static_only, beside_network) != (self.s.static_only, self.s.beside_network):
+            out += self.set_on(False)
+            self.s = replace(self.s, static_only=static_only, beside_network=beside_network)
+        return out + self.set_on(on)
+
+    def _give_stands(self, now: float) -> list[Any]:
+        """A pilot of the network on a stand, or taxiing onto it, where one is only parked to fill it: that one goes
+        (they don't see it, and it can't make room for them). One not made yet isn't made there."""
+        out: list[Any] = []
+        if not self._native_ground:
+            return out
+        for plane in [p for p in self.planes.values() if self._extra(p) and p.spot is not None]:
+            lat, lon = self._spot_latlon(plane.spot)
+            near = self._stand_radius(lat, lon) + NETWORK_STAND_M
+            for a, b, hdg, gs, _ in self._native_ground:
+                d = haversine_nm(lat, lon, a, b) * M_PER_NM
+                if d < near or (d < NETWORK_ONTO_M and 1.0 < gs < 30.0
+                                and abs((bearing_deg(a, b, lat, lon) - hdg + 180) % 360 - 180) < NETWORK_ONTO_DEG):
+                    if plane.object_id is not None:
+                        self._did(f"A parked {plane.title} made room for a pilot of the network")
+                    out += self._remove(plane)
+                    break
+        return out
+
     def _gear_commands(self) -> list[Any]:
         out: list[Any] = []
         for plane in self._gear_again:
@@ -1338,9 +1371,14 @@ class TrafficManager:
         # type with no wingspan listed, met taking one new flight on, stopped every aircraft there was for twenty minutes.)
         out += self._part(self._jetway_waits, now)
         out += self._part(self._twins_due, now)
-        out += self._part(self.vehicles.tick, now, self._vehicles_at() if self.s.ground_vehicles else "")
-        out += self._part(self._live, now)
-        out += self._part(self._replay, now)
+        if self.s.static_only:
+            self._first_t = now if self._first_t is None else self._first_t  # (the first lot anywhere, later ones unseen)
+        else:
+            out += self._part(self.vehicles.tick, now, self._vehicles_at() if self.s.ground_vehicles else "")
+            out += self._part(self._live, now)
+            out += self._part(self._replay, now)
+        if self.s.beside_network:
+            out += self._part(self._give_stands, now)
         if self.s.parked or self.s.gates != "none":
             out += self._part(self._parked, now)
         out += self._part(self._dedupe)
@@ -1449,7 +1487,8 @@ class TrafficManager:
         live = sum(1 for p in self.planes.values() if p.live and p.object_id is not None and p.mode != "parked")
         parked = sum(1 for p in self.planes.values() if p.object_id is not None and p.mode == "parked")
         static = sum(1 for p in self.planes.values() if p.object_id is not None and self._extra(p))
-        note = NATIVE_NOTE if self.native > 2 else PARKED_NOTE if len(self.native_spots) >= NATIVE_PARKED \
+        note = "" if self.s.beside_network and self.feed_ok else NO_FEED_NOTE if self.s.beside_network else \
+            NATIVE_NOTE if self.native > 2 else PARKED_NOTE if len(self.native_spots) >= NATIVE_PARKED \
             else NO_FEED_NOTE if not self.feed_ok else ""
         return TrafficControlStatus(t=self.own.t if self.own else 0.0, mode="on" if self.on else "off", source=self.source,
                                     live=live, parked=parked, static=static, native=self.native, fsltl=self.picker.fsltl,

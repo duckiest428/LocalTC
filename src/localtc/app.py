@@ -24,7 +24,8 @@ import msgspec
 
 from localtc.airports import AirportCache
 from localtc.bus import EventBus, Subscription, pump
-from localtc.config import AtcConfig, Config, ConfigError, FlightConfig, LlmConfig, data_dir
+from localtc.config import (AtcConfig, Config, ConfigError, FlightConfig, LlmConfig, data_dir, flown_network,
+                            static_traffic_only)
 from localtc.console import CONSOLE
 from localtc.gate_data import GateStore
 from localtc.own_radio import OwnRadio, inner
@@ -354,7 +355,8 @@ def start_traffic(cfg: Config, engine, source: SimSource, bus):
     from localtc.traffic.service import TrafficService
 
     t = cfg.traffic
-    settings = TrafficSettings(radius_nm=t.radius_nm, max_live=t.max_live, parked=t.parked, max_parked=t.max_parked,
+    settings = TrafficSettings(static_only=static_traffic_only(cfg), beside_network=bool(flown_network(cfg)),
+                               radius_nm=t.radius_nm, max_live=t.max_live, parked=t.parked, max_parked=t.max_parked,
                                parked_fill=t.parked_fill,
                                atc_control=t.atc_control and engine is not None, gates=t.gates, max_gates=t.max_gates,
                                ground_vehicles=t.ground_vehicles, jetways=t.jetways,
@@ -363,9 +365,12 @@ def start_traffic(cfg: Config, engine, source: SimSource, bus):
                                gap_m=t.gap_m)
     manager = TrafficManager(settings, traffic_atc(engine) if engine is not None else AtcLink(), seed=cfg.atc.seed)
     manager.replays.remember(data_dir() / "traffic" / "replayed_airports.json")
-    log.info("Traffic: LocalTC's own (live flights within %.0f nm, parked aircraft %s, ATC %s)",
-             t.radius_nm, "on" if t.parked else "off",
-             "on" if settings.atc_control else "off")
+    if settings.static_only:
+        log.info("Traffic: LocalTC's parked aircraft only, beside the network's")
+    else:
+        log.info("Traffic: LocalTC's own (live flights within %.0f nm, parked aircraft %s, ATC %s)",
+                 t.radius_nm, "on" if t.parked else "off",
+                 "on" if settings.atc_control else "off")
     service = TrafficService(manager, bus, source, book_path=data_dir() / "traffic" / "flights.json")
     if engine is not None:
         engine.route_of = service.book.route  # the other flights' routes: the levels they're given on the radio
@@ -657,7 +662,7 @@ def build_engine(cfg: Config, backend=None):  # noqa: C901
         phraser = LlmPhraser(backend, timeout_s=timeout_s, max_attempts=llm.max_attempts, budget_s=budget_s,
                              beyond_facts=llm.beyond_facts,
                              patience_s=llm.patience_s)
-    engine = AtcEngine(engine_config(cfg.flight, cfg.atc, own_traffic=cfg.traffic.enabled), interpreter=interpreter, phraser=phraser)
+    engine = AtcEngine(engine_config(cfg.flight, cfg.atc, own_traffic=cfg.traffic.enabled and not static_traffic_only(cfg)), interpreter=interpreter, phraser=phraser)
     from localtc.languages import radio_language
 
     engine.cfg.radio_language = radio_language(cfg)  # called in your language, ATC answers in it
@@ -1077,7 +1082,7 @@ class LiveSession:
         apply_plan(plan, flight)
         self.cfg.flight = flight
         if self.engine is not None:
-            self.engine.file_plan(engine_config(flight, self.cfg.atc, own_traffic=self.cfg.traffic.enabled))
+            self.engine.file_plan(engine_config(flight, self.cfg.atc, own_traffic=self.cfg.traffic.enabled and not static_traffic_only(self.cfg)))
         if self.crew is not None:
             self.crew.file_plan(flight.perf, flight.plan_source, flight.alternate)
         self.note(f"Flight plan filed: {plan.summary()}")

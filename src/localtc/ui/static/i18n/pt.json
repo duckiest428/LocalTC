@@ -1652,8 +1652,6 @@
 "LocalTC's own radio, for flying beside VATSIM or IVAO: LocalTC's ATC gets a frequency of its own, a third radio shown in place of COM1 at the top (click it to type one in, or click a frequency on the ATC tab). LocalTC hears you whichever COM your aircraft transmits on and never touches the aircraft's radios, so they stay free for the network (unicom, guard). The copilot, and a handoff you read back, change LocalTC's radio. Takes effect on the next flight": "O rádio próprio do LocalTC, para voar ao lado da VATSIM ou da IVAO: o ATC do LocalTC tem uma frequência só sua, um terceiro rádio mostrado no topo no lugar do COM1 (clique nele para digitar uma, ou clique numa frequência na aba ATC). O LocalTC ouve você seja qual for o COM em que o avião transmite e nunca mexe nos rádios do avião, que ficam livres para a rede (unicom, guarda). O copiloto, e uma transferência que você coteja, mudam o rádio do LocalTC. Vale a partir do próximo voo",
 "LocalTC's own radio: click a frequency to set it, or type one in": "O rádio próprio do LocalTC: clique numa frequência para ajustá-la, ou digite uma",
 "LocalTC's radio: frequency (118.000-136.990)": "Rádio do LocalTC: frequência (118.000-136.990)",
-"LocalTC's traffic with VATSIM or IVAO too": "O tráfego do LocalTC também com VATSIM ou IVAO",
-"With VATSIM or IVAO hybrid chosen on the ATC tab, the network's aircraft are the traffic and LocalTC's stays off. On, you get both: the network's controllers and other pilots don't see LocalTC's aircraft.": "Com o híbrido VATSIM ou IVAO escolhido na aba ATC, os aviões da rede são o tráfego e o do LocalTC fica desligado. Ligado, você tem os dois: os controladores e os outros pilotos da rede não veem os aviões do LocalTC.",
 "{0} isn't a COM frequency": "{0} não é uma frequência COM",
 "ATC effort": "Esforço do ATC",
 "Available models": "Modelos disponíveis",
@@ -1692,5 +1690,10 @@
 "Use {0} for cloud requests": "Usar {0} para pedidos à nuvem",
 "disabled": "desativado",
 "needs ChatGPT sign-in": "precisa de sessão no ChatGPT",
-"{0} available. Choose a model or enter its name.": "{0} disponíveis. Escolhe um modelo ou escreve o nome."
+"{0} available. Choose a model or enter its name.": "{0} disponíveis. Escolhe um modelo ou escreve o nome.",
+"With VATSIM or IVAO": "Com VATSIM ou IVAO",
+"Off: the network's aircraft only": "Desligado: só os aviões da rede",
+"Static aircraft: parked at the gates and on the ramps, nothing moving": "Aviões estáticos: estacionados nas portas e nas placas, sem nada em movimento",
+"All of it: the live flights too": "Tudo: também os voos em direto",
+"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "Para voos com o híbrido VATSIM ou IVAO escolhido no separador ATC. Só tu vês os aviões do LocalTC: os controladores e os outros pilotos da rede não. Um estático desaparece quando um piloto da rede chega ao seu lugar. Aplica-se logo, também em voo."
 }

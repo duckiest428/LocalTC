@@ -360,9 +360,10 @@ class TrafficConfig(_Section):
     # ATC, so the jetway docks, on the stand the sim picks for it: the parked ones, the departures until their push (the
     # jetway goes back first), and the arrivals LocalTC lands, which taxi in to the stand the sim gives them.
     jetways: bool = False
-    # Flown beside VATSIM or IVAO (online_network): LocalTC's traffic as well as the network's aircraft. Off: the
-    # network's are the only ones, as its controllers and other pilots see it.
-    with_network: bool = False
+    # Flown beside VATSIM or IVAO (online_network), whose aircraft are the traffic: "off", those only, as its controllers
+    # and other pilots see it; "static", LocalTC's parked aircraft on the ramps and at the gates too, nothing of its own
+    # moving (one standing where a pilot of the network parks is taken away); "all", its live flights as well.
+    with_network: Literal["off", "static", "all"] = "off"
     live_delay_s: float = 30.0  # each real flight shown this far behind, between two positions known
     # Where the live feed has nobody moving on the airport's ground (most airports: the receivers don't hear that low),
     # today's real departures from it are replayed 75 minutes late: each at a gate 45 minutes before its push, then
@@ -779,6 +780,8 @@ def _migrate(data: dict) -> dict:
         # "Realistic" is "auto", and its limit is the pilot's own now: the number saved beside it was the old list's.
         traffic = {k: v for k, v in traffic.items() if k != "max_parked"}
         data = {**data, "traffic": {**traffic, "parked_fill": "auto"}}
+    if isinstance(traffic, dict) and isinstance(traffic.get("with_network"), bool):  # (a switch before 0.6.4 came out)
+        data = {**data, "traffic": {**data["traffic"], "with_network": "all" if traffic["with_network"] else "off"}}
     traffic = data.get("traffic")
     if isinstance(traffic, dict) and "fill_gates" in traffic:  # a switch once: the gates have their own fill now
         traffic = {k: v for k, v in traffic.items() if k != "fill_gates"}
@@ -812,6 +815,17 @@ def _migrate(data: dict) -> dict:
 AZURE_KEYS = {"kokoro", "azure_region", "azure_monthly_chars", "azure_per_minute", "azure_styles", "cache_mb",
               "chatter_cloud"}
 ONE_VOICE_PIPER = {"en_US-lessac-medium", "en_US-ryan-high", "en_GB-alan-medium", "en_US-lessac-low"}
+
+
+def flown_network(cfg: Config) -> str:
+    """The network a flight is flown beside ("vatsim", "ivao"), or "": LocalTC only (the integration off, or chosen)."""
+    atc = cfg.atc
+    return atc.online_network if atc.online_integration and atc.online_network in ("vatsim", "ivao") else ""
+
+
+def static_traffic_only(cfg: Config) -> bool:
+    """Beside a network, only LocalTC's parked aircraft ([traffic] with_network "static")."""
+    return bool(flown_network(cfg)) and cfg.traffic.with_network == "static"
 
 
 # --- the app's saved settings --------------------------------------------------------------------------------

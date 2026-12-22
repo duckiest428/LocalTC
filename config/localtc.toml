@@ -114,6 +114,8 @@ gates = "auto"                # the gates filled with the airlines that fly here
                               # ones counted and a quarter left free; "none": only the real ones; "fixed": max_gates
 max_gates = 30
 live_delay_s = 30.0           # each real flight shown this far behind, so it always moves between known positions
+with_network = "off"          # flown beside VATSIM or IVAO: "off", the network's aircraft only; "static", LocalTC's
+                              # parked aircraft too, nothing of its own moving; "all", its live flights as well
 atc_control = true            # real flights sent around, held short or stopped to give way when they'd be in your way
 
 [ops]                         # real-world data, each from a free public source, kept on this PC with its age

@@ -475,6 +475,7 @@ def test_the_old_model_goes_only_once_the_new_one_is_in(tmp_path, monkeypatch):
 
 
 def test_localtcs_traffic_is_left_out_with_a_network_unless_asked_for(tmp_path):
+    from localtc.config import static_traffic_only
     from localtc.ui.controller import traffic_left_out
 
     cfg = Config()
@@ -483,5 +484,9 @@ def test_localtcs_traffic_is_left_out_with_a_network_unless_asked_for(tmp_path):
     assert controller.flight_config().traffic.enabled and not traffic_left_out(cfg)  # only LocalTC
     cfg.atc.online_network = "vatsim"
     assert not controller.flight_config().traffic.enabled and traffic_left_out(cfg)  # (and the pilot's told)
-    cfg.traffic.with_network = True
-    assert controller.flight_config().traffic.enabled and not traffic_left_out(cfg)
+    for scope, static in (("static", True), ("all", False)):
+        cfg.traffic.with_network = scope
+        flying = controller.flight_config()
+        assert flying.traffic.enabled and not traffic_left_out(cfg) and static_traffic_only(flying) is static
+    cfg.traffic.with_network, cfg.atc.online_network = "static", "local"
+    assert not static_traffic_only(cfg)  # without a network, all of it as ever

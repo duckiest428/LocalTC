@@ -3,6 +3,8 @@ own airline's model, the gates filled for the hour and kept clear for the user, 
 
 from dataclasses import replace
 
+import msgspec
+
 from localtc.sim_api import (
     AiLights,
     AiObjectAssigned,
@@ -237,6 +239,44 @@ def test_a_parked_one_on_the_gate_atc_gives_the_user_is_taken_away():
     reserved.append(m._spot_latlon(taken.spot))  # ATC gives the user that gate
     out = m.tick(NOW + 10)
     assert RemoveAiAircraft(object_id=taken.object_id) in out and taken.key not in m.planes
+
+
+def test_beside_a_network_only_the_parked_ones_and_one_makes_room_for_its_pilots():
+    """Airports on VATSIM stand empty: the gates filled, nothing of LocalTC's moving, and a pilot of the network
+    taxiing onto a stand finds it free."""
+    m = manager(parked=True, gates="fixed", max_gates=4, parked_fill="fixed", static_only=True, beside_network=True,
+                ground_vehicles=True, replay_departures="on")
+    m.on_feed([flight(), flight("b2", "UAL9", lat=0.0, lon=0.004, ground=True, gs=12.0)], "adsb.lol", NOW)
+    out = []
+    for i in range(12):
+        tick = m.tick(NOW + i * PARKED_EVERY_S)
+        out += tick + assign(m, tick, NOW + i * PARKED_EVERY_S)
+    spawned = of(SpawnAiAircraft, out)
+    assert len(spawned) >= 3 and all(p.mode == "parked" and not p.callsign for p in m.planes.values())
+    plane = next(p for p in m.planes.values() if p.object_id is not None and p.spot[1] < 4)
+    lat, lon = m._spot_latlon(plane.spot)
+    passing = TrafficTarget(object_id=9001, atc_id="BAW1", airline="", flight_number="", atc_model="A320", lat=lat - 0.0006,
+                            lon=lon, alt_ft=100.0, hdg_true=90.0, gs_kt=12.0, on_ground=True)
+    later = NOW + 100
+    m.on_snapshot(TrafficSnapshot(t=1.0, targets=(passing,)))
+    assert not of(RemoveAiAircraft, m.tick(later))  # taxiing past behind it
+    m.on_snapshot(TrafficSnapshot(t=2.0, targets=(msgspec.structs.replace(passing, hdg_true=0.0),)))
+    assert RemoveAiAircraft(object_id=plane.object_id) in m.tick(later + 1)  # turning onto it
+    m.on_snapshot(TrafficSnapshot(t=3.0, targets=()))
+    again = [c for i in range(20) for c in of(SpawnAiAircraft, m.tick(later + 2 + i))]
+    assert all((c.lat, c.lon) != (lat, lon) for c in again)  # and not put back
+    assert m.status(later).note == ""
+
+
+def test_what_flies_beside_a_network_changes_in_flight():
+    m = manager(parked=True, gates="fixed", max_gates=4, parked_fill="fixed")
+    m.on_feed([flight()], "adsb.lol", NOW)
+    assign(m, m.tick(NOW + 1), NOW + 1)
+    ids = {p.object_id for p in m.planes.values() if p.object_id is not None}
+    assert ids and {c.object_id for c in of(RemoveAiAircraft, m.set_scope(True, static_only=True, beside_network=True))} == ids
+    m.tick(NOW + 2)
+    assert m.on and m.planes and all(not p.live for p in m.planes.values())
+    assert m.set_scope(True, static_only=True, beside_network=True) == [] and m.planes  # the same again: nothing touched
 
 
 def test_a_real_departure_coming_to_life_at_a_gate_replaces_the_one_parked_there():

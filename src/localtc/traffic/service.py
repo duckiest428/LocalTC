@@ -104,7 +104,9 @@ class TrafficService:
         while True:
             own = self.manager.own
             wait = FEED_EVERY_S
-            if own is not None and self.manager.on:
+            # (Parked aircraft only: the positions just say which airlines fly here, so not asked for in the cruise)
+            if own is not None and self.manager.on and not (
+                    self.manager.s.static_only and not own.on_ground and own.alt_agl_ft >= EAGER_AGL_FT):
                 radius = max(self.manager.reach_nm(), self.manager.s.radius_nm) + 10
                 eager = own.on_ground or own.alt_agl_ft < EAGER_AGL_FT  # (round an airport: where everybody matters)
                 flights = await asyncio.to_thread(partial(self.feed.around, own.lat, own.lon, radius, eager=eager))
@@ -163,8 +165,8 @@ class TrafficService:
             except Exception:  # noqa: BLE001
                 log.exception("Traffic tick failed")
 
-    async def set_on(self, on: bool) -> None:
-        await self._out(self.manager.set_on(on))
+    async def set_on(self, on: bool, *, static_only: bool = False, beside_network: bool = False) -> None:
+        await self._out(self.manager.set_scope(on, static_only=static_only, beside_network=beside_network))
 
     async def close(self) -> None:
         """The flight is over: LocalTC's aircraft out of the sim."""

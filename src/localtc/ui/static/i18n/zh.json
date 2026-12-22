@@ -1652,8 +1652,6 @@
 "LocalTC's own radio, for flying beside VATSIM or IVAO: LocalTC's ATC gets a frequency of its own, a third radio shown in place of COM1 at the top (click it to type one in, or click a frequency on the ATC tab). LocalTC hears you whichever COM your aircraft transmits on and never touches the aircraft's radios, so they stay free for the network (unicom, guard). The copilot, and a handoff you read back, change LocalTC's radio. Takes effect on the next flight": "LocalTC 自己的电台，用于与 VATSIM 或 IVAO 一起飞行：LocalTC 的 ATC 有自己的频率，作为第三部电台显示在顶部 COM1 的位置（点击它可输入频率，或点击 ATC 标签页上的频率）。无论飞机用哪部 COM 发射，LocalTC 都能听到你，并且从不改动飞机的电台，把它们留给网络使用（unicom、应急频率）。副驾驶以及你复诵的移交会切换 LocalTC 的电台。下次飞行起生效",
 "LocalTC's own radio: click a frequency to set it, or type one in": "LocalTC 自己的电台：点击一个频率即可设置，或手动输入",
 "LocalTC's radio: frequency (118.000-136.990)": "LocalTC 的电台：频率（118.000-136.990）",
-"LocalTC's traffic with VATSIM or IVAO too": "与 VATSIM 或 IVAO 同时使用 LocalTC 的交通",
-"With VATSIM or IVAO hybrid chosen on the ATC tab, the network's aircraft are the traffic and LocalTC's stays off. On, you get both: the network's controllers and other pilots don't see LocalTC's aircraft.": "在 ATC 标签页选择 VATSIM 或 IVAO 混合模式时，网络上的飞机就是交通，LocalTC 的交通保持关闭。开启后两者都有：网络上的管制员和其他飞行员看不到 LocalTC 的飞机。",
 "{0} isn't a COM frequency": "{0} 不是 COM 频率",
 "ATC effort": "ATC 思考强度",
 "Available models": "可用模型",
@@ -1692,5 +1690,10 @@
 "Use {0} for cloud requests": "使用 {0} 处理云端请求",
 "disabled": "已停用",
 "needs ChatGPT sign-in": "需要登录 ChatGPT",
-"{0} available. Choose a model or enter its name.": "{0} 个可用。请选择模型或输入其名称。"
+"{0} available. Choose a model or enter its name.": "{0} 个可用。请选择模型或输入其名称。",
+"With VATSIM or IVAO": "使用 VATSIM 或 IVAO 时",
+"Off: the network's aircraft only": "关闭：只有网络上的飞机",
+"Static aircraft: parked at the gates and on the ramps, nothing moving": "静态飞机：停在登机口和机坪，没有任何移动",
+"All of it: the live flights too": "全部：也包括实时航班",
+"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "适用于在 ATC 标签页选择 VATSIM 或 IVAO 混合模式的飞行。只有你能看到 LocalTC 的飞机，网络上的管制员和其他飞行员看不到。当网络上的飞行员来到某架静态飞机的停机位时，它会消失。立即生效，飞行中也可更改。"
 }

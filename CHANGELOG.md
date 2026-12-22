@@ -12,9 +12,11 @@ a new minor version adds features, a patch fixes them.
   Plus or Pro plan. Pick the model from your account's list, set how hard it thinks for ATC and for the crew
   separately, and test it there. Off until you turn it on.
 - **Each cloud service can be switched off** in the same list, its key kept: only the ones switched on answer.
-- **LocalTC's traffic with VATSIM or IVAO too:** Settings > Traffic. With a network hybrid its aircraft are the
-  traffic and LocalTC's stays off, as before; turned on, you get both. When LocalTC's traffic is left out for a
-  network, the radio log says so as the flight starts.
+- **Parked aircraft at the gates on VATSIM and IVAO:** Settings > Traffic > "With VATSIM or IVAO". Off by default: with a
+  network hybrid its aircraft are the traffic, as before. "Static aircraft" fills the gates and ramps with LocalTC's
+  parked ones, nothing of its own moving, and one goes when a pilot of the network comes to its stand. "All of it" has the
+  live flights too. It can be changed in flight. Left off with LocalTC's traffic on, the radio log says so as the flight
+  starts.
 - **LocalTC's own radio, for flying beside VATSIM or IVAO:** Settings > ATC > "LocalTC's own radio". LocalTC's ATC
   gets a frequency of its own, a third radio shown in place of COM1 at the top of the app (click it to type a
   frequency, or click one on the ATC tab), and hears you whichever COM your aircraft transmits on. It never tunes the

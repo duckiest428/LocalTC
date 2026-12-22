@@ -2546,8 +2546,10 @@ const Settings = {
             <label class="check-row"><input type="checkbox" id="s-traffic-vehicles" ${t.ground_vehicles ? "checked" : ""}> Ground vehicles: ops cars, tugs, buses and trucks driving about the airport you're at; one crossing a runway asks the tower first (MSFS 2024)</label>
             <label class="check-row"><input type="checkbox" id="s-traffic-jetways" ${t.jetways ? "checked" : ""}> Jetways for the traffic at the gates (experimental, MSFS 2024)</label>
             <span class="hint">Each airliner at a gate is parked by the sim's own ATC, so the gate's jetway comes to it, and the sim picks the gate. The arrivals LocalTC lands taxi in to the gate the sim gives them, and a departure's jetway goes back before its push. From the next aircraft made.</span>
-            <label class="check-row"><input type="checkbox" id="s-traffic-network" ${t.with_network ? "checked" : ""}> LocalTC's traffic with VATSIM or IVAO too</label>
-            <span class="hint">With VATSIM or IVAO hybrid chosen on the ATC tab, the network's aircraft are the traffic and LocalTC's stays off. On, you get both: the network's controllers and other pilots don't see LocalTC's aircraft.</span>`;
+            <div class="row"><label>With VATSIM or IVAO<select id="s-traffic-network">${[["off", "Off: the network's aircraft only"],
+              ["static", "Static aircraft: parked at the gates and on the ramps, nothing moving"], ["all", "All of it: the live flights too"]].map(([v, label]) =>
+              `<option value="${v}" ${v === (t.with_network || "off") ? "selected" : ""}>${label}</option>`).join("")}</select></label></div>
+            <span class="hint">For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.</span>`;
           })()}
         </div>
       </div>
@@ -2772,7 +2774,7 @@ const Settings = {
     on("#s-traffic-max-gates", "change", () => this.save("traffic", "max_gates", Number(val("#s-traffic-max-gates"))));
     on("#s-traffic-vehicles", "change", (e) => this.save("traffic", "ground_vehicles", e.target.checked));
     on("#s-traffic-jetways", "change", (e) => this.save("traffic", "jetways", e.target.checked));
-    on("#s-traffic-network", "change", (e) => this.save("traffic", "with_network", e.target.checked));
+    on("#s-traffic-network", "change", (e) => this.save("traffic", "with_network", e.target.value));
     on("#s-traffic-replay", "change", (e) => this.save("traffic", "replay_departures", e.target.value));
     parkedLimit();
     on("#s-traffic-parked", "change", (e) => {

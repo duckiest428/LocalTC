@@ -230,6 +230,8 @@ def gate(display: str) -> str:
     if (tg := tongues.current()) is not None:
         return tg.place(display)[1]
     word, _, label = display.partition(" ")
+    if display.endswith(" ramp"):  # a whole ramp ("the FedEx ramp", "Cargo ramp"): words, no letters to spell
+        return re.sub(r"\b[A-Z]{2,3}\b", lambda m: " ".join(m.group(0)), display).replace("Cargo", "cargo")
     return f"{word.lower()} {taxiway(label)}".strip()
 
 

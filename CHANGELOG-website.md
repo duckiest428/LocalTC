@@ -6,6 +6,7 @@ Every version of localtc.tech, newest first. It carries the same version as Loca
 ## [0.6.4] - Upcoming
 
 ### Changed
+- **The install page** says what uninstalling LocalTC removes, and what you can keep.
 - **The privacy page** says what a ChatGPT sign-in is and where it's kept, and no longer lists Pollinations.
 - **The Flight Tracker pauses when nobody's there:** after 30 minutes without a click, tap or key on the page it stops
   following the flight and asks "Still watching?", and **Resume** picks it up again. A tracker in a tab you're not

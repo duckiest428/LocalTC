@@ -145,12 +145,17 @@ class _Held:
     failed: list[Plan] = field(default_factory=list)
 
 
+SELECTORS = ("ap_altitude_sel", "ap_heading_sel", "ap_speed_sel")
+KNOB_TURNING = 3  # a selector showing more values than this while the copilot's is awaited: the pilot's turning it
+
+
 @dataclass
 class _Waiting:
     deadline: float
     plan: Plan
     quiet: bool = False  # the copilot's own action: only a failure is reported
     held: _Held | None = None  # the call it's part of, said once it's known
+    seen: list[float] = field(default_factory=list)  # what the selector showed meanwhile, each value it went through
 
 
 @dataclass
@@ -1233,10 +1238,19 @@ class PilotMonitoring:
                 out += list(w.plan.after)
                 out.append(CrewAction(t=t, action=w.plan.action, value=w.plan.value, outcome="done"))
                 out += self._settled(t, w, None)
+            elif t >= w.deadline and len(w.seen) > KNOB_TURNING:
+                # The selector went through one value after another: the pilot's hand is on that knob. Theirs, not the
+                # copilot's failure ("I couldn't set 10,000. Can you set it?" as they dialled it).
+                out.append(CrewAction(t=t, action=w.plan.action, value=w.plan.value, outcome="failed",
+                                      detail="the pilot was turning it"))
+                out += self._settled(t, w, None)
             elif t >= w.deadline:
                 out += self._didnt_take(t, w)
                 out += self._settled(t, w, w.plan)
             else:
+                reading = getattr(self.cockpit.systems, w.plan.reads, None) if w.plan.reads in SELECTORS else None
+                if reading is not None and (not w.seen or w.seen[-1] != reading):
+                    w.seen.append(reading)
                 still.append(w)
         self._waiting = still
         if self.intent is not None and t > self.intent.until + 30.0:

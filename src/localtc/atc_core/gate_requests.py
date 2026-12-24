@@ -80,12 +80,13 @@ class GateRequestsMixin:
         if gate.index in self._gates_taken or stands.occupied(gate, geo, self._traffic.values()):
             return False, f"{gate.display} is occupied."
         span = wingspan_m(st.flight.aircraft_type or self._aircraft_title)
-        if not self._fits(geo, self._real_gates(geo.icao), span)(gate):
-            return False, f"{gate.display} is too small for your aircraft."
+        # Too small by the scenery's own figures (a cargo ramp drawn with light aircraft's spots): the pilot asked for it
+        # by name, and sees what's there. Theirs, and told.
+        tight = "" if self._fits(geo, self._real_gates(geo.icao), span)(gate) else ", though it's small for your aircraft"
         if st.assignments.gate_index == gate.index and self.gate_given():
             return True, f"{gate.display} is already yours."
-        self._gate_asked = True
+        self._gate_asked, self._ramp_name = True, ""
         self._assign(gate=gate.display, gate_index=gate.index)
         if "taxi_in" in st.clearances:
             self._gate_changed = True  # ground gives the new route (``_monitor``)
-        return True, f"{gate.display} approved" + (", ground will give you the new route." if "taxi_in" in st.clearances else ".")
+        return True, f"{gate.display} approved{tight}" + (", ground will give you the new route." if "taxi_in" in st.clearances else ".")

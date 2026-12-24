@@ -300,7 +300,8 @@ PLEASANTRIES = (("how", "are", "you"), ("how's", "it", "going"), ("hows", "it", 
 def _traffic(tokens: list[Token]) -> str | None:
     if _has_any(tokens, ("negative", "contact"), ("not", "in", "sight"), ("no", "joy")):
         return "negative"
-    if _has_any(tokens, ("in", "sight"), ("have", "the", "traffic"), ("got", "the", "traffic"), ("traffic", "insight")):
+    if _has_any(tokens, ("in", "sight"), ("have", "the", "traffic"), ("has", "the", "traffic"), ("got", "the", "traffic"),
+                ("have", "traffic"), ("has", "traffic"), ("traffic", "insight")):
         return "in_sight"
     if _has_any(tokens, ("looking",)) and not _looking_for_something(tokens):
         return "looking"

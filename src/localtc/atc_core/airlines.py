@@ -86,6 +86,11 @@ TELEPHONY: dict[str, str] = {
 
 
 
+# Airlines that carry freight only: their stand is on the cargo ramp, not a passenger gate.
+CARGO = frozenset({"FDX", "UPS", "GTI", "ABX", "CLX", "BOX", "DHK", "ATN", "CKS", "PAC", "ABW", "NCA", "SQC", "LTG", "BGA",
+                   "GEC", "BCS", "DAE", "CAO", "TAY", "MPH", "CJT", "MNB", "AJT", "WGN"})
+
+
 @dataclass(frozen=True)
 class Known:
     """One of the world's airlines, from ``airlines.tsv.gz``."""

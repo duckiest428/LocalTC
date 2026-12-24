@@ -140,8 +140,8 @@ def test_the_arrival_runway_in_the_cruise_is_seattles(recorded):
 
 def test_approach_lets_a_descend_via_carry_on(recorded):
     checkin = answer_to(recorded, "Descending via the M-A-R-N-R-8 arrival")
-    # Already descending via it, with the approach to expect from the centre: neither said again.
-    assert "descend" not in checkin and "expect" not in checkin, checkin
+    # Already descending via it: not said again. The centre's "descend via" never said the approach: it's said here.
+    assert "descend" not in checkin.replace("information Delta", "") and "expect" in checkin, checkin
 
 
 def test_speeds_are_reductions(recorded):

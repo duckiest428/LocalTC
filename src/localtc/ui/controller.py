@@ -838,7 +838,8 @@ class AppController:
             nm = haversine_nm(pos["lat"], pos["lon"], dest_geo.airport.lat, dest_geo.airport.lon)
             ete = {"nm": round(nm), "min": round(nm / pos["gs_kt"] * 60)}
         return {
-            "callsign": snap.callsign, "aircraft": getattr(engine.state.flight, "aircraft_type", None),
+            "callsign": snap.callsign,
+            "aircraft": getattr(engine.state.flight, "aircraft_type", None) or (self.plan.aircraft if self.plan is not None else None),
             "origin": snap.origin, "destination": snap.destination, "cruise_ft": snap.cruise_ft,
             "phase": snap.phase, "phase_label": PHASES.get(snap.phase or "", snap.phase or ""),
             "airport": airport_summary(airport, engine) if airport else ({"icao": icao} if icao else None),
@@ -906,7 +907,7 @@ class AppController:
         callsign = snap.callsign or ""
         code = callsign[:3].upper() if len(callsign) > 3 and callsign[:3].isalpha() and callsign[3:4].isdigit() else ""
         iata = iata_for(code) if code else ""
-        kind = getattr(engine.state.flight, "aircraft_type", None) or ""
+        kind = getattr(engine.state.flight, "aircraft_type", None) or (self.plan.aircraft if self.plan is not None else "") or ""
         gs = max(own.gs_kt, 1.0)
         ete_min = round(to_go / gs * 60)
         eta = (own.zulu_s + ete_min * 60) % 86400 if own.zulu_s else None

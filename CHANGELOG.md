@@ -7,6 +7,9 @@ a new minor version adds features, a patch fixes them.
 ## [0.6.4] - Upcoming
 
 ### Added
+- **A whole ramp, or a spot on it, asked for:** "taxi to the cargo ramp" (or the FedEx, UPS or DHL ramp) gets you there
+  and the spot is yours to pick; "space 84", "spot 12" or "parking 40" gets you that one, even where the scenery
+  draws it too small for your aircraft. The gate map gives those too, and says they're small.
 - **Use your ChatGPT plan** (Windows, thanks to Alex Henry): Settings > AI & models > Cloud language models > Services >
   ChatGPT subscription. Sign in with ChatGPT in your browser, no API key, and ATC and the crew are answered from your
   Plus or Pro plan. Pick the model from your account's list, set how hard it thinks for ATC and for the crew
@@ -63,6 +66,11 @@ a new minor version adds features, a patch fixes them.
   empty).
 
 ### Changed
+- **Uninstalling from Windows Settings > Apps removes everything**, with a tick for each part: the downloaded models and
+  voices (the language model in Ollama too), and your settings, logbook, recordings and sign-ins. Untick what you want
+  to keep. LocalTC's packages in the sims' Community folders go as well. Ollama itself stays, as other apps may use
+  it. (The new uninstaller comes with LocalTC-Setup.exe: an update from the app keeps the one you have.)
+- **Freight airlines park on the cargo ramp**, not at a passenger gate.
 - **The voices:**
   - **Your crew's voices are theirs alone.** The copilot's voice is set aside before anyone speaks, and the cabin
     crew's and the ramp's as soon as they first talk. No controller, ATIS or other flight's pilot is ever given one of
@@ -93,6 +101,23 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **The approach you ask for by its letter:** "can we get the RNAV Zulu" got the RNAV Yankee. Without asking, ATC now
+  picks the one your filed arrival leads onto, so it can be flown straight from the arrival; and an RNAV (RNP) approach
+  comes after an RNAV (GPS) one with a glidepath. Asked for the approach you're cleared for already, ATC says so
+  instead of "unable".
+- **No arrival information:** cleared to "descend via" an arrival, you never heard which approach to expect, from the
+  centre or from approach. Approach now says it when you check in.
+- **Left on runway heading:** a centre that took the flight over already level at a low cruise never turned it on course.
+- **"Moving without a taxi clearance" on VATSIM or IVAO:** no such alerts, for the takeoff and landing too, and no "we
+  don't have our clearance yet" from the copilot, while one of the network's controllers has you.
+- **The copilot's check-in after a moment on another frequency:** tuned away before it was made and back again, it's
+  made after all.
+- **"JETS" as the aircraft type** on Live Flights: some X-Plane aircraft carry that word where the type goes. The type
+  comes from the aircraft's name then, or the flight plan. The Beluga and the A300 are known by name.
+- **"I couldn't set 10,000" while you're turning the knob yourself:** the copilot leaves it to you.
+- **"Speed 180 until five mile final", then a turn away from the field:** not said any more before the vectors round.
+- **"Caution high density altitude" in winter:** said at high airports only when it's warm, by the FAA's temperatures.
+- **"Has the traffic"** is heard as traffic in sight.
 - **Delta's callsign in a readback:** with "Readbacks must include the callsign" on, no readback of a Delta flight ever
   passed, by voice, typed or the copilot's ("I still need the readback of callsign"): "Delta" was taken for the letter
   D. A callsign speech-to-text only half got counts too, as it does on a first call.

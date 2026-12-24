@@ -27,6 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from localtc.atc_core import airlines
 from localtc.crew.cabin_data import airline_of, seats
 from localtc.crew.turnaround import off_block_in
 from localtc.sim_api import (
@@ -105,7 +106,6 @@ PROFILES = {
                         report_min=50.0, early_min=20.0),
 }
 LOW_COST = {"RYR", "EZY", "WZZ", "VLG", "SWA", "NKS", "FFT", "AXM", "IGO", "JST", "TRA", "NOZ", "PGT", "SXS", "VOZ", "TGW", "EJU"}
-CARGO = {"FDX", "UPS", "GTI", "ABX", "CLX", "BOX", "DHK", "ATN", "CKS", "PAC", "KZR"}
 WIDE_SEATS = 230  # this many seats and up: two doors in use, two belts, a big fuel truck
 
 
@@ -115,7 +115,7 @@ def profile_for(setting: str, callsign: str, seat_count: int) -> Profile:
     if setting in PROFILES:
         return PROFILES[setting]
     code, airline = airline_of(callsign)
-    if code in CARGO:
+    if code in airlines.CARGO:
         return PROFILES["cargo"]
     if code in LOW_COST:
         return PROFILES["low_cost"]

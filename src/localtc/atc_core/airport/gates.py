@@ -56,6 +56,62 @@ def parse(spot: ParkingSpot) -> Gate | None:
     return Gate(spot, word, label)
 
 
+@dataclass(frozen=True)
+class Ramp:
+    """A whole ramp asked for, the spot on it the pilot's to pick."""
+
+    name: str  # "cargo ramp", "FedEx ramp", "general aviation ramp"
+    kind: str  # "cargo" or "ga"
+
+
+CARGO_RAMPS = {"cargo": "cargo", "freight": "cargo", "freighter": "cargo", "fedex": "FedEx", "ups": "UPS", "dhl": "DHL",
+               "amazon": "Amazon"}
+GA_RAMPS = {"ga", "fbo", "aviation"}  # ("general aviation")
+RAMP_WORDS = {"ramp", "apron"}
+CARGO_PLACES = {"area", "terminal", "center", "centre", "side", "stand", "stands", "parking", "ship", "facility"}
+CARGO_RAMP_MIN_M = 12.0  # with no cargo stands in the scenery, its biggest others are the cargo ramp, from this radius
+
+
+def requested_ramp(tokens: list[Token]) -> Ramp | None:
+    """The ramp asked for ("the cargo ramp", "parking ramp for cargo", "FedEx Ship Center", "the GA ramp"); None. The
+    name has to be the ramp's own, not a callsign's: "FedEx 876, taxi to the ramp" names none."""
+    words = [t.text for t in tokens]
+    for i, word in enumerate(words):
+        cargo = CARGO_RAMPS.get(word)
+        if cargo is None and word not in GA_RAMPS:
+            continue
+        after = words[i + 1] if i + 1 < len(words) else ""
+        before = words[max(0, i - 3):i]
+        named = after in RAMP_WORDS or (after == "parking" and words[i + 2:i + 3] and words[i + 2] in RAMP_WORDS) \
+            or (before[-1:] == ["for"] and before[-2:-1] and before[-2] in RAMP_WORDS)
+        if named or (cargo is not None and after in CARGO_PLACES):
+            return Ramp(f"{cargo or 'general aviation'} ramp", "cargo" if cargo is not None else "ga")
+    return None
+
+
+def ramp_stands(everything: list[Gate], kind: str, span: float = 0.0) -> list[Gate]:
+    """The stands of an airport's cargo or GA ramp, the ones an aircraft of ``span`` fits (none do: its biggest). Many
+    sceneries mark no cargo stands at all (Albuquerque's are GA ones 27 m in radius): the biggest that aren't gates."""
+    others = [g for g in everything if g.word != "gate" and g.spot.kind.startswith("ramp")]
+    pool = [g for g in others if g.spot.kind.startswith("ramp_cargo" if kind == "cargo" else "ramp_ga")]
+    if not pool and kind == "cargo":
+        pool = [g for g in others if g.spot.radius_m >= CARGO_RAMP_MIN_M and not g.spot.kind.startswith("ramp_mil")]
+    if not pool:
+        return []
+    top = max(g.spot.radius_m for g in pool)
+    return ([g for g in pool if fits_stand(g.spot.radius_m, span)] if span else []) \
+        or [g for g in pool if g.spot.radius_m >= top - 2.0]
+
+
+def on_ramp(geometry: AirportGeometry, ramp: Ramp, *, span: float, traffic: Iterable[TrafficTarget],
+            real: GateData | None = None, exclude: Iterable[int] = ()) -> Gate | None:
+    """Where the taxi to a whole ramp leads: a free stand on it (any of its, when they're all taken); None without one."""
+    traffic, skip = list(traffic), set(exclude)
+    pool = ramp_stands(gates(geometry, real), ramp.kind, span)
+    free = [g for g in pool if g.index not in skip and not occupied(g, geometry, traffic)]
+    return min(free or pool, key=lambda g: g.index, default=None)
+
+
 _MATCHED: dict[tuple[int, str, int], dict] = {}  # the last matching (an airport's stands, its real gates)
 
 
@@ -109,7 +165,7 @@ def occupied(gate: Gate, geometry: AirportGeometry, traffic: Iterable[TrafficTar
 def assign(geometry: AirportGeometry, *, airline: bool, aircraft_type: str, traffic: Iterable[TrafficTarget],
            seed: str, real: GateData | None = None, international: bool = False,
            exclude: Iterable[int] = (), near: tuple[float, float] | None = None, operator: str = "",
-           area: tuple[frozenset[str], frozenset[str]] | None = None) -> Gate | None:
+           area: tuple[frozenset[str], frozenset[str]] | None = None, cargo: bool = False) -> Gate | None:
     """A free stand for this aircraft, picked the same way every time the same flight replays. An airliner
     with no free gate of its size gets any free gate; if the whole field is full, nothing is assigned and
     ground just says "taxi to parking". With the real gates: a stand with a real gate's name over one the
@@ -118,7 +174,8 @@ def assign(geometry: AirportGeometry, *, airline: bool, aircraft_type: str, traf
     wings don't fit (the sim's radius against its wingspan) isn't given while one that fits is free (an A330 sent to
     a stand too small for it). ``operator``: the airline's ICAO code ("BAW"): its own aircraft parked around say where
     its terminal is, and a stand near them is picked. ``area``: the gates' letters the pilot asked for and the ones
-    they didn't want ("a Bravo or an Alpha gate, not the Sierra gates"): one of those when one's free."""
+    they didn't want ("a Bravo or an Alpha gate, not the Sierra gates"): one of those when one's free. ``cargo``: a
+    freight airline's flight, to a cargo stand that fits it (a FedEx 757 was sent to passenger gate B1)."""
     traffic = list(traffic)
     heavy = airline and is_heavy(aircraft_type)
     span = wingspan_m(aircraft_type)
@@ -143,6 +200,9 @@ def assign(geometry: AirportGeometry, *, airline: bool, aircraft_type: str, traf
         if not fitting and airline:
             fitting = [g for g in free if g.word == "gate" and fits_stand(g.spot.radius_m, span)]
         choices = fitting or choices
+    freight = [g for g in ramp_stands(everything, "cargo", span) if g in free and (not span or fits_stand(g.spot.radius_m, span))] \
+        if cargo and area is None else []
+    choices = freight or choices
     if not choices:
         return None
     if area is not None:
@@ -155,7 +215,7 @@ def assign(geometry: AirportGeometry, *, airline: bool, aircraft_type: str, traf
         choices = asked or choices
     usual = [g for g in choices if not odd_number(g, everything)]
     choices = usual or choices
-    if airline:  # a real gate (E9), not a stand the real gates didn't name (the scenery's "88")
+    if airline and not freight:  # a real gate (E9), not a stand the real gates didn't name (the scenery's "88")
         choices = [g for g in choices if g.real] or choices
         if any(g.international for g in everything):
             choices = [g for g in choices if g.international == international] or choices
@@ -219,6 +279,7 @@ def parked_at(geometry: AirportGeometry, lat: float, lon: float, real: GateData 
 
 # Letters Whisper writes as other words before a gate's number: "request taxi to Gulf 8" was G8 (and got G6).
 HEARD_LETTERS = {"gulf": "g"}
+SPOT_WORDS = ("space", "spot", "parking")  # a ramp's stands: "space 84 will do", "parking 12"
 GATE_CORRECTED = {"sorry", "correction", "no", "actually", "mean", "meant", "rather", "instead"}
 
 
@@ -230,7 +291,7 @@ def requested(tokens: list[Token]) -> str | None:
               for k, t in enumerate(tokens)]
     found: list[tuple[int, str]] = []
     for i, token in enumerate(tokens):
-        if token.text not in ("gate", "stand", "to"):
+        if token.text not in ("gate", "stand", "to", *SPOT_WORDS):
             continue
         rest = [t for t in tokens[i + 1:i + 5] if t.text not in ("at", "number", "the")][:3]  # "gate at Alpha 73"
         # A letter after the number is its own ("gate N60R": Hong Kong has an N60L beside it), not "a" of the next words
@@ -239,7 +300,8 @@ def requested(tokens: list[Token]) -> str | None:
         rest = rest[:2]
         if len(rest) == 2 and len(rest[0].text) == 1 and rest[0].text.isalpha() and rest[1].text.isdigit():
             found.append((i, rest[0].text.upper() + rest[1].text + side))
-        elif token.text in ("gate", "stand") and rest and rest[0].text.isdigit():
+        elif token.text in ("gate", "stand", *SPOT_WORDS) and rest and rest[0].text.isdigit() \
+                and not (token.text in SPOT_WORDS and len(rest) == 2 and rest[1].text in ("minute", "minutes", "miles")):
             if len(rest) == 2 and len(rest[1].text) == 1 and rest[1].text.isalpha():
                 found.append((i, rest[0].text + rest[1].text.upper()))  # "gate 46B": its letter after it (Los Angeles's 46B was "46")
             else:
@@ -281,7 +343,8 @@ def nearest_named(geometry: AirportGeometry, label: str, real: GateData | None, 
 
 
 def named(geometry: AirportGeometry, label: str, real: GateData | None = None) -> Gate | None:
-    """The gate called ``label`` ("E9" is "GATE E 9" or "GATE E9", or the stand matched to the real gate E9), or None
-    if there's none by that name."""
+    """The gate called ``label`` ("E9" is "GATE E 9" or "GATE E9", or the stand matched to the real gate E9), else the
+    ramp's stand of that number ("PARKING 84"), or None if there's none by that name."""
     want = label.upper().replace(" ", "")
-    return next((g for g in gates(geometry, real) if g.word == "gate" and g.label.upper().replace(" ", "") == want), None)
+    same = [g for g in gates(geometry, real) if g.label.upper().replace(" ", "") == want]
+    return next((g for g in same if g.word == "gate"), same[0] if same else None)

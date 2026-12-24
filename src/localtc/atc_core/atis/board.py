@@ -61,6 +61,16 @@ def components(end: RunwayEndGeometry, w: Weather) -> tuple[float, float]:
     return speed * math.cos(angle), abs(speed * math.sin(angle))
 
 
+# From these field elevations up, the temperature that brings "density altitude" into the broadcast (the FAA's table, in
+# Fahrenheit there). By the density altitude alone it was said at Albuquerque (5,355 ft) at 2 degrees, all winter.
+DENSITY_ALTITUDE_F = ((7000, 60), (6000, 65), (5000, 70), (4000, 75), (3000, 80), (2000, 85))
+
+
+def density_altitude_due(elev_ft: float, temperature_c: float) -> bool:
+    limit = next((f for elev, f in DENSITY_ALTITUDE_F if elev_ft >= elev), None)
+    return limit is not None and temperature_c * 9 / 5 + 32 >= limit
+
+
 def remarks(geo: AirportGeometry, end: RunwayEndGeometry, w: Weather) -> tuple[str, ...]:
     """The "caution ..." notes a controller would add for this weather."""
     notes = []
@@ -75,7 +85,7 @@ def remarks(geo: AirportGeometry, end: RunwayEndGeometry, w: Weather) -> tuple[s
         notes.append("caution wet runway")
     elif w.precip == "snow":
         notes.append("caution snow on the runway")
-    if w.temperature_c is not None and geo.airport.elev_ft + 120 * max(0, w.temperature_c - (15 - 2 * geo.airport.elev_ft / 1000)) >= 5000:
+    if w.temperature_c is not None and density_altitude_due(geo.airport.elev_ft, w.temperature_c):
         notes.append("caution high density altitude")
     return tuple(notes)
 

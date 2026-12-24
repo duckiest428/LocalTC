@@ -184,7 +184,26 @@ class Option:
 
 def options(airport: Airport | None, runway: str, aircraft: Aircraft = ANY_AIRCRAFT, outages: Outages = NO_OUTAGES
             ) -> list[Option]:
-    """The instrument approaches to ``runway`` this aircraft can fly with what's working, lowest minima first."""
+    """The instrument approaches to ``runway`` this aircraft can fly with what's working, lowest minima first, one of
+    each kind."""
+    unique: dict[str, Option] = {}
+    for option in every_option(airport, runway, aircraft, outages):
+        unique.setdefault(option.approach.kind, option)  # "ILS Z" and "ILS Y": the first (Z is the usual one)
+    return list(unique.values())
+
+
+def lettered(airport: Airport | None, runway: str, kind: str, letter: str, aircraft: Aircraft = ANY_AIRCRAFT,
+             outages: Outages = NO_OUTAGES) -> Approach | None:
+    """The approach asked for by its letter ("the RNAV Zulu", Albuquerque's RNAV (GPS) Z 26 beside its RNAV (RNP) Y);
+    None when the runway has none by that letter this aircraft can fly."""
+    kinds = ("RNAV", "RNP") if kind in ("RNAV", "RNP", "GPS") else ALIASES.get(kind, (kind,))
+    return next((o.approach for o in every_option(airport, runway, aircraft, outages)
+                 if o.approach.suffix.upper() == letter.upper() and o.approach.kind in kinds), None)
+
+
+def every_option(airport: Airport | None, runway: str, aircraft: Aircraft = ANY_AIRCRAFT, outages: Outages = NO_OUTAGES
+                 ) -> list[Option]:
+    """``options`` with every approach of a kind (the RNAV Z and the RNAV Y)."""
     if airport is None:
         return []
     found: list[Option] = []
@@ -214,11 +233,16 @@ def options(airport: Airport | None, runway: str, aircraft: Aircraft = ANY_AIRCR
             minima = Minima(minima.height_ft, minima.visibility_sm + APPROACH_LIGHTS_OUT_SM, minima.glidepath)
         found.append(Option(Approach(kind, runway, proc.suffix, minima=line), minima))
     order = ("ILS", "RNP", "RNAV", "LOC", "LOC/DME", "LDA", "SDF", "LOC BC", "VOR/DME", "VOR", "NDB/DME", "NDB", "GPS")
-    found.sort(key=lambda o: (o.minima.height_ft, o.minima.visibility_sm, order.index(o.approach.kind), o.approach.suffix))
-    unique: dict[str, Option] = {}
-    for option in found:
-        unique.setdefault(option.approach.kind, option)  # "ILS Z" and "ILS Y": the first (Z is the usual one)
-    return list(unique.values())
+    # An RNAV (RNP) approach takes a special authorization: after the RNAV (GPS) one with a glidepath, where there's one.
+    # It's for the weather only it can be flown in, or when it's asked for or advertised.
+    gps = max((o.minima.height_ft for o in found if o.approach.kind == "RNAV" and o.minima.glidepath), default=None)
+
+    def rank(o: Option) -> tuple:
+        after = gps is not None and o.approach.kind == "RNP" and o.minima.height_ft <= gps
+        return (gps if after else o.minima.height_ft, after, o.minima.visibility_sm, order.index(o.approach.kind),
+                o.approach.suffix)
+    found.sort(key=rank)
+    return found
 
 
 def _opposite(airport: Airport, runway: str) -> str | None:

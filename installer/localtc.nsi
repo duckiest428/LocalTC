@@ -54,6 +54,9 @@ VIAddVersionKey "LegalCopyright" "LocalTC contributors, AGPL-3.0"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
+!define MUI_COMPONENTSPAGE_SMALLDESC
+!define MUI_COMPONENTSPAGE_TEXT_TOP "Everything ticked is removed for good. Untick what you want to keep, for installing LocalTC again later."
+!insertmacro MUI_UNPAGE_COMPONENTS
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
@@ -129,14 +132,41 @@ Section "LocalTC"
   DetailPrint "LocalTC ${AppVersion} is installed."
 SectionEnd
 
-Section "Uninstall"
+; Uninstalling (Windows Settings > Apps > LocalTC, or uninstall.exe): LocalTC itself always; its downloads and the
+; pilot's own data each with a tick of their own, ticked. localtc.uninstall (LocalTC's own Python, so before its folder
+; goes) removes what's outside the folder: %LOCALAPPDATA%\LocalTC, the models in Ollama, the packages in the sims'
+; Community folders, the sign-ins. Ollama itself is a program of its own (Settings > Apps): other apps may use it.
+Var CleanArgs
+
+Section "un.Downloaded models and voices" UnModels
+  StrCpy $CleanArgs "$CleanArgs --models"
+SectionEnd
+
+Section "un.Settings, logbook and recordings" UnData
+  StrCpy $CleanArgs "$CleanArgs --data"
+SectionEnd
+
+Section "un.LocalTC" UnApp
+  SectionIn RO
   SetShellVarContext current
   !insertmacro CloseLocalTC
-  ; Everything in the install folder: LocalTC, its Python and its environment. Downloaded models, settings and the
-  ; logbook live in %LOCALAPPDATA%\LocalTC and are kept; delete that folder too to remove every trace. Ollama, if
-  ; LocalTC installed it, is a program of its own (Settings > Apps).
+  DetailPrint "Removing what LocalTC downloaded and saved ..."
+  SetOutPath "$TEMP"  ; (not in the folder that's about to go)
+  nsExec::ExecToLog '"$INSTDIR\.venv\Scripts\python.exe" -u -m localtc.uninstall --root "$INSTDIR"$CleanArgs'
+  Pop $0
+  ; Its Python gone or broken: the data folder at least, when everything in it was to go.
+  StrCmp $0 "0" cleaned
+    StrCmp $CleanArgs " --models --data" 0 cleaned
+      RMDir /r "$LOCALAPPDATA\LocalTC"
+  cleaned:
   Delete "$DESKTOP\LocalTC.lnk"
   Delete "$SMPROGRAMS\LocalTC.lnk"
   RMDir /r "$INSTDIR"
   DeleteRegKey HKCU "${UninstallKey}"
 SectionEnd
+
+!insertmacro MUI_UNFUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${UnModels} "The speech recognition, the voices and the language model in Ollama (several GB). Ollama itself stays: remove it in Settings > Apps if nothing else uses it."
+  !insertmacro MUI_DESCRIPTION_TEXT ${UnData} "Your settings, logbook, recorded flights and sign-ins on this PC. They can't be brought back."
+  !insertmacro MUI_DESCRIPTION_TEXT ${UnApp} "LocalTC, its Python and its add-ons in the sim's Community folder."
+!insertmacro MUI_UNFUNCTION_DESCRIPTION_END

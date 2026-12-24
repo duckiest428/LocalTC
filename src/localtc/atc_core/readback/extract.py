@@ -743,6 +743,20 @@ SAME_APPROACH = [{"ILS", "LOC", "LOC/DME"}, {"RNAV", "RNP", "GPS"}, {"VOR", "VOR
                  {"LOC BC", "LOC"}]
 
 
+def approach_letter(tokens: list[Token]) -> str:
+    """The letter of the approach asked for, with or without its runway ("the RNAV Zulu approach", "ILS Yankee 26"):
+    "Z"; "" for none."""
+    for i, word in enumerate(_words(tokens)):
+        if word not in APPROACH_KINDS and word not in ("nav", "s"):  # ("R nav", "I L S")
+            continue
+        for token in tokens[i + 1:i + 3]:
+            if token.text in ("w", "x", "y", "z"):
+                return token.text.upper()
+            if token.text not in ("approach", "gps", "rnp"):
+                break
+    return ""
+
+
 def same_approach(heard: str, expected: str) -> bool:
     return heard == expected or any(heard in group and expected in group for group in SAME_APPROACH)
 

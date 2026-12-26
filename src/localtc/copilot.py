@@ -331,6 +331,7 @@ class Copilot(CallWords):
         self._last_tuned: Facility | None = None  # the frequency before the last handoff (to go back to)
         self._assigned: tuple[int | None, float] = (None, 0.0)  # the cleared altitude, and since when
         self._retuned_t = -math.inf  # when COM1 was last put back after the sim loaded the flight again
+        self._checkin_owed: tuple[Facility, float] | None = None  # a check-in dropped as the pilot tuned away before it, and when it was due to be made
         self._joined_called: Facility | None = None  # LocalTC started in the air: the controller already called
         self._alts: list[tuple[float, float]] = []  # the last TREND_S of altitude: climbing or descending, overall
         self._when_established: tuple[Facility, float] | None = None  # "contact tower when established": who, since when
@@ -408,6 +409,8 @@ class Copilot(CallWords):
         kept = []
         for q in self._queue:
             if q.item is not None and q.item.cancelled:
+                if q.kind == "checkin" and q.item.cancelled.startswith("the pilot tuned") and self.mode == "full":
+                    self._checkin_owed = q.facility, q.created  # made after all if the pilot comes back to them
                 if q.once and q.item.cancelled.startswith(("ATC spoke first", "the phase")):
                     self._done.discard(q.once)
                 continue
@@ -577,6 +580,13 @@ class Copilot(CallWords):
                 return  # (the sim loaded the flight again, still with them: the frequency put back, no new check-in)
             self._push("checkin", t, facility=joined, after=after, pause=self._rng.uniform(*CHECKIN_AFTER_S))
             return
+        if self._checkin_owed is not None and tuned is not None and tuned.matches(self._checkin_owed[0].mhz):
+            # Off to another frequency a moment and back: nobody had called them, and nobody did (Albuquerque Center
+            # worked the flight for twenty minutes without a check-in).
+            (owed, since), self._checkin_owed = self._checkin_owed, None
+            if not self._still_checked_in(owed.station) and self._pilot_said_t <= since:
+                self._push("checkin", t, facility=owed, pause=self._rng.uniform(*CHECKIN_AFTER_S))
+                return
         if phase == "PARKED" and getattr(engine, "_landed", False):
             return  # in at the gate at the end of the flight: no clearance or taxi to ask for (it called "ready to taxi")
         if phase == "PARKED" and self._vfr() and self._vfr_needs_clearance() and "vfr_departure" not in st.clearances:

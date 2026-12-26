@@ -233,6 +233,13 @@ def _serves(legs, runway: str, *, any_runway: bool = True) -> bool:
     return False
 
 
+def star_end(legs, runway: str) -> str:
+    """The last fix of an arrival's legs to ``runway`` (its runway transition's, else the common part's); ""."""
+    own = [leg for leg in legs if leg.transition.upper().startswith("RW") and _serves((leg,), runway)]
+    named = [leg.fix.upper() for leg in own or [leg for leg in legs if not leg.transition] if leg.fix]
+    return named[-1] if named else ""
+
+
 def star_for_runway(arrivals, runway: str, filed: str | None, entry: tuple[str, ...] = ()):
     """The STAR to clear an arrival to ``runway`` by, from the sim's ``arrivals`` (``ArrivalProcedure``): the one filed
     if it goes to that runway; otherwise one that does, from where the filed one starts (a fix of ``entry``: its first

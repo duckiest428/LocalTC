@@ -155,7 +155,7 @@ def build(out: Path) -> Path:
         }
         flag = "/" if os.name == "nt" else "-"
         subprocess.run([makensis(), f"{flag}V2", *(f"{flag}D{k}={val}" for k, val in defines.items()), str(SCRIPT)],
-                       check=True)
+                       check=True, env={"LC_ALL": "en_US.UTF-8", **os.environ})  # (with no locale set, it crashes)
     return out
 
 

@@ -16,9 +16,17 @@ BARE_TOKEN = re.compile(r"^(?:ATCCOM\.)?(?:ATC_NAME|AC_MODEL)[\s_]+([A-Z0-9][A-Z
 AIRLINE_STYLE = re.compile(r"[A-Z]{3}\d{1,4}[A-Z]{0,2}")
 
 
+# What some aircraft carry in the type's place: a kind of aircraft, no type (an X-Plane Beluga's "JETS" on the Live Map).
+NO_TYPE = {"JET", "JETS", "PROP", "PROPS", "TURBOPROP", "TURBOPROPS", "PISTON", "HELI", "HELICOPTER", "GLIDER", "PLANE",
+           "AIRCRAFT", "AIRPLANE", "AIRLINER", "HEAVY", "GA", "NONE", "UNKNOWN", "UNKN", "N/A", "ZZZZ"}
+
+
 def clean_sim_name(value: str) -> str:
-    """ "ATCCOM.ATC_NAME AIRBUS.0.text" -> "Airbus", "ATCCOM.AC_MODEL A330.0.text" -> "A330"."""
+    """ "ATCCOM.ATC_NAME AIRBUS.0.text" -> "Airbus", "ATCCOM.AC_MODEL A330.0.text" -> "A330"; "" for a word that's no
+    type ("JETS")."""
     value = value.strip()
+    if value.upper() in NO_TYPE:
+        return ""
     value = value.removeprefix("$$:")  # "$$:E170": how some add-on liveries carry the type
     if (match := SIM_TOKEN.search(value) or BARE_TOKEN.match(value)) is not None:
         word = match.group(1).strip().replace("_", " ")

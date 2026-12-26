@@ -898,7 +898,9 @@ class Monitor(WatchMixin):
             self._call(f"turnaround:{late[0]}", ROUTINE, t, late[1], again_s=1.0)
 
     def _owes_clearance(self) -> bool:
-        return not self._cleared("ifr") and not getattr(self.engine, "_vfr", False)
+        """... from LocalTC's ATC: an online controller's own clearances aren't known here."""
+        online = getattr(self.engine, "_online_has", None)
+        return not self._cleared("ifr") and not getattr(self.engine, "_vfr", False) and not (online is not None and online())
 
     def _holding_up(self) -> str:
         """What's between the flight and the push, as far as it's known."""

@@ -13,7 +13,9 @@ zip in Downloads. The zip is the most useful thing you can send back.
 - [ ] `LocalTC-Setup.exe` (from the release, or `dist\` after `python tools/build_installer.py`) installs without admin
       rights into `%LOCALAPPDATA%\Programs\LocalTC` with no console window and no downloads, and **Start LocalTC**
       on its last page and the Start menu shortcut open the app. Windows SmartScreen warns (it isn't code-signed): More info → Run anyway.
-      Settings → Apps lists LocalTC, and uninstalling it from there works.
+      Settings → Apps lists LocalTC, and uninstalling it from there works: with both boxes ticked,
+      `%LOCALAPPDATA%\LocalTC` and the language model in Ollama are gone; with "Settings, logbook and recordings"
+      unticked, the logbook and the recordings are still there.
       *If not:* a screenshot, plus `%LOCALAPPDATA%\LocalTC\logs\`.
 - [ ] The app window opens; all five tabs load (ATC, Quick Settings, Live Map, Airport Lookup, Logbook).
 - [ ] The setup guide's **Your computer**: **Download now** installs Ollama first, then the models (language model,

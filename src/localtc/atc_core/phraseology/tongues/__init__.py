@@ -171,6 +171,11 @@ class Tongue:
 
     def place(self, display: str) -> tuple[str, str]:
         """ "Gate B25" -> ("porte B25", "porte bravo deux cinq")."""
+        if display.endswith(" ramp"):  # a whole ramp ("the cargo ramp", "FedEx ramp"): the parking, by its name
+            name = display.removeprefix("the ").removesuffix(" ramp")
+            name = "GA" if name.lower() == "general aviation" else name
+            own = self.places.get("parking", "ramp")
+            return f"{own} {name}", f"{own} {self.spell(name) if name in ('GA', 'UPS', 'DHL') else name}"
         word, _, label = display.partition(" ")
         own = self.places.get(word.lower(), word)
         return f"{own} {label}".strip(), f"{own} {self.taxiway(label)}".strip()

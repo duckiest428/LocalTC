@@ -941,7 +941,8 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         self._repeated: set[str] = set()  # instructions already said a second time for a silent pilot
         self._nudged: set[str] = set()  # ... and the ones already asked "how do you read" about
         self._deviation_since: float | None = None
-        self._granted: tuple[float, int, int | None] | None = None  # (when, altitude before, cruise before) of a request granted
+        # The granted instruction, when it was issued, and the previous assigned and cruise altitudes.
+        self._granted: tuple[str, float, int, int | None] | None = None
         self._heading_given: tuple[float, int, int] | None = None  # (when, heading, "check heading" said how often)
         self._heading_off_since: float | None = None
         self._altitude_checked_t = -math.inf
@@ -5641,15 +5642,14 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         this transmission" on its own: "roger". None when there's nothing to take back and more was said."""
         st = self.state
         granted, pending = self._granted, st.pending
-        recent = granted is not None and t - granted[0] <= CANCEL_WINDOW_S
-        if recent and pending is not None and pending.instruction_id in ("common.descend", "common.climb") \
+        if granted is not None and t - granted[1] <= CANCEL_WINDOW_S \
+                and pending is not None and pending.instruction_id == granted[0] \
                 and pending.controller == facility.controller:
-            _, before, cruise = granted
+            _, _, before, cruise = granted
             st.pending, self._granted = None, None
-            self._assign(altitude_ft=before)
-            if cruise:
-                st.flight.cruise_ft = cruise
-                self._assign(cruise_ft=cruise)
+            self._assign(altitude_ft=before, cruise_ft=cruise)
+            st.flight.cruise_ft = cruise
+            self.tracker.detector.cruise_ft = cruise
             topic = question_topic(text)
             note = self._answer_message(topic) if topic is not None else None
             self._schedule(t, "common.maintain", {"altitude": before}, facility, note=note,
@@ -8104,22 +8104,26 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # clearance itself, not 2,000 ft lower.
             self._clear_descent(t, own, facility, plan)
             return
-        if abs(wanted - own.alt_indicated_ft) < 200:  # "request to maintain 1,500" at 1,500
-            self._schedule(t, "common.maintain", {"altitude": wanted}, facility, on_issue=lambda: self._assign(altitude_ft=wanted))
-            return
-
         cruise = st.assignments.cruise_ft or st.flight.cruise_ft
+        if abs(wanted - own.alt_indicated_ft) < 200:
+            instruction = "common.maintain"
+        else:
+            instruction = "common.climb" if climbing else "common.descend"
 
         def approve() -> None:
+            self._granted = (instruction, self._t, assigned, cruise)
             self._assign(altitude_ft=wanted)
-            # A new cruise only when it's above the filed one ("request FL370"): a step on the way up isn't one.
-            if st.phase in (P.DEPARTURE, P.CRUISE) and climbing and (not cruise or wanted > cruise):
+            # A lower enroute clearance replaces the old cruise target. A climb toward it is still a step.
+            raising_cruise = climbing and (not cruise or wanted > cruise)
+            lowering_cruise = (
+                not climbing and cruise is not None and wanted < min(assigned, cruise) and "descend" not in st.flags
+            )
+            if st.phase in (P.DEPARTURE, P.CRUISE) and (raising_cruise or lowering_cruise):
                 st.flight.cruise_ft = wanted
                 self._assign(cruise_ft=wanted)
                 self.tracker.detector.cruise_ft = wanted  # cruise is wherever the pilot now levels off
 
-        self._granted = (t, assigned, cruise)  # what it had before: "disregard the request" goes back to it
-        self._schedule(t, "common.climb" if climbing else "common.descend", {"altitude": wanted}, facility, on_issue=approve)
+        self._schedule(t, instruction, {"altitude": wanted}, facility, on_issue=approve)
 
     def _next_level(self, direction: str, own: OwnshipState) -> int | None:
         """The altitude a controller gives for "request climb" or "request lower" with no number: the filed

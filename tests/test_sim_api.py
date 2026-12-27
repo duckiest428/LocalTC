@@ -46,6 +46,7 @@ def test_bcd16_and_rounding():
     assert bcd16_to_mhz(0x2345) == pytest.approx(123.45)
     assert round_mhz(118.30000305) == 118.3
     assert round_mhz(124.67500001) == 124.675
+    assert round_mhz(1.9035983736248543e+185) == round_mhz(5e-324) == round_mhz(float("nan")) == 0.0  # misread: no frequency
 
 
 def test_xpdr_mode_names():

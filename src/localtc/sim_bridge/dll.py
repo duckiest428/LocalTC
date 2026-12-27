@@ -67,6 +67,10 @@ class SimConnectDll:
         self._add_to_data_definition = _bind(
             lib, "SimConnect_AddToDataDefinition", [c_void_p, c_uint32, c_char_p, c_char_p, c_int, c_float, c_uint32]
         )
+        try:  # which call an exception is about
+            self._last_sent_packet_id = _bind(lib, "SimConnect_GetLastSentPacketID", [c_void_p, POINTER(c_uint32)])
+        except SimConnectUnavailable:
+            self._last_sent_packet_id = None
         self._request_data_on_sim_object = _bind(
             lib,
             "SimConnect_RequestDataOnSimObject",
@@ -140,6 +144,13 @@ class SimConnectDll:
             handle, define_id, simvar.encode(), units.encode() if units else None, int(datatype), 0.0, UNUSED
         )
         _check(hr, f"AddToDataDefinition({simvar})")
+
+    def last_send_id(self, handle: int) -> int | None:
+        """The number of the last call sent, which an exception about it names. None if this DLL can't say."""
+        sent = c_uint32()
+        if self._last_sent_packet_id is None or self._last_sent_packet_id(handle, byref(sent)) != S_OK:
+            return None
+        return sent.value
 
     def request_data_on_sim_object(
         self,

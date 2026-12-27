@@ -231,6 +231,26 @@ def unpack(datums: tuple[Datum, ...], payload: bytes) -> dict[str, Any]:
     }
 
 
+# What a variable the sim refused is taken for, where zero would say something (transponder "off"): on, with altitude.
+UNKNOWN = {"xpdr_state": 4}
+
+
+def sent_by_sim(datums: tuple[Datum, ...], refused: set[str], payload: bytes) -> tuple[Datum, ...]:
+    """The variables that are in ``payload``: the sim leaves one it refused out, and what follows it moves up."""
+    if not refused or len(payload) >= payload_size(datums):
+        return datums
+    return tuple(d for d in datums if d.field not in refused)
+
+
+def unpack_sent(datums: tuple[Datum, ...], refused: set[str], payload: bytes) -> dict[str, Any]:
+    """``unpack`` with the variables the sim refused left out of the reading: they're ``UNKNOWN`` (or zero, or empty),
+    the others what the sim says."""
+    sent = sent_by_sim(datums, refused, payload)
+    if sent is datums:
+        return unpack(datums, payload)
+    return {d.field: UNKNOWN.get(d.field, 0 if d.units is not None else "") for d in datums} | unpack(sent, payload)
+
+
 def pack(datums: tuple[Datum, ...], values: dict[str, Any]) -> bytes:
     """Inverse of ``unpack``; used by tests and the fake DLL."""
     out = [values[d.field].encode() if isinstance(values[d.field], str) else values[d.field] for d in datums]

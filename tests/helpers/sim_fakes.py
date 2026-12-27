@@ -198,6 +198,8 @@ class FakeSimConnect:
         self.opens = 0
         self.closes = 0
         self.definitions: dict[int, list[str]] = {}
+        self.refuses: set[str] = set()  # variables this sim doesn't know: an exception, and left out of the ownship data
+        self.sent = 0
         self.system_events: dict[str, int] = {}
         self.client_events: dict[int, str] = {}
         self.transmitted: list[tuple] = []  # (sim event name, data, object id, group, flags)
@@ -240,7 +242,14 @@ class FakeSimConnect:
         self.closes += 1
 
     def add_to_data_definition(self, handle, define_id, simvar, units, datatype) -> None:
+        self.sent += 1
+        if simvar in self.refuses:
+            self.push(build_message(RecvException(dwException=7, dwSendID=self.sent, dwIndex=2), RecvId.EXCEPTION))
+            return
         self.definitions.setdefault(define_id, []).append(simvar)
+
+    def last_send_id(self, handle) -> int:
+        return self.sent
 
     def subscribe_to_system_event(self, handle, event_id, name) -> None:
         self.system_events[name] = event_id
@@ -253,7 +262,7 @@ class FakeSimConnect:
 
     def request_data_on_sim_object(self, handle, request_id, define_id, object_id, period, flags=0, *rest) -> None:
         if request_id == REQ_OWNSHIP and period == Period.ONCE:
-            payload = defs.pack(defs.OWNSHIP, OWNSHIP_VALUES)
+            payload = defs.pack(tuple(d for d in defs.OWNSHIP if d.simvar not in self.refuses), OWNSHIP_VALUES)
             self.push(data_message(RecvId.SIMOBJECT_DATA, request_id, USER_OBJECT_ID, 1, 1, payload))
         elif request_id == REQ_IDENTITY:
             payload = defs.pack(defs.IDENTITY, IDENTITY_VALUES)

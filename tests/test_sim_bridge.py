@@ -3,6 +3,7 @@
 import asyncio
 import sys
 
+import msgspec
 import pytest
 from helpers.contract import check_source_contract
 from helpers.sim_fakes import USER_OBJECT_ID, FakeSimConnect, data_message, open_message
@@ -128,6 +129,34 @@ def test_live_source_emits_decoded_events():
     assert ("paused", "full") in lifecycle and ("flight_loaded", "flights\\test.flt") in lifecycle
     ts = [e.t for e in seen]
     assert ts == sorted(ts)
+
+
+@pytest.mark.parametrize("refused, changed", [
+    ({"SIM ON GROUND"}, {"on_ground": False}),
+    ({"TRANSPONDER CODE:1"}, {"squawk": "0000"}),
+    ({"TRANSPONDER STATE:1"}, {}),  # not known: on, with altitude, never "transponder off"
+    ({"TRANSPONDER IDENT:1"}, {}),
+    ({"TRANSPONDER STATE:1", "COM ACTIVE FREQ TYPE:1", "LOCAL TIME"}, {"com1_type": "", "local_s": None}),
+])
+def test_a_variable_the_sim_refuses_is_left_out_and_the_rest_read_right(refused, changed, caplog):
+    def ownship(refuses):
+        fake = FakeSimConnect()
+        fake.refuses = refuses
+
+        async def main():
+            source = SimConnectSource(FAST, dll_factory=lambda: fake)
+            await asyncio.wait_for(source.start(), 3)
+            seen = await _collect_until(source, lambda s: any(isinstance(e, OwnshipState) for e in s))
+            await source.stop()
+            return next(e for e in seen if isinstance(e, OwnshipState))
+
+        return asyncio.run(main())
+
+    want = msgspec.structs.replace(ownship(set()), t=0.0, **changed)
+    with caplog.at_level("WARNING"):
+        got = msgspec.structs.replace(ownship(refused), t=0.0)
+    assert got == want and got.com1_mhz == 118.3
+    assert all(f"the sim refused {name}" in caplog.text for name in refused)
 
 
 def test_live_source_waits_for_sim_then_reconnects_after_quit():

@@ -41,5 +41,6 @@ def bcd16_to_mhz(value: int) -> float:
 
 
 def round_mhz(mhz: float) -> float:
-    """Round to 1 kHz, enough for 8.33 kHz channel spacing."""
-    return round(mhz, 3)
+    """Round to 1 kHz, enough for 8.33 kHz channel spacing. Nothing a radio could be on (a misread value) is 0, no
+    frequency."""
+    return round(mhz, 3) if 1.0 <= mhz < 1000.0 else 0.0

@@ -162,6 +162,7 @@ class _Connection:
         self.inbox: deque[bytes] = deque()
         self.buffer = b""
         self.packet_ids = itertools.count(1)
+        self.last_id = 0  # the last packet's number: what the sim names in an exception about it
         self.lock = threading.Lock()
         self.closed = False
 
@@ -169,7 +170,8 @@ class _Connection:
         if self.closed:
             raise SimConnectError("the sim closed the connection")
         with self.lock:
-            header = struct.pack("<4I", 16 + len(body), PROTOCOL, 0xF0000000 | call, next(self.packet_ids))
+            self.last_id = next(self.packet_ids)
+            header = struct.pack("<4I", 16 + len(body), PROTOCOL, 0xF0000000 | call, self.last_id)
             try:
                 self.transport.write(header + body)
             except OSError as exc:
@@ -252,6 +254,10 @@ class SimConnectWire:
                                datatype: DataType) -> None:
         self._c(handle).send(ADD_TO_DATA_DEFINITION, struct.pack("<I", define_id) + _s(simvar, 256)
                              + _s(units or "", 256) + struct.pack("<IfI", int(datatype), 0.0, UNUSED))
+
+    def last_send_id(self, handle: int) -> int | None:
+        """The number of the last packet sent (``SimConnect_GetLastSentPacketID``)."""
+        return self._c(handle).last_id
 
     def clear_data_definition(self, handle: int, define_id: int) -> None:
         self._c(handle).send(CLEAR_DATA_DEFINITION, struct.pack("<I", define_id))

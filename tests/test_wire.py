@@ -76,6 +76,7 @@ def test_every_call_is_the_packet_the_dll_sends(monkeypatch):
             call()
         same(rec.sent[-1], PACKETS[name])
     numbers = [struct.unpack_from("<I", p, 12)[0] for p in rec.sent]
+    assert sc.last_send_id(h) == numbers[-1]  # ... what an exception about it names
     assert numbers == list(range(1, len(rec.sent) + 1))  # a running packet number, as the DLL counts
 
 

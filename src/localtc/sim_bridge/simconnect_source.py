@@ -17,7 +17,7 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
-from typing import Protocol
+from typing import Any, Protocol
 
 from msgspec.structs import replace
 
@@ -344,6 +344,9 @@ class SimConnectSource:
                 self._stop.wait(1.0)
 
     def _session(self, dll: SimConnectApi, handle: int) -> None:
+        self._sent: dict[int, tuple[int, defs.Datum]] = {}  # a call's number -> the variable it added, to which definition
+        self._refused: dict[int, set[str]] = {}  # definition -> the variables the sim refused: not in its data
+        self._short: set[int] = set()  # definitions whose data came shorter than what's refused explains (logged once)
         self._input_events: dict[str, int] = {}
         self._identity_title: str | None = None
         self._want_input_events = False
@@ -387,7 +390,7 @@ class SimConnectSource:
                                   (DEF_AIRCRAFT, defs.AIRCRAFT), (DEF_AIRCRAFT_EXTRA, defs.AIRCRAFT_EXTRA),
                                   (DEF_AIRCRAFT_MORE, defs.AIRCRAFT_MORE)):
             for d in datums:
-                dll.add_to_data_definition(handle, define_id, d.simvar, d.units, d.datatype)
+                self._define(dll, handle, define_id, d)
         for event_id, name in SYSTEM_EVENTS.items():
             dll.subscribe_to_system_event(handle, event_id, name)
         for event_id, name in CLIENT_EVENTS.items():
@@ -403,16 +406,16 @@ class SimConnectSource:
         self._flights_ok = True
         try:
             for d in defs.TRAFFIC_FLIGHT:
-                dll.add_to_data_definition(handle, DEF_TRAFFIC_FLIGHT, d.simvar, d.units, d.datatype)
+                self._define(dll, handle, DEF_TRAFFIC_FLIGHT, d)
         except SimConnectError as exc:
             self._flights_ok = False
             log.info("No traffic details from this sim: %s", exc)
         if self._cfg.traffic_identity:  # EXPERIMENTAL traffic control only
             for d in defs.TRAFFIC_IDENTITY:
-                dll.add_to_data_definition(handle, DEF_TRAFFIC_IDENT, d.simvar, d.units, d.datatype)
+                self._define(dll, handle, DEF_TRAFFIC_IDENT, d)
             try:
                 for d in defs.TRAFFIC_LIVERY:
-                    dll.add_to_data_definition(handle, DEF_TRAFFIC_LIVERY, d.simvar, d.units, d.datatype)
+                    self._define(dll, handle, DEF_TRAFFIC_LIVERY, d)
             except SimConnectError as exc:
                 log.info("No livery names from this sim: %s", exc)
         dll.request_data_on_sim_object(
@@ -539,6 +542,25 @@ class SimConnectSource:
             self._pause_out = False
         self._emit(event)
 
+    def _define(self, dll: SimConnectApi, handle: int, define_id: int, datum: defs.Datum) -> None:
+        """Adds one variable to a definition, the call's number kept: a refusal names only that."""
+        dll.add_to_data_definition(handle, define_id, datum.simvar, datum.units, datum.datatype)
+        last = getattr(dll, "last_send_id", None)
+        if last is not None and (sent := last(handle)) is not None:
+            self._sent[sent] = (define_id, datum)
+
+    def _whole(self, define_id: int, datums: tuple[defs.Datum, ...], payload: bytes, spare: int = 0) -> bool:
+        """All there (but for ``spare`` bytes), not counting what the sim refused."""
+        sent = defs.sent_by_sim(datums, self._refused.get(define_id, set()), payload)
+        return len(payload) >= defs.payload_size(sent) - spare
+
+    def _unpack(self, define_id: int, datums: tuple[defs.Datum, ...], payload: bytes) -> dict[str, Any]:
+        if define_id not in self._short and not self._whole(define_id, datums, payload):
+            self._short.add(define_id)
+            log.warning("The sim's data for definition %d is short: %d bytes of %d, refused: %s", define_id, len(payload),
+                        defs.payload_size(datums), ", ".join(sorted(self._refused.get(define_id, ()))) or "nothing")
+        return defs.unpack_sent(datums, self._refused.get(define_id, set()), payload)
+
     def _settle_pause(self) -> None:
         held, now = self._pause_held, self._clock.now()
         if held is not None and now - held.t >= PAUSE_SETTLE_S:
@@ -561,7 +583,13 @@ class SimConnectSource:
         elif isinstance(msg, QuitInfo):
             return False
         elif isinstance(msg, ExceptionInfo):
-            log.warning("SimConnect exception %s (send id %d, index %d)", msg.name, msg.send_id, msg.index)
+            if (added := self._sent.get(msg.send_id)) is not None:
+                define_id, datum = added
+                self._refused.setdefault(define_id, set()).add(datum.field)
+                log.warning("SimConnect exception %s: the sim refused %s (%s), read without it", msg.name, datum.simvar,
+                            datum.units or "text")
+            else:
+                log.warning("SimConnect exception %s (send id %d, index %d)", msg.name, msg.send_id, msg.index)
         elif isinstance(msg, FrameInfo):
             self._frames, self._frames_fps = self._frames + 1, self._frames_fps + msg.fps
             if t - self._frames_t >= FRAME_RATE_EVERY_S:
@@ -1299,12 +1327,12 @@ class SimConnectSource:
             self._emit(AircraftVars(t=t, values=dict(zip(self._watch, values))))
         elif msg.request_id == REQ_OWNSHIP:
             self._user_object_id = msg.object_id
-            ownship = self._with_radio_chosen(defs.ownship_from_raw(defs.unpack(defs.OWNSHIP, msg.payload), t))
+            ownship = self._with_radio_chosen(defs.ownship_from_raw(self._unpack(DEF_OWNSHIP, defs.OWNSHIP, msg.payload), t))
             self._position = (ownship.lat, ownship.lon)
             self._high = not ownship.on_ground and ownship.alt_agl_ft > CRUISE_AGL_FT
             self._emit(ownship)
         elif msg.request_id == REQ_IDENTITY:
-            identity = defs.identity_from_raw(defs.unpack(defs.IDENTITY, msg.payload), t)
+            identity = defs.identity_from_raw(self._unpack(DEF_IDENTITY, defs.IDENTITY, msg.payload), t)
             if identity.title != self._identity_title:  # a new aircraft: its own controls
                 self._identity_title = identity.title
                 self._input_events = {}
@@ -1312,11 +1340,11 @@ class SimConnectSource:
             self._emit(identity)
         elif msg.request_id in (REQ_AIRCRAFT, REQ_AIRCRAFT_EXTRA, REQ_AIRCRAFT_MORE):
             if msg.request_id == REQ_AIRCRAFT:
-                self._aircraft_raw = defs.unpack(defs.AIRCRAFT, msg.payload)
+                self._aircraft_raw = self._unpack(DEF_AIRCRAFT, defs.AIRCRAFT, msg.payload)
             elif msg.request_id == REQ_AIRCRAFT_EXTRA:
-                self._extra_raw = defs.unpack(defs.AIRCRAFT_EXTRA, msg.payload)
+                self._extra_raw = self._unpack(DEF_AIRCRAFT_EXTRA, defs.AIRCRAFT_EXTRA, msg.payload)
             else:
-                self._more_raw = defs.unpack(defs.AIRCRAFT_MORE, msg.payload)
+                self._more_raw = self._unpack(DEF_AIRCRAFT_MORE, defs.AIRCRAFT_MORE, msg.payload)
             if self._aircraft_raw is None:
                 return
             systems = defs.systems_from_raw(self._aircraft_raw, t, self._extra_raw, self._more_raw)
@@ -1324,28 +1352,30 @@ class SimConnectSource:
                 self._systems = systems
                 self._emit(systems)
         elif msg.request_id == REQ_TRAFFIC_LIVERY and msg.out_of > 0:
-            if len(msg.payload) >= defs.payload_size(defs.TRAFFIC_LIVERY):
-                self._traffic_liveries[msg.object_id] = defs.unpack(defs.TRAFFIC_LIVERY, msg.payload)["livery"]
+            if self._whole(DEF_TRAFFIC_LIVERY, defs.TRAFFIC_LIVERY, msg.payload):
+                self._traffic_liveries[msg.object_id] = self._unpack(DEF_TRAFFIC_LIVERY, defs.TRAFFIC_LIVERY, msg.payload)["livery"]
         elif msg.request_id == REQ_TRAFFIC_FLIGHT:
             self._on_flight(msg, t)
         elif msg.request_id == REQ_TRAFFIC_IDENT and msg.out_of > 0:
-            if msg.object_id != self._user_object_id and len(msg.payload) >= defs.payload_size(defs.TRAFFIC_IDENTITY):
-                raw = defs.unpack(defs.TRAFFIC_IDENTITY, msg.payload)
+            if msg.object_id != self._user_object_id and self._whole(DEF_TRAFFIC_IDENT, defs.TRAFFIC_IDENTITY, msg.payload):
+                raw = self._unpack(DEF_TRAFFIC_IDENT, defs.TRAFFIC_IDENTITY, msg.payload)
                 self._emit(TrafficIdentity(t=t, object_id=msg.object_id, title=raw["title"], origin=raw["origin"],
                                            destination=raw["destination"], state=raw["state"],
                                            livery=self._traffic_liveries.get(msg.object_id, "")))
         elif msg.request_id == REQ_TRAFFIC:
             target = None
-            has_data = msg.out_of > 0 and len(msg.payload) >= defs.payload_size(defs.TRAFFIC)
+            has_data = msg.out_of > 0 and self._whole(DEF_TRAFFIC, defs.TRAFFIC, msg.payload)
             if has_data and msg.object_id != self._user_object_id:
-                target = defs.traffic_from_raw(defs.unpack(defs.TRAFFIC, msg.payload), msg.object_id)
+                target = defs.traffic_from_raw(self._unpack(DEF_TRAFFIC, defs.TRAFFIC, msg.payload), msg.object_id)
             self._emit_traffic(self._traffic.add(target, msg.out_of), t)
 
     def _on_flight(self, msg: ObjectData, t: float) -> None:
         """One aircraft's details (``TRAFFIC_FLIGHT``); with the round's last, the ones changed since they were last sent
         (``TrafficDetails``), and the ones gone forgotten."""
-        if msg.out_of > 0 and msg.object_id != self._user_object_id                 and len(msg.payload) >= defs.payload_size(defs.TRAFFIC_FLIGHT) - 8:
-            self._flights_round.append(defs.flight_from_raw(defs.unpack(defs.TRAFFIC_FLIGHT, msg.payload), msg.object_id, t))
+        if msg.out_of > 0 and msg.object_id != self._user_object_id \
+                and self._whole(DEF_TRAFFIC_FLIGHT, defs.TRAFFIC_FLIGHT, msg.payload, spare=8):
+            raw = self._unpack(DEF_TRAFFIC_FLIGHT, defs.TRAFFIC_FLIGHT, msg.payload)
+            self._flights_round.append(defs.flight_from_raw(raw, msg.object_id, t))
         self._flights_received += 1
         if msg.out_of > 0 and self._flights_received < msg.out_of:
             return  # (counted, not by its entry number: the sim numbers them from 0 or from 1)

@@ -169,8 +169,11 @@ class RideMixin:
         level = best[1]
         why = SAID[min(7, int(math.floor(best[0])))]
         message = Phrase(f"{why} reported at {level_words(level).display}", f"{why} reported at {level_words(level).spoken}")
-        self._schedule(t, "common.smoother_climb" if level > here else "common.smoother_descend", {"message": message, "altitude": level},
-                       facility, on_issue=lambda: self._assign(altitude_ft=level))
+        instruction = "common.smoother_climb" if level > here else "common.smoother_descend"
+        cruise = self.state.assignments.cruise_ft or self.state.flight.cruise_ft
+        lower = level < here and cruise is not None and here >= cruise  # down from the cruise, not from a step of the climb
+        self._schedule(t, instruction, {"message": message, "altitude": level}, facility,
+                       on_issue=lambda: self._grant_level(instruction, level, new_cruise=lower))
         return True
 
     def _take_report(self: Any, text: str, own: OwnshipState | None) -> PilotReport | None:

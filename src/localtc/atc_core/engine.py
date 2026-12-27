@@ -8104,26 +8104,31 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # clearance itself, not 2,000 ft lower.
             self._clear_descent(t, own, facility, plan)
             return
+        level = abs(wanted - own.alt_indicated_ft) < 200  # "request to maintain 1,500" at 1,500
+        instruction = "common.maintain" if level else "common.climb" if climbing else "common.descend"
+        # Below a clearance already up to the cruise ("request FL330" climbing to FL370), or down (or level) from where
+        # it is: a lower cruise. Below a step of the climb and still above the aircraft, it's another step.
         cruise = st.assignments.cruise_ft or st.flight.cruise_ft
-        if abs(wanted - own.alt_indicated_ft) < 200:
-            instruction = "common.maintain"
-        else:
-            instruction = "common.climb" if climbing else "common.descend"
+        lower = wanted < assigned and (level or not climbing or (cruise is not None and assigned >= cruise))
+        self._schedule(t, instruction, {"altitude": wanted}, facility,
+                       on_issue=lambda: self._grant_level(instruction, wanted, new_cruise=lower))
 
-        def approve() -> None:
-            self._granted = (instruction, self._t, assigned, cruise)
-            self._assign(altitude_ft=wanted)
-            # A lower enroute clearance replaces the old cruise target. A climb toward it is still a step.
-            raising_cruise = climbing and (not cruise or wanted > cruise)
-            lowering_cruise = (
-                not climbing and cruise is not None and wanted < min(assigned, cruise) and "descend" not in st.flags
-            )
-            if st.phase in (P.DEPARTURE, P.CRUISE) and (raising_cruise or lowering_cruise):
-                st.flight.cruise_ft = wanted
-                self._assign(cruise_ft=wanted)
-                self.tracker.detector.cruise_ft = wanted  # cruise is wherever the pilot now levels off
-
-        self._schedule(t, instruction, {"altitude": wanted}, facility, on_issue=approve)
+    def _grant_level(self, instruction: str, wanted: int, *, new_cruise: bool) -> None:
+        """A level the pilot asked for, as it's given: the altitude to fly and, enroute, the cruise from now on when it's
+        above the old one, or a lower one meant to stay at (``new_cruise``). Left as it was, the next climb check or
+        the next centre sent the flight back up. What it had before is kept for "disregard the request"."""
+        st = self.state
+        cruise = st.assignments.cruise_ft or st.flight.cruise_ft
+        own = st.aircraft
+        before = st.assignments.altitude_ft or (int(round(own.alt_indicated_ft, -2)) if own is not None else wanted)
+        self._granted = (instruction, self._t, before, cruise)
+        self._assign(altitude_ft=wanted)
+        higher = not cruise or wanted > cruise
+        if st.phase in (P.DEPARTURE, P.CRUISE) and "descend" not in st.flags \
+                and (higher and instruction != "common.descend" or cruise and new_cruise and wanted < cruise):
+            st.flight.cruise_ft = wanted
+            self._assign(cruise_ft=wanted)
+            self.tracker.detector.cruise_ft = wanted  # cruise is wherever the pilot now levels off
 
     def _next_level(self, direction: str, own: OwnshipState) -> int | None:
         """The altitude a controller gives for "request climb" or "request lower" with no number: the filed

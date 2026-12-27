@@ -656,8 +656,9 @@ a new minor version adds features, a patch fixes them.
 - **"Descend 5,000", "climb 6,000", twice:** approach's descents into Zurich went below the minimum vectoring altitude
   where the aircraft was, and the terrain check then climbed it back. Vectors now keep to that minimum where the
   aircraft is and along the heading it's on, sampled closely enough to agree with the check.
-- **Lower cruise clearances:** when ATC approves a lower enroute altitude, automatic climbs and controller handoffs
-  use the new cruise altitude.
+- **A lower cruise you asked for, taken back:** given FL330 for "request FL330", the next climb check or the next centre
+  sent you back up to the filed level. It's your cruise now (thanks to Alex Henry), also when asked for on the climb,
+  a little under the level, or as a smoother ride, and "disregard the request" puts the old one back.
 
 ## [0.6.2] - 2026-12-08
 

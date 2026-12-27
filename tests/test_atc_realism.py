@@ -14,7 +14,16 @@ from localtc.atc_core.engine import AtcEngine, EngineConfig
 from localtc.atc_core.facilities import Facility
 from localtc.atc_core.phraseology import speech
 from localtc.atc_core.readback import PendingReadback
-from localtc.sim_api import AirportData, AtcTransmission, PhaseChanged, TrafficSnapshot, TrafficTarget, Transcript
+from localtc.sim_api import (
+    AirportData,
+    AtcTransmission,
+    PhaseChanged,
+    PilotReport,
+    PilotReports,
+    TrafficSnapshot,
+    TrafficTarget,
+    Transcript,
+)
 
 # --- naming the other aircraft ----------------------------------------------------------------------------------
 
@@ -248,6 +257,27 @@ def test_a_climb_below_the_assigned_altitude_preserves_the_cruise_target():
     assert reply.instruction_id == "common.climb" and "FL350" in reply.text
     assert engine.state.assignments.altitude_ft == 35000
     assert engine.state.flight.cruise_ft == engine.state.assignments.cruise_ft == engine.tracker.detector.cruise_ft == 43000
+
+
+@pytest.mark.parametrize("altitude", [32900, 33000, 33100, 25000])
+def test_a_lower_level_than_the_cruise_cleared_to_is_the_new_cruise(altitude):
+    engine, here = _in_cruise(altitude, 43000)
+    _say(engine, here, 10, "KR2601 request flight level 330")
+    assert engine.state.assignments.altitude_ft == 33000
+    assert engine.state.flight.cruise_ft == engine.state.assignments.cruise_ft == engine.tracker.detector.cruise_ft == 33000
+
+
+@pytest.mark.parametrize("assigned, cruise", [(43000, 41000), (37000, 43000)])
+def test_a_smoother_level_below_the_cruise_is_the_new_cruise_and_below_a_step_is_not(assigned, cruise):
+    engine, here = _in_cruise(assigned, assigned)
+    engine.handle(PilotReports(t=1.0, area="RPLL", reports=(
+        PilotReport(lat=13.6, lon=120.0, alt_ft=assigned, turbulence="MOD", aircraft="A321", age_min=20.0, raw="a"),
+        PilotReport(lat=13.6, lon=120.0, alt_ft=assigned - 2000, turbulence="NEG", aircraft="B738", age_min=10.0, raw="b"),
+    )))
+    [reply] = _say(engine, here, 10, "KR2601 request lower for a smoother ride")
+    assert reply.instruction_id == "common.smoother_descend"
+    assert engine.state.assignments.altitude_ft == assigned - 2000
+    assert engine.state.assignments.cruise_ft == cruise
 
 
 def test_a_request_taken_back_takes_the_altitude_back():

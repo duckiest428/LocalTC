@@ -336,7 +336,10 @@ def test_joystick_buttons_are_read_from_windows(monkeypatch):
             polled.set()
             return states[0]
 
-    monkeypatch.setattr(joystick, "_Winmm", FakeWinmm)
+        def close(self):
+            pass
+
+    monkeypatch.setattr(joystick, "_reader", FakeWinmm)
     got = []
     buttons = joystick.JoystickButtons()
     buttons.bind("joystick:0:button:1", lambda: got.append("ic down"), lambda: got.append("ic up"), "Intercom")
@@ -348,6 +351,92 @@ def test_joystick_buttons_are_read_from_windows(monkeypatch):
     buttons.stop()
     thread.join(2)
     assert got == ["ic down", "ic up", "ptt down", "ptt up"]
+
+
+@pytest.fixture
+def js(tmp_path, monkeypatch):
+    """A Linux joystick (js0) as a pipe: what's written to it is what the kernel would send."""
+    import os
+    import struct
+
+    from localtc.stt import joystick
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("no pipes in the file system on Windows")
+    monkeypatch.setattr(joystick, "_reader", lambda: joystick._LinuxJs(f"{tmp_path}/js"))
+
+    class Js:
+        def plug(self):
+            os.mkfifo(tmp_path / "js0")
+            self.fd = os.open(tmp_path / "js0", os.O_RDWR)
+
+        def unplug(self):
+            os.unlink(tmp_path / "js0")
+            os.close(self.fd)
+
+        def send(self, *events):
+            os.write(self.fd, b"".join(struct.pack("<IhBB", 0, value, kind, number) for value, kind, number in events))
+
+    return Js()
+
+
+def _until(true, timeout_s=3.0):
+    import time
+
+    end = time.monotonic() + timeout_s
+    while not true() and time.monotonic() < end:
+        time.sleep(0.005)
+    return true()
+
+
+def test_linux_joystick_buttons_held_released_unplugged_and_back(js, monkeypatch):
+    import threading
+
+    from localtc.stt import joystick
+
+    monkeypatch.setattr(joystick, "RETRY_S", 0.05)
+    js.plug()
+    js.send((0, 0x81, 0), (0, 0x81, 1), (500, 0x82, 0))  # the state on opening: nothing held
+    got = []
+    buttons = joystick.JoystickButtons()
+    buttons.bind("joystick:0:button:1", lambda: got.append("down"), lambda: got.append("up"), "PTT")
+    thread = threading.Thread(target=buttons._run, daemon=True)
+    thread.start()
+    js.send(*[(n, 0x02, 0) for n in range(200)], (1, 0x01, 1))  # the press behind a moving axis
+    assert _until(lambda: got == ["down"])
+    js.send((1, 0x01, 0), (0, 0x01, 1))  # (another button is nobody's)
+    assert _until(lambda: got == ["down", "up"])
+    js.send((1, 0x01, 1))
+    assert _until(lambda: got[2:] == ["down"])
+    js.unplug()  # while held: let go
+    assert _until(lambda: got[2:] == ["down", "up"])
+    js.plug()
+    js.send((0, 0x81, 1), (1, 0x01, 1))
+    assert _until(lambda: got[4:] == ["down"])
+    buttons.stop()
+    thread.join(2)
+    assert not thread.is_alive()
+
+
+def test_linux_joystick_detects_a_new_press_not_a_held_button(js):
+    import threading
+
+    from localtc.stt import joystick
+
+    js.plug()
+    js.send((1, 0x81, 3), *[(0, 0x81, n) for n in range(4, 40)])  # button 3 (a gear lever's) is held
+    threading.Timer(0.1, lambda: js.send(*[(n, 0x02, 0) for n in range(200)], (1, 0x01, 35))).start()
+    assert joystick.detect(3.0) == "joystick:0:button:35"
+
+
+def test_without_a_controller_the_time_for_a_key_is_still_given(js):
+    """No controller: "nothing pressed in 15 s" came at once, and no keyboard key could be set either."""
+    import time
+
+    from localtc.stt import joystick
+
+    began = time.monotonic()
+    assert joystick.detect(0.2) is None and time.monotonic() - began >= 0.2
 
 
 # --- speaking scenarios and voice recordings ------------------------------------------------------------------------

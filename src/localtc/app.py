@@ -1528,7 +1528,7 @@ async def start_voice(cfg: Config, bus: EventBus, source: SimSource, recorder, e
     from localtc.stt.joystick import JoystickButtons
     from localtc.stt.service import CABIN, INTERCOM
 
-    buttons = JoystickButtons()  # read from Windows: MSFS 2024 never sends a button bound through SimConnect
+    buttons = JoystickButtons()  # read from the system: MSFS 2024 never sends a button bound through SimConnect
     for name, what, down, up in (
         (v.ptt_joystick if v.ptt == "joystick" else "", "Push-to-talk", service.press, service.release),
         (v.intercom_joystick if cfg.crew.enabled or cfg.cabin.enabled else "", "Intercom (the copilot)", lambda: service.press(INTERCOM),

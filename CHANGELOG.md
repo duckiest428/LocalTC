@@ -35,6 +35,9 @@ a new minor version adds features, a patch fixes them.
   compiler and Python's headers for the push-to-talk key, PortAudio, GTK's WebKit for the app's window), then sets up
   LocalTC, Whisper on an NVIDIA card, the voices and the models, and LocalTC in your app menu. Updates install
   themselves from the app, as on Windows. From a clone, `git pull` and run the script again.
+- **A joystick or yoke button to talk on Linux** (thanks to Szarikow): push-to-talk, the intercom and the cabin, set in
+  Settings > Push-to-talk as on Windows. With no controller connected, a keyboard key can be set there too: it said
+  "Nothing pressed in 15 s" at once.
 - **More boarding music:** five more tracks, ten in all, a different one each flight: "Jazz Brunch", "George Street
   Shuffle", "Laid Back Guitars", "Cool Vibes" and "Breaktime" (all Kevin MacLeod, incompetech.com, CC BY 3.0).
 - **Jetways for the traffic (experimental, MSFS 2024):** Settings > Traffic > "Jetways for the traffic at the gates".

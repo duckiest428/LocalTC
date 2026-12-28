@@ -1,15 +1,16 @@
-"""A yoke or joystick button as the push-to-talk or intercom switch.
+"""A yoke or joystick button as the push-to-talk or intercom switch, read straight from the system.
 
-On Windows the buttons are read through winmm (joyGetPosEx) because MSFS 2024
-never sends SimConnect-bound button presses. On Linux they are read directly
-from /dev/input/js* devices using the kernel joystick API. Buttons are named
-as MSFS names them, ``joystick:<n>:button:<b>``: the n-th controller, its
-button b counted from 0.
+MSFS 2024 accepts a button bound through SimConnect (MapInputEventToClientEvent) and then never sends its presses, so
+the buttons are read here instead: Windows' joystick API (winmm) and Linux' (/dev/input/js*) answer whichever window has
+focus, the sim's included, and leave the button to the sim as well. Buttons are named as MSFS names them,
+``joystick:<n>:button:<b>``: the n-th controller the system lists (Linux: js<n>), its button b counted from 0.
 """
 
 import ctypes
 import logging
+import os
 import re
+import struct
 import sys
 import threading
 import time
@@ -53,50 +54,93 @@ if sys.platform == "win32":
     JOY_RETURNBUTTONS = 0x80
 
 
-    class _Winmm:
-        def __init__(self) -> None:
-            self.lib = ctypes.WinDLL("winmm")
+class _Winmm:
+    def __init__(self) -> None:
+        self.lib = ctypes.WinDLL("winmm")
 
-        def buttons(self, device: int) -> int | None:
-            """The device's buttons as bits (button 0 is bit 0), or None if it isn't there."""
-            info = _JoyInfoEx()
-            info.dwSize, info.dwFlags = ctypes.sizeof(info), JOY_RETURNBUTTONS
-            if self.lib.joyGetPosEx(device, ctypes.byref(info)) != 0:
-                return None
-            return info.dwButtons
+    def buttons(self, device: int) -> int | None:
+        """The device's buttons as bits (button 0 is bit 0), or None if it isn't there."""
+        info = _JoyInfoEx()
+        info.dwSize, info.dwFlags = ctypes.sizeof(info), JOY_RETURNBUTTONS
+        if self.lib.joyGetPosEx(device, ctypes.byref(info)) != 0:
+            return None
+        return info.dwButtons
 
-        def caps(self, device: int) -> "_JoyCaps | None":
-            caps = _JoyCaps()
-            if self.lib.joyGetDevCapsW(device, ctypes.byref(caps), ctypes.sizeof(caps)) != 0:
-                return None
-            return caps
+    def caps(self, device: int) -> "_JoyCaps | None":
+        caps = _JoyCaps()
+        if self.lib.joyGetDevCapsW(device, ctypes.byref(caps), ctypes.sizeof(caps)) != 0:
+            return None
+        return caps
+
+    def close(self) -> None:
+        pass
 
 
-elif sys.platform == "linux":
-    import fcntl
-    import os
-    import struct
+class _LinuxJs:
+    """Linux' joystick devices. They send events (8 bytes: time, value, type, number), the buttons' state first on
+    opening one and again after an overflow, so what's held is kept here."""
 
-    # Linux joystick event (from <linux/joystick.h>):
-    # struct js_event {
-    #     __u32 time;     // event timestamp in milliseconds
-    #     __s16 value;    // value (1 = pressed, 0 = released for buttons)
-    #     __u8 type;      // event type: JS_EVENT_BUTTON = 0x01, JS_EVENT_AXIS = 0x02
-    #     __u8 number;    // axis/button number
-    # };
-    # JS_EVENT_INIT (0x80) is OR'd into type on initial-state events when the
-    # device is opened: those report buttons already held, which we ignore in
-    # detect() because we want a *new* press.
-    JS_EVENT_BUTTON = 0x01
-    JS_EVENT_INIT = 0x80
+    BUTTON, INIT = 0x01, 0x80  # an event's type; INIT is added to one that tells the state, not a change
+    JSIOCGNAME_128, JSIOCGBUTTONS = 0x80806A13, 0x80016A12  # <linux/joystick.h>: _IOR('j', 0x13, 128), _IOR('j', 0x12, u8)
 
-    def _IOC(direction, type_, nr, size):
-        """Compute a Linux ioctl request number (x86_64/arm64 encoding)."""
-        return (direction << 30) | (type_ << 8) | (nr << 0) | (size << 16)
+    def __init__(self, where: str = "/dev/input/js") -> None:
+        self.where = where
+        self._open: dict[int, int] = {}  # device -> its file
+        self._bits: dict[int, int] = {}
 
-    _IOC_READ = 2
-    JSIOCGNAME = lambda n: _IOC(_IOC_READ, ord('j'), 0x00, n)
-    JSIOCGBUTTONS = _IOC(_IOC_READ, ord('j'), 0x12, 1)
+    def buttons(self, device: int) -> int | None:
+        """The device's buttons as bits (button 0 is bit 0), or None if it isn't there (or was unplugged)."""
+        try:
+            if device not in self._open:
+                self._open[device] = os.open(f"{self.where}{device}", os.O_RDONLY | os.O_NONBLOCK)
+                self._bits[device] = 0
+            while True:  # everything waiting: a moving axis sends hundreds of events a second
+                data = os.read(self._open[device], 8 * 64)
+                if not data:
+                    raise OSError("the controller is gone")
+                for _, value, kind, number in struct.iter_unpack("<IhBB", data[:len(data) // 8 * 8]):
+                    if kind & ~self.INIT == self.BUTTON:
+                        bit = 1 << number
+                        self._bits[device] = self._bits[device] | bit if value else self._bits[device] & ~bit
+        except BlockingIOError:
+            return self._bits[device]  # nothing more for now
+        except OSError:
+            if (fd := self._open.pop(device, None)) is not None:
+                os.close(fd)
+            return None
+
+    def device(self, device: int) -> "Device | None":
+        import fcntl
+
+        if self.buttons(device) is None:
+            return None
+        name, count = bytearray(128), bytearray(1)
+        for request, answer in ((self.JSIOCGNAME_128, name), (self.JSIOCGBUTTONS, count)):
+            try:
+                fcntl.ioctl(self._open[device], request, answer)
+            except OSError:
+                pass
+        said = bytes(name).split(b"\0", 1)[0].decode("utf-8", "replace").strip()
+        return Device(device, said or f"Controller {device}", count[0])
+
+    def close(self) -> None:
+        for fd in self._open.values():
+            os.close(fd)
+        self._open.clear()
+
+
+class _Nothing:
+    """A system whose controllers LocalTC can't read (macOS): none there."""
+
+    def buttons(self, device: int) -> int | None:
+        return None
+
+    def close(self) -> None:
+        pass
+
+
+def _reader() -> "_Winmm | _LinuxJs | _Nothing":
+    return _Winmm() if sys.platform == "win32" else _LinuxJs() if sys.platform == "linux" else _Nothing()
 
 
 @dataclass(frozen=True)
@@ -120,78 +164,39 @@ def _oem_name(vid: int, pid: int) -> str:
     return ""
 
 
-def _js_name(fd, index: int) -> str:
-    """Get the joystick's name via JSIOCGNAME ioctl, falling back to sysfs."""
-    try:
-        buf = ctypes.create_string_buffer(256)
-        fcntl.ioctl(fd, JSIOCGNAME(256), buf)
-        name = buf.value.decode("utf-8", "replace").strip()
-        if name:
-            return name
-    except OSError:
-        pass
-    try:
-        with open(f"/sys/class/input/js{index}/device/name", "r") as f:
-            name = f.read().strip()
-            if name:
-                return name
-    except OSError:
-        pass
-    return f"Controller {index}"
-
-
-def _js_buttons(fd) -> int:
-    """Get the number of buttons via JSIOCGBUTTONS ioctl."""
-    try:
-        buf = ctypes.create_string_buffer(1)
-        fcntl.ioctl(fd, JSIOCGBUTTONS, buf)
-        return buf.raw[0]
-    except OSError:
-        return 0
-
-
 def devices() -> list[Device]:
     """The controllers connected, numbered as MSFS numbers them."""
-    if sys.platform == "win32":
+    if sys.platform == "linux":
+        js = _LinuxJs()
         try:
-            mm = _Winmm()
-        except OSError:
-            return []
-        found = []
-        for i in range(MAX_DEVICES):
-            if mm.buttons(i) is None or (caps := mm.caps(i)) is None:
-                continue
-            name = _oem_name(caps.wMid, caps.wPid) or caps.szPname or f"Controller {i}"
-            found.append(Device(i, name, int(caps.wNumButtons)))
-        return found
-    elif sys.platform == "linux":
-        found = []
-        for i in range(MAX_DEVICES):
-            path = f"/dev/input/js{i}"
-            try:
-                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-            except OSError:
-                continue
-            try:
-                name = _js_name(fd, i)
-                buttons = _js_buttons(fd)
-            finally:
-                os.close(fd)
-            found.append(Device(i, name, int(buttons)))
-        return found
-    else:
+            return [d for i in range(MAX_DEVICES) if (d := js.device(i)) is not None]
+        finally:
+            js.close()
+    if sys.platform != "win32":
         return []
+    try:
+        mm = _Winmm()
+    except OSError:
+        return []
+    found = []
+    for i in range(MAX_DEVICES):
+        if mm.buttons(i) is None or (caps := mm.caps(i)) is None:
+            continue
+        name = _oem_name(caps.wMid, caps.wPid) or caps.szPname or f"Controller {i}"
+        found.append(Device(i, name, int(caps.wNumButtons)))
+    return found
 
 
 def detect(timeout_s: float = 15.0, stop: threading.Event | None = None) -> str | None:
-    """The first button pressed (one already held doesn't count) on any controller, as MSFS names it."""
-    if sys.platform == "win32":
-        mm = _Winmm()
-        held = {i: b for i in range(MAX_DEVICES) if (b := mm.buttons(i)) is not None}
+    """The first button pressed (one already held doesn't count) on any controller, as MSFS names it. With no controller
+    the time is waited out all the same: the app takes a keyboard key meanwhile."""
+    reader = _reader()
+    try:
+        held = {i: b for i in range(MAX_DEVICES) if (b := reader.buttons(i)) is not None}
         end = time.monotonic() + timeout_s
         while time.monotonic() < end and not (stop is not None and stop.is_set()):
             for i, before in list(held.items()):
-                now = mm.buttons(i)
+                now = reader.buttons(i)
                 if now is None:
                     continue
                 pressed = now & ~before
@@ -200,46 +205,8 @@ def detect(timeout_s: float = 15.0, stop: threading.Event | None = None) -> str 
                 held[i] = now
             time.sleep(POLL_S)
         return None
-    elif sys.platform == "linux":
-        fds = {}
-        for i in range(MAX_DEVICES):
-            path = f"/dev/input/js{i}"
-            try:
-                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-            except OSError:
-                continue
-            fds[i] = fd
-
-        if not fds:
-            return None
-
-        try:
-            end = time.monotonic() + timeout_s
-            while time.monotonic() < end and not (stop is not None and stop.is_set()):
-                for device, fd in list(fds.items()):
-                    try:
-                        data = os.read(fd, 8)
-                    except OSError:
-                        continue  # EAGAIN: no more data right now
-                    if len(data) < 8:
-                        continue
-                    event_time, value, event_type, number = struct.unpack("<IhBB", data)
-                    is_init = bool(event_type & JS_EVENT_INIT)
-                    event_type &= ~JS_EVENT_INIT
-                    if is_init:
-                        continue  # skip initial state: we want a new press
-                    if event_type == JS_EVENT_BUTTON and value == 1:
-                        return button_name(device, number)
-                time.sleep(POLL_S)
-        finally:
-            for fd in fds.values():
-                try:
-                    os.close(fd)
-                except OSError:
-                    pass
-        return None
-    else:
-        return None
+    finally:
+        reader.close()
 
 
 class JoystickButtons:
@@ -258,13 +225,10 @@ class JoystickButtons:
     def start(self) -> bool:
         if not self._bound:
             return False
-        if sys.platform == "win32":
-            self._thread = threading.Thread(target=self._run, name="joystick", daemon=True)
-        elif sys.platform == "linux":
-            self._thread = threading.Thread(target=self._run_linux, name="joystick", daemon=True)
-        else:
-            log.warning("Joystick buttons are not supported on this platform")
+        if sys.platform not in ("win32", "linux"):
+            log.warning("Joystick buttons are read on Windows and Linux only")
             return False
+        self._thread = threading.Thread(target=self._run, name="joystick", daemon=True)
         self._thread.start()
         for device, button, _, _, what in self._bound:
             log.info("%s: hold %s", what, button_name(device, button), extra={"console": True})
@@ -274,7 +238,13 @@ class JoystickButtons:
         self._stop.set()
 
     def _run(self) -> None:
-        mm = _Winmm()
+        reader = _reader()
+        try:
+            self._poll(reader)
+        finally:
+            reader.close()
+
+    def _poll(self, reader: "_Winmm | _LinuxJs | _Nothing") -> None:
         devices_used = sorted({device for device, *_ in self._bound})
         retry_at: dict[int, float] = {}  # a controller not connected -> when to look for it again
         while not self._stop.is_set():
@@ -284,7 +254,7 @@ class JoystickButtons:
                 if retry_at.get(device, 0) > now:
                     states[device] = None
                     continue
-                states[device] = bits = mm.buttons(device)
+                states[device] = bits = reader.buttons(device)
                 if bits is None:
                     if device not in retry_at:
                         log.warning("No controller %d connected for the talk buttons (looking again every %.0f s)",
@@ -302,91 +272,3 @@ class JoystickButtons:
                     except Exception:  # noqa: BLE001  the switch must keep working
                         log.exception("%s: handler failed", what)
             self._stop.wait(POLL_S)
-
-    def _run_linux(self) -> None:
-        """Poll /dev/input/js* devices for button state changes."""
-        fds: dict[int, int] = {}  # device index -> file descriptor
-        states: dict[tuple[int, int], bool] = {}  # (device, button) -> held
-        retry_at: dict[int, float] = {}  # a controller not connected -> when to look for it again
-        devices_used = sorted({device for device, *_ in self._bound})
-
-        def open_device(device: int) -> bool:
-            """Open /dev/input/js<device> and establish its initial button state."""
-            path = f"/dev/input/js{device}"
-            try:
-                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-            except OSError:
-                return False
-            fds[device] = fd
-            # Read all pending events (including INIT) to establish current state
-            while True:
-                try:
-                    data = os.read(fd, 8)
-                except OSError:
-                    break  # EAGAIN: no more data right now
-                if len(data) < 8:
-                    break
-                event_time, value, event_type, number = struct.unpack("<IhBB", data)
-                event_type &= ~JS_EVENT_INIT
-                if event_type == JS_EVENT_BUTTON:
-                    states[(device, number)] = bool(value)
-            return True
-
-        # Open all bound devices
-        for device in devices_used:
-            if not open_device(device):
-                if device not in retry_at:
-                    log.warning("No controller %d connected for the talk buttons (looking again every %.0f s)",
-                                device, RETRY_S)
-                retry_at[device] = time.monotonic() + RETRY_S
-
-        while not self._stop.is_set():
-            now = time.monotonic()
-
-            # Retry opening devices that were previously unavailable
-            for device in devices_used:
-                if device in fds:
-                    continue
-                if device in retry_at and retry_at[device] > now:
-                    continue
-                if device in retry_at:
-                    del retry_at[device]
-                    log.info("Controller %d connected", device)
-                if open_device(device):
-                    log.info("Controller %d connected", device)
-                else:
-                    retry_at[device] = now + RETRY_S
-                    log.warning("No controller %d connected for the talk buttons (looking again every %.0f s)",
-                                device, RETRY_S)
-
-            # Poll all open devices for events
-            for device, fd in list(fds.items()):
-                while True:
-                    try:
-                        data = os.read(fd, 8)
-                    except OSError:
-                        break  # EAGAIN: no more data right now
-                    if len(data) < 8:
-                        break
-                    event_time, value, event_type, number = struct.unpack("<IhBB", data)
-                    event_type &= ~JS_EVENT_INIT
-                    if event_type != JS_EVENT_BUTTON:
-                        continue
-                    down = bool(value)
-                    key = (device, number)
-                    if down != states.get(key, False):
-                        states[key] = down
-                        for b_device, b_button, on_down, on_up, what in self._bound:
-                            if b_device == device and b_button == number:
-                                try:
-                                    (on_down if down else on_up)()
-                                except Exception:  # noqa: BLE001  the switch must keep working
-                                    log.exception("%s: handler failed", what)
-
-            self._stop.wait(POLL_S)
-
-        for fd in fds.values():
-            try:
-                os.close(fd)
-            except OSError:
-                pass

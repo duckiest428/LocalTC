@@ -14,6 +14,8 @@ dependencies = [
     "msgspec>=0.18",
     # Voice input: speech-to-text, the microphone, and a push-to-talk key that works while the sim has focus.
     "faster-whisper>=1.1",
+    # (What faster-whisper runs on: from 4.9 it can use a Mac's own GPU.)
+    "ctranslate2>=4.9; sys_platform == 'darwin'",
     "numpy>=1.26",
     "sounddevice>=0.5",
     "pynput>=1.7",

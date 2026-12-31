@@ -47,6 +47,10 @@ a new minor version adds features, a patch fixes them.
     that's running.
   - **Ollama's Mac app** is found and started when a flight needs it, and what only MSFS has (LocalTC's traffic, the
     ground crew, the taxi arrows, the toolbar button) isn't in Settings or the setup guide.
+  - **Less work for the Mac beside X-Plane** (Settings > AI & models): speech recognition can run on the Apple GPU
+    (experimental; a call takes about a twentieth of the CPU's time, and the CPU takes over if it fails), the simpler
+    voices take about a ninth of the CPU's time a line, and "Least load on this Mac" sets those voices and turns off the
+    language model on the Mac in one go. Speech recognition stays on the CPU unless you choose the Apple GPU.
 - **A joystick or yoke button to talk on Linux** (thanks to Szarikow): push-to-talk, the intercom and the cabin, set in
   Settings > Push-to-talk as on Windows. With no controller connected, a keyboard key can be set there too: it said
   "Nothing pressed in 15 s" at once.

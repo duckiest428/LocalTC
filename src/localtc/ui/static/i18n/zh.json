@@ -1703,5 +1703,14 @@
 "macOS doesn't let LocalTC hear your keys while the sim is in front: allow {0} under Input Monitoring, then start LocalTC again.": "macOS 不允许 LocalTC 在模拟器位于前台时监听按键：请在“输入监控”中允许 {0}，然后重新启动 LocalTC。",
 "macOS doesn't let LocalTC use the microphone: allow {0} under Microphone, then start LocalTC again.": "macOS 不允许 LocalTC 使用麦克风：请在“麦克风”中允许 {0}，然后重新启动 LocalTC。",
 "Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...).": "按 Esc 取消。请选择模拟器未使用的键（右 Cmd、F13、空闲按钮……）。",
-"Open System Settings": "打开系统设置"
+"Open System Settings": "打开系统设置",
+"Apple GPU": "Apple GPU",
+"Automatic is the CPU. The Apple GPU (experimental) hears a call with far less work for the CPU, but X-Plane draws with the same GPU: try both and keep the smoother one. If it fails, the CPU takes over.": "“自动”即使用 CPU。Apple GPU（实验性）识别一次呼叫时 CPU 的工作量少得多，但 X-Plane 也用同一个 GPU 绘图：两种都试试，保留更流畅的那个。如果出错，则由 CPU 接手。",
+"Least load": "最低负载",
+"Least load on this Mac": "在这台 Mac 上负载最低",
+"Simpler voices (Piper): about a ninth of the work for the CPU, less natural. From the next flight": "更简单的语音（Piper）：CPU 工作量约为九分之一，但不够自然。从下次飞行起生效",
+"The least work beside the sim: the simpler voices, and no language model on this computer.": "在模拟器旁占用最少：使用更简单的语音，本机不运行语言模型。",
+"The simpler voices, and no language model on this Mac: ATC understands standard phraseology only, unless a cloud model is on. From the next flight.": "使用更简单的语音，这台 Mac 上不运行语言模型：除非开启云端模型，ATC 只能听懂标准用语。从下次飞行起生效。",
+"Use it": "使用",
+"✓ In use": "✓ 使用中"
 }

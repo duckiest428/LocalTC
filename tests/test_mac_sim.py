@@ -87,3 +87,4 @@ def test_what_only_msfs_has_isnt_shown_on_a_mac():
                  'msfs-only"><input type="checkbox" id="s-taxi-ribbon"', 'msfs-only"><input type="checkbox" id="s-sim-panel"',
                  'msfs-only">Simulator<select id="s-sim"'):
         assert part in js, part
+    assert js.count('id !== "traffic" || !onMac()') == 2  # nor its page in Settings, nor its step in the setup guide

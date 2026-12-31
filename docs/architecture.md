@@ -156,3 +156,11 @@ at that moment. **Export session** zips the recording, the logs, `settings.toml`
 
 On macOS the data folder is `~/Library/Application Support/LocalTC` (what an earlier version left in `~/.cache/localtc` is
 moved there at the start), on Linux `~/.cache/localtc` (`localtc.folders`).
+
+**Beside X-Plane on a Mac.** `[voice] device = "metal"` runs Whisper on the Mac's own GPU (ctranslate2's "mps", 4.9 or
+later, which it calls experimental); "auto" stays on the CPU, as X-Plane draws with the same GPU. Any failure there
+moves Whisper to the CPU for the rest of the run and the call is heard again. `[tts] light` leaves Kokoro out, so Piper
+speaks; the `least` profile (`models.PROFILES`) sets that and turns the local language model off. Measured on an M4 Max
+with nothing else running, CPU time each: a call with base.en 1.1 s on the CPU and 0.06 s on the GPU; a line with Kokoro
+4.0 s and with Piper 0.44 s. Kokoro through ONNX Runtime's Core ML was tried and left out: the ML Program format fails on
+its model, and the older one took the same CPU time with three times the memory.

@@ -72,7 +72,7 @@ def bench(cfg: Config, *, providers: list[str] | None = None, whisper: bool = Fa
                 cfg.tts.provider = "piper"
                 chain = voice_chain(cfg, PiperSynth(download(t.voice, Path(t.voices_dir) if t.voices_dir else None), rate=t.rate))
             else:
-                cfg.tts.provider = "library"  # Kokoro, the voice library's
+                cfg.tts.provider, cfg.tts.light = "library", False  # Kokoro, the voice library's
                 chain = voice_chain(cfg, None)
         except Exception as exc:  # noqa: BLE001
             yield f"{pid}: can't load ({type(exc).__name__}: {exc})"
@@ -122,7 +122,7 @@ def accents(cfg: Config, *, only: list[str] | None = None, out: Path | None = No
     from localtc.tts.accents import ACCENTS
     from localtc.tts.library import sample, voices_for
 
-    cfg.tts.provider = "library"
+    cfg.tts.provider, cfg.tts.light = "library", False
     chain = voice_chain(cfg, None)
     kokoro = chain.providers[0] if chain else None
     if kokoro is None or (why := kokoro.ready()):

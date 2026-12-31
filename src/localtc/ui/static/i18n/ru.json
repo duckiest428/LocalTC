@@ -1703,5 +1703,14 @@
 "macOS doesn't let LocalTC hear your keys while the sim is in front: allow {0} under Input Monitoring, then start LocalTC again.": "macOS не даёт LocalTC слышать клавиши, пока симулятор на переднем плане: разрешите {0} в разделе «Мониторинг ввода» и запустите LocalTC снова.",
 "macOS doesn't let LocalTC use the microphone: allow {0} under Microphone, then start LocalTC again.": "macOS не даёт LocalTC использовать микрофон: разрешите {0} в разделе «Микрофон» и запустите LocalTC снова.",
 "Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...).": "Esc отменяет. Выберите ту, что симулятор не использует (правый Cmd, F13, свободная кнопка ...).",
-"Open System Settings": "Открыть Системные настройки"
+"Open System Settings": "Открыть Системные настройки",
+"Apple GPU": "GPU Apple",
+"Automatic is the CPU. The Apple GPU (experimental) hears a call with far less work for the CPU, but X-Plane draws with the same GPU: try both and keep the smoother one. If it fails, the CPU takes over.": "Автоматически — это CPU. GPU Apple (экспериментально) распознаёт вызов с гораздо меньшей нагрузкой на CPU, но X-Plane рисует на том же GPU: попробуйте оба и оставьте тот, с которым плавнее. При сбое подключается CPU.",
+"Least load": "Минимальная нагрузка",
+"Least load on this Mac": "Минимальная нагрузка на этот Mac",
+"Simpler voices (Piper): about a ninth of the work for the CPU, less natural. From the next flight": "Более простые голоса (Piper): примерно девятая часть работы для CPU, менее естественные. Со следующего полёта",
+"The least work beside the sim: the simpler voices, and no language model on this computer.": "Минимум работы рядом с симулятором: более простые голоса и никакой языковой модели на этом компьютере.",
+"The simpler voices, and no language model on this Mac: ATC understands standard phraseology only, unless a cloud model is on. From the next flight.": "Более простые голоса и никакой языковой модели на этом Mac: диспетчер понимает только стандартную фразеологию, если не включена облачная модель. Со следующего полёта.",
+"Use it": "Использовать",
+"✓ In use": "✓ Используется"
 }

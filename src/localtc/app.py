@@ -1270,7 +1270,7 @@ def voice_chain(cfg: Config, piper: object | None):
     t = cfg.tts
     voices_dir = Path(t.voices_dir) if t.voices_dir else default_voices_dir()
     providers: list = []
-    if t.provider == "library":
+    if t.provider == "library" and not t.light:
         from localtc.tts.kokoro import KokoroVoices
 
         kokoro = KokoroVoices(voices_dir, model=t.kokoro_model, rate=t.rate, threads=t.kokoro_threads)
@@ -1417,7 +1417,7 @@ async def warm_whisper(transcriber, wait_s: float | None = None) -> float:
         threading.Thread(target=work, name="localtc-whisper-warm-up", daemon=True).start()
         return done
 
-    if transcriber.choice.device != "cuda":
+    if transcriber.choice.device not in ("cuda", "mps"):
         return await run()
     # The model downloaded and loaded first, however long that takes: only the card's first words are timed. A first
     # start that downloaded the model, or a slow card loading it, was over the 90 s and put on the CPU every time
@@ -1430,7 +1430,7 @@ async def warm_whisper(transcriber, wait_s: float | None = None) -> float:
             return time.monotonic() - started
 
         loaded_in = await run(load)
-        if transcriber.choice.device != "cuda":
+        if transcriber.choice.device not in ("cuda", "mps"):
             return loaded_in + await run()  # (the card failed loading it: the CPU's own already)
     try:
         return loaded_in + await asyncio.wait_for(asyncio.shield(run()), wait_s)
@@ -1498,6 +1498,11 @@ async def start_voice(cfg: Config, bus: EventBus, source: SimSource, recorder, e
             "graphics card\", Download)" \
             if not cuda_libraries() else f"the graphics card failed it ({card_failed() or 'no NVIDIA card found'})"
         log.warning("Whisper is on the CPU, not the graphics card: %s", why, extra=CONSOLE)
+    if v.device == "metal" and transcriber.choice.device != "mps":
+        from localtc.stt.whisper import card_failed
+
+        log.warning("Whisper is on the CPU, not the Apple GPU: %s", card_failed() or "this computer hasn't one it can use",
+                    extra=CONSOLE)
     if transcriber.stand_in_for:
         log.warning("Whisper %s couldn't be downloaded (no connection to Hugging Face or its mirror): using Whisper "
                     "%s, already on this PC, for this flight", transcriber.stand_in_for, transcriber.choice.model,

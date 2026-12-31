@@ -69,6 +69,8 @@ class Profile:
     whisper: str
     voice: str
     description: str
+    local_llm: bool = True  # False: the model on this computer off (a cloud model that's on stays on)
+    light_voices: bool = False
 
 
 PROFILES = (
@@ -78,6 +80,9 @@ PROFILES = (
             "Most computers: what LocalTC is tested with."),
     Profile("quality", "Quality", DEFAULT_LLM, "small.en", "en_US-libritts_r-medium",
             "An NVIDIA GPU: Whisper hears more accurately at the same speed."),
+    Profile("least", "Least load", DEFAULT_LLM, "auto", "en_US-libritts_r-medium",
+            "The least work beside the sim: the simpler voices, and no language model on this computer.",
+            local_llm=False, light_voices=True),
 )
 
 
@@ -130,6 +135,9 @@ def apply_profile(cfg, chosen: Profile) -> None:
     cfg.llm.model = chosen.llm
     cfg.voice.model = chosen.whisper
     cfg.tts.voice = chosen.voice
+    cfg.tts.light = chosen.light_voices
+    if not chosen.local_llm:
+        cfg.llm.enabled = False
 
 
 def _ram_bytes() -> int:
@@ -193,7 +201,7 @@ def status(cfg) -> list[ModelStatus]:
     out.append(ModelStatus("whisper", whisper, (model_path(whisper, models_dir) / "model.bin").exists()))
     voices_dir = Path(cfg.tts.voices_dir) if cfg.tts.voices_dir else None
     out.append(ModelStatus("voice", cfg.tts.voice, voice_installed(cfg.tts.voice, voices_dir)))
-    if cfg.tts.enabled and cfg.tts.provider == "library":
+    if cfg.tts.enabled and cfg.tts.provider == "library" and not cfg.tts.light:
         from localtc.tts import kokoro
         from localtc.tts.voices import default_voices_dir
 
@@ -334,7 +342,7 @@ def voice_update(cfg) -> dict | None:
             kinds.append("voice_lang")
             mb += sum(voice_mb(v) for v in missing)
             parts.append({"kind": "voice_lang", "language": lang.native, "english": lang.english, "count": len(missing)})
-    if cfg.tts.enabled and cfg.tts.provider == "library":
+    if cfg.tts.enabled and cfg.tts.provider == "library" and not cfg.tts.light:
         from localtc.tts import kokoro
 
         folder = voices_dir / "kokoro"

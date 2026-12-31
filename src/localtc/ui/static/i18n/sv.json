@@ -1703,5 +1703,14 @@
 "macOS doesn't let LocalTC hear your keys while the sim is in front: allow {0} under Input Monitoring, then start LocalTC again.": "macOS låter inte LocalTC höra dina tangenter när simulatorn ligger överst: tillåt {0} under Indataövervakning och starta LocalTC igen.",
 "macOS doesn't let LocalTC use the microphone: allow {0} under Microphone, then start LocalTC again.": "macOS låter inte LocalTC använda mikrofonen: tillåt {0} under Mikrofon och starta LocalTC igen.",
 "Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...).": "Esc avbryter. Välj en som simulatorn inte använder (höger Cmd, F13, en ledig knapp ...).",
-"Open System Settings": "Öppna Systeminställningar"
+"Open System Settings": "Öppna Systeminställningar",
+"Apple GPU": "Apples GPU",
+"Automatic is the CPU. The Apple GPU (experimental) hears a call with far less work for the CPU, but X-Plane draws with the same GPU: try both and keep the smoother one. If it fails, the CPU takes over.": "Automatisk är CPU:n. Apples GPU (experimentell) uppfattar ett anrop med mycket mindre arbete för CPU:n, men X-Plane ritar med samma GPU: prova båda och behåll den som flyter bäst. Om den slutar fungera tar CPU:n över.",
+"Least load": "Minsta belastning",
+"Least load on this Mac": "Minsta belastning på den här Macen",
+"Simpler voices (Piper): about a ninth of the work for the CPU, less natural. From the next flight": "Enklare röster (Piper): ungefär en niondel av arbetet för CPU:n, mindre naturliga. Från nästa flygning",
+"The least work beside the sim: the simpler voices, and no language model on this computer.": "Minsta möjliga arbete bredvid simulatorn: de enklare rösterna och ingen språkmodell på den här datorn.",
+"The simpler voices, and no language model on this Mac: ATC understands standard phraseology only, unless a cloud model is on. From the next flight.": "De enklare rösterna och ingen språkmodell på den här Macen: ATC förstår bara standardfraseologi, om inte en molnmodell är på. Från nästa flygning.",
+"Use it": "Använd",
+"✓ In use": "✓ Används"
 }

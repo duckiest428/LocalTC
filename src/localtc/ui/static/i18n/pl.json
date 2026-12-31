@@ -1703,5 +1703,14 @@
 "macOS doesn't let LocalTC hear your keys while the sim is in front: allow {0} under Input Monitoring, then start LocalTC again.": "macOS nie pozwala LocalTC słyszeć klawiszy, gdy symulator jest na wierzchu: zezwól {0} w sekcji Monitorowanie wejścia i uruchom LocalTC ponownie.",
 "macOS doesn't let LocalTC use the microphone: allow {0} under Microphone, then start LocalTC again.": "macOS nie pozwala LocalTC używać mikrofonu: zezwól {0} w sekcji Mikrofon i uruchom LocalTC ponownie.",
 "Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...).": "Esc anuluje. Wybierz taki, którego symulator nie używa (prawy Cmd, F13, wolny przycisk ...).",
-"Open System Settings": "Otwórz Ustawienia systemowe"
+"Open System Settings": "Otwórz Ustawienia systemowe",
+"Apple GPU": "GPU Apple",
+"Automatic is the CPU. The Apple GPU (experimental) hears a call with far less work for the CPU, but X-Plane draws with the same GPU: try both and keep the smoother one. If it fails, the CPU takes over.": "Automatycznie oznacza CPU. GPU Apple (eksperymentalne) rozpoznaje wywołanie przy znacznie mniejszej pracy CPU, ale X-Plane rysuje na tym samym GPU: wypróbuj oba i zostaw płynniejsze. Gdy zawiedzie, przejmuje CPU.",
+"Least load": "Najmniejsze obciążenie",
+"Least load on this Mac": "Najmniejsze obciążenie tego Maca",
+"Simpler voices (Piper): about a ninth of the work for the CPU, less natural. From the next flight": "Prostsze głosy (Piper): około jednej dziewiątej pracy dla CPU, mniej naturalne. Od następnego lotu",
+"The least work beside the sim: the simpler voices, and no language model on this computer.": "Najmniej pracy obok symulatora: prostsze głosy i bez modelu językowego na tym komputerze.",
+"The simpler voices, and no language model on this Mac: ATC understands standard phraseology only, unless a cloud model is on. From the next flight.": "Prostsze głosy i bez modelu językowego na tym Macu: ATC rozumie tylko standardową frazeologię, chyba że włączony jest model chmurowy. Od następnego lotu.",
+"Use it": "Użyj",
+"✓ In use": "✓ W użyciu"
 }

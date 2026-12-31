@@ -2054,6 +2054,13 @@ const Settings = {
   },
   // Who speaks for ATC and the copilot: the LocalTC voice library (Kokoro on this PC, each region in its accent), with
   // an accent to hear, Piper standing in until it's downloaded; and the voices of the language the copilot talks in.
+  /** A Mac beside X-Plane: everything that saves its CPU and memory at once (models.PROFILES' "least"). */
+  leastPart(st) {
+    const on = st.tts.light && !st.llm.enabled;
+    return `<div class="master-row"><div><b>Least load on this Mac</b><div class="muted small">The simpler voices, and no language
+        model on this Mac: ATC understands standard phraseology only, unless a cloud model is on. From the next flight.</div></div>
+      ${on ? '<span class="mstatus ok">&#10003; In use</span>' : '<button type="button" class="btn small" id="s-least">Use it</button>'}</div>`;
+  },
   voicesPart(st) {
     const v = S.tts;
     if (!v) return "";
@@ -2091,6 +2098,7 @@ const Settings = {
           <button class="btn small" id="s-accent-play">&#9654; Preview</button></div>
         ${langRow}
       </div>
+      ${onMac() ? `<label class="check-row"><input type="checkbox" id="s-tts-light" ${st.tts.light ? "checked" : ""}> Simpler voices (Piper): about a ninth of the work for the CPU, less natural. From the next flight</label>` : ""}
       <div class="small voices-status">
         ${v.text_only ? `<div class="mstatus missing">${v.text_only} lines this flight had no voice (text only)</div>` : ""}
         <div class="muted">${lib.installed ? "If the library can't speak a line, a simpler voice (Piper) does; with neither, it's text."
@@ -2366,7 +2374,7 @@ const Settings = {
       ["traffic", "Traffic", "The other aircraft around you."],
       ["crew", "Crew", "Your copilot, the cabin crew and the ground crew."],
       ["voice", "Voice & radio", "Your microphone and what you hear."],
-    ];
+    ].filter(([id]) => id !== "traffic" || !onMac());  // (LocalTC's traffic is MSFS's only)
     this.section = this.section || (missing ? "models" : "app");
     $("#settings-body").innerHTML = `
       <div class="setnav">
@@ -2382,12 +2390,14 @@ const Settings = {
         <p class="muted small">Speech recognition and the voices. Bigger models hear better but answer more slowly. All run on
           this computer. The language models are in their own section, below.</p>
         ${componentsPart(m)}
+        ${onMac() ? this.leastPart(st) : ""}
         <div class="row"><label>Speech recognition (Whisper)
           <select id="s-whisper"><option value="auto" ${st.voice.model === "auto" ? "selected" : ""}>Automatic (${esc(m.whisper_model)})</option>${opt(cat.whisper, st.voice.model)}</select>
           <span class="hint">${note(cat.whisper, st.voice.model === "auto" ? m.whisper_model : st.voice.model)}</span></label>
-          <label style="flex:0 1 120px">Runs on<select id="s-device">${["auto", "cpu", "cuda"].map((d) => `<option ${st.voice.device === d ? "selected" : ""} value="${d}">${{ auto: "Automatic", cpu: "CPU", cuda: "NVIDIA GPU" }[d]}</option>`).join("")}</select></label>
+          <label style="flex:0 1 120px">Runs on<select id="s-device">${["auto", "cpu", onMac() ? "metal" : "cuda"].map((d) => `<option ${st.voice.device === d ? "selected" : ""} value="${d}">${{ auto: "Automatic", cpu: "CPU", cuda: "NVIDIA GPU", metal: "Apple GPU" }[d]}</option>`).join("")}</select></label>
           <div>${status("whisper")}</div></div>
         <div class="progress" id="p-whisper" hidden><div></div></div>
+        ${onMac() ? `<span class="hint">Automatic is the CPU. The Apple GPU (experimental) hears a call with far less work for the CPU, but X-Plane draws with the same GPU: try both and keep the smoother one. If it fails, the CPU takes over.</span>` : ""}
         ${this.voicesPart(st)}
         ${missing ? `<div class="row"><button class="btn primary" id="s-install-all">Download everything missing</button><span class="muted small">Once; flights then work offline.</span></div>` : ""}
         <div class="muted small" id="job-msg"></div>
@@ -2731,6 +2741,11 @@ const Settings = {
     });
     on("#s-whisper", "change", async () => { await this.save("voice", "model", val("#s-whisper")); this.refreshModels(); });
     on("#s-device", "change", async () => { await this.save("voice", "device", val("#s-device")); this.refreshModels(); });
+    on("#s-tts-light", "change", async (e) => { await this.save("tts", "light", e.target.checked); this.refreshModels(); });
+    on("#s-least", "click", async (e) => {
+      e.target.disabled = true;
+      try { await api("models/profile", { profile: "least" }); await this.load(); } catch (err) { e.target.disabled = false; fail(err); }
+    });
     on("#s-preview", "click", async (e) => {
       const b = e.target; b.disabled = true; b.textContent = "Speaking ...";
       try { await api("voice/preview", {}); this.refreshModels(); } catch (err) { fail(err); }

@@ -2402,6 +2402,8 @@ def _library_preview(cfg: Config, accent_id: str = "") -> float:
     voices = KokoroVoices(Path(t.voices_dir) if t.voices_dir else default_voices_dir(), model=t.kokoro_model,
                           rate=t.rate, threads=t.kokoro_threads)
     try:
+        if t.light:
+            raise TtsError("light voices: Piper speaks")  # (heard as the flight will have it)
         speech = voices.synthesize(line, who)
     except TtsError:
         from localtc.tts.providers import PiperVoices
@@ -2453,7 +2455,7 @@ def _cabin_preview(cfg: Config, who) -> float:
     persona = persona_for(f"cabin {who.name}", "cabin", sex=who.sex, locale="en-GB" if who.sex == "F" else "en-US")
     voices = KokoroVoices(Path(t.voices_dir) if t.voices_dir else default_voices_dir(), model=t.kokoro_model,
                           rate=1.0, threads=t.kokoro_threads)
-    if not voices.ready():
+    if not t.light and not voices.ready():
         speech = voices.synthesize(who.sample, persona)
     else:
         from localtc.tts.providers import PiperVoices

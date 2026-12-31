@@ -1703,5 +1703,14 @@
 "macOS doesn't let LocalTC hear your keys while the sim is in front: allow {0} under Input Monitoring, then start LocalTC again.": "macOS ne laisse pas LocalTC entendre vos touches quand le simulateur est au premier plan : autorisez {0} dans Surveillance de l'entrée, puis relancez LocalTC.",
 "macOS doesn't let LocalTC use the microphone: allow {0} under Microphone, then start LocalTC again.": "macOS ne laisse pas LocalTC utiliser le micro : autorisez {0} dans Microphone, puis relancez LocalTC.",
 "Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...).": "Échap annule. Choisissez-en une que le simulateur n'utilise pas (Cmd droite, F13, un bouton libre ...).",
-"Open System Settings": "Ouvrir Réglages Système"
+"Open System Settings": "Ouvrir Réglages Système",
+"Apple GPU": "GPU Apple",
+"Automatic is the CPU. The Apple GPU (experimental) hears a call with far less work for the CPU, but X-Plane draws with the same GPU: try both and keep the smoother one. If it fails, the CPU takes over.": "Automatique, c'est le CPU. Le GPU Apple (expérimental) comprend un appel avec bien moins de travail pour le CPU, mais X-Plane dessine avec le même GPU : essaie les deux et garde le plus fluide. S'il échoue, le CPU prend le relais.",
+"Least load": "Charge minimale",
+"Least load on this Mac": "Charge minimale sur ce Mac",
+"Simpler voices (Piper): about a ninth of the work for the CPU, less natural. From the next flight": "Voix plus simples (Piper) : environ un neuvième du travail pour le CPU, moins naturelles. Dès le prochain vol",
+"The least work beside the sim: the simpler voices, and no language model on this computer.": "Le moins de travail à côté du simulateur : les voix plus simples et aucun modèle de langage sur cet ordinateur.",
+"The simpler voices, and no language model on this Mac: ATC understands standard phraseology only, unless a cloud model is on. From the next flight.": "Les voix plus simples et aucun modèle de langage sur ce Mac : l'ATC ne comprend que la phraséologie standard, sauf si un modèle cloud est activé. Dès le prochain vol.",
+"Use it": "Utiliser",
+"✓ In use": "✓ Utilisé"
 }

@@ -1695,5 +1695,13 @@
 "Off: the network's aircraft only": "Выключено: только самолёты сети",
 "Static aircraft: parked at the gates and on the ramps, nothing moving": "Неподвижные самолёты: стоят у гейтов и на перронах, ничего не движется",
 "All of it: the live flights too": "Всё: и живые рейсы тоже",
-"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "Для полётов с гибридом VATSIM или IVAO, выбранным на вкладке ATC. Самолёты LocalTC видите только вы: диспетчеры и другие пилоты сети их не видят. Неподвижный исчезает, когда пилот сети подъезжает к его стоянке. Действует сразу, в том числе в полёте."
+"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "Для полётов с гибридом VATSIM или IVAO, выбранным на вкладке ATC. Самолёты LocalTC видите только вы: диспетчеры и другие пилоты сети их не видят. Неподвижный исчезает, когда пилот сети подъезжает к его стоянке. Действует сразу, в том числе в полёте.",
+"Right Cmd": "Правый Cmd",
+"Left Cmd": "Левый Cmd",
+"Right Option": "Правый Option",
+"Left Option": "Левый Option",
+"macOS doesn't let LocalTC hear your keys while the sim is in front: allow {0} under Input Monitoring, then start LocalTC again.": "macOS не даёт LocalTC слышать клавиши, пока симулятор на переднем плане: разрешите {0} в разделе «Мониторинг ввода» и запустите LocalTC снова.",
+"macOS doesn't let LocalTC use the microphone: allow {0} under Microphone, then start LocalTC again.": "macOS не даёт LocalTC использовать микрофон: разрешите {0} в разделе «Микрофон» и запустите LocalTC снова.",
+"Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...).": "Esc отменяет. Выберите ту, что симулятор не использует (правый Cmd, F13, свободная кнопка ...).",
+"Open System Settings": "Открыть Системные настройки"
 }

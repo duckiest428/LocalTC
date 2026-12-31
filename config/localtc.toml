@@ -126,7 +126,7 @@ max_age_h = 6.0               # older than this: shown as stale, not used for a 
 [voice]                       # talk to ATC (or use --voice); install with the installer or pip install -e ".[voice]"
 enabled = false
 ptt = "keyboard"              # keyboard | joystick | enter (Enter in this window starts and stops a transmission)
-ptt_key = "ctrl_r"            # keyboard: hold to talk; works while the sim has focus (ctrl_r, alt_r, f13, a letter...)
+ptt_key = "ctrl_r"            # keyboard: hold to talk; works while the sim has focus (ctrl_r, alt_r, f13, a letter...); ctrl_r is cmd_r on a Mac
 ptt_joystick = "joystick:0:button:0"   # joystick: the button as MSFS names it (bound through SimConnect)
 intercom_key = "alt_r"        # hold to talk to the copilot instead of ATC (keyboard; blank: none)
 intercom_joystick = ""        # ... or a joystick button for it, as MSFS names it

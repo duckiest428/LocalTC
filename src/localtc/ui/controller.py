@@ -249,6 +249,8 @@ class AppController:
             (get, "devices"): self.api_devices,
             (get, "joystick"): self.api_joystick,
             (post, "joystick/detect"): self.api_joystick_detect,
+            (get, "permissions"): self.api_permissions,
+            (post, "permissions/open"): self.api_permissions_open,
             (post, "voice/preview"): self.api_preview,
             (post, "mixer"): self.api_mixer,
             (post, "voice/mic_test"): self.api_mic_test,
@@ -1444,7 +1446,7 @@ class AppController:
             raise HttpError(400, f"setting not valid: {exc}") from None
         for key in ("ptt_key", "intercom_key", "cabin_key"):
             value = getattr(cfg.voice, key)
-            if value != getattr(self.cfg.voice, key) and value and sys.platform == "win32":  # key names differ by OS
+            if value != getattr(self.cfg.voice, key) and value and sys.platform in ("win32", "darwin"):
                 try:
                     from localtc.stt.ptt import parse_key
 
@@ -1845,6 +1847,21 @@ class AppController:
         device, button = parse_button(name)
         found = {d.index: d.name for d in await asyncio.to_thread(devices)}
         return {"button": name, "device": found.get(device, f"controller {device}"), "number": button}
+
+    async def api_permissions(self, args: dict) -> dict:
+        """macOS: whether LocalTC may hear keys and use the microphone; {} elsewhere."""
+        from localtc.stt import permissions
+
+        return await asyncio.to_thread(permissions.status)
+
+    async def api_permissions_open(self, args: dict) -> dict:
+        """System Settings at the list to allow LocalTC in (``which``: keys, microphone), having asked if macOS hasn't."""
+        from localtc.stt import permissions
+
+        which = str(args.get("which") or "")
+        if which == "keys":
+            await asyncio.to_thread(permissions.ask_keys)
+        return {"opened": await asyncio.to_thread(permissions.open_settings, which)}
 
     async def api_preview(self, args: dict) -> dict:
         """A voice heard: Piper's (``voice``, as ATC on the radio), the voice library's (``accent``: a controller of

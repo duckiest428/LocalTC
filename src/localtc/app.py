@@ -1522,6 +1522,12 @@ async def start_voice(cfg: Config, bus: EventBus, source: SimSource, recorder, e
     if engine is not None:
         # On a VATSIM/IVAO controller's frequency the pilot talks to them through the network's client: not transcribed.
         service.skip_radio = lambda: getattr(engine, "online_muted", False)
+    from localtc.stt import permissions
+
+    wants_key = v.ptt == "keyboard" or v.ptt != "enter" and bool(
+        (cfg.crew.enabled or cfg.cabin.enabled) and v.intercom_key or cfg.cabin.enabled and v.cabin_key)
+    for problem in await asyncio.to_thread(permissions.problems, key=wants_key):
+        log.warning("%s", problem, extra=CONSOLE)
     ptt = None
     if v.ptt == "keyboard":
         from localtc.stt.ptt import KeyboardPtt

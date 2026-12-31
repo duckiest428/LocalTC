@@ -1695,5 +1695,13 @@
 "Off: the network's aircraft only": "关闭：只有网络上的飞机",
 "Static aircraft: parked at the gates and on the ramps, nothing moving": "静态飞机：停在登机口和机坪，没有任何移动",
 "All of it: the live flights too": "全部：也包括实时航班",
-"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "适用于在 ATC 标签页选择 VATSIM 或 IVAO 混合模式的飞行。只有你能看到 LocalTC 的飞机，网络上的管制员和其他飞行员看不到。当网络上的飞行员来到某架静态飞机的停机位时，它会消失。立即生效，飞行中也可更改。"
+"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "适用于在 ATC 标签页选择 VATSIM 或 IVAO 混合模式的飞行。只有你能看到 LocalTC 的飞机，网络上的管制员和其他飞行员看不到。当网络上的飞行员来到某架静态飞机的停机位时，它会消失。立即生效，飞行中也可更改。",
+"Right Cmd": "右 Cmd",
+"Left Cmd": "左 Cmd",
+"Right Option": "右 Option",
+"Left Option": "左 Option",
+"macOS doesn't let LocalTC hear your keys while the sim is in front: allow {0} under Input Monitoring, then start LocalTC again.": "macOS 不允许 LocalTC 在模拟器位于前台时监听按键：请在“输入监控”中允许 {0}，然后重新启动 LocalTC。",
+"macOS doesn't let LocalTC use the microphone: allow {0} under Microphone, then start LocalTC again.": "macOS 不允许 LocalTC 使用麦克风：请在“麦克风”中允许 {0}，然后重新启动 LocalTC。",
+"Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...).": "按 Esc 取消。请选择模拟器未使用的键（右 Cmd、F13、空闲按钮……）。",
+"Open System Settings": "打开系统设置"
 }

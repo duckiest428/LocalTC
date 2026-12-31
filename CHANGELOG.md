@@ -40,6 +40,9 @@ a new minor version adds features, a patch fixes them.
   if your Mac has none it can use, and LocalTC opens in a window of its own. Your settings, logbook and models are in
   `~/Library/Application Support/LocalTC`; what an earlier version kept in `~/.cache/localtc` is moved there. Updates
   install themselves from the app.
+  - **Push-to-talk:** Right Cmd unless you pick another key (a MacBook has no Right Ctrl), or a button on any yoke, stick
+    or throttle, which keeps its number when it's unplugged and back. LocalTC says so when macOS doesn't let it hear your
+    keys or use the microphone, with a button to the right page of System Settings.
 - **A joystick or yoke button to talk on Linux** (thanks to Szarikow): push-to-talk, the intercom and the cabin, set in
   Settings > Push-to-talk as on Windows. With no controller connected, a keyboard key can be set there too: it said
   "Nothing pressed in 15 s" at once.

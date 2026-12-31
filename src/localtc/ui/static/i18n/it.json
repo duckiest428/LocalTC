@@ -1695,5 +1695,13 @@
 "Off: the network's aircraft only": "Disattivato: solo gli aerei della rete",
 "Static aircraft: parked at the gates and on the ramps, nothing moving": "Aerei statici: parcheggiati ai gate e sui piazzali, nulla in movimento",
 "All of it: the live flights too": "Tutto: anche i voli dal vivo",
-"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "Per i voli con l'ibrido VATSIM o IVAO scelto nella scheda ATC. Solo tu vedi gli aerei di LocalTC: i controllori e gli altri piloti della rete no. Uno statico sparisce quando un pilota della rete arriva alla sua piazzola. Vale subito, anche in volo."
+"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "Per i voli con l'ibrido VATSIM o IVAO scelto nella scheda ATC. Solo tu vedi gli aerei di LocalTC: i controllori e gli altri piloti della rete no. Uno statico sparisce quando un pilota della rete arriva alla sua piazzola. Vale subito, anche in volo.",
+"Right Cmd": "Cmd destro",
+"Left Cmd": "Cmd sinistro",
+"Right Option": "Opzione destro",
+"Left Option": "Opzione sinistro",
+"macOS doesn't let LocalTC hear your keys while the sim is in front: allow {0} under Input Monitoring, then start LocalTC again.": "macOS non permette a LocalTC di sentire i tasti mentre il simulatore è in primo piano: consenti {0} in Monitoraggio input, poi riavvia LocalTC.",
+"macOS doesn't let LocalTC use the microphone: allow {0} under Microphone, then start LocalTC again.": "macOS non permette a LocalTC di usare il microfono: consenti {0} in Microfono, poi riavvia LocalTC.",
+"Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...).": "Esc annulla. Scegline uno che il simulatore non usa (Cmd destro, F13, un pulsante libero ...).",
+"Open System Settings": "Apri Impostazioni di Sistema"
 }

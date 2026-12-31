@@ -161,7 +161,10 @@ release installed that way updates itself (`update.apply_script_posix`).
 A Mac (Apple Silicon, macOS 14 or later) is installed by the same script, from the Terminal: Python fetched into `runtime/`
 when there's none it can use, the app's window on WebKit, the data in `~/Library/Application Support/LocalTC`. macOS ends the
 process itself on Cmd-Q, so the flight is ended from its notification that it's about to (`ui._before_quit`). Joystick
-push-to-talk reads `/dev/input/js*` there (`stt/joystick.py`; not on macOS). Still Windows-only: `tasklist` in auto-detect (MSFS only exists on Windows anyway), and installing Ollama and the GPU
+push-to-talk reads `/dev/input/js*` on Linux (`stt/joystick.py`) and IOKit's HID queues on macOS (`stt/machid.py`: no
+permission needed, numbered by maker and model). The push-to-talk key needs Input Monitoring on macOS, given to the app
+LocalTC was started from (`stt/permissions.py`); its listener is looked at every second, as macOS switches a slow one off
+(`stt/ptt.py`, `_MacWatch`). Still Windows-only: `tasklist` in auto-detect (MSFS only exists on Windows anyway), and installing Ollama and the GPU
 support from the app (on Linux the script does the GPU part, and Ollama comes from ollama.com). The keyboard
 push-to-talk is pynput's X11 hook: under Wayland it hears keys while an X11 window (X-Plane) has focus.
 

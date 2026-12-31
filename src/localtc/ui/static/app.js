@@ -1294,6 +1294,7 @@ const Setup = {
       <label class="check-row"><input type="checkbox" id="w-voice" ${v.enabled ? "checked" : ""}> Talk to ATC with a microphone</label>
       <div class="row"><label>Microphone<select id="w-mic">${this.devices(S.devices.inputs || [], v.input_device)}</select></label></div>
       ${Settings.inputBox("radio", "w-key", "Transmit key")}
+      <div class="mac-access"></div>
       ${Settings.inputBox("intercom", "w-ic-key", "Intercom key (talk to the copilot)")}`;
   },
   wire_talk() {
@@ -1660,7 +1661,14 @@ const KEYS = {
 };
 // Any key: a named one, a function key, the keypad's, a character as this keyboard types it (a letter, a digit, a
 // sign: matched by its key whatever the layout, Shift or Ctrl), else the key's own code ("vk_186").
+const onMac = () => S.state?.platform === "darwin";
+// A Mac's own key codes, for the keys that type no character by themselves there (an accent waiting for its letter).
+const MAC_CODES = { Backquote: 50, Minus: 27, Equal: 24, BracketLeft: 33, BracketRight: 30, Backslash: 42, Semicolon: 41,
+  Quote: 39, Comma: 43, Period: 47, Slash: 44, IntlBackslash: 10, NumpadEqual: 81 };
+// Caps Lock can't be held there (macOS only tells its light), and the keypad's Enter is a key of its own.
+const MAC_FIRST = { CapsLock: null, NumpadEnter: "vk_76" };
 function keyName(e) {
+  if (onMac() && e.code in MAC_FIRST) return MAC_FIRST[e.code];
   if (KEYS[e.code]) return KEYS[e.code];
   let m = /^F(\d{1,2})$/.exec(e.code);
   if (m && Number(m[1]) <= 24) return `f${m[1]}`;
@@ -1671,6 +1679,7 @@ function keyName(e) {
   if (m) return m[1].toLowerCase();
   m = /^Digit(\d)$/.exec(e.code);
   if (m) return m[1];
+  if (onMac()) return MAC_CODES[e.code] === undefined ? null : `vk_${MAC_CODES[e.code]}`;
   if (e.keyCode > 0 && e.keyCode < 255) return `vk_${e.keyCode}`;
   return null;
 }
@@ -1685,11 +1694,28 @@ function keyLabel(name) {
     cmd_r: "Right Win", cmd: "Left Win", menu: "Menu", space: "Space", tab: "Tab", enter: "Enter", backspace: "Backspace",
     num_lock: "Num Lock", print_screen: "Print Screen", up: "Up", down: "Down", left: "Left", right: "Right",
     num_add: "Num +", num_subtract: "Num -", num_multiply: "Num *", num_divide: "Num /", num_decimal: "Num ." };
+  if (onMac()) Object.assign(labels, { cmd_r: "Right Cmd", cmd: "Left Cmd", alt_r: "Right Option", alt_l: "Left Option" });
   if (!name) return "none";
   if (labels[name]) return labels[name];
   if (/^num_\d$/.test(name)) return `Num ${name.slice(4)}`;
   if (/^vk_\d+$/.test(name)) return `Key ${name.slice(3)}`;
   return name.length === 1 ? name.toUpperCase() : name.replace(/^f(\d+)$/, "F$1").replace(/_/g, " ");
+}
+
+/** macOS: what it doesn't let LocalTC do yet (hear keys, use the microphone), with the way to allow it. */
+async function macAccess() {
+  const boxes = document.querySelectorAll(".mac-access");
+  if (!onMac() || !boxes.length) return;
+  let p;
+  try { p = await api("permissions"); } catch { return; }
+  const row = (pane, text) => `<div class="row"><span class="small error">${text}</span>
+    <button type="button" class="btn small" data-pane="${pane}">Open System Settings</button></div>`;
+  const rows = (["denied", "unknown"].includes(p.keys) ? row("keys", `macOS doesn't let LocalTC hear your keys while the sim is in front: allow ${esc(p.app)} under Input Monitoring, then start LocalTC again.`) : "")
+    + (p.microphone === "denied" ? row("microphone", `macOS doesn't let LocalTC use the microphone: allow ${esc(p.app)} under Microphone, then start LocalTC again.`) : "");
+  for (const box of boxes) {
+    box.innerHTML = rows;
+    box.querySelectorAll("[data-pane]").forEach((b) => { b.onclick = () => api("permissions/open", { which: b.dataset.pane }).catch(fail); });
+  }
 }
 
 /* ---------- Logbook ---------- */
@@ -2071,7 +2097,7 @@ const Settings = {
       </div>`;
   },
   // One box per key: clicked, it takes the next keyboard key or yoke/joystick button pressed (LocalTC reads the
-  // controllers from Windows as during a flight). A key replaces the button and a button the key. The radio's key
+  // controllers itself, as during a flight). A key replaces the button and a button the key. The radio's key
   // also says which kind it is (the push-to-talk switch); joystick buttons as MSFS names them, joystick:<device>:button:<n>.
   INPUTS: { radio: ["ptt_key", "ptt_joystick"], intercom: ["intercom_key", "intercom_joystick"], cabin: ["cabin_key", "cabin_joystick"] },
   inputLabel(role) {
@@ -2087,6 +2113,7 @@ const Settings = {
   bindInput(role, id) {
     const box = $(`#${id}`), hint = $(`#${id}-hint`);
     if (!box) return;
+    if (role === "radio") macAccess();
     const [key, joy] = this.INPUTS[role];
     let listening = null;  // the capture under way: { stop }
     const done = (text = "Click it, then press a key or a yoke or joystick button.") => {
@@ -2123,7 +2150,8 @@ const Settings = {
       listening = me;
       box.classList.add("listening");
       box.textContent = "press a key or button";
-      hint.textContent = "Esc cancels. Pick one the sim doesn't use (Right Ctrl, F13, Scroll Lock, a spare button ...).";
+      hint.textContent = onMac() ? "Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...)."
+        : "Esc cancels. Pick one the sim doesn't use (Right Ctrl, F13, Scroll Lock, a spare button ...).";
       document.addEventListener("keydown", me.onKey, true);
       try {
         const r = await api("joystick/detect", {});
@@ -2392,6 +2420,7 @@ const Settings = {
         <h3>Push-to-talk</h3>
         <label class="check-row"><input type="checkbox" id="s-voice-on" ${st.voice.enabled ? "checked" : ""}> Talk to ATC with a microphone</label>
         ${this.inputBox("radio", "s-key", "Transmit key")}
+        <div class="mac-access"></div>
         <div class="row"><label>Microphone<select id="s-mic">${devOpts(S.devices.inputs || [], st.voice.input_device)}</select></label></div>
       </div>
 

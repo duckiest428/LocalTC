@@ -8,6 +8,7 @@ points somewhere else ("" turns it off).
 
 import os
 import re
+import sys
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
@@ -680,6 +681,8 @@ def load_config(path: str | Path | None = None, env: Mapping[str, str] = os.envi
             data = _migrate(tomllib.load(fh))
     elif explicit:
         raise ConfigError(f"config file not found: {config_path}")
+    if sys.platform == "darwin" and data.get("voice", {}).get("ptt_key", "ctrl_r") == "ctrl_r":
+        data = merge(data, {"voice": {"ptt_key": "cmd_r"}})  # a MacBook has no Right Ctrl (a setting saved is kept)
     overlay_path = settings_path() if settings == "default" else settings
     if overlay_path is not None and overlay_path.is_file():
         try:

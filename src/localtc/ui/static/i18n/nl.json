@@ -1695,5 +1695,13 @@
 "Off: the network's aircraft only": "Uit: alleen de vliegtuigen van het netwerk",
 "Static aircraft: parked at the gates and on the ramps, nothing moving": "Stilstaande vliegtuigen: geparkeerd aan de gates en op de platforms, niets beweegt",
 "All of it: the live flights too": "Alles: ook de live vluchten",
-"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "Voor vluchten met VATSIM- of IVAO-hybride gekozen op het ATC-tabblad. Alleen jij ziet LocalTC's vliegtuigen, de verkeersleiders en andere piloten van het netwerk niet. Een stilstaand toestel verdwijnt als een piloot van het netwerk naar zijn plek komt. Geldt meteen, ook tijdens de vlucht."
+"For flights with VATSIM or IVAO hybrid chosen on the ATC tab. Only you see LocalTC's aircraft: the network's controllers and other pilots don't. A static one goes when a pilot of the network comes to its stand. Applies at once, in flight too.": "Voor vluchten met VATSIM- of IVAO-hybride gekozen op het ATC-tabblad. Alleen jij ziet LocalTC's vliegtuigen, de verkeersleiders en andere piloten van het netwerk niet. Een stilstaand toestel verdwijnt als een piloot van het netwerk naar zijn plek komt. Geldt meteen, ook tijdens de vlucht.",
+"Right Cmd": "Rechter Cmd",
+"Left Cmd": "Linker Cmd",
+"Right Option": "Rechter Option",
+"Left Option": "Linker Option",
+"macOS doesn't let LocalTC hear your keys while the sim is in front: allow {0} under Input Monitoring, then start LocalTC again.": "macOS laat LocalTC je toetsen niet horen terwijl de simulator vooraan staat: sta {0} toe bij Invoerbewaking en start LocalTC opnieuw.",
+"macOS doesn't let LocalTC use the microphone: allow {0} under Microphone, then start LocalTC again.": "macOS laat LocalTC de microfoon niet gebruiken: sta {0} toe bij Microfoon en start LocalTC opnieuw.",
+"Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...).": "Esc annuleert. Kies er een die de simulator niet gebruikt (rechter Cmd, F13, een vrije knop ...).",
+"Open System Settings": "Systeeminstellingen openen"
 }

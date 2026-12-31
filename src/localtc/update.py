@@ -3,11 +3,11 @@
 A release carries ``LocalTC-X.Y.Z.zip`` (the source tree the installer set up, see ``.gitattributes``) and
 ``SHA256SUMS``. The check runs at most once a day and says nothing when offline. An update is downloaded
 to ``<data dir>/updates/X.Y.Z``, its hash checked against ``SHA256SUMS``, and applied by a small script (PowerShell on
-Windows, Python on Linux) that waits for the app to close, mirrors the new files over the install (keeping ``.venv``,
+Windows, Python on macOS and Linux) that waits for the app to close, mirrors the new files over the install (keeping ``.venv``,
 the setup's Python, the recordings and SimConnect.dll), reinstalls the package into the same environment and starts
 the app again.
 
-Only an install made by the installer (Windows) or by ``install/install.sh`` from a release zip (Linux) is updated
+Only an install made by the installer (Windows) or by ``install/install.sh`` from a release zip (macOS, Linux) is updated
 this way. A git checkout updates with ``git pull``; the app just says a new version is out.
 """
 
@@ -124,12 +124,12 @@ def install_root() -> Path:
 def can_apply(root: Path | None = None, platform: str = sys.platform) -> tuple[bool, str]:
     """Whether this copy can update itself, and if not, why."""
     root = root or install_root()
-    if platform not in ("win32", "linux"):
-        return False, "Updates install themselves on Windows and Linux. Here, update with git pull."
+    if platform not in ("win32", "linux", "darwin"):
+        return False, "Updates install themselves on Windows, macOS and Linux. Here, update with git pull."
     if (root / ".git").exists():
         return False, "This is a git checkout: update it with git pull (or GitHub Desktop), then run the install again."
     if not (root / ".venv").is_dir() or not (root / "pyproject.toml").is_file():
-        if platform == "linux":
+        if platform != "win32":
             return False, "This copy wasn't set up by install/install.sh; unzip the latest release and run it."
         return False, "This copy wasn't set up by the installer; run the latest LocalTC-Setup.exe instead."
     return True, ""
@@ -220,7 +220,7 @@ def apply_script(payload: Path, root: Path, pid: int, *, relaunch: bool) -> str:
     return "\r\n".join(lines) + "\r\n"
 
 
-# Linux: the same steps as the PowerShell above, in Python (the install's own, outside what's replaced). On its own:
+# macOS and Linux: the same steps as the PowerShell above, in Python (the install's own, outside what's replaced). On its own:
 # the package it would import is the one being replaced.
 POSIX_SCRIPT = r'''
 import fnmatch, os, shutil, stat, subprocess, sys, time
@@ -291,7 +291,7 @@ if RELAUNCH:
 
 
 def apply_script_posix(payload: Path, root: Path, pid: int, *, relaunch: bool, reinstall: bool = True) -> str:
-    """Python that waits for the app (``pid``) to exit, then installs ``payload`` over ``root`` (Linux)."""
+    """Python that waits for the app (``pid``) to exit, then installs ``payload`` over ``root`` (macOS, Linux)."""
     version_dir = next(p for p in (payload, *payload.parents) if (p / "ready").exists() or p == p.parent)
     return POSIX_SCRIPT % {"payload": str(payload), "root": str(root), "pid": pid, "relaunch": relaunch,
                            "reinstall": reinstall, "keep_dirs": KEEP_DIRS, "keep_files": KEEP_FILES,

@@ -15,6 +15,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import TextIO
 
+from localtc.folders import data_dir
 from localtc.sim_api import (
     AtcAlert,
     AtcTransmission,
@@ -176,6 +177,8 @@ class _ConsoleFilter(logging.Filter):
 
 
 def log_dir() -> Path:
+    if sys.platform == "darwin":
+        return data_dir() / "logs"
     base = os.environ.get("LOCALAPPDATA")
     return (Path(base) / "LocalTC" / "logs") if base else Path.home() / ".cache" / "localtc" / "logs"
 

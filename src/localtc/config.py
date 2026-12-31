@@ -8,7 +8,6 @@ points somewhere else ("" turns it off).
 
 import os
 import re
-import sys
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
@@ -16,15 +15,9 @@ from typing import Annotated, Any, Literal
 
 import msgspec
 
+from localtc.folders import data_dir
+
 DEFAULT_CONFIG_PATH = Path("config/localtc.toml")
-
-
-def data_dir() -> Path:
-    """Where LocalTC keeps models, voices, logs and the app's settings."""
-    if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "LocalTC"
-    base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(base) / "localtc"
 
 
 def settings_path() -> Path | None:

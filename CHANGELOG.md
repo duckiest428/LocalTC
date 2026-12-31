@@ -35,6 +35,11 @@ a new minor version adds features, a patch fixes them.
   compiler and Python's headers for the push-to-talk key, PortAudio, GTK's WebKit for the app's window), then sets up
   LocalTC, Whisper on an NVIDIA card, the voices and the models, and LocalTC in your app menu. Updates install
   themselves from the app, as on Windows. From a clone, `git pull` and run the script again.
+- **LocalTC on Macs with Apple Silicon, with X-Plane 12** (early: from the Terminal, no Mac app to download yet): unzip
+  the release's `LocalTC-X.Y.Z.zip` and run `bash install/install.sh` (macOS 14 or later). It fetches a Python of its own
+  if your Mac has none it can use, and LocalTC opens in a window of its own. Your settings, logbook and models are in
+  `~/Library/Application Support/LocalTC`; what an earlier version kept in `~/.cache/localtc` is moved there. Updates
+  install themselves from the app.
 - **A joystick or yoke button to talk on Linux** (thanks to Szarikow): push-to-talk, the intercom and the cabin, set in
   Settings > Push-to-talk as on Windows. With no controller connected, a keyboard key can be set there too: it said
   "Nothing pressed in 15 s" at once.
@@ -104,6 +109,7 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Closing LocalTC with its page still open in a browser** (Ctrl-C, or an update) no longer waits 20 seconds before it ends.
 - **Thunderstorms, hail and ice pellets in the ATIS** (with thanks to Plane14, as the five below): a real report's "TS",
   "GR", "GS" or "PL" was read as no weather at all, and so was any group with two kinds ("TSRAGR", "-RASN").
 - **After "cancel IFR", or flight following ended,** ATC kept the altitude, heading and speed it had given, and said them

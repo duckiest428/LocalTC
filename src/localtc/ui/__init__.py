@@ -1,7 +1,7 @@
 """The LocalTC app: a window with the radio log, flight plan, settings, map and airport lookup.
 
 The page is plain HTML/JS (``ui/static``) served on 127.0.0.1 by ``ui.server`` and shown in a
-window of its own (pywebview, Edge WebView2 on Windows), or in the default browser without it.
+window of its own (pywebview: Edge WebView2 on Windows, WebKit on macOS), or in the default browser without it.
 The flight runs in the same process as ``localtc run``, through ``app.run_session``.
 
     localtc app              # the window
@@ -14,6 +14,7 @@ import os
 import sys
 import threading
 import webbrowser
+from collections.abc import Callable
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -139,6 +140,20 @@ def run_app(*, config_path: str | None = None, port: int | None = None, browser:
         return True
 
     controller.window_popout = popout
+    finished = threading.Event()
+
+    def finish() -> None:
+        """The flight ended and saved, the sim given back what LocalTC holds, an update handed over. Once."""
+        if finished.is_set():
+            return
+        finished.set()
+        if "set" in stop:
+            stop["set"]()
+        thread.join(timeout=20)
+        controller.updates.on_exit()
+
+    if window:
+        _before_quit(finish)
     try:
         if window and _open_window(url, on_top=controller.cfg.ui.on_top == "always"):
             pass  # returns when the window is closed
@@ -151,11 +166,23 @@ def run_app(*, config_path: str | None = None, port: int | None = None, browser:
     except KeyboardInterrupt:
         pass
     finally:
-        if "set" in stop:
-            stop["set"]()
-        thread.join(timeout=20)
-        controller.updates.on_exit()
+        finish()
     return 0
+
+
+def _before_quit(finish: Callable[[], None]) -> None:
+    """macOS ends the process itself on Cmd-Q, Quit in the Dock or logging out, with nothing after ``webview.start`` run:
+    the flight wasn't saved and X-Plane's radios stayed LocalTC's. It says so first, and ``finish`` runs then."""
+    if sys.platform != "darwin":
+        return
+    try:
+        from AppKit import NSApplicationWillTerminateNotification
+        from Foundation import NSNotificationCenter
+
+        NSNotificationCenter.defaultCenter().addObserverForName_object_queue_usingBlock_(
+            NSApplicationWillTerminateNotification, None, None, lambda _: finish())
+    except Exception as exc:  # no pywebview, so no PyObjC: the browser, ended with Ctrl-C
+        log.debug("Quitting isn't watched for: %s", exc)
 
 
 def _open_window(url: str, *, on_top: bool = False) -> bool:
@@ -220,11 +247,13 @@ def main() -> int:
     """The windowed launcher (``localtc-app``, no console). The process ends when the window is closed: a thread
     still going (a flight that wouldn't stop) kept LocalTC on the radio with its window gone."""
     from localtc.console import log_dir, setup_logging
+    from localtc.folders import bring_over
 
     for name in ("stdout", "stderr"):
         if getattr(sys, name) is None:  # started without a console (pythonw)
             setattr(sys, name, open(os.devnull, "w"))
     use_project_folder()
+    bring_over()
     setup_logging(quiet_console=True, log_file=log_dir() / "localtc.log")
     code = run_app()
     logging.shutdown()

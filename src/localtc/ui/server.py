@@ -85,6 +85,7 @@ class AppServer:
         self.on_connect = on_connect  # what a newly opened page needs first (the current state)
         self.static_dir = static_dir.resolve()
         self._server: asyncio.base_events.Server | None = None
+        self._open: set[asyncio.StreamWriter] = set()  # the pages connected now
         self.port = 0
 
     async def start(self, port: int = 0) -> int:
@@ -99,9 +100,12 @@ class AppServer:
     async def close(self) -> None:
         if self._server is not None:
             self._server.close()
+            for writer in list(self._open):  # a page still open holds its events' connection: waited for, without end
+                writer.close()
             await self._server.wait_closed()
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self._open.add(writer)
         try:
             while True:  # keep-alive: a page makes many small requests
                 request = await _read_request(reader)
@@ -128,6 +132,7 @@ class AppServer:
         except Exception:
             log.exception("App server request failed")
         finally:
+            self._open.discard(writer)
             writer.close()
 
     async def _respond(self, method: str, path: str, query: str, body: bytes) -> tuple[int, str, bytes]:

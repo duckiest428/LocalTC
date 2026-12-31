@@ -918,7 +918,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:  # plain `localtc`: the app
         args = build_parser().parse_args([*(argv or sys.argv[1:]), "app"])
     from localtc.console import log_dir, setup_logging
+    from localtc.folders import bring_over
 
+    bring_over()
     flying = args.command in ("run", "app") and not getattr(args, "events", False)
     log_file = setup_logging(verbose=args.verbose, quiet_console=flying,
                              log_file=log_dir() / "localtc.log" if args.command in ("run", "record", "app") else None)

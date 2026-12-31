@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LocalTC on Linux (X-Plane 12), and on macOS for development. Run it from a release (unzip LocalTC-X.Y.Z.zip,
+# LocalTC on Linux and on Macs with Apple Silicon (X-Plane 12). Run it from a release (unzip LocalTC-X.Y.Z.zip,
 # then `bash install/install.sh`) or from a git checkout. Run it again after every `git pull`: it only adds
 # what changed. A release installed this way updates itself from the app.
 #
@@ -19,6 +19,23 @@ for arg in "$@"; do
   esac
 done
 OS="$(uname -s)"
+
+# --- A Mac with Apple Silicon, on macOS 14 or later (what the speech packages are built for) ------------------------
+if [ "$OS" = Darwin ]; then
+  if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" != 1 ]; then
+    echo "LocalTC needs a Mac with Apple Silicon (M1 or later); this one has an Intel processor."
+    exit 1
+  fi
+  if [ "$(uname -m)" != arm64 ]; then
+    echo "This Terminal runs under Rosetta. In Finder, Get Info on it, untick \"Open using Rosetta\", and run this again."
+    exit 1
+  fi
+  MACOS="$(sw_vers -productVersion)"
+  if [ "${MACOS%%.*}" -lt 14 ]; then
+    echo "LocalTC needs macOS 14 or later (this is macOS $MACOS)."
+    exit 1
+  fi
+fi
 
 # --- What the system needs to give: the packages' names on each family of distributions ---------------------------
 distro() {
@@ -62,7 +79,21 @@ install_command() {
 }
 
 # --- 1. Python 3.11 to 3.13 ---------------------------------------------------------------------------------------
-supported() { "$1" -c 'import sys; sys.exit(0 if (3, 11) <= sys.version_info[:2] <= (3, 13) else 1)' 2>/dev/null; }
+# (On a Mac an arm64 one: Homebrew's for Intel, in /usr/local, would bring Intel packages.)
+supported() { "$1" -c 'import platform, sys; sys.exit(0 if (3, 11) <= sys.version_info[:2] <= (3, 13) and (sys.platform != "darwin" or platform.machine() == "arm64") else 1)' 2>/dev/null; }
+# A Mac comes without a Python LocalTC can use: one of LocalTC's own, in runtime/ (an update leaves it alone), fetched
+# by uv (python-build-standalone). uv itself goes there too when it isn't installed; nothing else on the Mac changes.
+own_python() {
+  local uv
+  export UV_PYTHON_INSTALL_DIR="$ROOT/runtime/python"
+  uv="$(command -v uv || true)"
+  if [ -z "$uv" ]; then
+    uv="$ROOT/runtime/uv/uv"
+    [ -x "$uv" ] || curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$ROOT/runtime/uv" sh >&2 || return 1
+  fi
+  "$uv" python install --quiet --no-bin 3.12 >&2 || return 1
+  "$uv" python find --managed-python --no-project 3.12
+}
 PY=""
 if [ -x .venv/bin/python ]; then
   PY=".venv/bin/python"  # (set up before: kept, packages and all)
@@ -77,9 +108,17 @@ else
     if command -v "$c" >/dev/null && supported "$(command -v "$c")"; then PY="$(command -v "$c")"; break; fi
   done
   if [ -z "$PY" ]; then
-    if [ "$OS" = Darwin ]; then echo "Python 3.11 to 3.13 is needed: brew install python@3.12"
-    else echo "Python 3.11 to 3.13 is needed (your python3 is $(python3 --version 2>&1 || echo missing))."; fi
-    exit 1
+    if [ "$OS" = Darwin ]; then
+      echo "Getting Python 3.12 for LocalTC (into runtime/, about 50 MB) ..."
+      PY="$(own_python)" || PY=""
+      if [ -z "$PY" ] || ! supported "$PY"; then
+        echo "Python couldn't be fetched. Check the connection and run this again, or: brew install python@3.12"
+        exit 1
+      fi
+    else
+      echo "Python 3.11 to 3.13 is needed (your python3 is $(python3 --version 2>&1 || echo missing))."
+      exit 1
+    fi
   fi
 fi
 echo "Python: $("$PY" --version) ($PY)"
@@ -119,8 +158,11 @@ fi
 echo "Installing LocalTC and its packages (the first time takes a few minutes) ..."
 if ! .venv/bin/python -m pip install --quiet -e ".${EXTRAS:+[$EXTRAS]}"; then
   echo ""
-  echo "pip couldn't install everything (above). On Linux this is most often the compiler or Python's headers:"
-  echo "  $(install_command $(packages_for build))"
+  echo "pip couldn't install everything (above)."
+  if [ "$OS" = Linux ]; then
+    echo "This is most often the compiler or Python's headers:"
+    echo "  $(install_command $(packages_for build))"
+  fi
   exit 1
 fi
 
@@ -173,5 +215,9 @@ echo "  Browser:   ./LocalTC --browser"
 if [ "$OS" = Linux ]; then
   [ "${XDG_SESSION_TYPE:-}" = wayland ] && echo "  Wayland:   the push-to-talk key is heard while an X11 window has focus (X-Plane is one); otherwise use the app's mic button."
   echo "  Logs:      ~/.cache/localtc/logs/localtc.log"
+fi
+if [ "$OS" = Darwin ]; then
+  echo "  The first flight: macOS asks to let the Terminal use the microphone; allow it."
+  echo "  Logs:      ~/Library/Application Support/LocalTC/logs/localtc.log"
 fi
 if [ -d .git ]; then echo "  After a git pull, run ./install/install.sh again."; fi

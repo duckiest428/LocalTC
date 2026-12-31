@@ -128,7 +128,7 @@ at that moment. **Export session** zips the recording, the logs, `settings.toml`
 `localtc app` (or the **LocalTC** shortcut, `localtc-app.exe`) starts `ui.run_app()`:
 
 - An asyncio loop on a background thread runs `AppServer` on `127.0.0.1` and the `AppController`.
-- The main thread opens a pywebview window (Edge WebView2 on Windows) on that address. Without
+- The main thread opens a pywebview window (Edge WebView2 on Windows, WebKit on macOS) on that address. Without
   pywebview it opens the default browser (`--browser`).
 - The page calls `/api/...` (JSON) and listens to `/api/events` (Server-Sent Events):
   `state`, `radio`, `own`, `traffic`, `flight`, `ptt`, `jobs`, `dev`.
@@ -154,4 +154,5 @@ at that moment. **Export session** zips the recording, the logs, `settings.toml`
 | `%LOCALAPPDATA%\LocalTC\models`, `voices`, `airports`, `logs` | Whisper models, Piper voices, cached airport layouts, `localtc.log` |
 | `recordings/<session>/` | Recorded flights: `session.jsonl` and `audio/*.wav` |
 
-On macOS/Linux, the data folder is `~/.cache/localtc`.
+On macOS the data folder is `~/Library/Application Support/LocalTC` (what an earlier version left in `~/.cache/localtc` is
+moved there at the start), on Linux `~/.cache/localtc` (`localtc.folders`).

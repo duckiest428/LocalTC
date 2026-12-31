@@ -20,6 +20,8 @@ from pathlib import Path
 from collections.abc import Callable
 from typing import Any
 
+from localtc.folders import data_dir
+
 log = logging.getLogger(__name__)
 
 # The graphics card shared with the sim: Whisper loads on it, and hears a call on it, only with this much left free for
@@ -43,10 +45,7 @@ MODELS = ("tiny.en", "base.en", "small.en", "medium.en", "large-v3", "distil-lar
 
 
 def default_models_dir() -> Path:
-    if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "LocalTC" / "models"
-    base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(base) / "localtc" / "models"
+    return data_dir() / "models"
 
 
 _DLL_DIRS: list[str] = []

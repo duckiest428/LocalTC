@@ -120,7 +120,7 @@ ALL = {**OWNSHIP, **SYSTEMS, **IDENTITY, **TRAFFIC}
 
 # X-Plane's transponder modes (off=0, stdby=1, on=2, alt=3, test=4, GND=5, TA only=6, TA/RA=7), as LocalTC names them
 XPDR_MODES = {0: "off", 1: "standby", 2: "on", 3: "alt", 4: "test", 5: "ground", 6: "alt", 7: "alt"}
-JET_TYPES = {2, 4, 5, 7, 8, 9}  # free turbine, low-bypass, single and multi-spool jets, turboprops' turbines
+JET_TYPES = {4, 5, 7}  # acf_en_type: low-bypass (before 12), single and multi-spool; 2, 8, 9 and 10 are turboprops
 PISTON_TYPES = {0, 1}
 
 

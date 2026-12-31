@@ -363,11 +363,23 @@ class FlightDeck:
                                     ("ias", round(ev.ias_kt)), ("vs", round(ev.vs_fpm)), ("on_ground", ev.on_ground),
                                     ("com1", round(ev.tx_mhz, 3)))
             khz = round(ev.tx_mhz * 1000)
-            if self._com1_khz is not None and khz != self._com1_khz:
-                ours = any(abs(k - khz) <= 5 and t - when <= TUNE_EXPECTED_S for when, k in self._tunes) \
-                    or self.continuity.settling(t)  # (the sim's own doing, as it loads)
-                if not ours:
-                    self.cancel(t, f"the pilot tuned {ev.tx_mhz:.3f}", kinds=("call", "checkin", "request", "tune"),
-                                before=t)
-                    self.note("manual_tune", t, f"COM{ev.tx_radio} {ev.tx_mhz:.3f}")
-            self._com1_khz = khz
+            if self._com1_khz is None:
+                self._com1_khz = khz
+            elif khz == self._com1_khz:
+                self._tune_flap = 0
+            elif getattr(self, "_tune_flap_khz", None) == khz:
+                # A frequency that stays changed a frame later is the pilot's word. A one-frame flap --
+                # the radio snapping back between a write and its landing, or a channel decode stepping
+                # for a frame -- is the sim's own noise, not a retune.
+                self._tune_flap += 1
+                if self._tune_flap >= 2:
+                    ours = any(abs(k - khz) <= 5 and t - when <= TUNE_EXPECTED_S for when, k in self._tunes) \
+                        or self.continuity.settling(t)  # (the sim's own doing, as it loads)
+                    if not ours:
+                        self.cancel(t, f"the pilot tuned {ev.tx_mhz:.3f}",
+                                    kinds=("call", "checkin", "request", "tune"), before=t)
+                        self.note("manual_tune", t, f"COM{ev.tx_radio} {ev.tx_mhz:.3f}")
+                    self._com1_khz = khz
+                    self._tune_flap = 0
+            else:
+                self._tune_flap_khz, self._tune_flap = khz, 1

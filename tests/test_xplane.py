@@ -40,6 +40,12 @@ def test_x_planes_datarefs_are_the_ownship_msfs_gives():
     assert own.fuel_lb == round(3832.9 * 2.204623, 1) and own.altimeter_setting_inhg == 30.25
 
 
+def test_a_turboprop_is_no_jet():
+    """A King Air's turbines were a jet's: "no reversers" at each landing."""
+    jet = {kind: dr.systems({**VALUES, "engine_type": [kind, kind]}, 1.0).jet for kind in (0, 1, 2, 3, 5, 7, 8, 9, 10)}
+    assert [kind for kind, is_jet in jet.items() if is_jet] == [5, 7]
+
+
 def test_the_switches_as_aircraft_systems():
     s = dr.systems(VALUES, 1.0)
     assert s.spoilers_armed and s.spoilers_pct == 0.0 and s.light_beacon and s.flaps_positions == 8

@@ -261,12 +261,13 @@ def _sm(sm: float) -> tuple[str, str]:
 
 
 INTENSITY = {"-": "light ", "+": "heavy ", "": ""}
-WEATHER = {"RA": "rain", "SN": "snow", "FG": "fog", "BR": "mist", "HZ": "haze", "FU": "smoke"}
+WEATHER = {"RA": "rain", "SN": "snow", "FG": "fog", "BR": "mist", "HZ": "haze", "FU": "smoke",
+           "GR": "hail", "GS": "small hail", "PL": "ice pellets", "TS": "thunderstorm"}
 
 
 def _phenomenon(p: Phenomenon) -> str:
     if p.descriptor == "TS":
-        return f"thunderstorm, {INTENSITY[p.intensity]}{WEATHER[p.kind]}"
+        return "thunderstorm" if p.kind == "TS" else f"thunderstorm, {INTENSITY[p.intensity]}{WEATHER[p.kind]}"
     descriptor = "freezing " if p.descriptor == "FZ" else ""
     return f"{INTENSITY[p.intensity]}{descriptor}{WEATHER[p.kind]}"
 

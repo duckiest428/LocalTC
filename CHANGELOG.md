@@ -104,6 +104,15 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Thunderstorms, hail and ice pellets in the ATIS** (with thanks to Plane14, as the five below): a real report's "TS",
+  "GR", "GS" or "PL" was read as no weather at all, and so was any group with two kinds ("TSRAGR", "-RASN").
+- **After "cancel IFR", or flight following ended,** ATC kept the altitude, heading and speed it had given, and said them
+  when asked for your clearance. They end with the service.
+- **A frequency that flickers for a moment** isn't the pilot retuning any more: it dropped the calls, check-ins and
+  tunes the copilot had waiting.
+- **A radio slow to change frequency:** the copilot tries for longer before it skips the call.
+- **Turboprops in X-Plane** were taken for jets ("no reversers" after landing a King Air).
+- **A part of LocalTC that fails during the flight** is named in the log.
 - **The approach you ask for by its letter:** "can we get the RNAV Zulu" got the RNAV Yankee. Without asking, ATC now
   picks the one your filed arrival leads onto, so it can be flown straight from the arrival; and an RNAV (RNP) approach
   comes after an RNAV (GPS) one with a glidepath. Asked for the approach you're cleared for already, ATC says so

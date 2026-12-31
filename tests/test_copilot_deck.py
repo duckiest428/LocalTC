@@ -258,14 +258,30 @@ def test_the_pilot_tuning_the_radio_drops_the_copilots_tune_and_check_in():
     deck.observe(own(1.0, com1_mhz=124.35))
     tune = deck.submit("radio", "tune", "tune:Seattle Center", 1.5)
     checkin = deck.submit("radio", "checkin", "checkin:Seattle Center", 1.5, text="Seattle Center, ...")
-    deck.observe(own(2.0, com1_mhz=121.5))  # the pilot dialled it
+    deck.observe(own(2.0, com1_mhz=121.5))   # the pilot dialled it...
+    deck.observe(own(2.4, com1_mhz=121.5))   # ...and it stayed dialled a frame later
     assert tune.cancelled.startswith("the pilot tuned") and checkin.cancelled
     deck2 = FlightDeck()
     deck2.observe(own(1.0, com1_mhz=124.35))
     deck2.expect_tune(125.1, 1.2)
     item = deck2.submit("radio", "checkin", "checkin:Seattle Center", 1.2, text="...")
     deck2.observe(own(2.0, com1_mhz=125.1))  # the copilot's own tune
+    deck2.observe(own(2.4, com1_mhz=125.1))
     assert not item.cancelled
+
+
+def test_a_one_frame_radio_flap_is_not_the_pilot_tuning():
+    """COM1 bounced for a single ownship frame as a write landed between reads: not the captain's word."""
+    deck = FlightDeck()
+    deck.observe(own(1.0, com1_mhz=121.705))
+    tune = deck.submit("radio", "tune", "tune:E Ground", 1.5)
+    deck.observe(own(2.0, com1_mhz=121.755))
+    deck.observe(own(2.4, com1_mhz=121.705))  # one frame away and back: the write's own noise
+    assert not tune.cancelled
+    assert not [e for e in deck.drain() if e.kind == "manual_tune"]
+    deck.observe(own(3.0, com1_mhz=121.755))  # a retune that stays is still the pilot's
+    deck.observe(own(3.4, com1_mhz=121.755))
+    assert tune.cancelled.startswith("the pilot tuned")
 
 
 def test_a_new_instruction_drops_a_call_the_copilot_was_about_to_start():

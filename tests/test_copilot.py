@@ -62,6 +62,16 @@ def test_assist_mode_reads_back_and_changes_frequency_but_makes_no_calls():
     assert not any("ready for departure" in line for line in lines)  # but the call to tower is the pilot's
 
 
+def test_a_radio_slow_to_change_is_given_time_before_the_call_is_skipped():
+    from localtc.atc_core.facilities import Facility
+
+    copilot = Copilot(AtcEngine(EngineConfig(callsign="N172LT")), mode="full", delay_s=(1.0, 1.0))
+    copilot._push("say", 0.0, text="Paine Tower, holding short", facility=Facility("tower", "Paine Tower", 120.2), pause=0.0)
+    done = [(t, action) for t in range(30) for action in copilot.due(float(t))]
+    assert [type(a) for _, a in done] == [Tune, Tune, Note]  # set again twice, then given up
+    assert done[-1][0] >= 10 and "never reached Paine Tower" in done[-1][1].text
+
+
 def test_the_copilot_stops_repeating_itself():
     engine = AtcEngine(EngineConfig(callsign="N172LT"))
     copilot = Copilot(engine, mode="assist", delay_s=(1.0, 1.0))

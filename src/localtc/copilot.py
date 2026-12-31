@@ -953,7 +953,7 @@ class Copilot(CallWords):
                 item.item.text = text
         if item.facility is not None and (st.comms.tuned is None or not st.comms.tuned.matches(item.facility.mhz)):
             # The radio isn't on the frequency yet (the tune hasn't shown up in the sim data): retry, then give up.
-            if item.tries >= 2:
+            if item.tries >= 5:
                 # The frequency didn't change: the captain is told on the intercom (crew.pm), and nothing's said
                 # on a frequency nobody there is listening to.
                 com = f"COM{st.aircraft.tx_radio if st.aircraft is not None else 1}"
@@ -964,7 +964,7 @@ class Copilot(CallWords):
             item.due = t + 2.0
             self._queue.append(item)
             self._queue.sort()
-            return [Tune(t, item.facility.mhz)] if item.tries == 2 else []
+            return [Tune(t, item.facility.mhz)] if item.tries in (2, 4) else []
         if not text:
             return []
         if text in self._ready_words or item.once == "departure":

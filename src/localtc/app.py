@@ -991,6 +991,9 @@ async def _ended(tasks: list[asyncio.Task]) -> None:
     for task in pending:
         log.warning("%s didn't end with the flight: stopped", getattr(task.get_coro(), "__qualname__", task.get_name()))
         task.cancel()
+    for task in tasks:
+        if task.done() and not task.cancelled() and (exc := task.exception()) is not None:
+            log.error("%s failed during the flight", getattr(task.get_coro(), "__qualname__", task.get_name()), exc_info=exc)
     await asyncio.gather(*tasks, return_exceptions=True)
 
 

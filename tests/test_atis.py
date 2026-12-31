@@ -360,6 +360,23 @@ def test_a_metars_9999_is_ten_kilometres_or_more_with_no_mist_made_up():
     weather = from_report(parse(row), 0.0)
     assert weather.visibility_sm == 10.0 and weather.phenomena == ()
     assert [p.kind for p in metar_weather("METAR EGLL 041620Z 02006KT 4000 -RA BR BKN010 07/05 Q1021 TEMPO SN")] == ["RA", "BR"]
+    convective = metar_weather("METAR KXXX 041620Z 18005KT 5SM TS +GR BKN020")
+    assert [(p.descriptor, p.kind) for p in convective] == [("", "TS"), ("", "GR")]
+    convective = metar_weather("METAR KXXX 041620Z 18005KT 5SM TSRA BKN020")
+    assert [(p.descriptor, p.kind) for p in convective] == [("TS", "RA")]
+
+
+def test_a_metar_group_with_more_than_one_kind_of_weather():
+    from localtc.atc_core.atis.broadcast import _phenomenon
+    from localtc.atc_core.atis.observation import metar_weather
+
+    def said(codes):
+        return [_phenomenon(p) for p in metar_weather(f"METAR KXXX 041620Z 18005KT 2SM {codes} BKN020 22/15 A2992")]
+
+    assert said("+TSRAGR") == ["thunderstorm, heavy rain", "hail"]
+    assert said("-FZRAPL BR") == ["light freezing rain", "ice pellets", "mist"]
+    assert said("-RASN") == ["light rain", "snow"]
+    assert said("TS") == ["thunderstorm"] and said("GS") == ["small hail"] and said("-SHRA") == ["light rain"]
 
 
 def test_the_real_atis_is_waited_for_only_when_its_being_fetched():

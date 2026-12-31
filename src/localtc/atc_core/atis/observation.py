@@ -58,7 +58,7 @@ class Layer:
 @dataclass(frozen=True)
 class Phenomenon:
     """One present-weather group: intensity (-, "", +), descriptor (FZ, TS, SH), and the weather (RA, SN, FG, BR,
-    HZ, FU)."""
+    HZ, FU, GR, GS, PL, and TS for a thunderstorm with nothing falling)."""
 
     kind: str
     intensity: str = ""
@@ -401,7 +401,8 @@ def metar_sky(raw: str) -> tuple[tuple[Layer, ...] | None, int | None]:
     return (layers, None) if layers else (None, None)
 
 
-METAR_WEATHER = re.compile(r"(?:^|\s)([-+]?)(TS|FZ|SH)?(RA|DZ|SN|SG|FG|BR|HZ|FU)(?=\s|$)")
+# One group may name more than one kind ("TSRAGR", "-RASN"); a thunderstorm with nothing falling is "TS" by itself.
+METAR_WEATHER = re.compile(r"(?:^|\s)([-+]?)(?:(TS|FZ|SH)?((?:RA|DZ|SN|SG|FG|BR|HZ|FU|GR|GS|PL)+)|(TS))(?=\s|$)")
 
 
 def metar_weather(raw: str) -> tuple[Phenomenon, ...] | None:
@@ -410,5 +411,10 @@ def metar_weather(raw: str) -> tuple[Phenomenon, ...] | None:
     if not raw:
         return None
     now = re.split(r"\b(?:RMK|NOSIG|TEMPO|BECMG)\b", raw, maxsplit=1)[0]
-    return tuple(Phenomenon("RA" if kind == "DZ" else "SN" if kind == "SG" else kind, intensity, "" if descriptor == "SH" else descriptor)
-                 for intensity, descriptor, kind in METAR_WEATHER.findall(now))
+    found: list[Phenomenon] = []
+    for intensity, descriptor, kinds, storm in METAR_WEATHER.findall(now):
+        kinds = kinds or storm
+        for i in range(0, len(kinds), 2):  # the intensity and the descriptor are the first one's
+            kind = {"DZ": "RA", "SG": "SN"}.get(kinds[i:i + 2], kinds[i:i + 2])
+            found.append(Phenomenon(kind) if i else Phenomenon(kind, intensity, "" if descriptor == "SH" else descriptor))
+    return tuple(found)

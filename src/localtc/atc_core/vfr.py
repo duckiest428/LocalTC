@@ -442,7 +442,9 @@ class VfrMixin:
         VFR, frequency change approved" (7110.65 7-6-11)."""
         self.vfr.following = self.vfr.identified = False
         self.vfr.want_class_b = False
-        self._assign(squawk=None)
+        # The radar service is what owned its vector, level and speed. Leaving them assigned after it ends keeps
+        # steering a flight the controller no longer watches.
+        self._assign(squawk=None, heading=None, altitude_ft=None, speed_kt=None)
         self._schedule(t, "vfr.service_ended", {}, facility, expects_readback=False)
 
     def _cancel_ifr(self, interp: "Interpretation", facility: "Facility", t: float, own: OwnshipState | None) -> list:
@@ -454,6 +456,7 @@ class VfrMixin:
             self._schedule(t, "common.roger", {}, facility, expects_readback=False)  # nothing to cancel
             return []
         st.flight.rules = "VFR"
+        self._assign(heading=None, altitude_ft=None, speed_kt=None)  # cancelling IFR releases the IFR vector/level
         if self.hold is not None and self.hold.state in ("cleared", "entering", "holding", "leaving"):
             self.hold.state = "cancelled"
         self._vector_leg = self._vector_side = None

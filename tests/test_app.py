@@ -111,6 +111,19 @@ def test_a_part_of_the_session_that_doesnt_end_is_stopped(monkeypatch):
     assert asyncio.run(main())
 
 
+def test_a_part_of_the_session_that_failed_is_in_the_log(caplog):
+    from localtc import app
+
+    async def broken():
+        raise RuntimeError("the parser")
+
+    async def main():
+        await app._ended([asyncio.create_task(broken())])
+
+    asyncio.run(main())
+    assert "broken failed during the flight" in caplog.text and "the parser" in caplog.text
+
+
 def test_the_real_world_data_ends_with_the_flight():
     from types import SimpleNamespace
 

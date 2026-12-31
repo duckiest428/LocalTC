@@ -61,8 +61,11 @@ def _said(engine):
 def test_cancel_ifr_in_the_air_goes_on_vfr_with_the_advisories():
     engine, own = parked_engine(destination="KBFI", callsign="N172LT")
     up = _airborne(engine, own)
+    engine._assign(altitude_ft=5000, heading=90, speed_kt=180)
     engine._cancel_ifr(SimpleNamespace(intent="cancel_ifr", values={}, text="cancel IFR"), APPROACH, 10.0, up)
     assert engine.state.flight.rules == "VFR" and engine.vfr.following
+    a = engine.state.assignments
+    assert a.altitude_ft is a.heading is a.speed_kt is None  # the IFR clearance's: over with it
     assert _said(engine)[-1][0] == "common.ifr_cancelled"
     library = engine.libraries["icao"]
     text = library.render("common.ifr_cancelled", {**_said(engine)[-1][1], "callsign": engine._callsign()}).text
@@ -75,7 +78,9 @@ def test_cancelling_flight_following_ends_the_radar_service():
     engine, own = parked_engine(destination="KBFI", rules="VFR", callsign="N172LT")
     up = _airborne(engine, own)
     engine.vfr.following = engine.vfr.identified = True
+    engine._assign(altitude_ft=3500, heading=90)
     engine._vfr_request(SimpleNamespace(intent="cancel_following", values={}, text="cancel flight following"), APPROACH, 10.0, up)
+    assert engine.state.assignments.altitude_ft is engine.state.assignments.heading is None
     assert _said(engine)[-1][0] == "vfr.service_ended" and not engine.vfr.following
     # With none: "cancel VFR" is the flight plan
     engine._scheduled.clear()

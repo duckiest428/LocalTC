@@ -98,6 +98,9 @@ the FCU), then the FlightFactor 757/767/A350 and Rotate MD-80. Each needs its da
 
 ## Airports and procedures (`aptdat.py`, `cifp.py`)
 
+On a Mac the X-Plane that's running is asked for first (`aptdat.running_path`, its process's folder): with a release and a
+beta installed, the list's first isn't always the one flown. Else, and on Windows and Linux:
+
 From X-Plane's own files, found through `x-plane_install_12.txt` (Windows: `%LOCALAPPDATA%`; macOS:
 `~/Library/Preferences`; Linux: `~/.x-plane`), or `[live] xplane_path`.
 

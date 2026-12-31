@@ -103,6 +103,10 @@ def ollama_exe() -> Path | None:
     local = os.environ.get("LOCALAPPDATA")
     if local and (Path(local) / "Programs" / "Ollama" / "ollama.exe").is_file():
         return Path(local) / "Programs" / "Ollama" / "ollama.exe"
+    if sys.platform == "darwin":  # the Mac app, also before it has put ``ollama`` on the path
+        for folder in (Path("/Applications"), Path.home() / "Applications"):
+            if (exe := folder / "Ollama.app" / "Contents" / "Resources" / "ollama").is_file():
+                return exe
     return None
 
 

@@ -43,6 +43,10 @@ a new minor version adds features, a patch fixes them.
   - **Push-to-talk:** Right Cmd unless you pick another key (a MacBook has no Right Ctrl), or a button on any yoke, stick
     or throttle, which keeps its number when it's unplugged and back. LocalTC says so when macOS doesn't let it hear your
     keys or use the microphone, with a button to the right page of System Settings.
+  - **With two X-Planes installed** (a release and a beta), the airports, gates and procedures are read from the one
+    that's running.
+  - **Ollama's Mac app** is found and started when a flight needs it, and what only MSFS has (LocalTC's traffic, the
+    ground crew, the taxi arrows, the toolbar button) isn't in Settings or the setup guide.
 - **A joystick or yoke button to talk on Linux** (thanks to Szarikow): push-to-talk, the intercom and the cabin, set in
   Settings > Push-to-talk as on Windows. With no controller connected, a keyboard key can be set there too: it said
   "Nothing pressed in 15 s" at once.

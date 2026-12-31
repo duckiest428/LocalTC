@@ -88,6 +88,7 @@ class Hardware:
     ram_gb: float
     gpu: str = ""  # NVIDIA card name, "" without one
     gpu_vram_gb: float = 0.0
+    chip: str = ""  # a Mac's ("Apple M4 Max")
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -96,7 +97,17 @@ class Hardware:
 def detect_hardware() -> Hardware:
     gpu, vram = _nvidia()
     return Hardware(os=sys.platform, cpu_cores=os.cpu_count() or 1, ram_gb=round(_ram_bytes() / 2**30, 1),
-                    gpu=gpu, gpu_vram_gb=vram)
+                    gpu=gpu, gpu_vram_gb=vram, chip=_mac_chip())
+
+
+def _mac_chip() -> str:
+    if sys.platform != "darwin":
+        return ""
+    try:
+        return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True,
+                              timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def recommend(hw: Hardware) -> Profile:
@@ -280,6 +291,8 @@ def install(cfg, kind: str, progress: Progress | None = None) -> bool:
             # Ollama first: installed if it isn't (the setup leaves it to the app), started if it is.
             if not components.install_ollama(say):
                 return False
+            state = backend.status()
+        elif not state.reachable and sys.platform == "darwin" and components.start_ollama(wait_s=20):  # (installed, not open)
             state = backend.status()
         if not state.reachable:
             say("Ollama isn't running: install it from ollama.com and start it", None)

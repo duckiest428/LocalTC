@@ -101,6 +101,7 @@ function applyTheme(theme) {
 function setState(st) {
   applyTheme(st.theme);
   S.state = st;
+  document.documentElement.classList.toggle("mac", st.platform === "darwin");  // (what only MSFS has isn't shown: app.css)
   setStatus(st);
   if (typeof showSolo === "function") showSolo();  // (a popped-out view: drawn now, with the state in)
   if (st.flight && Object.keys(st.flight).length) setFlight(st.flight);
@@ -1116,8 +1117,10 @@ const Setup = {
     ["flight", "Your flights"], ["traffic", "Traffic"], ["done", "Ready"],
   ],
   step: 0,
-  /** The steps shown: who flies with you only with a copilot. */
-  steps() { return this.STEPS.filter(([id]) => id !== "people" || S.settings?.settings?.crew?.enabled !== false); },
+  /** The steps shown: who flies with you only with a copilot, LocalTC's traffic not on a Mac (it's MSFS's only). */
+  steps() {
+    return this.STEPS.filter(([id]) => (id !== "people" || S.settings?.settings?.crew?.enabled !== false) && (id !== "traffic" || !onMac()));
+  },
   async open() {
     const dlg = $("#dlg-setup");
     $("#setup-body").innerHTML = '<div class="muted pad">Loading ...</div>';
@@ -1226,7 +1229,7 @@ const Setup = {
         <div class="row"><input type="password" id="w-mistral" placeholder="${mistral?.has_key ? "A key is saved" : "Paste your Mistral key"}" autocomplete="off" spellcheck="false">
           <button type="button" class="btn primary small" id="w-mistral-save">Save and use it</button></div>
         <span class="small" id="w-mistral-note">${on ? '<span class="ok">&#10003; The cloud model is on.</span>' : ""}</span>
-        <p class="muted small">The key is kept in Windows' credential store, never in a file. While the cloud model is on, what
+        <p class="muted small">The key is kept in this computer's own credential store, never in a file. While the cloud model is on, what
           you say and your flight's details go to Mistral to be understood.</p></div>
       ${talking ? `<div class="wbox warnbox"><b>${esc(I18n.t("Recommended for talking with the copilot in your language"))}</b>
         <p class="small">${esc(I18n.t("The model on this PC understands and speaks your language only roughly: the copilot's commands and short answers work, but its conversation is better in English. Mistral speaks your language well."))}</p></div>` : ""}
@@ -1249,7 +1252,7 @@ const Setup = {
   computer() {
     const m = S.models, hw = m.hardware, st = S.settings.settings;
     const missing = m.status.filter((s) => !s.installed);
-    const gpu = hw.gpu ? `${esc(hw.gpu)} (${hw.gpu_vram_gb} GB)` : "no NVIDIA graphics card";
+    const gpu = hw.gpu ? `${esc(hw.gpu)} (${hw.gpu_vram_gb} GB)` : hw.chip ? esc(hw.chip) : "no NVIDIA graphics card";
     return `<p>LocalTC understands you with speech recognition and a language model, and speaks with voices, all on this
       computer beside the sim. It picks them for this computer and downloads them by itself (Settings, Models changes them).</p>
       <div class="hw">This computer: ${hw.cpu_cores} CPU threads, ${hw.ram_gb} GB RAM, ${gpu}.</div>
@@ -2493,7 +2496,7 @@ const Settings = {
         </div>
       </div>
 
-      <div class="card" data-section="crew">
+      <div class="card msfs-only" data-section="crew">
         <h3>Ground crew</h3>
         <div class="master-row">
           <div><b>Ground crew</b><div class="muted small">The turnaround and the push by voice, with no menus: on the ramp
@@ -2534,11 +2537,11 @@ const Settings = {
             where it's from and how old it is. Takes effect on the next flight.</span></label></div>
         <label class="check-row"><input type="checkbox" id="s-online" ${st.atc.online_integration ? "checked" : ""}> VATSIM/IVAO controller integration: on the ATC tab you choose Only LocalTC, VATSIM hybrid or IVAO hybrid for each flight. With a network, its controllers on your route are looked up each minute, the copilot tells you when one covers your airspace and the frequency to set on COM1, and LocalTC's ATC stays quiet while you're on theirs. Where nobody covers you, LocalTC's ATC takes over again. The choice can be changed in flight too, and applies at once</label>
         <label class="check-row"><input type="checkbox" id="s-own-radio" ${st.atc.own_radio ? "checked" : ""}> LocalTC's own radio, for flying beside VATSIM or IVAO: LocalTC's ATC gets a frequency of its own, a third radio shown in place of COM1 at the top (click it to type one in, or click a frequency on the ATC tab). LocalTC hears you whichever COM your aircraft transmits on and never touches the aircraft's radios, so they stay free for the network (unicom, guard). The copilot, and a handoff you read back, change LocalTC's radio. Takes effect on the next flight</label>
-        <label class="check-row"><input type="checkbox" id="s-taxi-ribbon" ${st.atc.taxi_guide ? "checked" : ""}> Taxi guidance: green arrows on the ground along the route ground gave you, a red stop bar short of a runway you aren't cleared onto or across. LocalTC puts its arrows in the sim's Community folder when you turn this on; they show from the sim's next start</label>
-        <label class="check-row"><input type="checkbox" id="s-sim-panel" ${st.ui.sim_panel !== false ? "checked" : ""}> LocalTC button on the sim's toolbar: the radio log and the radios in a window inside the sim, for VR. Its package goes in the sim's Community folder; the button shows from the sim's next start, with LocalTC running</label>
+        <label class="check-row msfs-only"><input type="checkbox" id="s-taxi-ribbon" ${st.atc.taxi_guide ? "checked" : ""}> Taxi guidance: green arrows on the ground along the route ground gave you, a red stop bar short of a runway you aren't cleared onto or across. LocalTC puts its arrows in the sim's Community folder when you turn this on; they show from the sim's next start</label>
+        <label class="check-row msfs-only"><input type="checkbox" id="s-sim-panel" ${st.ui.sim_panel !== false ? "checked" : ""}> LocalTC button on the sim's toolbar: the radio log and the radios in a window inside the sim, for VR. Its package goes in the sim's Community folder; the button shows from the sim's next start, with LocalTC running</label>
       </div>
 
-      <div class="card" data-section="traffic">
+      <div class="card msfs-only" data-section="traffic">
         <h3>Traffic</h3>
         <div class="master-row"><div><b>LocalTC's traffic</b> <span class="exp-badge">EXPERIMENTAL</span> <span class="exp-badge">MSFS ONLY</span>
           <div class="muted small">On: the real flights around you (live from free ADS-B sources) fly in the sim with their own
@@ -2615,7 +2618,7 @@ const Settings = {
         <h3>Sim</h3>
         <div class="row"><label>Connect to<select id="s-source"><option value="live" ${st.ui.source === "live" ? "selected" : ""}>A simulator (live)</option>
           <option value="replay" ${st.ui.source === "replay" ? "selected" : ""}>A recorded flight (replay, for development)</option></select></label></div>
-        <div class="row" ${st.ui.source === "replay" ? "hidden" : ""}><label>Simulator<select id="s-sim">${[["auto", "Whichever is running"], ["msfs", "MSFS 2020 or 2024"], ["xplane", "X-Plane 12"]]
+        <div class="row" ${st.ui.source === "replay" ? "hidden" : ""}><label class="msfs-only">Simulator<select id="s-sim">${[["auto", "Whichever is running"], ["msfs", "MSFS 2020 or 2024"], ["xplane", "X-Plane 12"]]
           .map(([v, label]) => `<option value="${v}" ${(st.live.sim || "auto") === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>
           <label style="flex:0 1 160px" ${(st.live.sim || "auto") === "msfs" ? "hidden" : ""}>X-Plane web API port<input id="s-xp-port" type="number" min="1" max="65535" value="${st.live.xplane_port || 8086}"></label></div>
         <span class="hint" ${st.ui.source === "replay" ? "hidden" : ""}>LocalTC finds the simulator running and connects to it. X-Plane 12.1.4 or later: its web API is on by default (if it's been turned off: X-Plane's Settings, Network, allow incoming connections). While connected, LocalTC keeps X-Plane's own ATC from retuning your radios.</span>

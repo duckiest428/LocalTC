@@ -826,7 +826,7 @@
 "The download failed: {0}": "Nedladdningen misslyckades: {0}",
 "The files are too big together: up to 25 MB.": "Filerna är för stora tillsammans: högst 25 MB.",
 "The flight plan's off-block time, and how far off it is by the sim's clock: + late, - to go": "Färdplanens off-block-tid och skillnaden enligt simulatorns klocka: + försenad, - kvar",
-"The key is kept in Windows' credential store, never in a file. While the cloud model is on, what you say and your flight's details go to Mistral to be understood.": "Nyckeln förvaras i Windows autentiseringshanterare, aldrig i en fil. Medan molnmodellen är på går det du säger och detaljerna om din flygning till Mistral för att förstås.",
+"The key is kept in this computer's own credential store, never in a file. While the cloud model is on, what you say and your flight's details go to Mistral to be understood.": "Nyckeln förvaras i datorns autentiseringshanterare, aldrig i en fil. Medan molnmodellen är på går det du säger och detaljerna om din flygning till Mistral för att förstås.",
 "The language model comes with Ollama, its engine, installed first.": "Språkmodellen kommer med Ollama, dess motor, som installeras först.",
 "The language model timed out": "Språkmodellen fick slut på tid",
 "The language model's answer was turned away": "Språkmodellens svar avvisades",

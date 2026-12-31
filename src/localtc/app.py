@@ -111,8 +111,8 @@ def engine_config(flight: FlightConfig, atc: AtcConfig, *, own_traffic: bool = T
 
 
 def _local_ollama(base_url: str) -> bool:
-    """Ollama on this Windows PC at its usual address (not a server elsewhere): one LocalTC may start."""
-    return sys.platform == "win32" and any(f"://{host}:11434" in base_url for host in ("127.0.0.1", "localhost"))
+    """Ollama on this PC or Mac at its usual address (not a server elsewhere): one LocalTC may start."""
+    return sys.platform in ("win32", "darwin") and any(f"://{host}:11434" in base_url for host in ("127.0.0.1", "localhost"))
 
 
 def ollama_backend(llm: LlmConfig):

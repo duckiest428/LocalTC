@@ -826,7 +826,7 @@
 "The download failed: {0}": "下载失败：{0}",
 "The files are too big together: up to 25 MB.": "文件总大小过大：最多 25 MB。",
 "The flight plan's off-block time, and how far off it is by the sim's clock: + late, - to go": "飞行计划的撤轮挡时间，以及按模拟器时钟的差值：+ 晚点，- 剩余",
-"The key is kept in Windows' credential store, never in a file. While the cloud model is on, what you say and your flight's details go to Mistral to be understood.": "密钥保存在 Windows 凭据管理器中，从不写入文件。云端模型开启期间，你说的话和航班详情会发送给 Mistral 以便理解。",
+"The key is kept in this computer's own credential store, never in a file. While the cloud model is on, what you say and your flight's details go to Mistral to be understood.": "密钥保存在本机的凭据存储中，从不写入文件。云端模型开启期间，你说的话和航班详情会发送给 Mistral 以便理解。",
 "The language model comes with Ollama, its engine, installed first.": "语言模型随其引擎 Ollama 一起提供，Ollama 会先安装。",
 "The language model timed out": "语言模型超时",
 "The language model's answer was turned away": "语言模型的回答被拒绝",

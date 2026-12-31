@@ -53,7 +53,7 @@ def run_app(*, config_path: str | None = None, port: int | None = None, browser:
         box["url"] = server.url
         instance.publish(server.url)
         panel = None
-        if controller.cfg.ui.panel_port:
+        if controller.cfg.ui.panel_port and sys.platform != "darwin":  # (MSFS's: never on a Mac)
             # The sim's toolbar panel (simpkg/localtc-panel, for VR) looks for LocalTC here: a fixed port, 127.0.0.1 only.
             panel = AppServer(controller.routes(), controller.stream, controller.on_connect)
             try:

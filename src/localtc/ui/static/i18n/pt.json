@@ -826,7 +826,7 @@
 "The download failed: {0}": "A transferência falhou: {0}",
 "The files are too big together: up to 25 MB.": "Os ficheiros juntos são grandes demais: até 25 MB.",
 "The flight plan's off-block time, and how far off it is by the sim's clock: + late, - to go": "A hora de saída do estacionamento do plano e a diferença pelo relógio do simulador: + atraso, - em falta",
-"The key is kept in Windows' credential store, never in a file. While the cloud model is on, what you say and your flight's details go to Mistral to be understood.": "A chave fica no gestor de credenciais do Windows, nunca num ficheiro. Enquanto o modelo na nuvem está ligado, o que dizes e os detalhes do teu voo vão para o Mistral para serem compreendidos.",
+"The key is kept in this computer's own credential store, never in a file. While the cloud model is on, what you say and your flight's details go to Mistral to be understood.": "A chave fica no gestor de credenciais do teu computador, nunca num ficheiro. Enquanto o modelo na nuvem está ligado, o que dizes e os detalhes do teu voo vão para o Mistral para serem compreendidos.",
 "The language model comes with Ollama, its engine, installed first.": "O modelo de linguagem vem com o Ollama, o seu motor, instalado primeiro.",
 "The language model timed out": "O modelo de linguagem excedeu o tempo",
 "The language model's answer was turned away": "A resposta do modelo de linguagem foi rejeitada",

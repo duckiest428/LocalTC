@@ -8,6 +8,7 @@ goes to threads, and model downloads report progress to the page as they go.
 import asyncio
 import threading
 from contextlib import suppress
+import json
 import logging
 import os
 import re
@@ -129,6 +130,9 @@ def next_shift(last_end: float, shift: int, now: float) -> int:
 class AppController:
     def __init__(self, cfg: Config | None = None, *, config_path: str | None = None,
                  plan_path: Path | None = None, cache: AirportCache | None = None) -> None:
+        from localtc.dsp.portaudio import GATE
+
+        GATE.current()  # the sound devices connected as LocalTC opens: what's connected later is told from these
         self.config_path = config_path
         first_run = (path := settings_path()) is not None and not path.exists()
         if cfg is None and not first_run:
@@ -249,6 +253,8 @@ class AppController:
             (get, "devices"): self.api_devices,
             (get, "joystick"): self.api_joystick,
             (post, "joystick/detect"): self.api_joystick_detect,
+            (get, "permissions"): self.api_permissions,
+            (post, "permissions/open"): self.api_permissions_open,
             (post, "voice/preview"): self.api_preview,
             (post, "mixer"): self.api_mixer,
             (post, "voice/mic_test"): self.api_mic_test,
@@ -1444,7 +1450,7 @@ class AppController:
             raise HttpError(400, f"setting not valid: {exc}") from None
         for key in ("ptt_key", "intercom_key", "cabin_key"):
             value = getattr(cfg.voice, key)
-            if value != getattr(self.cfg.voice, key) and value and sys.platform == "win32":  # key names differ by OS
+            if value != getattr(self.cfg.voice, key) and value and sys.platform in ("win32", "darwin"):
                 try:
                     from localtc.stt.ptt import parse_key
 
@@ -1546,6 +1552,14 @@ class AppController:
         live = self.live
         if live is None:
             return
+        from localtc.dsp.portaudio import GATE
+
+        if cfg.tts.output_device != self.cfg.tts.output_device and live.voice is not None and not GATE.current():
+            # Connected since the flight began: known once the list is read again, which the microphone is closed for.
+            try:
+                await asyncio.to_thread(live.voice.capture.refresh)
+            except Exception as exc:  # noqa: BLE001 - tried again at the next press
+                log.warning("Microphone not reopened: %s", exc)
         if cfg.tts.output_device != self.cfg.tts.output_device and live.speaker is not None:
             name = await asyncio.to_thread(live.speaker.player.set_output, cfg.tts.output_device or None)
             self.system(f"Voices now on {name}")
@@ -1845,6 +1859,23 @@ class AppController:
         device, button = parse_button(name)
         found = {d.index: d.name for d in await asyncio.to_thread(devices)}
         return {"button": name, "device": found.get(device, f"controller {device}"), "number": button}
+
+    async def api_permissions(self, args: dict) -> dict:
+        """macOS: whether LocalTC may hear keys and use the microphone; {} elsewhere."""
+        from localtc.stt import permissions
+
+        return await asyncio.to_thread(permissions.status)
+
+    async def api_permissions_open(self, args: dict) -> dict:
+        """System Settings at the list to allow LocalTC in (``which``: keys, microphone), having asked if macOS hasn't."""
+        from localtc.stt import permissions
+
+        which = str(args.get("which") or "")
+        if which == "keys":
+            await asyncio.to_thread(permissions.ask_keys)
+        if which == "microphone":
+            await asyncio.to_thread(permissions.ask_microphone)
+        return {"opened": await asyncio.to_thread(permissions.open_settings, which)}
 
     async def api_preview(self, args: dict) -> dict:
         """A voice heard: Piper's (``voice``, as ATC on the radio), the voice library's (``accent``: a controller of
@@ -2266,19 +2297,43 @@ def once_each(devices: list[tuple[int, str, int]], listed, hostapi: int) -> list
             for i, n in mine]
 
 
+_LIST = """import json, sounddevice as sd
+print(json.dumps([list(sd.query_devices()), list(sd.default.device), sd.default.hostapi]))"""
+_listed_apart: tuple = (None, None)  # what was connected, and the list read then by a process of its own
+
+
+def _device_list() -> tuple[list[dict], tuple[int, int], int]:
+    """PortAudio's devices, its default input and output, and its host API: as they're connected now. With a stream open
+    (in flight) LocalTC's own list can't be read again: a short process of its own reads it, once for each change."""
+    import sounddevice as sd
+
+    from localtc.dsp.portaudio import GATE, connected
+
+    global _listed_apart
+    if not GATE.reread(sd):
+        now = connected()
+        if _listed_apart[0] != now:
+            try:
+                done = subprocess.run([sys.executable, "-I", "-c", _LIST], capture_output=True, text=True, timeout=15, check=True)
+                _listed_apart = (now, json.loads(done.stdout))
+            except (OSError, subprocess.SubprocessError, ValueError) as exc:
+                log.info("The sound devices weren't read again: %s", exc)
+                _listed_apart = (now, None)
+        if _listed_apart[1] is not None:
+            return tuple(_listed_apart[1])
+    return list(sd.query_devices()), tuple(sd.default.device), sd.default.hostapi
+
+
 def _devices() -> dict:
     try:
-        import sounddevice as sd
+        listed, defaults, hostapi = _device_list()
 
-        from localtc.stt.audio import input_devices
-        from localtc.tts.player import output_devices
+        def each(channels: str, default: int) -> list[dict]:
+            found = [(i, d["name"], int(d["default_samplerate"])) for i, d in enumerate(listed) if d[channels] > 0]
+            return [{"index": i, "name": n, "label": label, "default": i == default}
+                    for i, n, label in once_each(found, listed, hostapi)]
 
-        default_in, default_out = sd.default.device
-        listed = sd.query_devices()
-        return {"inputs": [{"index": i, "name": n, "label": label, "default": i == default_in}
-                           for i, n, label in once_each(input_devices(), listed, sd.default.hostapi)],
-                "outputs": [{"index": i, "name": n, "label": label, "default": i == default_out}
-                            for i, n, label in once_each(output_devices(), listed, sd.default.hostapi)]}
+        return {"inputs": each("max_input_channels", defaults[0]), "outputs": each("max_output_channels", defaults[1])}
     except Exception as exc:
         return {"inputs": [], "outputs": [], "error": str(exc)}
 
@@ -2385,6 +2440,8 @@ def _library_preview(cfg: Config, accent_id: str = "") -> float:
     voices = KokoroVoices(Path(t.voices_dir) if t.voices_dir else default_voices_dir(), model=t.kokoro_model,
                           rate=t.rate, threads=t.kokoro_threads)
     try:
+        if t.light:
+            raise TtsError("light voices: Piper speaks")  # (heard as the flight will have it)
         speech = voices.synthesize(line, who)
     except TtsError:
         from localtc.tts.providers import PiperVoices
@@ -2436,7 +2493,7 @@ def _cabin_preview(cfg: Config, who) -> float:
     persona = persona_for(f"cabin {who.name}", "cabin", sex=who.sex, locale="en-GB" if who.sex == "F" else "en-US")
     voices = KokoroVoices(Path(t.voices_dir) if t.voices_dir else default_voices_dir(), model=t.kokoro_model,
                           rate=1.0, threads=t.kokoro_threads)
-    if not voices.ready():
+    if not t.light and not voices.ready():
         speech = voices.synthesize(who.sample, persona)
     else:
         from localtc.tts.providers import PiperVoices
@@ -2562,7 +2619,7 @@ def export_report(session_dir: Path, plan_path: Path | None = None, *, out_dir: 
         logs = log_dir()
         for file in sorted(logs.glob("localtc.log*")) if logs.is_dir() else []:
             zf.write(file, Path("logs") / file.name)
-        for extra in (settings_path(), plan_path, Path("config/localtc.toml")):
+        for extra in (settings_path(), plan_path, Path(os.environ.get("LOCALTC_CONFIG") or "config/localtc.toml")):
             if extra is not None and extra.is_file():
                 zf.write(extra, extra.name)
         zf.writestr("README.txt", f"LocalTC flight report\nRecording: {session_dir.name}\nMade: {stamp}\n"

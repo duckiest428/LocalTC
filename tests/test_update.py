@@ -132,12 +132,14 @@ def test_an_installed_copy_can_be(tmp_path):
     (tmp_path / "pyproject.toml").write_text("")
     assert update.can_apply(tmp_path, platform="win32") == (True, "")
     assert update.can_apply(tmp_path, platform="linux") == (True, "")
-    assert not update.can_apply(tmp_path, platform="darwin")[0]
+    assert update.can_apply(tmp_path, platform="darwin") == (True, "")
+    assert not update.can_apply(tmp_path, platform="freebsd")[0]
 
 
 def test_a_linux_copy_not_set_up_by_install_sh_is_told_how(tmp_path):
-    ok, why = update.can_apply(tmp_path, platform="linux")
-    assert not ok and "install.sh" in why
+    for platform in ("linux", "darwin"):
+        ok, why = update.can_apply(tmp_path, platform=platform)
+        assert not ok and "install.sh" in why
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Linux's updater: os.kill(pid, 0) there asks if LocalTC still runs, "

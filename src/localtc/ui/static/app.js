@@ -101,6 +101,7 @@ function applyTheme(theme) {
 function setState(st) {
   applyTheme(st.theme);
   S.state = st;
+  document.documentElement.classList.toggle("mac", st.platform === "darwin");  // (what only MSFS has isn't shown: app.css)
   setStatus(st);
   if (typeof showSolo === "function") showSolo();  // (a popped-out view: drawn now, with the state in)
   if (st.flight && Object.keys(st.flight).length) setFlight(st.flight);
@@ -1116,8 +1117,10 @@ const Setup = {
     ["flight", "Your flights"], ["traffic", "Traffic"], ["done", "Ready"],
   ],
   step: 0,
-  /** The steps shown: who flies with you only with a copilot. */
-  steps() { return this.STEPS.filter(([id]) => id !== "people" || S.settings?.settings?.crew?.enabled !== false); },
+  /** The steps shown: who flies with you only with a copilot, LocalTC's traffic not on a Mac (it's MSFS's only). */
+  steps() {
+    return this.STEPS.filter(([id]) => (id !== "people" || S.settings?.settings?.crew?.enabled !== false) && (id !== "traffic" || !onMac()));
+  },
   async open() {
     const dlg = $("#dlg-setup");
     $("#setup-body").innerHTML = '<div class="muted pad">Loading ...</div>';
@@ -1226,7 +1229,7 @@ const Setup = {
         <div class="row"><input type="password" id="w-mistral" placeholder="${mistral?.has_key ? "A key is saved" : "Paste your Mistral key"}" autocomplete="off" spellcheck="false">
           <button type="button" class="btn primary small" id="w-mistral-save">Save and use it</button></div>
         <span class="small" id="w-mistral-note">${on ? '<span class="ok">&#10003; The cloud model is on.</span>' : ""}</span>
-        <p class="muted small">The key is kept in Windows' credential store, never in a file. While the cloud model is on, what
+        <p class="muted small">The key is kept in this computer's own credential store, never in a file. While the cloud model is on, what
           you say and your flight's details go to Mistral to be understood.</p></div>
       ${talking ? `<div class="wbox warnbox"><b>${esc(I18n.t("Recommended for talking with the copilot in your language"))}</b>
         <p class="small">${esc(I18n.t("The model on this PC understands and speaks your language only roughly: the copilot's commands and short answers work, but its conversation is better in English. Mistral speaks your language well."))}</p></div>` : ""}
@@ -1249,7 +1252,7 @@ const Setup = {
   computer() {
     const m = S.models, hw = m.hardware, st = S.settings.settings;
     const missing = m.status.filter((s) => !s.installed);
-    const gpu = hw.gpu ? `${esc(hw.gpu)} (${hw.gpu_vram_gb} GB)` : "no NVIDIA graphics card";
+    const gpu = hw.gpu ? `${esc(hw.gpu)} (${hw.gpu_vram_gb} GB)` : hw.chip ? esc(hw.chip) : "no NVIDIA graphics card";
     return `<p>LocalTC understands you with speech recognition and a language model, and speaks with voices, all on this
       computer beside the sim. It picks them for this computer and downloads them by itself (Settings, Models changes them).</p>
       <div class="hw">This computer: ${hw.cpu_cores} CPU threads, ${hw.ram_gb} GB RAM, ${gpu}.</div>
@@ -1294,6 +1297,7 @@ const Setup = {
       <label class="check-row"><input type="checkbox" id="w-voice" ${v.enabled ? "checked" : ""}> Talk to ATC with a microphone</label>
       <div class="row"><label>Microphone<select id="w-mic">${this.devices(S.devices.inputs || [], v.input_device)}</select></label></div>
       ${Settings.inputBox("radio", "w-key", "Transmit key")}
+      <div class="mac-access"></div>
       ${Settings.inputBox("intercom", "w-ic-key", "Intercom key (talk to the copilot)")}`;
   },
   wire_talk() {
@@ -1660,7 +1664,14 @@ const KEYS = {
 };
 // Any key: a named one, a function key, the keypad's, a character as this keyboard types it (a letter, a digit, a
 // sign: matched by its key whatever the layout, Shift or Ctrl), else the key's own code ("vk_186").
+const onMac = () => S.state?.platform === "darwin";
+// A Mac's own key codes, for the keys that type no character by themselves there (an accent waiting for its letter).
+const MAC_CODES = { Backquote: 50, Minus: 27, Equal: 24, BracketLeft: 33, BracketRight: 30, Backslash: 42, Semicolon: 41,
+  Quote: 39, Comma: 43, Period: 47, Slash: 44, IntlBackslash: 10, NumpadEqual: 81 };
+// Caps Lock can't be held there (macOS only tells its light), and the keypad's Enter is a key of its own.
+const MAC_FIRST = { CapsLock: null, NumpadEnter: "vk_76" };
 function keyName(e) {
+  if (onMac() && e.code in MAC_FIRST) return MAC_FIRST[e.code];
   if (KEYS[e.code]) return KEYS[e.code];
   let m = /^F(\d{1,2})$/.exec(e.code);
   if (m && Number(m[1]) <= 24) return `f${m[1]}`;
@@ -1671,6 +1682,7 @@ function keyName(e) {
   if (m) return m[1].toLowerCase();
   m = /^Digit(\d)$/.exec(e.code);
   if (m) return m[1];
+  if (onMac()) return MAC_CODES[e.code] === undefined ? null : `vk_${MAC_CODES[e.code]}`;
   if (e.keyCode > 0 && e.keyCode < 255) return `vk_${e.keyCode}`;
   return null;
 }
@@ -1685,12 +1697,48 @@ function keyLabel(name) {
     cmd_r: "Right Win", cmd: "Left Win", menu: "Menu", space: "Space", tab: "Tab", enter: "Enter", backspace: "Backspace",
     num_lock: "Num Lock", print_screen: "Print Screen", up: "Up", down: "Down", left: "Left", right: "Right",
     num_add: "Num +", num_subtract: "Num -", num_multiply: "Num *", num_divide: "Num /", num_decimal: "Num ." };
+  if (onMac()) Object.assign(labels, { cmd_r: "Right Cmd", cmd: "Left Cmd", alt_r: "Right Option", alt_l: "Left Option" });
   if (!name) return "none";
   if (labels[name]) return labels[name];
   if (/^num_\d$/.test(name)) return `Num ${name.slice(4)}`;
   if (/^vk_\d+$/.test(name)) return `Key ${name.slice(3)}`;
   return name.length === 1 ? name.toUpperCase() : name.replace(/^f(\d+)$/, "F$1").replace(/_/g, " ");
 }
+
+/** macOS: what it doesn't let LocalTC do yet (hear keys, use the microphone), with the way to allow it. */
+async function macAccess() {
+  const boxes = document.querySelectorAll(".mac-access");
+  if (!onMac() || !boxes.length) return;
+  let p;
+  try { p = await api("permissions"); } catch { return; }
+  const row = (pane, text) => `<div class="row"><span class="small error">${text}</span>
+    <button type="button" class="btn small" data-pane="${pane}">Open System Settings</button></div>`;
+  const rows = (["denied", "unknown"].includes(p.keys) ? row("keys", `macOS doesn't let LocalTC hear your keys while the sim is in front: allow ${esc(p.app)} under Input Monitoring, then start LocalTC again.`) : "")
+    + (p.microphone === "denied" ? row("microphone", `macOS doesn't let LocalTC use the microphone: allow ${esc(p.app)} under Microphone, then start LocalTC again.`) : "");
+  for (const box of boxes) {
+    box.innerHTML = rows;
+    box.querySelectorAll("[data-pane]").forEach((b) => { b.onclick = () => api("permissions/open", { which: b.dataset.pane }).catch(fail); });
+  }
+}
+
+/** On a Mac, a microphone or headset connected (AirPods put in) or gone while its list is on the page: the list follows.
+ *  LocalTC looks at macOS' own list, so asking costs next to nothing when nothing has changed. */
+async function followDevices() {
+  const lists = [["#s-mic", "inputs", true], ["#w-mic", "inputs", false], ["#s-out", "outputs", true], ["#w-out", "outputs", false]]
+    .filter(([id]) => $(id)?.offsetParent);
+  if (!onMac() || document.hidden || !lists.length) return;
+  let now;
+  try { now = await api("devices"); } catch { return; }
+  if (now.error || JSON.stringify(now) === JSON.stringify(S.devices)) return;
+  S.devices = now;
+  for (const [id, kind, marks] of lists) {
+    const box = $(id);
+    if (!box) continue;
+    const chosen = box.value;
+    box.innerHTML = deviceOptions(now[kind] || [], chosen, marks);
+  }
+}
+setInterval(followDevices, 3000);
 
 /* ---------- Logbook ---------- */
 
@@ -1888,7 +1936,7 @@ const Settings = {
   async load() {
     const body = $("#settings-body");
     try {
-      const [s, m, d, c, v] = await Promise.all([api("settings"), api("models"), S.devices ? Promise.resolve(S.devices) : api("devices"),
+      const [s, m, d, c, v] = await Promise.all([api("settings"), api("models"), api("devices"),
         api("cloud").catch(() => null), api("tts").catch(() => null)]);
       S.settings = s; S.models = m; S.devices = d; S.cloud = c; S.tts = v;
       this.render();
@@ -2025,6 +2073,13 @@ const Settings = {
   },
   // Who speaks for ATC and the copilot: the LocalTC voice library (Kokoro on this PC, each region in its accent), with
   // an accent to hear, Piper standing in until it's downloaded; and the voices of the language the copilot talks in.
+  /** A Mac beside X-Plane: everything that saves its CPU and memory at once (models.PROFILES' "least"). */
+  leastPart(st) {
+    const on = st.tts.light && !st.llm.enabled;
+    return `<div class="master-row"><div><b>Least load on this Mac</b><div class="muted small">The simpler voices, and no language
+        model on this Mac: ATC understands standard phraseology only, unless a cloud model is on. From the next flight.</div></div>
+      ${on ? '<span class="mstatus ok">&#10003; In use</span>' : '<button type="button" class="btn small" id="s-least">Use it</button>'}</div>`;
+  },
   voicesPart(st) {
     const v = S.tts;
     if (!v) return "";
@@ -2062,6 +2117,7 @@ const Settings = {
           <button class="btn small" id="s-accent-play">&#9654; Preview</button></div>
         ${langRow}
       </div>
+      ${onMac() ? `<label class="check-row"><input type="checkbox" id="s-tts-light" ${st.tts.light ? "checked" : ""}> Simpler voices (Piper): about a ninth of the work for the CPU, less natural. From the next flight</label>` : ""}
       <div class="small voices-status">
         ${v.text_only ? `<div class="mstatus missing">${v.text_only} lines this flight had no voice (text only)</div>` : ""}
         <div class="muted">${lib.installed ? "If the library can't speak a line, a simpler voice (Piper) does; with neither, it's text."
@@ -2071,7 +2127,7 @@ const Settings = {
       </div>`;
   },
   // One box per key: clicked, it takes the next keyboard key or yoke/joystick button pressed (LocalTC reads the
-  // controllers from Windows as during a flight). A key replaces the button and a button the key. The radio's key
+  // controllers itself, as during a flight). A key replaces the button and a button the key. The radio's key
   // also says which kind it is (the push-to-talk switch); joystick buttons as MSFS names them, joystick:<device>:button:<n>.
   INPUTS: { radio: ["ptt_key", "ptt_joystick"], intercom: ["intercom_key", "intercom_joystick"], cabin: ["cabin_key", "cabin_joystick"] },
   inputLabel(role) {
@@ -2087,6 +2143,7 @@ const Settings = {
   bindInput(role, id) {
     const box = $(`#${id}`), hint = $(`#${id}-hint`);
     if (!box) return;
+    if (role === "radio") macAccess();
     const [key, joy] = this.INPUTS[role];
     let listening = null;  // the capture under way: { stop }
     const done = (text = "Click it, then press a key or a yoke or joystick button.") => {
@@ -2123,7 +2180,8 @@ const Settings = {
       listening = me;
       box.classList.add("listening");
       box.textContent = "press a key or button";
-      hint.textContent = "Esc cancels. Pick one the sim doesn't use (Right Ctrl, F13, Scroll Lock, a spare button ...).";
+      hint.textContent = onMac() ? "Esc cancels. Pick one the sim doesn't use (Right Cmd, F13, a spare button ...)."
+        : "Esc cancels. Pick one the sim doesn't use (Right Ctrl, F13, Scroll Lock, a spare button ...).";
       document.addEventListener("keydown", me.onKey, true);
       try {
         const r = await api("joystick/detect", {});
@@ -2335,7 +2393,7 @@ const Settings = {
       ["traffic", "Traffic", "The other aircraft around you."],
       ["crew", "Crew", "Your copilot, the cabin crew and the ground crew."],
       ["voice", "Voice & radio", "Your microphone and what you hear."],
-    ];
+    ].filter(([id]) => id !== "traffic" || !onMac());  // (LocalTC's traffic is MSFS's only)
     this.section = this.section || (missing ? "models" : "app");
     $("#settings-body").innerHTML = `
       <div class="setnav">
@@ -2351,12 +2409,14 @@ const Settings = {
         <p class="muted small">Speech recognition and the voices. Bigger models hear better but answer more slowly. All run on
           this computer. The language models are in their own section, below.</p>
         ${componentsPart(m)}
+        ${onMac() ? this.leastPart(st) : ""}
         <div class="row"><label>Speech recognition (Whisper)
           <select id="s-whisper"><option value="auto" ${st.voice.model === "auto" ? "selected" : ""}>Automatic (${esc(m.whisper_model)})</option>${opt(cat.whisper, st.voice.model)}</select>
           <span class="hint">${note(cat.whisper, st.voice.model === "auto" ? m.whisper_model : st.voice.model)}</span></label>
-          <label style="flex:0 1 120px">Runs on<select id="s-device">${["auto", "cpu", "cuda"].map((d) => `<option ${st.voice.device === d ? "selected" : ""} value="${d}">${{ auto: "Automatic", cpu: "CPU", cuda: "NVIDIA GPU" }[d]}</option>`).join("")}</select></label>
+          <label style="flex:0 1 120px">Runs on<select id="s-device">${["auto", "cpu", onMac() ? "metal" : "cuda"].map((d) => `<option ${st.voice.device === d ? "selected" : ""} value="${d}">${{ auto: "Automatic", cpu: "CPU", cuda: "NVIDIA GPU", metal: "Apple GPU" }[d]}</option>`).join("")}</select></label>
           <div>${status("whisper")}</div></div>
         <div class="progress" id="p-whisper" hidden><div></div></div>
+        ${onMac() ? `<span class="hint">Automatic is the CPU. The Apple GPU (experimental) hears a call with far less work for the CPU, but X-Plane draws with the same GPU: try both and keep the smoother one. If it fails, the CPU takes over.</span>` : ""}
         ${this.voicesPart(st)}
         ${missing ? `<div class="row"><button class="btn primary" id="s-install-all">Download everything missing</button><span class="muted small">Once; flights then work offline.</span></div>` : ""}
         <div class="muted small" id="job-msg"></div>
@@ -2392,6 +2452,7 @@ const Settings = {
         <h3>Push-to-talk</h3>
         <label class="check-row"><input type="checkbox" id="s-voice-on" ${st.voice.enabled ? "checked" : ""}> Talk to ATC with a microphone</label>
         ${this.inputBox("radio", "s-key", "Transmit key")}
+        <div class="mac-access"></div>
         <div class="row"><label>Microphone<select id="s-mic">${devOpts(S.devices.inputs || [], st.voice.input_device)}</select></label></div>
       </div>
 
@@ -2464,7 +2525,7 @@ const Settings = {
         </div>
       </div>
 
-      <div class="card" data-section="crew">
+      <div class="card msfs-only" data-section="crew">
         <h3>Ground crew</h3>
         <div class="master-row">
           <div><b>Ground crew</b><div class="muted small">The turnaround and the push by voice, with no menus: on the ramp
@@ -2505,11 +2566,11 @@ const Settings = {
             where it's from and how old it is. Takes effect on the next flight.</span></label></div>
         <label class="check-row"><input type="checkbox" id="s-online" ${st.atc.online_integration ? "checked" : ""}> VATSIM/IVAO controller integration: on the ATC tab you choose Only LocalTC, VATSIM hybrid or IVAO hybrid for each flight. With a network, its controllers on your route are looked up each minute, the copilot tells you when one covers your airspace and the frequency to set on COM1, and LocalTC's ATC stays quiet while you're on theirs. Where nobody covers you, LocalTC's ATC takes over again. The choice can be changed in flight too, and applies at once</label>
         <label class="check-row"><input type="checkbox" id="s-own-radio" ${st.atc.own_radio ? "checked" : ""}> LocalTC's own radio, for flying beside VATSIM or IVAO: LocalTC's ATC gets a frequency of its own, a third radio shown in place of COM1 at the top (click it to type one in, or click a frequency on the ATC tab). LocalTC hears you whichever COM your aircraft transmits on and never touches the aircraft's radios, so they stay free for the network (unicom, guard). The copilot, and a handoff you read back, change LocalTC's radio. Takes effect on the next flight</label>
-        <label class="check-row"><input type="checkbox" id="s-taxi-ribbon" ${st.atc.taxi_guide ? "checked" : ""}> Taxi guidance: green arrows on the ground along the route ground gave you, a red stop bar short of a runway you aren't cleared onto or across. LocalTC puts its arrows in the sim's Community folder when you turn this on; they show from the sim's next start</label>
-        <label class="check-row"><input type="checkbox" id="s-sim-panel" ${st.ui.sim_panel !== false ? "checked" : ""}> LocalTC button on the sim's toolbar: the radio log and the radios in a window inside the sim, for VR. Its package goes in the sim's Community folder; the button shows from the sim's next start, with LocalTC running</label>
+        <label class="check-row msfs-only"><input type="checkbox" id="s-taxi-ribbon" ${st.atc.taxi_guide ? "checked" : ""}> Taxi guidance: green arrows on the ground along the route ground gave you, a red stop bar short of a runway you aren't cleared onto or across. LocalTC puts its arrows in the sim's Community folder when you turn this on; they show from the sim's next start</label>
+        <label class="check-row msfs-only"><input type="checkbox" id="s-sim-panel" ${st.ui.sim_panel !== false ? "checked" : ""}> LocalTC button on the sim's toolbar: the radio log and the radios in a window inside the sim, for VR. Its package goes in the sim's Community folder; the button shows from the sim's next start, with LocalTC running</label>
       </div>
 
-      <div class="card" data-section="traffic">
+      <div class="card msfs-only" data-section="traffic">
         <h3>Traffic</h3>
         <div class="master-row"><div><b>LocalTC's traffic</b> <span class="exp-badge">EXPERIMENTAL</span> <span class="exp-badge">MSFS ONLY</span>
           <div class="muted small">On: the real flights around you (live from free ADS-B sources) fly in the sim with their own
@@ -2586,7 +2647,7 @@ const Settings = {
         <h3>Sim</h3>
         <div class="row"><label>Connect to<select id="s-source"><option value="live" ${st.ui.source === "live" ? "selected" : ""}>A simulator (live)</option>
           <option value="replay" ${st.ui.source === "replay" ? "selected" : ""}>A recorded flight (replay, for development)</option></select></label></div>
-        <div class="row" ${st.ui.source === "replay" ? "hidden" : ""}><label>Simulator<select id="s-sim">${[["auto", "Whichever is running"], ["msfs", "MSFS 2020 or 2024"], ["xplane", "X-Plane 12"]]
+        <div class="row" ${st.ui.source === "replay" ? "hidden" : ""}><label class="msfs-only">Simulator<select id="s-sim">${[["auto", "Whichever is running"], ["msfs", "MSFS 2020 or 2024"], ["xplane", "X-Plane 12"]]
           .map(([v, label]) => `<option value="${v}" ${(st.live.sim || "auto") === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>
           <label style="flex:0 1 160px" ${(st.live.sim || "auto") === "msfs" ? "hidden" : ""}>X-Plane web API port<input id="s-xp-port" type="number" min="1" max="65535" value="${st.live.xplane_port || 8086}"></label></div>
         <span class="hint" ${st.ui.source === "replay" ? "hidden" : ""}>LocalTC finds the simulator running and connects to it. X-Plane 12.1.4 or later: its web API is on by default (if it's been turned off: X-Plane's Settings, Network, allow incoming connections). While connected, LocalTC keeps X-Plane's own ATC from retuning your radios.</span>
@@ -2699,6 +2760,11 @@ const Settings = {
     });
     on("#s-whisper", "change", async () => { await this.save("voice", "model", val("#s-whisper")); this.refreshModels(); });
     on("#s-device", "change", async () => { await this.save("voice", "device", val("#s-device")); this.refreshModels(); });
+    on("#s-tts-light", "change", async (e) => { await this.save("tts", "light", e.target.checked); this.refreshModels(); });
+    on("#s-least", "click", async (e) => {
+      e.target.disabled = true;
+      try { await api("models/profile", { profile: "least" }); await this.load(); } catch (err) { e.target.disabled = false; fail(err); }
+    });
     on("#s-preview", "click", async (e) => {
       const b = e.target; b.disabled = true; b.textContent = "Speaking ...";
       try { await api("voice/preview", {}); this.refreshModels(); } catch (err) { fail(err); }

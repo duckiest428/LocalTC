@@ -1,9 +1,9 @@
 """A yoke or joystick button as the push-to-talk or intercom switch, read straight from the system.
 
 MSFS 2024 accepts a button bound through SimConnect (MapInputEventToClientEvent) and then never sends its presses, so
-the buttons are read here instead: Windows' joystick API (winmm) and Linux' (/dev/input/js*) answer whichever window has
-focus, the sim's included, and leave the button to the sim as well. Buttons are named as MSFS names them,
-``joystick:<n>:button:<b>``: the n-th controller the system lists (Linux: js<n>), its button b counted from 0.
+the buttons are read here instead: Windows' joystick API (winmm), Linux' (/dev/input/js*) and macOS' HID manager
+(``stt/machid.py``) answer whichever window has focus, the sim's included, and leave the button to the sim as well. Buttons are named as MSFS names them,
+``joystick:<n>:button:<b>``: the n-th controller the system lists (Linux: js<n>; macOS: by maker and model), its button b counted from 0.
 """
 
 import ctypes
@@ -129,8 +129,22 @@ class _LinuxJs:
         self._open.clear()
 
 
+class _Mac:
+    """macOS' controllers, as the others are read."""
+
+    def __init__(self) -> None:
+        from localtc.stt.machid import HidReader
+
+        self._hid = HidReader()
+        self.buttons, self.close = self._hid.buttons, self._hid.close
+
+    def device(self, device: int) -> "Device | None":
+        found = self._hid.device(device)
+        return Device(device, *found) if found is not None else None
+
+
 class _Nothing:
-    """A system whose controllers LocalTC can't read (macOS): none there."""
+    """A system whose controllers LocalTC can't read: none there."""
 
     def buttons(self, device: int) -> int | None:
         return None
@@ -139,8 +153,11 @@ class _Nothing:
         pass
 
 
-def _reader() -> "_Winmm | _LinuxJs | _Nothing":
-    return _Winmm() if sys.platform == "win32" else _LinuxJs() if sys.platform == "linux" else _Nothing()
+READERS = {"win32": _Winmm, "linux": _LinuxJs, "darwin": _Mac}
+
+
+def _reader() -> "_Winmm | _LinuxJs | _Mac | _Nothing":
+    return READERS.get(sys.platform, _Nothing)()
 
 
 @dataclass(frozen=True)
@@ -166,8 +183,8 @@ def _oem_name(vid: int, pid: int) -> str:
 
 def devices() -> list[Device]:
     """The controllers connected, numbered as MSFS numbers them."""
-    if sys.platform == "linux":
-        js = _LinuxJs()
+    if sys.platform in ("linux", "darwin"):
+        js = _reader()
         try:
             return [d for i in range(MAX_DEVICES) if (d := js.device(i)) is not None]
         finally:
@@ -225,8 +242,8 @@ class JoystickButtons:
     def start(self) -> bool:
         if not self._bound:
             return False
-        if sys.platform not in ("win32", "linux"):
-            log.warning("Joystick buttons are read on Windows and Linux only")
+        if sys.platform not in READERS:
+            log.warning("Joystick buttons are read on Windows, Linux and macOS only")
             return False
         self._thread = threading.Thread(target=self._run, name="joystick", daemon=True)
         self._thread.start()
@@ -244,7 +261,7 @@ class JoystickButtons:
         finally:
             reader.close()
 
-    def _poll(self, reader: "_Winmm | _LinuxJs | _Nothing") -> None:
+    def _poll(self, reader: "_Winmm | _LinuxJs | _Mac | _Nothing") -> None:
         devices_used = sorted({device for device, *_ in self._bound})
         retry_at: dict[int, float] = {}  # a controller not connected -> when to look for it again
         while not self._stop.is_set():

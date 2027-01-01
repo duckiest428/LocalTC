@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest]  # what LocalTC runs on (the Mac runs the tests before each commit)
+        os: [windows-latest, macos-latest]  # what LocalTC runs on (macos-latest: Apple Silicon)
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

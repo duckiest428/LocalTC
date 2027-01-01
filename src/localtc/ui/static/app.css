@@ -88,6 +88,7 @@ a { color: var(--cyan); }
 .pad { padding: 16px; }
 .green { color: var(--green); }
 [hidden] { display: none !important; }
+.mac .msfs-only { display: none !important; }  /* the ground crew, LocalTC's traffic, the taxi arrows: MSFS's, which no Mac runs */
 
 .app { display: flex; flex-direction: column; height: 100vh; min-width: 0; }
 

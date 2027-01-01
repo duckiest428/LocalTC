@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import logging
 import time
+import urllib.error
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +47,7 @@ from localtc.sim_api.geo import haversine_nm
 from localtc.sim_bridge.traffic_speed import TrafficSpeeds
 from localtc.sim_bridge.xplane import datarefs as dr
 from localtc.sim_bridge.xplane.api import Ref, XPlaneApi, XPlaneTooOld, XPlaneUnavailable, data_values, decoded
-from localtc.sim_bridge.xplane.aptdat import AptIndex, install_path
+from localtc.sim_bridge.xplane.aptdat import AptIndex, install_path, running_path
 from localtc.sim_bridge.xplane.cifp import NavData, Procedures, procedures
 from localtc.sim_bridge.xplane.controls import Press, Write, translate
 
@@ -157,6 +158,12 @@ class XPlaneSource:
                 with contextlib.suppress(Exception):
                     await api.close()
                 raise
+            except urllib.error.HTTPError:  # (a URLError too, but it did answer)
+                log.exception("X-Plane bridge")
+                detail = "internal error in the X-Plane bridge"
+            except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:  # X-Plane closed (or still starting) in the middle of a question
+                log.info("X-Plane bridge: %s", exc)
+                detail = "waiting for X-Plane 12 (it stopped answering)"
             except Exception:  # noqa: BLE001 - logged, and connected again
                 log.exception("X-Plane bridge")
                 detail = "internal error in the X-Plane bridge"
@@ -206,11 +213,12 @@ class XPlaneSource:
     async def _load_data(self) -> None:
         if self._index is not None:
             return
-        root = self._root or install_path()
+        root = self._root or await asyncio.to_thread(running_path) or install_path()
         if root is None:
             log.warning("X-Plane: its folder wasn't found (set [live] xplane_path): no airport data")
             return
         self._root = root
+        log.info("X-Plane: airports and procedures from %s", root)
         self._index = await asyncio.to_thread(AptIndex, root, self._cache_dir)
         self._nav = NavData(root)
 

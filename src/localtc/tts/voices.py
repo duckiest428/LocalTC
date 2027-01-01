@@ -9,12 +9,15 @@ every time.
 import json
 import logging
 import os
+import sys
 import urllib.parse
 import urllib.request
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+from localtc.folders import data_dir
 
 log = logging.getLogger(__name__)
 
@@ -67,6 +70,8 @@ def crew_speaker(sex: str, pick: int, count: int, voice: str = DEFAULT_VOICE) ->
 
 
 def default_voices_dir() -> Path:
+    if sys.platform == "darwin":
+        return data_dir() / "voices"
     base = os.environ.get("LOCALAPPDATA")
     return (Path(base) / "LocalTC" / "voices") if base else Path.home() / ".cache" / "localtc" / "voices"
 

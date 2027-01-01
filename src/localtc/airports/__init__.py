@@ -5,11 +5,11 @@ from the sim are available offline (replay, tests, next session).
 """
 
 import os
-import sys
 from pathlib import Path
 
 import msgspec
 
+from localtc.folders import data_dir
 from localtc.sim_api import Airport
 
 _encoder = msgspec.json.Encoder()
@@ -17,10 +17,7 @@ _decoder = msgspec.json.Decoder(Airport)
 
 
 def default_cache_dir() -> Path:
-    if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "LocalTC" / "airports"
-    base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(base) / "localtc" / "airports"
+    return data_dir() / "airports"
 
 
 def load_airport(path: str | Path) -> Airport:

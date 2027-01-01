@@ -127,7 +127,7 @@ voice = "Moira"
 text = "any weather to report at quebec?"
 
 [[clip]]
-case = "unsupported request: direct"
+case = "direct to an airport named like a phonetic letter"
 file = "7037791f0a.wav"
 voice = "Reed (English (US))"
 text = "DP69 requesting direct Quebec"

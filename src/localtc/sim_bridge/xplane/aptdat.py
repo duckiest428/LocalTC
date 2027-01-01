@@ -12,6 +12,7 @@ import logging
 import math
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -54,6 +55,26 @@ def install_path() -> Path | None:
                     return path
         except OSError:
             continue
+    return None
+
+
+MAC_APP = "/X-Plane.app/Contents/MacOS/X-Plane"
+
+
+def running_path() -> Path | None:
+    """macOS: the folder of the X-Plane that's running. With two installed (a release and a beta), the first in X-Plane's
+    own list isn't always the one flown, and its airports and procedures were read for the other's."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        out = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in out.splitlines():
+        if line.strip().endswith(MAC_APP):
+            path = Path(line.strip().removesuffix(MAC_APP))
+            if (path / GLOBAL_APT).exists():
+                return path
     return None
 
 

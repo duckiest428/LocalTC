@@ -126,7 +126,7 @@ max_age_h = 6.0               # older than this: shown as stale, not used for a 
 [voice]                       # talk to ATC (or use --voice); install with the installer or pip install -e ".[voice]"
 enabled = false
 ptt = "keyboard"              # keyboard | joystick | enter (Enter in this window starts and stops a transmission)
-ptt_key = "ctrl_r"            # keyboard: hold to talk; works while the sim has focus (ctrl_r, alt_r, f13, a letter...)
+ptt_key = "ctrl_r"            # keyboard: hold to talk; works while the sim has focus (ctrl_r, alt_r, f13, a letter...); ctrl_r is cmd_r on a Mac
 ptt_joystick = "joystick:0:button:0"   # joystick: the button as MSFS names it (bound through SimConnect)
 intercom_key = "alt_r"        # hold to talk to the copilot instead of ATC (keyboard; blank: none)
 intercom_joystick = ""        # ... or a joystick button for it, as MSFS names it
@@ -134,7 +134,7 @@ cabin_key = ""                # hold to talk to the cabin crew (keyboard; blank:
 cabin_joystick = ""           # ... or a joystick button for it, as MSFS names it
 input_device = ""             # blank = default microphone; or part of its name (localtc voice devices)
 model = "auto"                # auto: small.en with an NVIDIA GPU, tiny.en on a small computer, base.en otherwise; tiny.en ... large-v3
-device = "auto"               # auto | cpu | cuda
+device = "auto"               # auto | cpu | cuda | metal (a Mac's own GPU; auto there is the CPU)
 compute_type = "auto"
 models_dir = ""               # blank = %LOCALAPPDATA%\LocalTC\models (filled by localtc setup)
 card_check = true             # Whisper on the graphics card only with room left there for the sim (else that call on the CPU)
@@ -146,6 +146,7 @@ tail_ms = 250
 [tts]                         # ATC talks back; --no-tts for text only
 enabled = true
 provider = "piper"            # piper (quick) | kokoro (more natural, slower; Piper stands in): both on this PC
+light = false                 # Piper alone, whatever the provider: the least work for the CPU
 kokoro_model = "fp32"         # fp32 (310 MB) | int8 (88 MB)
 kokoro_threads = 4            # CPU threads Kokoro may use
 timeout_s = 20.0              # a provider slower than this for a line hands it to the next

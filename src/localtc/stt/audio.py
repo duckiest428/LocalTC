@@ -123,22 +123,25 @@ def _find_at_start(spec: str | int | None) -> int | None:
     (or woken by Windows) since isn't on it: read again and looked for once more. Still not there, the system's default
     input, and the flight goes on ("no input device matching 'Microphone (K66)'" stopped every start while Windows
     showed the K66 working)."""
+    import sounddevice as sd
+
+    GATE.reread(sd)  # (a Mac's: the system's default may be another since, too)
     try:
         return find_device(spec)
     except ValueError:
         pass
-    import sounddevice as sd
-
     if GATE.restart(sd):
         try:
             return find_device(spec)
         except ValueError:
             pass
-    log.warning("%s isn't in Windows's list of microphones: using the system's default input", spec)
+    log.warning("%s isn't in the system's list of microphones: using the system's default input", spec)
     return None
 
 
 class AudioCapture:
+    _counted = False  # as an open microphone (GATE)
+
     def __init__(self, device: str | int | None = None, *, pre_roll_s: float = 0.3, max_clip_s: float = 30.0,
                  gain: float = 1.0) -> None:
         self.spec = device  # None/"": whatever the system's default input is
@@ -169,6 +172,9 @@ class AudioCapture:
     def start(self) -> None:
         import sounddevice as sd
 
+        if not self._counted:
+            GATE.listen()
+            self._counted = True
         try:
             self._stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", device=self.device,
                                           callback=self._callback)
@@ -188,6 +194,9 @@ class AudioCapture:
             except Exception:  # a stream that died on its own may not stop cleanly
                 pass
             self._stream = None
+        if self._counted:  # (one that didn't open too)
+            GATE.listened()
+            self._counted = False
         with self._lock:
             self._pre.clear()
             self._pre_len = 0

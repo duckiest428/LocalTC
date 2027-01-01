@@ -22,6 +22,9 @@ config/localtc.toml
 # Made by the installer on Windows
 /LocalTC.cmd
 
+# LocalTC's own Python on a Mac (install/install.sh)
+/runtime/
+
 # Built by tools/build_site.py when the site is published
 /site/changelog.html
 /site/changelog.json

@@ -5,6 +5,9 @@
 - ``device="auto"``: CUDA when ctranslate2 can see a GPU and load cuBLAS/cuDNN, else CPU. The
   CUDA libraries come from the ``nvidia-cublas-cu12`` / ``nvidia-cudnn-cu12`` pip packages on
   Windows; their DLL folders are added to the search path here.
+- ``device="metal"``: a Mac's own GPU (Apple Silicon), through ctranslate2's "mps" (new and marked experimental there):
+  a call for a twentieth of the CPU's time. Only when it's chosen: X-Plane draws with the same GPU. Whatever goes wrong
+  on it, the CPU hears the call.
 - Models live in a local folder (``localtc setup`` downloads them), so a flight never needs
   the network.
 """
@@ -12,6 +15,7 @@
 import logging
 import math
 import os
+import platform
 import re
 import sys
 import time
@@ -19,6 +23,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any
+
+from localtc.folders import data_dir
 
 log = logging.getLogger(__name__)
 
@@ -43,10 +49,7 @@ MODELS = ("tiny.en", "base.en", "small.en", "medium.en", "large-v3", "distil-lar
 
 
 def default_models_dir() -> Path:
-    if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "LocalTC" / "models"
-    base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(base) / "localtc" / "models"
+    return data_dir() / "models"
 
 
 _DLL_DIRS: list[str] = []
@@ -95,6 +98,22 @@ def cuda_available() -> bool:
         return False
 
 
+CARDS = ("cuda", "mps")  # ctranslate2's graphics cards: NVIDIA's, and a Mac's own GPU
+DEVICE_NAMES = {"cpu": "the CPU", "cuda": "the graphics card", "mps": "the Apple GPU"}
+
+
+def metal_available() -> bool:
+    """A Mac with Apple Silicon and a ctranslate2 that can use its GPU (4.9 or later)."""
+    if sys.platform != "darwin" or platform.machine() != "arm64":
+        return False
+    try:
+        import ctranslate2
+
+        return bool(ctranslate2.get_supported_compute_types("mps"))
+    except Exception:  # none, or one from before it could
+        return False
+
+
 @dataclass(frozen=True)
 class Choice:
     model: str
@@ -121,7 +140,7 @@ def card_failed() -> str:
 def _card_failed(exc: BaseException) -> None:
     global _CARD_FAILED
     _CARD_FAILED = str(exc) or type(exc).__name__
-    for key in [k for k in _LOADED if k[1] == "cuda"]:
+    for key in [k for k in _LOADED if k[1] in CARDS]:
         del _LOADED[key]
 
 
@@ -149,6 +168,10 @@ def auto_model(cuda: bool) -> str:
 
 def choose(model: str = "auto", device: str = "auto", compute_type: str = "auto") -> Choice:
     cuda = (device == "cuda" or (device == "auto" and cuda_available())) and not _CARD_FAILED
+    metal = device == "metal" and not _CARD_FAILED and metal_available()
+    if metal:  # (the model as on the CPU: the bigger one hears a little better, for twice the memory shared with the sim)
+        return Choice(model if model != "auto" else auto_model(False), "mps",
+                      compute_type if compute_type != "auto" else "float16")
     if not cuda and "float16" in compute_type:
         compute_type = "auto"  # the card's float16 on the CPU: its own int8
     return Choice(
@@ -237,7 +260,7 @@ class WhisperTranscriber:
         # The card's memory now, (free, total) bytes, or None when it can't be told: the sim's share kept (above)
         self.card_memory = card_memory
         self._cpu_said = False
-        if device == "cuda" and self.choice.device == "cpu":
+        if device in ("cuda", "metal") and self.choice.device == "cpu" and _CARD_FAILED:
             log.warning("Whisper on the CPU: the graphics card failed earlier in this run (%s)", _CARD_FAILED)
         self.models_dir = Path(models_dir) if models_dir else default_models_dir()
         self.beam_size = beam_size
@@ -279,9 +302,9 @@ class WhisperTranscriber:
         try:
             self._model = _loaded(path, self.choice.device, self.choice.compute_type)
         except Exception as exc:
-            if self.choice.device != "cuda":
+            if self.choice.device not in CARDS:
                 raise
-            log.warning("Whisper on CUDA failed (%s); using the CPU", exc)
+            log.warning("Whisper on %s failed (%s); using the CPU", DEVICE_NAMES[self.choice.device], exc)
             _card_failed(exc)
             self.choice = Choice(self.choice.model, "cpu", "int8")
             self._model = _loaded(path, "cpu", "int8")
@@ -311,7 +334,8 @@ class WhisperTranscriber:
 
     def to_cpu(self, why: str) -> None:
         """The graphics card failed (or never answered): the CPU from now on, for the rest of this run."""
-        log.warning("Whisper on the graphics card failed (%s); using the CPU from now on", why)
+        log.warning("Whisper on %s failed (%s); using the CPU from now on",
+                    DEVICE_NAMES.get(self.choice.device, "the graphics card"), why)
         _card_failed(RuntimeError(why))
         self.choice = Choice(self.choice.model, "cpu", "int8")
         self._model = None
@@ -349,11 +373,13 @@ class WhisperTranscriber:
     def transcribe(self, audio, *, prompt: str = "", hotwords: str = "", language: str = "en") -> SttResult:
         """``audio``: mono float32 samples at 16 kHz. ``language``: what's said in it (the radio English; the
         intercom the copilot's language, with a multilingual model). On the graphics card, a CUDA library that can't be
-        loaded (it's found only at the first words) moves Whisper to the CPU, and the words are heard again there."""
+        loaded (it's found only at the first words) moves Whisper to the CPU, and the words are heard again there; on a
+        Mac's GPU, anything that fails does."""
         try:
             return self._transcribe(audio, prompt=prompt, hotwords=hotwords, language=language)
         except (RuntimeError, OSError) as exc:
-            if self.choice.device != "cuda" or not re.search(r"cuda|cublas|cudnn|\.dll", str(exc), re.IGNORECASE):
+            if self.choice.device != "mps" and (self.choice.device != "cuda" or not re.search(
+                    r"cuda|cublas|cudnn|\.dll", str(exc), re.IGNORECASE)):
                 raise
             self.to_cpu(str(exc))
             return self._transcribe(audio, prompt=prompt, hotwords=hotwords, language=language)

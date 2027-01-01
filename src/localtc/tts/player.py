@@ -156,6 +156,9 @@ COPILOT = ("pilot", "intercom")  # the copilot speaking, on the radio or beside 
 
 class AudioPlayer:
     def __init__(self, device: str | int | None = None, *, volume: float = 0.8, mix: dict[str, float] | None = None) -> None:
+        import sounddevice as sd
+
+        GATE.reread(sd)  # (a Mac's: what was connected since LocalTC was opened)
         self.spec = device  # what was chosen: a name ("" / None the system's default)
         self._device = find_output(device)
         self._generation = GATE.generation

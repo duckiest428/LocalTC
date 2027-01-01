@@ -22,11 +22,11 @@ def test_each_component_is_listed_with_whether_it_is_worth_installing():
     assert with_card["gpu"].needed and "RTX 4070" in with_card["gpu"].detail
 
 
-def test_off_windows_nothing_is_installed_from_the_app():
-    parts = components.status(platform="darwin", gpu="")
+def test_on_linux_nothing_is_installed_from_the_app():
+    parts = components.status(platform="linux", gpu="")
     assert not any(c.supported for c in parts)
     if sys.platform != "win32":
-        assert components.install("ollama") is False
+        assert components.install("gpu") is False  # (nor on a Mac, which Ollama can be: tests/test_mac_app.py)
 
 
 def test_the_gpu_libraries_are_the_cuda_extra():

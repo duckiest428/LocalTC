@@ -632,6 +632,7 @@ def _tts_chain(cfg, provider: str | None):
 
     if provider:
         cfg.tts.provider = "library" if provider == "kokoro" else cfg.tts.provider
+        cfg.tts.light = cfg.tts.light and provider != "kokoro"
     piper = None
     if provider in (None, "piper"):
         piper = PiperSynth(download(cfg.tts.voice, Path(cfg.tts.voices_dir) if cfg.tts.voices_dir else None),
@@ -883,7 +884,7 @@ def build_parser() -> argparse.ArgumentParser:
     setup = with_config(sub.add_parser("setup", help="download the speech, voice and language models; check the microphone"))
     setup.add_argument("--whisper-model", action="append", help="model(s) to download (default: the one [voice] uses)")
     setup.add_argument("--no-llm", action="store_true", help="don't pull the Ollama model")
-    setup.add_argument("--profile", choices=["auto", "light", "balanced", "quality"],
+    setup.add_argument("--profile", choices=["auto", "least", "light", "balanced", "quality"],
                        help="pick the models for this computer (auto: from its RAM and GPU) and save them as settings")
     setup.set_defaults(func=_cmd_setup)
 
@@ -918,7 +919,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:  # plain `localtc`: the app
         args = build_parser().parse_args([*(argv or sys.argv[1:]), "app"])
     from localtc.console import log_dir, setup_logging
+    from localtc.folders import bring_over
 
+    bring_over()
     flying = args.command in ("run", "app") and not getattr(args, "events", False)
     log_file = setup_logging(verbose=args.verbose, quiet_console=flying,
                              log_file=log_dir() / "localtc.log" if args.command in ("run", "record", "app") else None)

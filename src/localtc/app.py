@@ -111,8 +111,8 @@ def engine_config(flight: FlightConfig, atc: AtcConfig, *, own_traffic: bool = T
 
 
 def _local_ollama(base_url: str) -> bool:
-    """Ollama on this Windows PC at its usual address (not a server elsewhere): one LocalTC may start."""
-    return sys.platform == "win32" and any(f"://{host}:11434" in base_url for host in ("127.0.0.1", "localhost"))
+    """Ollama on this PC or Mac at its usual address (not a server elsewhere): one LocalTC may start."""
+    return sys.platform in ("win32", "darwin") and any(f"://{host}:11434" in base_url for host in ("127.0.0.1", "localhost"))
 
 
 def ollama_backend(llm: LlmConfig):
@@ -709,6 +709,22 @@ def make_source(cfg: Config) -> SimSource:
     )
 
 
+async def _started(source, stop: asyncio.Event | None):
+    """The source's session once it has started, or None when ``stop`` was set first. It waits for a simulator as long as
+    it takes, and Stop, or LocalTC closed, waited with it for 15 seconds."""
+    starting = asyncio.ensure_future(source.start())
+    stopped = asyncio.ensure_future(stop.wait() if stop is not None else asyncio.Event().wait())
+    try:
+        await asyncio.wait((starting, stopped), return_when=asyncio.FIRST_COMPLETED)
+        return starting.result() if starting.done() else None
+    finally:
+        stopped.cancel()
+        if not starting.done():
+            starting.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await starting
+
+
 async def run_session(
     cfg: Config,
     *,
@@ -729,7 +745,9 @@ async def run_session(
     if cfg.atc.own_radio:
         source = OwnRadio(source)  # LocalTC's radio as COM1; the aircraft's two left to VATSIM's or IVAO's client
         log.info("LocalTC's own radio: on (the aircraft's COM1 and COM2 are left alone)", extra=CONSOLE)
-    session = await source.start()
+    session = await _started(source, stop)
+    if session is None:  # (no flight: not counted as one, and its plan is kept)
+        raise asyncio.CancelledError("stopped before there was a simulator")
     log.info("Source ready: %s %s %s", session.source_kind, session.sim_product, session.sim_version)
 
     bus = EventBus()
@@ -1270,7 +1288,7 @@ def voice_chain(cfg: Config, piper: object | None):
     t = cfg.tts
     voices_dir = Path(t.voices_dir) if t.voices_dir else default_voices_dir()
     providers: list = []
-    if t.provider == "library":
+    if t.provider == "library" and not t.light:
         from localtc.tts.kokoro import KokoroVoices
 
         kokoro = KokoroVoices(voices_dir, model=t.kokoro_model, rate=t.rate, threads=t.kokoro_threads)
@@ -1417,7 +1435,7 @@ async def warm_whisper(transcriber, wait_s: float | None = None) -> float:
         threading.Thread(target=work, name="localtc-whisper-warm-up", daemon=True).start()
         return done
 
-    if transcriber.choice.device != "cuda":
+    if transcriber.choice.device not in ("cuda", "mps"):
         return await run()
     # The model downloaded and loaded first, however long that takes: only the card's first words are timed. A first
     # start that downloaded the model, or a slow card loading it, was over the 90 s and put on the CPU every time
@@ -1430,7 +1448,7 @@ async def warm_whisper(transcriber, wait_s: float | None = None) -> float:
             return time.monotonic() - started
 
         loaded_in = await run(load)
-        if transcriber.choice.device != "cuda":
+        if transcriber.choice.device not in ("cuda", "mps"):
             return loaded_in + await run()  # (the card failed loading it: the CPU's own already)
     try:
         return loaded_in + await asyncio.wait_for(asyncio.shield(run()), wait_s)
@@ -1498,10 +1516,19 @@ async def start_voice(cfg: Config, bus: EventBus, source: SimSource, recorder, e
             "graphics card\", Download)" \
             if not cuda_libraries() else f"the graphics card failed it ({card_failed() or 'no NVIDIA card found'})"
         log.warning("Whisper is on the CPU, not the graphics card: %s", why, extra=CONSOLE)
+    if v.device == "metal" and transcriber.choice.device != "mps":
+        from localtc.stt.whisper import card_failed
+
+        log.warning("Whisper is on the CPU, not the Apple GPU: %s", card_failed() or "this computer hasn't one it can use",
+                    extra=CONSOLE)
     if transcriber.stand_in_for:
         log.warning("Whisper %s couldn't be downloaded (no connection to Hugging Face or its mirror): using Whisper "
                     "%s, already on this PC, for this flight", transcriber.stand_in_for, transcriber.choice.model,
                     extra=CONSOLE)
+    if sys.platform == "darwin":
+        from localtc.stt import permissions
+
+        await asyncio.to_thread(permissions.ask_microphone)
     capture = AudioCapture(v.input_device or None, pre_roll_s=v.pre_roll_ms / 1000, gain=cfg.mixer.mic_gain)
     capture.start()
     log.info("Microphone: %s%s", capture.name, "" if v.input_device else " (the system default input)", extra=CONSOLE)
@@ -1522,6 +1549,12 @@ async def start_voice(cfg: Config, bus: EventBus, source: SimSource, recorder, e
     if engine is not None:
         # On a VATSIM/IVAO controller's frequency the pilot talks to them through the network's client: not transcribed.
         service.skip_radio = lambda: getattr(engine, "online_muted", False)
+    from localtc.stt import permissions
+
+    wants_key = v.ptt == "keyboard" or v.ptt != "enter" and bool(
+        (cfg.crew.enabled or cfg.cabin.enabled) and v.intercom_key or cfg.cabin.enabled and v.cabin_key)
+    for problem in await asyncio.to_thread(permissions.problems, key=wants_key):
+        log.warning("%s", problem, extra=CONSOLE)
     ptt = None
     if v.ptt == "keyboard":
         from localtc.stt.ptt import KeyboardPtt

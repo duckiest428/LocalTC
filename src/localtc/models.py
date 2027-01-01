@@ -69,6 +69,8 @@ class Profile:
     whisper: str
     voice: str
     description: str
+    local_llm: bool = True  # False: the model on this computer off (a cloud model that's on stays on)
+    light_voices: bool = False
 
 
 PROFILES = (
@@ -78,6 +80,9 @@ PROFILES = (
             "Most computers: what LocalTC is tested with."),
     Profile("quality", "Quality", DEFAULT_LLM, "small.en", "en_US-libritts_r-medium",
             "An NVIDIA GPU: Whisper hears more accurately at the same speed."),
+    Profile("least", "Least load", DEFAULT_LLM, "auto", "en_US-libritts_r-medium",
+            "The least work beside the sim: the simpler voices, and no language model on this computer.",
+            local_llm=False, light_voices=True),
 )
 
 
@@ -88,6 +93,7 @@ class Hardware:
     ram_gb: float
     gpu: str = ""  # NVIDIA card name, "" without one
     gpu_vram_gb: float = 0.0
+    chip: str = ""  # a Mac's ("Apple M4 Max")
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -96,7 +102,17 @@ class Hardware:
 def detect_hardware() -> Hardware:
     gpu, vram = _nvidia()
     return Hardware(os=sys.platform, cpu_cores=os.cpu_count() or 1, ram_gb=round(_ram_bytes() / 2**30, 1),
-                    gpu=gpu, gpu_vram_gb=vram)
+                    gpu=gpu, gpu_vram_gb=vram, chip=_mac_chip())
+
+
+def _mac_chip() -> str:
+    if sys.platform != "darwin":
+        return ""
+    try:
+        return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True,
+                              timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def recommend(hw: Hardware) -> Profile:
@@ -119,6 +135,9 @@ def apply_profile(cfg, chosen: Profile) -> None:
     cfg.llm.model = chosen.llm
     cfg.voice.model = chosen.whisper
     cfg.tts.voice = chosen.voice
+    cfg.tts.light = chosen.light_voices
+    if not chosen.local_llm:
+        cfg.llm.enabled = False
 
 
 def _ram_bytes() -> int:
@@ -182,7 +201,7 @@ def status(cfg) -> list[ModelStatus]:
     out.append(ModelStatus("whisper", whisper, (model_path(whisper, models_dir) / "model.bin").exists()))
     voices_dir = Path(cfg.tts.voices_dir) if cfg.tts.voices_dir else None
     out.append(ModelStatus("voice", cfg.tts.voice, voice_installed(cfg.tts.voice, voices_dir)))
-    if cfg.tts.enabled and cfg.tts.provider == "library":
+    if cfg.tts.enabled and cfg.tts.provider == "library" and not cfg.tts.light:
         from localtc.tts import kokoro
         from localtc.tts.voices import default_voices_dir
 
@@ -276,7 +295,7 @@ def install(cfg, kind: str, progress: Progress | None = None) -> bool:
 
         backend = _ollama(cfg)
         state = backend.status()
-        if not state.reachable and sys.platform == "win32":
+        if not state.reachable and sys.platform in ("win32", "darwin"):
             # Ollama first: installed if it isn't (the setup leaves it to the app), started if it is.
             if not components.install_ollama(say):
                 return False
@@ -321,7 +340,7 @@ def voice_update(cfg) -> dict | None:
             kinds.append("voice_lang")
             mb += sum(voice_mb(v) for v in missing)
             parts.append({"kind": "voice_lang", "language": lang.native, "english": lang.english, "count": len(missing)})
-    if cfg.tts.enabled and cfg.tts.provider == "library":
+    if cfg.tts.enabled and cfg.tts.provider == "library" and not cfg.tts.light:
         from localtc.tts import kokoro
 
         folder = voices_dir / "kokoro"

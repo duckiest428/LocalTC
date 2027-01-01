@@ -16,15 +16,9 @@ from typing import Annotated, Any, Literal
 
 import msgspec
 
+from localtc.folders import data_dir
+
 DEFAULT_CONFIG_PATH = Path("config/localtc.toml")
-
-
-def data_dir() -> Path:
-    """Where LocalTC keeps models, voices, logs and the app's settings."""
-    if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "LocalTC"
-    base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(base) / "localtc"
 
 
 def settings_path() -> Path | None:
@@ -407,7 +401,7 @@ class VoiceConfig(_Section):
     cabin_joystick: str = ""  # joystick, as MSFS names it
     input_device: str = ""  # blank = the system default microphone; or part of its name, or its number
     model: str = "auto"  # auto: small.en with an NVIDIA GPU, tiny.en on a small computer, base.en otherwise
-    device: Literal["auto", "cpu", "cuda"] = "auto"
+    device: Literal["auto", "cpu", "cuda", "metal"] = "auto"  # metal: a Mac's own GPU (auto there: the CPU)
     compute_type: str = "auto"
     models_dir: str = ""  # blank = %LOCALAPPDATA%\LocalTC\models
     # Whisper on the graphics card only with room left there for the sim (``stt.whisper.CARD_RESERVE_GB``): a call the
@@ -428,6 +422,7 @@ class TtsConfig(_Section):
     # or when it can't speak a line; with neither, ATC is text. "piper": Piper alone (for tools and tests). The
     # copilot talking in a language Kokoro doesn't speak well has Piper's voice of it.
     provider: Literal["library", "piper"] = "library"
+    light: bool = False  # Piper alone, the pilot's choice in the app (a Mac's): a ninth of Kokoro's CPU time a line
     kokoro_model: Literal["fp32", "int8"] = "fp32"  # fp32 310 MB (the quicker on the CPUs tried); int8 88 MB
     kokoro_threads: int = 4  # CPU threads for Kokoro (the sim needs the rest)
     timeout_s: float = 20.0  # the longest a provider may take for a line before the next is asked (a voice changing
@@ -687,6 +682,8 @@ def load_config(path: str | Path | None = None, env: Mapping[str, str] = os.envi
             data = _migrate(tomllib.load(fh))
     elif explicit:
         raise ConfigError(f"config file not found: {config_path}")
+    if sys.platform == "darwin" and data.get("voice", {}).get("ptt_key", "ctrl_r") == "ctrl_r":
+        data = merge(data, {"voice": {"ptt_key": "cmd_r"}})  # a MacBook has no Right Ctrl (a setting saved is kept)
     overlay_path = settings_path() if settings == "default" else settings
     if overlay_path is not None and overlay_path.is_file():
         try:

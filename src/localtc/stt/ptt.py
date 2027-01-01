@@ -177,6 +177,12 @@ class KeyboardPtt:
                 self._on_up()
 
 
+def _not_accessibility(record: logging.LogRecord) -> bool:
+    """pynput's "This process is not trusted!" left out of the log: it asks about Accessibility, and hearing a key needs
+    Input Monitoring only, so it said so at every flight's start with the key working."""
+    return "not trusted" not in record.getMessage()
+
+
 class _MacWatch:
     """The key's listener on macOS, and a look at it every second. macOS switches a listener off when the Mac is too busy
     to answer it in time (a sim loading), and says so with an event pynput stops at: the key was dead from then on. It
@@ -189,6 +195,7 @@ class _MacWatch:
     def __init__(self, ptt: KeyboardPtt) -> None:
         self.ptt = ptt
         self._listener = None
+        self._refused = False  # said that macOS gave no listener (it's tried again every second)
         self._stop = threading.Event()
 
     def start(self) -> None:
@@ -216,6 +223,10 @@ class _MacWatch:
 
             def _create_event_tap(self):
                 self.tap = super()._create_event_tap()
+                if self.tap is None and not watch._refused:
+                    log.warning("%s: macOS doesn't let LocalTC hear the key (System Settings > Privacy & Security > "
+                                "Input Monitoring)", watch.ptt.what)
+                watch._refused = self.tap is None
                 return self.tap
 
             def _handler(self, proxy, event_type, event, refcon):
@@ -226,6 +237,7 @@ class _MacWatch:
 
         self._listener = Listener(on_press=self.ptt._press, on_release=self.ptt._release)
         self._listener.daemon = True
+        self._listener._log.addFilter(_not_accessibility)
         self._listener.start()
 
     def _run(self) -> None:

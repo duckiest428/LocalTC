@@ -177,3 +177,24 @@ def test_x_plane_closed_while_its_asked_is_waited_for(tmp_path, caplog):
     asyncio.run(run())
     assert said == [(False, "waiting for X-Plane 12 (it stopped answering)")]
     assert not [r for r in caplog.records if r.levelname == "ERROR"]
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS' key listener")
+def test_only_a_key_listener_macos_refused_is_logged(monkeypatch, caplog):
+    """pynput said "This process is not trusted!" (of Accessibility, not needed) at every flight's start, the key working."""
+    pytest.importorskip("pynput")
+    from pynput._util import darwin
+
+    from localtc.stt import ptt
+
+    monkeypatch.setattr(ptt._MacWatch, "LOOK_S", 60.0)
+    monkeypatch.setattr(darwin.HIServices, "AXIsProcessTrusted", lambda: False)
+    monkeypatch.setattr(darwin, "CGEventTapCreate", lambda *a: None)
+    key = ptt.KeyboardPtt("alt_r", lambda: None, lambda: None, what="Intercom (the copilot)")
+    watch = ptt._MacWatch(key)
+    for _ in range(2):  # (tried again: said once)
+        watch._listen()
+        watch._listener.join(5)
+        assert not watch._listener.is_alive()
+    assert "not trusted" not in caplog.text
+    assert caplog.text.count("macOS doesn't let LocalTC hear the key") == 1

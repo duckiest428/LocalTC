@@ -8,6 +8,7 @@ goes to threads, and model downloads report progress to the page as they go.
 import asyncio
 import threading
 from contextlib import suppress
+import json
 import logging
 import os
 import re
@@ -129,6 +130,9 @@ def next_shift(last_end: float, shift: int, now: float) -> int:
 class AppController:
     def __init__(self, cfg: Config | None = None, *, config_path: str | None = None,
                  plan_path: Path | None = None, cache: AirportCache | None = None) -> None:
+        from localtc.dsp.portaudio import GATE
+
+        GATE.current()  # the sound devices connected as LocalTC opens: what's connected later is told from these
         self.config_path = config_path
         first_run = (path := settings_path()) is not None and not path.exists()
         if cfg is None and not first_run:
@@ -1548,6 +1552,14 @@ class AppController:
         live = self.live
         if live is None:
             return
+        from localtc.dsp.portaudio import GATE
+
+        if cfg.tts.output_device != self.cfg.tts.output_device and live.voice is not None and not GATE.current():
+            # Connected since the flight began: known once the list is read again, which the microphone is closed for.
+            try:
+                await asyncio.to_thread(live.voice.capture.refresh)
+            except Exception as exc:  # noqa: BLE001 - tried again at the next press
+                log.warning("Microphone not reopened: %s", exc)
         if cfg.tts.output_device != self.cfg.tts.output_device and live.speaker is not None:
             name = await asyncio.to_thread(live.speaker.player.set_output, cfg.tts.output_device or None)
             self.system(f"Voices now on {name}")
@@ -2285,19 +2297,43 @@ def once_each(devices: list[tuple[int, str, int]], listed, hostapi: int) -> list
             for i, n in mine]
 
 
+_LIST = """import json, sounddevice as sd
+print(json.dumps([list(sd.query_devices()), list(sd.default.device), sd.default.hostapi]))"""
+_listed_apart: tuple = (None, None)  # what was connected, and the list read then by a process of its own
+
+
+def _device_list() -> tuple[list[dict], tuple[int, int], int]:
+    """PortAudio's devices, its default input and output, and its host API: as they're connected now. With a stream open
+    (in flight) LocalTC's own list can't be read again: a short process of its own reads it, once for each change."""
+    import sounddevice as sd
+
+    from localtc.dsp.portaudio import GATE, connected
+
+    global _listed_apart
+    if not GATE.reread(sd):
+        now = connected()
+        if _listed_apart[0] != now:
+            try:
+                done = subprocess.run([sys.executable, "-I", "-c", _LIST], capture_output=True, text=True, timeout=15, check=True)
+                _listed_apart = (now, json.loads(done.stdout))
+            except (OSError, subprocess.SubprocessError, ValueError) as exc:
+                log.info("The sound devices weren't read again: %s", exc)
+                _listed_apart = (now, None)
+        if _listed_apart[1] is not None:
+            return tuple(_listed_apart[1])
+    return list(sd.query_devices()), tuple(sd.default.device), sd.default.hostapi
+
+
 def _devices() -> dict:
     try:
-        import sounddevice as sd
+        listed, defaults, hostapi = _device_list()
 
-        from localtc.stt.audio import input_devices
-        from localtc.tts.player import output_devices
+        def each(channels: str, default: int) -> list[dict]:
+            found = [(i, d["name"], int(d["default_samplerate"])) for i, d in enumerate(listed) if d[channels] > 0]
+            return [{"index": i, "name": n, "label": label, "default": i == default}
+                    for i, n, label in once_each(found, listed, hostapi)]
 
-        default_in, default_out = sd.default.device
-        listed = sd.query_devices()
-        return {"inputs": [{"index": i, "name": n, "label": label, "default": i == default_in}
-                           for i, n, label in once_each(input_devices(), listed, sd.default.hostapi)],
-                "outputs": [{"index": i, "name": n, "label": label, "default": i == default_out}
-                            for i, n, label in once_each(output_devices(), listed, sd.default.hostapi)]}
+        return {"inputs": each("max_input_channels", defaults[0]), "outputs": each("max_output_channels", defaults[1])}
     except Exception as exc:
         return {"inputs": [], "outputs": [], "error": str(exc)}
 

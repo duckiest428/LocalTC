@@ -1721,6 +1721,25 @@ async function macAccess() {
   }
 }
 
+/** On a Mac, a microphone or headset connected (AirPods put in) or gone while its list is on the page: the list follows.
+ *  LocalTC looks at macOS' own list, so asking costs next to nothing when nothing has changed. */
+async function followDevices() {
+  const lists = [["#s-mic", "inputs", true], ["#w-mic", "inputs", false], ["#s-out", "outputs", true], ["#w-out", "outputs", false]]
+    .filter(([id]) => $(id)?.offsetParent);
+  if (!onMac() || document.hidden || !lists.length) return;
+  let now;
+  try { now = await api("devices"); } catch { return; }
+  if (now.error || JSON.stringify(now) === JSON.stringify(S.devices)) return;
+  S.devices = now;
+  for (const [id, kind, marks] of lists) {
+    const box = $(id);
+    if (!box) continue;
+    const chosen = box.value;
+    box.innerHTML = deviceOptions(now[kind] || [], chosen, marks);
+  }
+}
+setInterval(followDevices, 3000);
+
 /* ---------- Logbook ---------- */
 
 const Logbook = {
@@ -1917,7 +1936,7 @@ const Settings = {
   async load() {
     const body = $("#settings-body");
     try {
-      const [s, m, d, c, v] = await Promise.all([api("settings"), api("models"), S.devices ? Promise.resolve(S.devices) : api("devices"),
+      const [s, m, d, c, v] = await Promise.all([api("settings"), api("models"), api("devices"),
         api("cloud").catch(() => null), api("tts").catch(() => null)]);
       S.settings = s; S.models = m; S.devices = d; S.cloud = c; S.tts = v;
       this.render();

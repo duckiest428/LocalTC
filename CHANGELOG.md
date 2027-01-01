@@ -46,6 +46,8 @@ a new minor version adds features, a patch fixes them.
   - **LocalTC isn't slowed down behind X-Plane:** macOS slows an app whose window is covered, and is now told that
     LocalTC is at work.
   - **Your flight on Discord** works on a Mac too.
+  - **AirPods, or any microphone or headset, connected with LocalTC open** are in Settings within a few seconds, and used
+    as the system's default from the next flight: they weren't there until LocalTC was started again.
   - **Push-to-talk:** Right Cmd unless you pick another key (a MacBook has no Right Ctrl), or a button on any yoke, stick
     or throttle, which keeps its number when it's unplugged and back. LocalTC says so when macOS doesn't let it hear your
     keys or use the microphone, with a button to the right page of System Settings.

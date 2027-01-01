@@ -218,6 +218,7 @@ def disk_image(app: Path, out: Path, identity: str) -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--app-only", action="store_true", help="LocalTC.app alone, no disk image or update")
+    parser.add_argument("--out", type=Path, default=ROOT / "dist", metavar="FOLDER", help="where they go (dist)")
     parser.add_argument("--sign", default="-", metavar="IDENTITY", help="a Developer ID in the Keychain")
     parser.add_argument("--notarize", default="", metavar="PROFILE", help="notarytool's keychain profile (with --sign)")
     args = parser.parse_args()
@@ -225,7 +226,9 @@ def main() -> int:
         sys.exit("LocalTC.app is built on a Mac with Apple Silicon")
     if args.notarize and args.sign == "-":
         parser.error("--notarize needs --sign: Apple only checks what a Developer ID has signed")
-    dist, v = ROOT / "dist", version()
+    dist, v = args.out.resolve(), version()
+    if subprocess.run(["pgrep", "-f", f"{dist}/LocalTC.app/"], capture_output=True).returncode == 0:
+        sys.exit(f"LocalTC is running from {dist}: quit it first, or build into another folder with --out")
     app = build(dist / "LocalTC.app", args.sign)
     if args.notarize:
         notarize(app, args.notarize)

@@ -12,6 +12,7 @@ The intercom key (``radio`` 0) works the same with the same microphone and model
 
 import asyncio
 import logging
+import math
 import re
 from collections.abc import Callable
 from typing import Any
@@ -245,7 +246,7 @@ class VoiceService:
             if self.capture.idle_s < DEAD_CHECK_S * 1.6:
                 log.info("%s: hearing it now, another way round (it sent nothing at first)", name)
                 return
-        log.warning("%s isn't sending any audio to Windows at all: unplug it and plug it back in (or pick another in "
+        log.warning("%s isn't sending any audio at all: unplug it and plug it back in (or pick another in "
                     "Settings > Push-to-talk)", name)
 
     async def _stalled_microphone(self) -> None:
@@ -264,7 +265,7 @@ class VoiceService:
         microphone's stream stuck). "Too short for speech" on every press said nothing of that."""
         await asyncio.sleep(DEAD_CHECK_S)
         if self.capture.idle_s >= DEAD_CHECK_S * 0.8:
-            log.warning("%s isn't sending any audio to Windows at all: unplug it and plug it back in (or pick another "
+            log.warning("%s isn't sending any audio at all: unplug it and plug it back in (or pick another "
                         "in Settings > Push-to-talk), then press again", getattr(self.capture, "name", "The microphone"))
 
     async def _silent_microphone(self, audio_s: float) -> None:
@@ -306,6 +307,10 @@ class VoiceService:
             log.info("Push-to-talk too short for speech (%.1f s)", audio_s)
             return self._heard("", None, None, 0.0, why=f"the key was held only {audio_s:.1f} s")
         if rms(audio) < SILENCE_RMS:
+            # All zeros: the system sent nothing (a headset still changing to its microphone, a microphone not allowed).
+            # A little noise: it hears, but very faintly.
+            peak = float(abs(audio).max())
+            log.info("The microphone's loudest in that: %s", f"{20 * math.log10(peak):.0f} dB" if peak else "nothing at all")
             await self._silent_microphone(audio_s)
             return self._heard("", None, None, 0.0, why=f"{getattr(self.capture, 'name', 'the microphone')} sent only silence")
         self._silent_presses = 0

@@ -152,6 +152,7 @@ def run_app(*, config_path: str | None = None, port: int | None = None, browser:
         thread.join(timeout=20)
         controller.updates.on_exit()
 
+    awake = _stay_awake()
     if window:
         _before_quit(finish)
     try:
@@ -167,7 +168,23 @@ def run_app(*, config_path: str | None = None, port: int | None = None, browser:
         pass
     finally:
         finish()
+        del awake
     return 0
+
+
+def _stay_awake() -> object | None:
+    """macOS slows down an app whose window is covered (App Nap), and LocalTC's is, by the sim: ATC's timing, the radios
+    and the companion app would lag. Told that LocalTC is at work, it doesn't. The Mac may still go to sleep by itself."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        from Foundation import NSActivityUserInitiatedAllowingIdleSystemSleep, NSProcessInfo
+
+        return NSProcessInfo.processInfo().beginActivityWithOptions_reason_(
+            NSActivityUserInitiatedAllowingIdleSystemSleep, "ATC for the flight")
+    except Exception as exc:  # no pywebview, so no PyObjC
+        log.debug("App Nap isn't held off: %s", exc)
+        return None
 
 
 def _before_quit(finish: Callable[[], None]) -> None:
@@ -262,6 +279,13 @@ def main() -> int:
 
 def use_project_folder() -> None:
     """Work in the LocalTC folder (config/, recordings/) even when started from somewhere else."""
+    from localtc.folders import data_dir, mac_app
+
     root = Path(__file__).resolve().parents[3]
+    if mac_app() is not None:  # in the signed app nothing can be written: the recordings go beside the logbook
+        os.environ.setdefault("LOCALTC_CONFIG", str(root / "config" / "localtc.toml"))
+        data_dir().mkdir(parents=True, exist_ok=True)
+        os.chdir(data_dir())
+        return
     if not Path("config/localtc.toml").is_file() and (root / "config" / "localtc.toml").is_file():
         os.chdir(root)

@@ -1861,6 +1861,8 @@ class AppController:
         which = str(args.get("which") or "")
         if which == "keys":
             await asyncio.to_thread(permissions.ask_keys)
+        if which == "microphone":
+            await asyncio.to_thread(permissions.ask_microphone)
         return {"opened": await asyncio.to_thread(permissions.open_settings, which)}
 
     async def api_preview(self, args: dict) -> dict:
@@ -2581,7 +2583,7 @@ def export_report(session_dir: Path, plan_path: Path | None = None, *, out_dir: 
         logs = log_dir()
         for file in sorted(logs.glob("localtc.log*")) if logs.is_dir() else []:
             zf.write(file, Path("logs") / file.name)
-        for extra in (settings_path(), plan_path, Path("config/localtc.toml")):
+        for extra in (settings_path(), plan_path, Path(os.environ.get("LOCALTC_CONFIG") or "config/localtc.toml")):
             if extra is not None and extra.is_file():
                 zf.write(extra, extra.name)
         zf.writestr("README.txt", f"LocalTC flight report\nRecording: {session_dir.name}\nMade: {stamp}\n"

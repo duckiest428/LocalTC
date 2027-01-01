@@ -175,3 +175,30 @@ def test_localtcs_own_radio_runs_a_whole_session(tmp_path):
     owns = [e for e in Recording(out_dir).events() if isinstance(e, OwnshipState)]
     first = next(e.com1_mhz for e in Recording(FIXTURE).events() if isinstance(e, OwnshipState) and e.com1_mhz)
     assert owns and all(o.com1_mhz == first and o.tx_radio == 1 and not o.com2_rx for o in owns)
+
+
+def test_stop_doesnt_wait_for_a_simulator():
+    """With no simulator running, Stop and closing LocalTC took 15 seconds: nothing looked at it while it waited for one."""
+    from localtc.app import _started
+
+    class Waiting:
+        ended = False
+
+        async def start(self):
+            try:
+                await asyncio.sleep(60)
+            finally:
+                self.ended = True
+
+    class There:
+        async def start(self):
+            return "session"
+
+    async def scenario():
+        stop, source = asyncio.Event(), Waiting()
+        asyncio.get_running_loop().call_later(0.05, stop.set)
+        assert await asyncio.wait_for(_started(source, stop), 5) is None and source.ended
+        assert await _started(There(), asyncio.Event()) == "session"
+        assert await _started(There(), None) == "session"
+
+    asyncio.run(scenario())

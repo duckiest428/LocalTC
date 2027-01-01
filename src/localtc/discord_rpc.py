@@ -7,8 +7,10 @@ import logging
 import os
 import queue
 import re
+import socket
 import struct
 import sys
+import tempfile
 import threading
 import uuid
 from typing import Any
@@ -52,7 +54,28 @@ def activity(flight: dict, started: int) -> dict | None:
             "buttons": [{"label": BUTTON, "url": SITE}]}
 
 
+def _open_socket() -> Any | None:
+    """A Mac's Discord listens on a socket in the pilot's own temporary folder."""
+    folder = os.environ.get("TMPDIR") or tempfile.gettempdir()
+    for n in range(10):
+        path = os.path.join(folder, f"discord-ipc-{n}")
+        if not os.path.exists(path):
+            continue
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.settimeout(5.0)
+            s.connect(path)
+            return s.makefile("rwb", buffering=0)  # (holds the socket open; closing it closes both)
+        except OSError:
+            continue
+        finally:
+            s.close()
+    return None
+
+
 def _open_pipe() -> Any | None:
+    if sys.platform == "darwin":
+        return _open_socket()
     if sys.platform != "win32":
         return None
     for n in range(10):

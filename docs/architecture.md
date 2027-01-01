@@ -157,6 +157,17 @@ at that moment. **Export session** zips the recording, the logs, `settings.toml`
 On macOS the data folder is `~/Library/Application Support/LocalTC` (what an earlier version left in `~/.cache/localtc` is
 moved there at the start), on Linux `~/.cache/localtc` (`localtc.folders`).
 
+**LocalTC.app.** `tools/build_mac_app.py` builds it from the committed source: a small launcher
+(`installer/mac/launcher.c`) with Python running inside it, so macOS knows the app as LocalTC; python-build-standalone in
+`Contents/Resources/python`, the packages in its `site-packages`, LocalTC in `Contents/Resources/app`. Everything is
+compiled beforehand and nothing in the app is ever written to (it would break the signature): `folders.mac_app()` says
+whether LocalTC runs from it, `ui.use_project_folder` then works in the data folder, and `LOCALTC_CONFIG` points to the
+app's own config. `localtc.macapp` is what the launcher runs; with arguments it's the `localtc` command
+(`LocalTC.app/Contents/MacOS/LocalTC --version`). An update (`update.py`) is `LocalTC-X.Y.Z-mac.zip` on the release with
+its hash in `SHA256SUMS-mac`: checked, its signature and developer too, and swapped in by a shell script once LocalTC has
+closed. Release CI doesn't build these: they're made on a Mac and added to the release. Without a Developer ID the app is
+signed for the Mac that built it only: others are warned, and macOS asks for its permissions again after every build.
+
 **Beside X-Plane on a Mac.** `[voice] device = "metal"` runs Whisper on the Mac's own GPU (ctranslate2's "mps", 4.9 or
 later, which it calls experimental); "auto" stays on the CPU, as X-Plane draws with the same GPU. Any failure there
 moves Whisper to the CPU for the rest of the run and the call is heard again. `[tts] light` leaves Kokoro out, so Piper

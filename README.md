@@ -286,16 +286,24 @@ card when there is one, the speech and voice models, and LocalTC in the app menu
 installed this way updates itself from the app; a clone updates with `git pull`, then the script again. Options:
 `--no-models`, `--cpu`.
 
-On a Mac with Apple Silicon (macOS 14 or later, X-Plane 12), run the same script in the Terminal:
+On a Mac with Apple Silicon (macOS 14 or later, X-Plane 12), drag LocalTC.app from its disk image to Applications. It
+needs nothing else installed. Allow the microphone, and Input Monitoring for the push-to-talk key, when macOS asks. Its
+settings, logbook, recordings and models are in `~/Library/Application Support/LocalTC`, and stay there when the app goes
+to the Trash. To build it yourself (Xcode's command line tools and [uv](https://docs.astral.sh/uv/)):
+
+```bash
+python3 tools/build_mac_app.py
+```
+
+Or run LocalTC from its source, with the same script as on Linux, in the Terminal:
 
 ```bash
 bash install/install.sh
 ```
 
 It needs nothing installed first: without a Python 3.11 to 3.13 it fetches one for LocalTC alone, into `runtime/`. Start
-LocalTC with `./LocalTC`, and allow the microphone when macOS asks (it asks for the Terminal, which started LocalTC). Its
-settings, logbook and models are in `~/Library/Application Support/LocalTC`. A release installed this way updates itself
-from the app. There is no Mac app to download yet.
+LocalTC with `./LocalTC`, and allow the microphone when macOS asks (it asks for the Terminal, which started LocalTC). A
+release installed this way updates itself from the app.
 
 ## App details
 

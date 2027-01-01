@@ -629,4 +629,4 @@ def test_a_microphone_dead_from_the_start_is_found_then_not_at_the_first_press(c
     assert capture.tries == 2 and "isn't sending any audio" not in caplog.text  # the second way round heard it
     capture = DeadFromTheStart(works_after=None)
     _started(capture, monkeypatch)
-    assert capture.tries == 4 and "isn't sending any audio to Windows at all" in caplog.text
+    assert capture.tries == 4 and "isn't sending any audio at all" in caplog.text

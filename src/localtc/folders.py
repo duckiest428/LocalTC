@@ -18,6 +18,13 @@ def data_dir() -> Path:
     return _cache_dir()
 
 
+def mac_app(of: Path | None = None) -> Path | None:
+    """The LocalTC.app this runs from (tools/build_mac_app.py), or None: a checkout, a release's folder, another system.
+    Nothing in it may be written to: it's signed, and in Applications."""
+    here = (of or Path(__file__)).resolve()
+    return next((p for p in here.parents if p.suffix == ".app" and (p / "Contents" / "Info.plist").is_file()), None)
+
+
 def _cache_dir() -> Path:
     base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
     return Path(base) / "localtc"

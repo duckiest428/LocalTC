@@ -134,7 +134,7 @@ def _find_at_start(spec: str | int | None) -> int | None:
             return find_device(spec)
         except ValueError:
             pass
-    log.warning("%s isn't in Windows's list of microphones: using the system's default input", spec)
+    log.warning("%s isn't in the system's list of microphones: using the system's default input", spec)
     return None
 
 

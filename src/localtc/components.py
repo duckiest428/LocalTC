@@ -30,6 +30,8 @@ log = logging.getLogger(__name__)
 Progress = Callable[[str, float | None], None]  # (message, fraction 0-1 or None when unknown)
 
 OLLAMA_SETUP = "https://ollama.com/download/OllamaSetup.exe"
+OLLAMA_MAC = "https://ollama.com/download/Ollama-darwin.zip"
+OLLAMA_TEAM = "3MU9H2V9Y9"  # Infra Technologies, Inc: who Ollama's Mac app is signed by
 WEBVIEW2_SETUP = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"  # the Evergreen bootstrapper
 # The CUDA 12 / cuDNN 9 libraries ctranslate2 needs (pyproject.toml's "cuda" extra, which is read when it's there).
 CUDA_PACKAGES = ("nvidia-cublas-cu12>=12", "nvidia-cudnn-cu12>=9,<10")
@@ -54,16 +56,17 @@ class Component:
 
 def status(*, platform: str = sys.platform, gpu: str | None = None) -> list[Component]:
     """Each component, and whether it's there. ``gpu``: the NVIDIA card's name ("" for none; None to look)."""
-    windows = platform == "win32"
+    windows, mac = platform == "win32", platform == "darwin"
     if gpu is None:
         from localtc.models import _nvidia
 
         gpu = _nvidia()[0]
     exe = ollama_exe()
     ollama = Component("ollama", "Ollama, the engine for the language model on this PC", exe is not None, True,
-                       "about 1 GB", "" if exe else "Without it LocalTC understands you with its grammar only, or the cloud model.",
-                       supported=windows)
-    if not windows and exe is None:
+                       "about 1 GB" if not mac else "250 MB",
+                       "" if exe else "Without it LocalTC understands you with its grammar only, or the cloud model.",
+                       supported=windows or mac)
+    if not ollama.supported and exe is None:
         ollama.detail = "Install it from ollama.com."
     cuda = cuda_installed()
     gpu_part = Component("gpu", "Whisper on your graphics card", cuda, bool(gpu), "about 1 GB",
@@ -81,7 +84,7 @@ def to_dicts(parts: list[Component]) -> list[dict]:
 
 def install(component: str, progress: Progress | None = None) -> bool:
     say = progress or (lambda message, fraction: None)
-    if sys.platform != "win32":
+    if sys.platform != "win32" and not (sys.platform == "darwin" and component == "ollama"):
         say("Install it by hand on this system", None)
         return False
     if component == "ollama":
@@ -107,10 +110,46 @@ def ollama_exe() -> Path | None:
         for folder in (Path("/Applications"), Path.home() / "Applications"):
             if (exe := folder / "Ollama.app" / "Contents" / "Resources" / "ollama").is_file():
                 return exe
+        # (an app opened from the Finder isn't given Homebrew's folder on its path)
+        for exe in (Path("/opt/homebrew/bin/ollama"), Path("/usr/local/bin/ollama")):
+            if exe.is_file():
+                return exe
     return None
 
 
+def _ollama_mac_app(say: Progress, into: tuple[Path, ...] | None = None) -> Path | None:
+    """Ollama's Mac app from ollama.com, its signature checked, put in Applications (the pilot's own when the shared one
+    can't be written to)."""
+    archive = _download(OLLAMA_MAC, "Ollama-darwin.zip", "Ollama", say)
+    say("Installing Ollama ...", None)
+    unpacked = archive.parent / "ollama"
+    shutil.rmtree(unpacked, ignore_errors=True)
+    try:
+        subprocess.run(["ditto", "-x", "-k", str(archive), str(unpacked)], check=True, capture_output=True, timeout=300)
+        app = unpacked / "Ollama.app"
+        made_by = f'anchor apple generic and certificate leaf[subject.OU] = "{OLLAMA_TEAM}"'
+        checked = subprocess.run(["codesign", "--verify", "--deep", "--strict", f"-R={made_by}", str(app)],
+                                 capture_output=True, text=True, timeout=300)
+        if checked.returncode != 0:
+            raise RuntimeError(f"Ollama's app isn't signed by Ollama: {checked.stderr.strip()[-200:]}")
+        for folder in into or (Path("/Applications"), Path.home() / "Applications"):
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(app), str(folder / "Ollama.app"))
+                return folder / "Ollama.app"
+            except OSError as exc:
+                log.info("Ollama can't go in %s: %s", folder, exc)
+        return None
+    finally:
+        shutil.rmtree(unpacked, ignore_errors=True)
+        archive.unlink(missing_ok=True)
+
+
 def install_ollama(say: Progress) -> bool:
+    if sys.platform == "darwin" and ollama_exe() is None:
+        if _ollama_mac_app(say) is None:
+            say("Ollama couldn't be put in Applications: install it from ollama.com", None)
+            return False
     if ollama_exe() is None:
         setup = _download(OLLAMA_SETUP, "OllamaSetup.exe", "Ollama", say)
         _check_signature(setup)

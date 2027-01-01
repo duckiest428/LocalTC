@@ -709,6 +709,22 @@ def make_source(cfg: Config) -> SimSource:
     )
 
 
+async def _started(source, stop: asyncio.Event | None):
+    """The source's session once it has started, or None when ``stop`` was set first. It waits for a simulator as long as
+    it takes, and Stop, or LocalTC closed, waited with it for 15 seconds."""
+    starting = asyncio.ensure_future(source.start())
+    stopped = asyncio.ensure_future(stop.wait() if stop is not None else asyncio.Event().wait())
+    try:
+        await asyncio.wait((starting, stopped), return_when=asyncio.FIRST_COMPLETED)
+        return starting.result() if starting.done() else None
+    finally:
+        stopped.cancel()
+        if not starting.done():
+            starting.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await starting
+
+
 async def run_session(
     cfg: Config,
     *,
@@ -729,7 +745,9 @@ async def run_session(
     if cfg.atc.own_radio:
         source = OwnRadio(source)  # LocalTC's radio as COM1; the aircraft's two left to VATSIM's or IVAO's client
         log.info("LocalTC's own radio: on (the aircraft's COM1 and COM2 are left alone)", extra=CONSOLE)
-    session = await source.start()
+    session = await _started(source, stop)
+    if session is None:  # (no flight: not counted as one, and its plan is kept)
+        raise asyncio.CancelledError("stopped before there was a simulator")
     log.info("Source ready: %s %s %s", session.source_kind, session.sim_product, session.sim_version)
 
     bus = EventBus()
@@ -1507,6 +1525,10 @@ async def start_voice(cfg: Config, bus: EventBus, source: SimSource, recorder, e
         log.warning("Whisper %s couldn't be downloaded (no connection to Hugging Face or its mirror): using Whisper "
                     "%s, already on this PC, for this flight", transcriber.stand_in_for, transcriber.choice.model,
                     extra=CONSOLE)
+    if sys.platform == "darwin":
+        from localtc.stt import permissions
+
+        await asyncio.to_thread(permissions.ask_microphone)
     capture = AudioCapture(v.input_device or None, pre_roll_s=v.pre_roll_ms / 1000, gain=cfg.mixer.mic_gain)
     capture.start()
     log.info("Microphone: %s%s", capture.name, "" if v.input_device else " (the system default input)", extra=CONSOLE)

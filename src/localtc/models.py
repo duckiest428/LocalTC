@@ -295,12 +295,10 @@ def install(cfg, kind: str, progress: Progress | None = None) -> bool:
 
         backend = _ollama(cfg)
         state = backend.status()
-        if not state.reachable and sys.platform == "win32":
+        if not state.reachable and sys.platform in ("win32", "darwin"):
             # Ollama first: installed if it isn't (the setup leaves it to the app), started if it is.
             if not components.install_ollama(say):
                 return False
-            state = backend.status()
-        elif not state.reachable and sys.platform == "darwin" and components.start_ollama(wait_s=20):  # (installed, not open)
             state = backend.status()
         if not state.reachable:
             say("Ollama isn't running: install it from ollama.com and start it", None)

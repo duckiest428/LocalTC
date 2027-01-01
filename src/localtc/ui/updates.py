@@ -31,7 +31,7 @@ class Updates:
             self.message = f"LocalTC {found[0]} is downloaded and ready to install."
 
     def view(self) -> dict:
-        ok, why = update.can_apply()
+        ok, why = update.can_apply(release=self.release)
         return {"current": __version__, "state": self.state, "message": self.message, "mode": self.mode(),
                 "release": asdict(self.release) if self.release else None, "can_apply": ok, "why_not": why}
 
@@ -50,14 +50,14 @@ class Updates:
             self._set("current", f"LocalTC {__version__} is the latest version.")
         else:
             self._set("available", f"LocalTC {self.release.version} is out (you have {__version__}).")
-            if self.mode() == "auto" and update.can_apply()[0]:
+            if self.mode() == "auto" and update.can_apply(release=self.release)[0]:
                 await self.download()
         return self.view()
 
     async def download(self) -> dict:
         if self.release is None or self.state == "downloading":
             return self.view()
-        ok, why = update.can_apply()
+        ok, why = update.can_apply(release=self.release)
         if not ok:
             self._set("available", why)
             return self.view()

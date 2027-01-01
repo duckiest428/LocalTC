@@ -35,17 +35,24 @@ a new minor version adds features, a patch fixes them.
   compiler and Python's headers for the push-to-talk key, PortAudio, GTK's WebKit for the app's window), then sets up
   LocalTC, Whisper on an NVIDIA card, the voices and the models, and LocalTC in your app menu. Updates install
   themselves from the app, as on Windows. From a clone, `git pull` and run the script again.
-- **LocalTC on Macs with Apple Silicon, with X-Plane 12** (early: from the Terminal, no Mac app to download yet): unzip
-  the release's `LocalTC-X.Y.Z.zip` and run `bash install/install.sh` (macOS 14 or later). It fetches a Python of its own
+- **LocalTC on Macs with Apple Silicon, with X-Plane 12** (early): a Mac app, LocalTC.app, that needs
+  nothing else installed, or from the Terminal: unzip the release's `LocalTC-X.Y.Z.zip` and run `bash install/install.sh` (macOS 14 or later). It fetches a Python of its own
   if your Mac has none it can use, and LocalTC opens in a window of its own. Your settings, logbook and models are in
   `~/Library/Application Support/LocalTC`; what an earlier version kept in `~/.cache/localtc` is moved there. Updates
   install themselves from the app.
+  - **LocalTC.app:** drag it to Applications. macOS asks for the microphone and the keys in LocalTC's own name, not the
+    Terminal's; its recordings are with the logbook, and an update replaces the whole app, its signature checked first,
+    putting the old one back if it can't.
+  - **LocalTC isn't slowed down behind X-Plane:** macOS slows an app whose window is covered, and is now told that
+    LocalTC is at work.
+  - **Your flight on Discord** works on a Mac too.
   - **Push-to-talk:** Right Cmd unless you pick another key (a MacBook has no Right Ctrl), or a button on any yoke, stick
     or throttle, which keeps its number when it's unplugged and back. LocalTC says so when macOS doesn't let it hear your
     keys or use the microphone, with a button to the right page of System Settings.
   - **With two X-Planes installed** (a release and a beta), the airports, gates and procedures are read from the one
     that's running.
-  - **Ollama's Mac app** is found and started when a flight needs it, and what only MSFS has (LocalTC's traffic, the
+  - **Ollama** is installed from Settings > AI & models, as on Windows, and its app is found and started when a flight
+    needs it. What only MSFS has (LocalTC's traffic, the
     ground crew, the taxi arrows, the toolbar button) isn't in Settings or the setup guide.
   - **Less work for the Mac beside X-Plane** (Settings > AI & models): speech recognition can run on the Apple GPU
     (experimental; a call takes about a twentieth of the CPU's time, and the CPU takes over if it fails), the simpler
@@ -120,6 +127,7 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Stop, or closing LocalTC, while it waits for the simulator** took 15 seconds, and is now at once.
 - **Closing LocalTC with its page still open in a browser** (Ctrl-C, or an update) no longer waits 20 seconds before it ends.
 - **Thunderstorms, hail and ice pellets in the ATIS** (with thanks to Plane14, as the five below): a real report's "TS",
   "GR", "GS" or "PL" was read as no weather at all, and so was any group with two kinds ("TSRAGR", "-RASN").

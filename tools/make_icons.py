@@ -151,6 +151,24 @@ def ico(images: dict[int, bytes]) -> bytes:
     return head + entries + blobs
 
 
+def icns() -> bytes:
+    """LocalTC.app's icon: the tile as Apple's own are drawn, 824 of 1024 with nothing around it, in every size a Mac
+    asks for (a size's double, for a Retina screen, is an entry of its own)."""
+    images: dict[int, bytes] = {}
+    for size in (16, 32, 64, 128, 256, 512, 1024):
+        tile = round(size * 824 / 1024 / 2) * 2
+        margin, art = (size - tile) // 2, render(tile)
+        canvas = bytearray(size * size * 4)
+        for y in range(tile):
+            start = ((y + margin) * size + margin) * 4
+            canvas[start:start + tile * 4] = art[y * tile * 4:(y + 1) * tile * 4]
+        images[size] = png(bytes(canvas), size)
+    entries = (("icp4", 16), ("icp5", 32), ("ic07", 128), ("ic08", 256), ("ic09", 512),
+               ("ic11", 32), ("ic12", 64), ("ic13", 256), ("ic14", 512), ("ic10", 1024))
+    body = b"".join(kind.encode() + struct.pack(">I", 8 + len(images[size])) + images[size] for kind, size in entries)
+    return b"icns" + struct.pack(">I", 8 + len(body)) + body
+
+
 def og_card() -> bytes:
     """1200x630 link preview: the mark alone, centred on the site's near-black."""
     w, h, mark_size = 1200, 630, 280
@@ -185,6 +203,9 @@ def main() -> None:
     print("site/icon-180.png")
     (ROOT / "site" / "og.png").write_bytes(og_card())
     print("site/og.png")
+    (ROOT / "install" / "localtc.icns").write_bytes(icns())
+    print("localtc.icns")
+
     icon = ROOT / "ios" / "LocalTC Companion" / "Assets.xcassets" / "AppIcon.appiconset" / "icon-1024.png"
     icon.write_bytes(png(render(1024, square=True), 1024))
     print(icon.relative_to(ROOT))

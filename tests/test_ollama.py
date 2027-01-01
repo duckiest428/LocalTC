@@ -164,6 +164,29 @@ def test_kept_warm_through_the_flight_then_left_as_the_pilot_says(server):
     assert len(server["requests"]) == count  # stopped
 
 
+@pytest.mark.parametrize("understood", [False, True])
+def test_a_refresh_under_way_as_the_flight_ends_doesnt_load_the_model_again(server, monkeypatch, understood):
+    """Sent after the unload, it kept the model in memory for half an hour after the pilot's "0"."""
+    backend = OllamaBackend(base_url=server["url"], keep_alive="30m")
+    if understood:  # the refresh then has the prompt read again, on a thread of its own
+        backend.complete(request(), timeout_s=5)
+    under_way = threading.Event()
+    post = backend._post
+
+    def slow(path, body, timeout_s):
+        if body["keep_alive"] == "30m":
+            under_way.set()
+            time.sleep(0.3)  # about to be sent
+        return post(path, body, timeout_s)
+
+    monkeypatch.setattr(backend, "_post", slow)
+    backend.start_keeping(every_s=0.01)
+    assert under_way.wait(5)
+    backend.stop_keeping("0")
+    time.sleep(0.5)
+    assert [b["keep_alive"] for _, b in server["requests"]][-2:] == ["30m", 0]
+
+
 @pytest.mark.parametrize(("setting", "in_flight"), [("0", "30m"), ("5m", "30m"), ("30m", "30m"), ("1h", "1h"), ("24h", "24h"), ("-1", "-1")])
 def test_in_a_flight_the_model_stays_loaded_whatever_the_setting(setting, in_flight):
     from localtc.app import _in_flight_keep_alive

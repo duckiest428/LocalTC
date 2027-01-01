@@ -129,6 +129,8 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **The language model set to leave memory when the flight ends** could now and then be loaded again at that moment, and
+  stay for half an hour.
 - **Stop, or closing LocalTC, while it waits for the simulator** took 15 seconds, and is now at once.
 - **Closing LocalTC with its page still open in a browser** (Ctrl-C, or an update) no longer waits 20 seconds before it ends.
 - **Thunderstorms, hail and ice pellets in the ATIS** (with thanks to Plane14, as the five below): a real report's "TS",

@@ -38,6 +38,7 @@ from localtc.llm import priority
 log = logging.getLogger(__name__)
 COLD_LOAD_S = 1.0  # a call that spent longer than this loading the model found it unloaded
 FINISH_S = 180.0  # how long priming may take: reading the whole prompt on a busy CPU
+LAST_REFRESH_S = 30.0  # how long the end of a flight waits for a refresh under way, at most
 PACE_CALLS = 5  # the model's usual answer time: the median of this many recent understanding calls
 
 
@@ -99,6 +100,7 @@ class OllamaBackend:
     last_stats: dict = field(default_factory=dict, repr=False)  # the last call's timings, from Ollama
     loading: bool = field(default=False, repr=False)  # warming up: a load is expected, not news
     _keeper: threading.Event | None = field(default=None, repr=False)
+    _keeping: threading.Thread | None = field(default=None, repr=False)
     _understand: LlmRequest | None = field(default=None, repr=False)  # the last understanding call, to prime with
     _priming: threading.Thread | None = field(default=None, repr=False)
     _paces: deque = field(default_factory=lambda: deque(maxlen=PACE_CALLS), repr=False)
@@ -237,7 +239,8 @@ class OllamaBackend:
                 else:
                     self.keep_warm()
 
-        threading.Thread(target=run, name="llm-keep-warm", daemon=True).start()
+        self._keeping = threading.Thread(target=run, name="llm-keep-warm", daemon=True)
+        self._keeping.start()
 
     def stop_keeping(self, keep_alive: str | None = None) -> None:
         """The flight is over: stop refreshing, and leave the model loaded for ``keep_alive`` (the pilot's
@@ -247,6 +250,12 @@ class OllamaBackend:
             self._keeper = None
         if keep_alive is None:
             return
+        # A refresh already on its way ends first: sent after the unload, it loaded the model again for half an hour.
+        until = time.monotonic() + LAST_REFRESH_S
+        if self._keeping is not None:
+            self._keeping.join(LAST_REFRESH_S)
+        if self._priming is not None:  # (looked at now: the refresh may have just started it)
+            self._priming.join(max(0.0, until - time.monotonic()))
         if keep_alive.strip() in ("0", "0s", "0m"):
             self.unload()
         elif self.placement() is not None:

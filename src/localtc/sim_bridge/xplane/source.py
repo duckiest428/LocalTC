@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import logging
 import time
+import urllib.error
 from pathlib import Path
 from typing import Any
 
@@ -157,6 +158,12 @@ class XPlaneSource:
                 with contextlib.suppress(Exception):
                     await api.close()
                 raise
+            except urllib.error.HTTPError:  # (a URLError too, but it did answer)
+                log.exception("X-Plane bridge")
+                detail = "internal error in the X-Plane bridge"
+            except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:  # X-Plane closed (or still starting) in the middle of a question
+                log.info("X-Plane bridge: %s", exc)
+                detail = "waiting for X-Plane 12 (it stopped answering)"
             except Exception:  # noqa: BLE001 - logged, and connected again
                 log.exception("X-Plane bridge")
                 detail = "internal error in the X-Plane bridge"

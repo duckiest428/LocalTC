@@ -119,3 +119,61 @@ def test_what_macos_does_not_allow_is_said(monkeypatch):
 def test_nothing_to_allow_elsewhere(monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     assert permissions.status() == {} and permissions.problems(key=True) == [] and not permissions.open_settings("keys")
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS's keyboard")
+def test_the_keyboards_layout_is_never_read_off_the_main_thread(monkeypatch):
+    """macOS ends the app when it is (a flight's start, with the window open): neither for a letter nor by the listener."""
+    from pynput._util import darwin
+    from pynput.keyboard import _darwin
+
+    from localtc.stt import ptt
+
+    read = []
+
+    def layout():
+        read.append(1)
+        raise AssertionError("the keyboard's layout read")
+
+    monkeypatch.setattr(darwin, "keycode_context", layout)
+    monkeypatch.setattr(_darwin, "keycode_context", layout)
+    monkeypatch.setattr(ptt._MacWatch, "LOOK_S", 60.0)
+    assert ptt.parse_key("t").vk is not None
+    for key in ("alt_r", "t"):
+        switch = ptt.KeyboardPtt(key, lambda: None, lambda: None)
+        switch.start()
+        switch._watch._listener.join(0.5)  # (without the permission it ends by itself)
+        switch.stop()
+    assert not read
+
+
+def test_x_plane_closed_while_its_asked_is_waited_for(tmp_path, caplog):
+    import asyncio
+    import urllib.error
+
+    from localtc.config import LiveConfig
+    from localtc.sim_bridge.xplane.source import XPlaneSource
+
+    class Gone:
+        def probe(self):
+            return "12.4.5", "v3"
+
+        def count(self):
+            raise urllib.error.URLError(ConnectionRefusedError(61, "Connection refused"))
+
+        async def close(self):
+            pass
+
+    source, said = XPlaneSource(LiveConfig(sim="xplane"), cache_dir=tmp_path, api=Gone()), []
+    source._set_connected = lambda connected, detail: said.append((connected, detail))
+
+    async def run():
+        task = asyncio.create_task(source._run())
+        await asyncio.sleep(0.3)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    source._give_back = lambda api: asyncio.sleep(0)
+    asyncio.run(run())
+    assert said == [(False, "waiting for X-Plane 12 (it stopped answering)")]
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]

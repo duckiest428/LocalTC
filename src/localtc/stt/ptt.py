@@ -47,11 +47,17 @@ def _vk_of_char(char: str) -> int | None:
 
 
 def _mac_vk_of_char(char: str) -> int | None:
+    """Asked of Core Graphics, not of the layout itself as pynput does (``keycode_context``): macOS ends the app when
+    that is read anywhere but on the main thread, which is the window's."""
     try:
-        from pynput._util.darwin import keycode_context, keycode_to_string
+        import Quartz
 
-        with keycode_context() as context:
-            return next((vk for vk in range(128) if vk not in MAC_KEYPAD and keycode_to_string(context, vk) == char), None)
+        def types(vk: int) -> str:
+            event = Quartz.CGEventCreateKeyboardEvent(None, vk, True)
+            Quartz.CGEventSetFlags(event, 0)  # (whatever is held at this moment)
+            return Quartz.CGEventKeyboardGetUnicodeString(event, 8, None, None)[1]
+
+        return next((vk for vk in range(128) if vk not in MAC_KEYPAD and types(vk) == char), None)
     except Exception:  # noqa: BLE001 - no layout to ask: matched by the character alone
         return None
 
@@ -202,6 +208,11 @@ class _MacWatch:
 
         class Listener(keyboard.Listener):
             tap = None
+
+            def _run(self):
+                # pynput's own reads the keyboard's layout first, on this thread: macOS ended LocalTC there, at a
+                # flight's start. What it reads is used for nothing here (a key is known by its code).
+                super(keyboard.Listener, self)._run()
 
             def _create_event_tap(self):
                 self.tap = super()._create_event_tap()

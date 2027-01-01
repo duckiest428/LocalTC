@@ -234,8 +234,8 @@ def test_ollama_is_offered_on_a_mac_and_found_in_homebrews_folder(monkeypatch):
     assert parts["ollama"].supported and not parts["gpu"].supported and not parts["webview2"].supported
     monkeypatch.setattr(components.sys, "platform", "darwin")
     monkeypatch.setattr(components.shutil, "which", lambda name: None)
-    monkeypatch.setattr(Path, "is_file", lambda self: str(self) == "/opt/homebrew/bin/ollama")
-    assert str(components.ollama_exe()) == "/opt/homebrew/bin/ollama"
+    monkeypatch.setattr(Path, "is_file", lambda self: self.as_posix() == "/opt/homebrew/bin/ollama")
+    assert components.ollama_exe().as_posix() == "/opt/homebrew/bin/ollama"
 
 
 @mac

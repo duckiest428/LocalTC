@@ -722,6 +722,10 @@ text = ["{callsign}, разрешаю напрямую на {fix}, отклон�
 pilot_readback = "Напрямую на {fix}, обходим по необходимости, {callsign_short}."
 
 [[template]]
+id = "common.direct_withdrawn"
+text = ["{callsign}, понял, напрямую на {fix} отменяю, следуйте по маршруту."]
+
+[[template]]
 id = "common.unable_direct_airspace"
 text = ["{callsign}, напрямую на {fix} не могу, на этой линии зона ограничения, следуйте по маршруту."]
 
@@ -1086,6 +1090,11 @@ text = [
 pilot_readback = "Освобождаем {side} по {exit}, {station} {frequency}, {callsign_short}."
 
 [[template]]
+id = "tower.exit_hold_short"
+text = ["{callsign}, освобождайте полосу {side} разворотом по {exit}, ожидайте перед полосой {hold_short}."]
+pilot_readback = "Освобождаем {side} по {exit}, ожидаем перед полосой {hold_short}, {callsign_short}."
+
+[[template]]
 id = "tower.exit_vacate_welcome"
 text = ["{callsign}, добро пожаловать в {city}, освобождайте полосу {side} разворотом по {exit}, работайте с {station} {frequency}."]
 pilot_readback = "Освобождаем {side} по {exit}, {station} {frequency}, {callsign_short}."
@@ -1274,6 +1283,7 @@ pilot_readback = "Транзит разрешили, на или ниже {altit
 backtrack_lead = "руление по полосе {runway} в обратном направлении"
 cross_note = "пересекайте полосу {runway}"
 no_delay_note = "без задержки"
+tail_which = "повторите, хвост влево или вправо?"
 cross_tower = "для пересечения работайте {station} на {frequency}"
 cross_back = "затем работайте {station} на {frequency}"
 hold_fix = "зона ожидания над {fix}"

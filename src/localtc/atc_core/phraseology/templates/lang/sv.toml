@@ -724,6 +724,10 @@ text = ["{callsign}, klar direkt {fix}, avvikelser till vänster och höger om k
 pilot_readback = "Direkt {fix}, avviker vid behov, {callsign_short}."
 
 [[template]]
+id = "common.direct_withdrawn"
+text = ["{callsign}, uppfattat, direkt {fix} stryks, fortsätt på er rutt."]
+
+[[template]]
 id = "common.unable_direct_airspace"
 text = ["{callsign}, direkt {fix} inte möjligt, restriktionsområde på den linjen, fortsätt på er rutt."]
 
@@ -1088,6 +1092,11 @@ text = [
 pilot_readback = "Lämnar {side} via {exit}, {station} {frequency}, {callsign_short}."
 
 [[template]]
+id = "tower.exit_hold_short"
+text = ["{callsign}, lämna banan {side} via {exit}, håll före bana {hold_short}."]
+pilot_readback = "Lämnar {side} via {exit}, håller före bana {hold_short}, {callsign_short}."
+
+[[template]]
 id = "tower.exit_vacate_welcome"
 text = ["{callsign}, välkommen till {city}, lämna banan {side} via {exit}, kontakta {station} {frequency}."]
 pilot_readback = "Lämnar {side} via {exit}, {station} {frequency}, {callsign_short}."
@@ -1276,6 +1285,7 @@ pilot_readback = "Genomflygning godkänd, på eller under {altitude}, wilco, {ca
 backtrack_lead = "backtrack bana {runway}"
 cross_note = "korsa bana {runway}"
 no_delay_note = "utan dröjsmål"
+tail_which = "upprepa, stjärten vänster eller höger?"
 cross_tower = "för korsning kontakta {station} på {frequency}"
 cross_back = "kontakta sedan {station} på {frequency}"
 hold_fix = "vänteläge över {fix}"

@@ -424,6 +424,9 @@ class ConditionsMixin:
         self.conditions.end(c, "satisfied" if target is not None else "expired", own.t,
                             "the traffic has landed" if target is not None else "the traffic is gone",
                             next_instruction="ground.cross_runway")
+        if self._landed and tuned.controller == "tower":  # (and ground's frequency, once across)
+            self._tower_crossing(own.t, tuned, c.value or c.runway.split("/")[0], c.runway)
+            return True
         self._crossed.add(c.runway)
         self._crossing = c.runway
         self._schedule(own.t, "ground.cross_runway", {"runway": c.value or c.runway.split("/")[0]}, tuned, delay=False)

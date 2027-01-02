@@ -16,7 +16,7 @@ STYLE = (
     "Cleared to the airport as filed, climb and maintain 5,000, squawk 4521. Runway 34L, taxi via Alpha, "
     "Bravo 2, hold short runway 16R. Holding short, ready for departure. Line up and wait. Cleared for takeoff. "
     "Contact departure 124.675. With you at 3,000 climbing 7,000. Descend and maintain flight level 240. "
-    "Cleared ILS runway 14R approach. Cleared to land. Wilco. Roger. Say again. Niner. Request higher. "
+    "Cleared ILS runway 14R approach. Expect RNAV Zulu runway 27L. Cleared to land. Wilco. Roger. Say again. Niner. Request higher. "
     "Request direct. Request deviation 20 degrees left for weather. Say the winds. What's the altimeter? "
     "Unable. Mayday, engine failure, 2 souls on board, 1 hour of fuel. Pan-pan."
 )
@@ -152,7 +152,7 @@ FIXUPS: list[tuple[str, str]] = [
     (r"\b(\d),? (\d),?000\b", r"\1\g<2>000"),  # "level 1 2000", "1, 2000": one two thousand
     (r"\b([1-9]),? (\d),([1-9])00\b", r"\1\2,\g<3>00"),  # "1 4,500": one four thousand five hundred
     (r"\bshort (?:file|finale|fine|find)\b", "short final"),
-    (r"\b(?:r-?naf|r-?nav|rnf|rna|(?:are|our|r) nav)\b", "RNAV"),  # ("are nav": R-NAV said as it's spelled)
+    (r"\b(?:r-?na[fvbgp]|ar-?nav|rnf|rna|(?:are|our|r) nav)\b(?: rmp\b)?", "RNAV"),  # ("are nav": R-NAV said as it's spelled)
     # "Runway 1, 5", "runway 2, 8 at Kilo": a runway's two digits said one by one, a comma between them
     (r"\b(runway) ([0-3]),? ([0-9])\b(?![.,]?\d)(?![.,]? (?:mile|miles|nm|nautical)\b)", r"\1 \2\3"),  # (not "3 mile final")
     (r"\btime (?:and )?maintain\b", "climb and maintain"),
@@ -160,6 +160,9 @@ FIXUPS: list[tuple[str, str]] = [
     (r"\btail ?lift\b|\btill left\b|\btale left\b", "tail left"),
     (r"^(?:a|uh) (?:from|firm)\b|\ba firm\b", "affirm"),  # "affirm" said quickly: two words, one of them wrong
     (r"\bholding (?:port|pint|pointe)\b", "holding point"),
+    (r"\b(?:hole|whole|hold) (?:in|and) short\b|\bholding shorter\b", "holding short"),
+    (r"\bholding (?:cell|shore|sort|shot|shirt|sure) (?=(?:of|for|runway)\b)", "holding short "),
+    (r"\b(expect(?:ing)?|cleared) (the )?individual\b", lambda m: f"{m[1]} {m[2] or ''}visual"),  # "Expect individual for 16R"
     (r"\bon my discussion\b|\bat my discussion\b|\bat your discussion\b", "at my discretion"),
     (r"\b(?:factors|vectoring|vector's|victors)\b(?= (?:for|to|onto|as filed)\b)|\bsome (?:factors|victors)\b", "vectors"),
     (r"\b(?:taxi ?viate|taxi via it|taxiv[ie]a)\b", "taxi via"),
@@ -182,6 +185,8 @@ FIXUPS: list[tuple[str, str]] = [
     (r"(\d) (squawk|climb|descend|expect|contact|heading)\b", r"\1, \2"),
     (r"(\d),? (?:nots|notes|knot's|nuts)\b", r"\1 knots"),
     (r"\b(?:hitting|heating|heeding|heading's)(?=,? \d{3}\b)", "heading"),
+    (r"\b(?:by|foot|fight|flat) level (?=\d{2,3}\b)", "flight level "),  # "Maintain by level 260"
+    (r"\b(request(?:ing)?) taxiways,? (?=information\b)", r"\1 taxi with "),
     (r"\b(?:flight lever|fly level|flightlevel|flight-level|fight level)\b", "flight level"),
     (r"\bthe (?:sent|send|scent) and maintain\b", "descend and maintain"),
     (r"\b(climb|descend)(?:ed)? (?:in|under|an|end|ad) maintain\b", r"\1 and maintain"),  # "climb under maintain"
@@ -248,7 +253,8 @@ _STAND = re.compile(rf"\b(gate|stand) ({_NAME})[ -]?(\d{{1,3}})\b", re.IGNORECAS
 def _written(text: str) -> str:
     """A taxi route and a gate as they're written: "via Tango, Charlie, H4" is "via T, C, H4", "gate Delta 1" is "gate D1"."""
     def route(m: re.Match) -> str:
-        return f"{m[1]} " + _ONE.sub(lambda n: PHONETIC[n[1].lower()] + (n[2] or ""), m[2])
+        said = _ONE.sub(lambda n: PHONETIC[n[1].lower()] + (n[2] or ""), m[2])
+        return f"{m[1]} " + re.sub(r"\b([A-Z])0([1-9])\b", r"\1\2", said)  # ("E06" is E6)
 
     return _STAND.sub(lambda m: f"{m[1]} {PHONETIC[m[2].lower()]}{m[3]}", _ROUTE.sub(route, text))
 

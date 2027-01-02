@@ -388,7 +388,9 @@ class CrewModel:
             if self.language == "zh":
                 written += " " + " ".join(foreign.zh_numbers(reply))
         if (claim := unsupported_claim(checked, facts)) is not None:
-            return None, claim
+            if claim != NOT_CALLED or not any(what.startswith("the copilot said on the radio") and "request" in what.lower()
+                                              for _, what in self.events):  # (it did ask, lately: so it may say)
+                return None, claim
         if not self.beyond_facts:
             known = numbers_in(said) | {n for v in facts.values() for n in numbers_in(v)}
             made_up = {n for n in numbers_in(written) if n not in known}
@@ -421,6 +423,12 @@ def is_report(heard: str) -> bool:
     """The captain saying what he did or is doing himself, not asking for it."""
     return bool(REPORT.search(heard)) and not REQUEST.search(heard)
 
+
+NOT_CALLED = "claims a radio call it didn't make"
+CALLED_ATC = re.compile(r"\b(?:climb|descent|higher|lower|level|fl ?\d+|altitude|clearance|pushback|push|taxi|direct|vectors|deviation|"
+                        r"it)\b[^.?!]*\brequested\b|^(?:okay, |ok, |copy, )?(?:i'm |i'll be )?(?:requesting|asking (?:atc|them|for)|"
+                        r"calling (?:atc|them))\b|^radio call\b|\bi(?:'ve|'ll| have| will)? (?:just )?(?:asked?|requested?|called?) "
+                        r"(?:atc|them|for)\b")
 
 # Claims about the aircraft a reply may only make when the facts say so (the model's habit of reassuring: "auto land's
 # armed", "we're on the glideslope", "we'll be fine").
@@ -477,6 +485,10 @@ def _claimed(low: str, facts: dict[str, str]) -> str | None:
             if _NEGATED.search(m.group(0)) or word in did or (word == "qnh" and "altimeter" in did):
                 continue
             return f"claims the {word} is set (the copilot didn't set it)"
+    for sentence in re.split(r"(?<=[.!?;])\s+", low):
+        # Nothing the model says goes out on the radio: "Climb requested." to "requesting climb", and ATC never heard it.
+        if "?" not in sentence and not _NEGATED.search(sentence) and CALLED_ATC.search(sentence):
+            return NOT_CALLED
     shown = str(facts.get("autopilot", "")).lower()
     if (m := re.search(r"\bauto ?pilot(?:'s| is)? (on|off|engaged|disengaged|disconnected)\b", low)):
         state = "on" if m.group(1) in ("on", "engaged") else "off"

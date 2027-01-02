@@ -147,6 +147,7 @@ def test_the_climb_is_handed_to_a_centre_before_the_top_of_it(replay):
     assert float(handoff.split("]")[0].strip("[ ")) < float(cruise.split("]")[0].strip("[ "))
 
 
-def test_no_local_altimeter_while_above_the_transition_altitude(replay):
+def test_the_altimeter_comes_with_the_descent_out_of_the_flight_levels(replay):
+    """Never on its own up there, where everyone's on the standard setting: with the clearance down to an altitude."""
     descent = next(line for line in replay if " ATC " in line and "descend" in line and "expect" in line)
-    assert "altimeter" not in descent, descent
+    assert "Calgary altimeter 30.16" in descent, descent

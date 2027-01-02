@@ -44,8 +44,8 @@ from localtc.crew import checklists as checklist_names
 from localtc.crew import foreign, personalities, speech_acts
 from localtc.crew.actions import PILOT_SIDE, Cockpit, Plan, as_read, plan, safety
 from localtc.crew.answers import Picture, answer, facts
-from localtc.crew.commands import ASK_ATC, Command
-from localtc.crew.model import ACTION_WORDS, ACTIONS
+from localtc.crew.commands import ASK_ATC, RADIO_ANY, Command
+from localtc.crew.model import ACTION_WORDS, ACTIONS, NOT_CALLED
 from localtc.crew.monitor import SAFETY, Call, Monitor
 from localtc.crew.profiles import Profile, for_aircraft, load_all
 from localtc.flightdeck import FlightDeck
@@ -85,6 +85,7 @@ PAUSE_SUMMARY_S = 120.0
 TUNE_WAIT_S = 3.0  # a call asked for on another frequency: made this long after tuning it
 REPEAT_HEARD_S = 3.0  # the same words on the intercom again this soon: one utterance, not two  # back from a pause this long: what's going on, in a sentence or two
 QNH_TOLERANCE_HPA = 1.5  # a QNH this far from the ATIS's is asked about
+LEVEL_CALLS = ("climb", "descent", "level")  # another level, asked for on the radio (``_ask_level``)
 STATION_WORDS = ("tower", "ground", "approach", "center", "centre", "departure", "clearance", "delivery", "unicom",
                  "radio", "traffic")
 # The copilot's suggestions the pilot can put off ("later", "not now"): the monitor's DECLINE.
@@ -900,6 +901,11 @@ class PilotMonitoring:
             return [self._ask(t, Intent(0, "do", (cmd,), question, t, t + CONFIRM_S, self._context((cmd,)), uid), "confirm")]
         if cmd.value == "ask":
             return self._ask_on_radio(t, cmd.target)
+        if cmd.value in LEVEL_CALLS:
+            if sure == "low":
+                return [self._ask(t, Intent(0, "do", (cmd,), f"Did you want me to {_radio_words(cmd.value, '')}?",
+                                            t, t + CONFIRM_S, self._context((cmd,)), uid), "confirm")]
+            return self._ask_level(t, cmd)
         # radio: pushback, taxi, clearance, departure
         if cmd.value == "next":
             if (call := self._next_call()) is None:
@@ -931,6 +937,20 @@ class PilotMonitoring:
         text = ", ".join(x for x in (station, callsign, words) if x)
         self._radio_queue.append(self.deck.submit("crew", "request", f"ask:{t:.0f}", t, text=text[:1].upper() + text[1:]))
         return [self._say(t, "Asking.")]
+
+    def _ask_level(self, t: float, cmd: Command) -> list[Any]:
+        """ "Request a climb to FL240", "get us lower": asked on the frequency we're on, whoever has the radio ("Climb
+        requested." was all it came to, and ATC never heard a word)."""
+        own = self.cockpit.own
+        if own is None or own.on_ground:
+            return [self._say(t, "We're still on the ground.")]
+        if not self._station():
+            return [self._say(t, "Who do you want me to ask?")]
+        feet = int(cmd.target or 0)
+        up = cmd.value == "climb" or cmd.value == "level" and feet > own.alt_indicated_ft
+        words = f"request {'climb' if up else 'descent'}" + (f" {speech.altitude_display(feet)}" if feet else "")
+        self._radio_queue.append(self.deck.submit("crew", "request", f"level:{t:.0f}", t, text=self.monitor._radio_words(words)))
+        return [self._say(t, "Asking.")] + self._radio_due(t)
 
     def _next_call(self) -> str | None:
         """The call due next on the ground, for "can you do the call?": the clearance, the pushback, the taxi, ready
@@ -1085,6 +1105,8 @@ class PilotMonitoring:
             elif cmd.action == "emergency":
                 self.deck.want("pan" if cmd.value == "pan" else "mayday", t)
                 out.append(self._say(t, "Declaring it."))
+            elif cmd.action == "radio" and cmd.value in LEVEL_CALLS:
+                out += self._ask_level(t, cmd)
             elif cmd.action == "radio" and self.radio_mode() == "off":
                 out += self._one_call(t, cmd.value)
             elif cmd.action == "radio":
@@ -1158,6 +1180,8 @@ class PilotMonitoring:
                         return [*exchanges, self._ask(t, Intent(0, "do", (cmd,), question, t, t + CONFIRM_S,
                                                                 self._context((cmd,)), uid), "confirm")]
                     return [*exchanges, self._say(t, again.reply, language=self.model.language)]
+            if why == NOT_CALLED:
+                return [*exchanges, self._say(t, "I haven't called them. What do you want me to ask for?")]
             remark = REMARK.match(text.lower().strip()) is not None
             if why.startswith(("claims", "reassures", "names a place")) or (remark and why):
                 # Its reply turned away (it said what isn't so, or made a command of a remark: "time to start up our
@@ -1387,6 +1411,8 @@ class PilotMonitoring:
             return False
         if "checklist" in lowered or "check list" in lowered:
             return False  # "Descent and approach checklist please": "approach" there is the checklist's, not a station
+        if RADIO_ANY.search(lowered) and not any(f.station.lower() in lowered for f in getattr(self.engine, "facilities", [])):
+            return False  # "Make a radio call to request FL240": the copilot's to make ("radio" there is no station)
         stations = [f.station.lower() for f in getattr(self.engine, "facilities", [])] if self.engine is not None else []
         if any(s and s in lowered for s in stations):
             return True
@@ -1539,7 +1565,8 @@ def _radio_words(call: str, station: str) -> str:
     to = f" {station}" if station else ""
     return {"pushback": f"ask{to or ' ground'} for push and start", "taxi": f"ask{to or ' ground'} for taxi",
             "clearance": f"ask{to or ' clearance'} for the IFR clearance",
-            "departure": f"tell{to or ' tower'} we're ready"}.get(call, call)
+            "departure": f"tell{to or ' tower'} we're ready", "climb": "ask for a climb", "descent": "ask for a descent",
+            "level": "ask for another level"}.get(call, call)
 
 
 def _seed(engine: Any) -> int:

@@ -11,6 +11,7 @@ What isn't known (no tiles for it here) is None: ATC then works to its usual min
 """
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from localtc.sim_api import TerrainGrid
@@ -46,6 +47,9 @@ class Grid:
     def covers(self, lat: float, lon: float) -> bool:
         return self.lat0 <= lat <= self.lat0 + self.rows * self.dlat and self.lon0 <= lon <= self.lon0 + self.cols * self.dlon
 
+    def off_centre_nm(self, lat: float, lon: float) -> float:
+        return _nm(self.lat0 + self.rows * self.dlat / 2, self.lon0 + self.cols * self.dlon / 2, lat, lon)
+
     def highest(self, lat: float, lon: float, radius_nm: float) -> tuple[int | None, bool]:
         """(The highest known ground within ``radius_nm``, whether all of the circle is in this grid and known)."""
         rlat = radius_nm / 60.0
@@ -75,9 +79,20 @@ class TerrainModel:
     def __init__(self) -> None:
         self.grids: list[Grid] = []
 
-    def add(self, ev: TerrainGrid) -> None:
+    def add(self, ev: TerrainGrid, keep: Iterable[tuple[float, float]] = ()) -> None:
+        """A new grid; past ``MAX_GRIDS`` the oldest go, never the ones around ``keep`` (the flight's airports). Those
+        come once, as the flight starts, and one comes each minute along the way: the mountains round the destination
+        were forgotten in the cruise, and the descent was planned as over flat ground."""
         grid = Grid(ev.lat0, ev.lon0, ev.dlat, ev.dlon, ev.rows, ev.cols, tuple(ev.ft))
-        self.grids = [grid, *[g for g in self.grids if (g.lat0, g.lon0) != (grid.lat0, grid.lon0)]][:MAX_GRIDS]
+        grids = [grid, *[g for g in self.grids if (g.lat0, g.lon0) != (grid.lat0, grid.lon0)]]
+        kept = [min(around, key=lambda g: g.off_centre_nm(lat, lon)) for lat, lon in keep
+                if (around := [g for g in grids if g.covers(lat, lon)])]
+        while len(grids) > MAX_GRIDS:
+            oldest = next((g for g in reversed(grids) if not any(g is k for k in kept)), None)
+            if oldest is None:
+                break
+            grids = [g for g in grids if g is not oldest]
+        self.grids = grids
 
     def __bool__(self) -> bool:
         return bool(self.grids)

@@ -717,6 +717,10 @@ text = ["{callsign}, 可以直飞{fix}, 因天气同意航路左右偏置。"]
 pilot_readback = "直飞{fix}, 按需绕飞, {callsign_short}。"
 
 [[template]]
+id = "common.direct_withdrawn"
+text = ["{callsign}, 收到, 取消直飞{fix}, 继续按原航路飞行。"]
+
+[[template]]
 id = "common.unable_direct_airspace"
 text = ["{callsign}, 不能直飞{fix}, 该航线上有限制空域, 继续按原航路飞行。"]
 
@@ -1075,6 +1079,11 @@ text = [
 pilot_readback = "从{exit}向{side}脱离, {station}{frequency}, {callsign_short}。"
 
 [[template]]
+id = "tower.exit_hold_short"
+text = ["{callsign}, 从{exit}向{side}脱离跑道, 跑道{hold_short}外等待。"]
+pilot_readback = "从{exit}向{side}脱离, 跑道{hold_short}外等待, {callsign_short}。"
+
+[[template]]
 id = "tower.exit_vacate_welcome"
 text = ["{callsign}, 欢迎来到{city}, 从{exit}向{side}脱离跑道, 联系{station}{frequency}。"]
 pilot_readback = "从{exit}向{side}脱离, {station}{frequency}, {callsign_short}。"
@@ -1263,6 +1272,7 @@ pilot_readback = "同意穿越, {altitude}或以下, wilco, {callsign_short}。"
 backtrack_lead = "沿跑道{runway}反向滑行"
 cross_note = "穿越跑道{runway}"
 no_delay_note = "不要延误"
+tail_which = "请重复, 机尾向左还是向右？"
 cross_tower = "穿越请联系{station} {frequency}"
 cross_back = "穿越后联系{station} {frequency}"
 hold_fix = "在{fix}上空等待"

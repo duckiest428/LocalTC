@@ -182,6 +182,41 @@ def too_high(leg: Vector, altitude_ft: float, elev_ft: float, *, slow: bool = Fa
     return altitude_ft - elev_ft > miles * rate + 1500 + margin_ft
 
 
+LATE_BASE_NM = 3.0  # the base turn can come this much past its point (the gap kept between two vectors)
+
+
+def turns_ahead(geo: AirportGeometry, end: RunwayEndGeometry, lat: float, lon: float, leg: Vector, *,
+                slow: bool = False) -> list[tuple[float, float, float]]:
+    """Where the turns still to come after ``leg`` are given, and the true heading of each: (lat, lon, heading)."""
+    p = SLOW if slow else JET
+    out, lateral = frame(geo, end, lat, lon)
+    s, off = leg.side, abs(lateral)
+    inbound = end.heading_true % 360
+    found: list[tuple[float, float, float]] = []  # (out, off the centreline on the pattern's side, heading)
+    if leg.leg == "straight_in" and leg.join_nm is not None and off > 3.5:
+        return [(*_at(geo, end, leg.join_nm + (out - leg.join_nm) * 3.5 / off, 3.5 * s), (inbound - 30 * s) % 360)]
+    if leg.leg == "join":
+        wide = p.offset_nm + math.copysign(min(2.0, abs(off - p.offset_nm)), off - p.offset_nm)
+        ahead = min(p.base_nm, out + max(2.0, abs(off - p.offset_nm)))
+        done = (off - wide) / (off - p.offset_nm) if off != p.offset_nm else 1.0
+        out, off = out + (ahead - out) * done, wide
+        found.append((out, off, (inbound + 180) % 360))
+    if leg.leg in ("join", "downwind"):
+        base = max(out, p.base_nm - p.lead_nm)
+        found += [(at, off, (inbound - 90 * s) % 360) for at in (base, base + LATE_BASE_NM)]
+        found += [(at, min(off, 3.5), (inbound - 30 * s) % 360) for at in (base, base + LATE_BASE_NM)]
+    elif leg.leg == "base":
+        found.append((out, min(off, 3.5), (inbound - 30 * s) % 360))
+    return [(*_at(geo, end, o, side * s), heading) for o, side, heading in found]
+
+
+def _at(geo: AirportGeometry, end: RunwayEndGeometry, out: float, side: float) -> tuple[float, float]:
+    """The point (out, side) in the runway's frame, as (lat, lon): ``frame`` the other way."""
+    c = math.radians(end.heading_true)
+    return geo.frame.to_latlon(end.threshold[0] + NM_M * (side * math.cos(c) - out * math.sin(c)),
+                               end.threshold[1] - NM_M * (side * math.sin(c) + out * math.cos(c)))
+
+
 def extended(geo: AirportGeometry, end: RunwayEndGeometry, lat: float, lon: float) -> Vector:
     """Too high to turn in: a downwind outbound on the side the aircraft is on, to make room to get down."""
     out, lateral = frame(geo, end, lat, lon)

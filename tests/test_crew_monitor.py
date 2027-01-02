@@ -57,6 +57,9 @@ class FakeEngine:
         self.facilities = []
         self.route = SimpleNamespace(descent_distance_nm=lambda *a: 100.0)
 
+    def descent_starts_nm(self, geo, level):
+        return self.route.descent_distance_nm(geo.airport.lat, geo.airport.lon, level, geo.airport.elev_ft)
+
     def geometry(self, icao):
         return None
 

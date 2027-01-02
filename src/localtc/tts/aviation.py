@@ -31,6 +31,8 @@ NUMBER = re.compile(r"\d+(?:\.\d+)?")
 LETTER = re.compile(r"(?<![\w'’-])([B-HJ-Z]|A(?=\s*(?:[,.;]|$|\s+(?:and|then)\b|\s+[A-Z](?:\W|$))))(?![\w'’-])")
 # Abbreviations said as letters, written spaced out for the voice ("Q N H", "I L S"): one word again, so the letters
 # aren't taken for taxiways and read "quebec november hotel", "I lima sierra".
+# R-NAV is "ar-nav". Written "R-NAV" the synthesizers say it alone, but in a sentence spell it ("expect the R, E N, A, V").
+RNAV = re.compile(r"\bR[- ]?NAV\b")
 ACRONYM = re.compile(r"\b(Q N H|I L S|G P S|V O R|N D B|D M E|A T I S|A T C|I F R|V F R|T C A S|R N P)\b")
 
 
@@ -168,9 +170,9 @@ def _clock(m: re.Match) -> str:
 
 def tidy(text: str) -> str:
     """``text`` without what a voice reads wrongly or not at all: curly quotes, emphasis marks, symbols and emoji,
-    GSX's brackets and bars; "8:47 pm" "8 47 pm", "66°F" "66 degrees Fahrenheit", "250@4" "250 at 4", "TA/RA" "TA RA",
+    GSX's brackets and bars; "8:47 pm" "8 47 pm", "66°F" "66 degrees Fahrenheit", "R-NAV" "ar-nav", "250@4" "250 at 4", "TA/RA" "TA RA",
     "CYUL/Montreal" "CYUL, Montreal", "&" "and", "+" "plus", "%" "percent", "Ft" "Fort", "Int'l" "International"."""
-    text = EMPHASIS.sub(r"\1", text.translate(QUOTES))
+    text = RNAV.sub("ar-nav", EMPHASIS.sub(r"\1", text.translate(QUOTES)))
     text = SYMBOL.sub("", text)
     text = re.sub(r"\[([^\]]*)\]", r"\1", text).replace("|", ", ")
     text = CLOCK.sub(_clock, text)

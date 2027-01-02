@@ -129,7 +129,7 @@ def spelled_code(text: str) -> str | None:
 
 NEAREST = "*"  # ``DiversionState.waiting`` for the airports around, not one named
 OFFER_WAIT_S = 15.0  # waiting this long at most for the layouts before saying what is known
-VECTOR_UNTIL_NM = 12.0  # inside this, approach's vectors onto the final, or tower, take over
+VECTOR_UNTIL_NM = 12.0  # inside this, approach's vectors onto the final, or tower, take over (from FINAL_GATE_NM with approach)
 REVECTOR_DEG = 20.0  # this far off the way to the airport, a new heading
 REVECTOR_GAP_S = 60.0
 FINAL_GATE_NM = 40.0  # inside this, vectors aim for the final of the runway to expect, not the field
@@ -568,16 +568,36 @@ class DiversionMixin:
         self._rebuild_facilities()
 
     def _diversion_heading(self: Any, own: OwnshipState, geo: AirportGeometry | None, runway: str | None) -> int:
-        """A magnetic heading, in tens: for the final of the runway once close and low enough to make it, for the
-        field before that (high above it, the crew needs the room to get down however they choose)."""
-        if geo is not None and runway and (distance := geo.distance_nm(own.lat, own.lon)) <= FINAL_GATE_NM \
-                and own.alt_indicated_ft - geo.airport.elev_ft <= 1.5 * distance * DESCENT_FT_PER_NM + 3000 \
+        """A magnetic heading, to the nearest five degrees: for the final of the runway once close and low enough to make
+        it, for the field before that (high above it, the crew needs the room to get down however they choose)."""
+        if geo is not None and runway and self._low_enough_for_final(own, geo) \
                 and (heading := self._vector_heading(own, runway)) is not None:
             return heading
         lat, lon = (geo.airport.lat, geo.airport.lon) if geo is not None else (own.lat, own.lon)
-        true = bearing_deg(own.lat, own.lon, lat, lon)
-        magvar = ((own.hdg_true - own.hdg_mag + 180) % 360) - 180
-        return int(round((true - magvar) % 360)) % 360 or 360
+        return self._vector_to(own, bearing_deg(own.lat, own.lon, lat, lon))
+
+    @staticmethod
+    def _low_enough_for_final(own: OwnshipState, geo: AirportGeometry) -> bool:
+        distance = geo.distance_nm(own.lat, own.lon)
+        return distance <= FINAL_GATE_NM \
+            and own.alt_indicated_ft - geo.airport.elev_ft <= 1.5 * distance * DESCENT_FT_PER_NM + 3000
+
+    def _diversion_on_vectors(self: Any, own: OwnshipState) -> bool:
+        """Approach vectors the diversion onto the final now, as it would any arrival: one pattern flown through, leg after
+        leg, with the descents. Left to the headings here until 12 miles out, each one worked out afresh, a flight at 9,500
+        was too high to turn in from 18 miles and low enough from 22: 172, 262, 172, 262, 022 in five minutes, never a
+        descent, then cleared for the approach as it happened to cross the final."""
+        geo, runway = self.geometry(self.diversion.target), self.state.assignments.arrival_runway
+        if geo is None:
+            return True
+        distance = geo.distance_nm(own.lat, own.lon)
+        if distance <= VECTOR_UNTIL_NM:
+            return True
+        if not self._works_approach(own) or (self.state.comms.last_pilot_t or -math.inf) < self._tuned_since:
+            return False  # (before the check-in the headings go on as they were)
+        if self._vector_leg is not None:
+            return distance <= FINAL_GATE_NM + 5.0  # started: carried through
+        return bool(runway) and self._low_enough_for_final(own, geo)
 
     def _diversion_altitude(self: Any, own: OwnshipState, geo: AirportGeometry | None) -> int:
         """Down towards a three degree path to the field, never below 3,000 ft above it (2,000 close in), and
@@ -603,14 +623,15 @@ class DiversionMixin:
         if "approach" in st.clearances or st.pending is not None or t - d.vector_t < REVECTOR_GAP_S:
             return False
         geo = self.geometry(d.target)
-        if geo is None or (distance := geo.distance_nm(own.lat, own.lon)) <= VECTOR_UNTIL_NM:
+        if geo is None or self._diversion_on_vectors(own):
             return False
+        distance = geo.distance_nm(own.lat, own.lon)
         heading = self._diversion_heading(own, geo, st.assignments.arrival_runway)
         off = abs(((heading - own.hdg_mag + 540) % 360) - 180)
         turn = self._turn_towards(own.hdg_mag, heading)
         if off < REVECTOR_DEG or turn is None:
             return False
-        d.vector_t = t
+        d.vector_t = self._vector_t = t
         self._schedule(t, "common.divert_vector", {"turn": turn, "heading": heading, "destination": self._airport_name(d.target),
                                                    "distance": round(distance)}, tuned, delay=False,
                        on_issue=lambda: self._assign(heading=heading))

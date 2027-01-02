@@ -724,6 +724,10 @@ text = ["{callsign}, freigegeben direkt {fix}, Abweichungen links und rechts vom
 pilot_readback = "Direkt {fix}, weichen wie nötig aus, {callsign_short}."
 
 [[template]]
+id = "common.direct_withdrawn"
+text = ["{callsign}, verstanden, direkt {fix} gestrichen, folgen Sie Ihrer Route."]
+
+[[template]]
 id = "common.unable_direct_airspace"
 text = ["{callsign}, direkt {fix} nicht möglich, Luftraumbeschränkung auf dieser Linie, bleiben Sie auf Ihrer Route."]
 
@@ -1088,6 +1092,11 @@ text = [
 pilot_readback = "Verlassen {side} über {exit}, {station} {frequency}, {callsign_short}."
 
 [[template]]
+id = "tower.exit_hold_short"
+text = ["{callsign}, verlassen Sie die Piste {side} über {exit}, halten Sie vor Piste {hold_short}."]
+pilot_readback = "Verlassen {side} über {exit}, halten vor Piste {hold_short}, {callsign_short}."
+
+[[template]]
 id = "tower.exit_vacate_welcome"
 text = ["{callsign}, willkommen in {city}, verlassen Sie die Piste {side} über {exit}, rufen Sie {station} {frequency}."]
 pilot_readback = "Verlassen {side} über {exit}, {station} {frequency}, {callsign_short}."
@@ -1276,6 +1285,7 @@ pilot_readback = "Durchflug genehmigt, in oder unter {altitude}, wilco, {callsig
 backtrack_lead = "Piste {runway} zurückrollen"
 cross_note = "kreuzen Sie Piste {runway}"
 no_delay_note = "ohne Verzögerung"
+tail_which = "wiederholen Sie, Heck links oder rechts?"
 cross_tower = "zum Kreuzen rufen Sie {station} auf {frequency}"
 cross_back = "danach rufen Sie {station} auf {frequency}"
 hold_fix = "Warteschleife über {fix}"

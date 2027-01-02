@@ -230,13 +230,24 @@ class RoutingMixin:
 
     def _off_route_nm(self, own: OwnshipState) -> float | None:
         """How far the aircraft is from the rest of its route (the leg before the next fix and every one after), or
-        None with no route to go by."""
+        None with no route to go by. The way to the first fix is from the airport it left (the route starts at the fix:
+        on its way there, the miles still to go were "72 miles from your route"), and a direct it was given is the line
+        from where it was given."""
         points = self._route_points()
         floor = getattr(self, "_route_reached", 0)
         legs = points[floor:]
         if len(legs) < 2:
             return None
-        return min(_leg_nm(own.lat, own.lon, a[1], a[2], b[1], b[2]) for a, b in zip(legs, legs[1:]))
+        lines = list(zip(legs, legs[1:]))
+        origin = self.geometry(self.state.flight.origin) if floor == 0 else None
+        if origin is not None:
+            lines.append((("", origin.airport.lat, origin.airport.lon), points[0]))
+        if (direct := getattr(self, "_direct_from", None)) is not None:
+            fix, lat, lon = direct
+            index = next((i for i, p in enumerate(points) if p[0].upper() == fix), None)
+            if index is not None and (index > floor or index == 0):  # (not flown past yet)
+                lines.append((("", lat, lon), points[index]))
+        return min(_leg_nm(own.lat, own.lon, a[1], a[2], b[1], b[2]) for a, b in lines)
 
     def _off_course(self, own: OwnshipState, facility: "Facility") -> bool:
         """In the cruise, well off the route with nothing given to explain it (no heading, direct, deviation or
@@ -468,7 +479,7 @@ class RoutingMixin:
         if best is None:
             return False
         _, side, plat, plon = best
-        heading = self._magnetic(own, _bearing(own.lat, own.lon, plat, plon))
+        heading = self._vector_to(own, _bearing(own.lat, own.lon, plat, plon))
         turn = self._turn_towards(own.hdg_mag, heading) or ("right" if side > 0 else "left")
         what = h.said()
         name = f" {h.name}" if h.name and h.kind != "tfr" else ""

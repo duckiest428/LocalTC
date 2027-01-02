@@ -1351,15 +1351,19 @@ class Monitor(WatchMixin):
             return
         to_go = haversine_nm(own.lat, own.lon, geo.airport.lat, geo.airport.lon)
         level = st.flight.cruise_ft or int(own.alt_indicated_ft)
-        tod_nm = self.engine.route.descent_distance_nm(geo.airport.lat, geo.airport.lon, level, geo.airport.elev_ft)
+        tod_nm = self.engine.descent_starts_nm(geo, level)
         minutes = (to_go - tod_nm) / own.gs_kt * 60
         self.to_tod_min = minutes
-        descending = st.assignments.altitude_ft is not None and st.assignments.altitude_ft < level - 500
+        def cleared_down() -> bool:
+            return st.assignments.altitude_ft is not None and st.assignments.altitude_ft < level - 500
+
+        descending = cleared_down()
         if self.phase == "CRUISE" and 0 < minutes <= TOD_WARN_MIN:
             self._call("tod_soon", ROUTINE, t, "Top of descent in about ten minutes.")
         level_now = own.alt_indicated_ft >= level - 500 and own.vs_fpm > -300  # still up at the cruise level
         if self.phase in ("CRUISE", "ARRIVAL") and minutes <= 0 and to_go > 20 and level_now:
-            self._call("tod", ROUTINE, t, "That's top of descent." + ("" if descending else " No descent clearance yet."))
+            self._call("tod", ROUTINE, t, "That's top of descent." + ("" if descending else " No descent clearance yet."),
+                       valid=lambda: cleared_down() == descending)  # (cleared to 8,000 while it waited its turn to be said)
         if self.phase in ("CRUISE", "ARRIVAL") and level_now and descending and minutes <= -TOD_PAST_MIN and to_go > 20:
             # Nobody's started down: said, and said again, with the runway getting closer. (A flight left to the autopilot
             # flew over its destination at FL350 and on out to sea, with the copilot quiet.)

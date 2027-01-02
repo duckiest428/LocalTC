@@ -104,6 +104,54 @@ a new minor version adds features, a patch fixes them.
   were unreliable and could take LocalTC down. The EFB's Charts tab is ChartFox's again.
 
 ### Fixed
+- **Vectored away from a diversion airport, back and away again** (with thanks to shred86, as all down to "R-NAV"):
+  within 40 miles, approach vectors a diversion as it does
+  any arrival: one pattern, the descents on the way, and the approach clearance with the turn onto the final. The headings
+  used to be worked out afresh each minute, with no descent, until the flight happened to cross the final and was cleared.
+- **The altimeter setting with a descent out of the flight levels:** cleared from at or above the transition altitude
+  (18,000 feet in the US) to an altitude below it, or down an arrival, the pilot gets the altimeter setting (the QNH) with
+  the clearance, once from each controller. It was left out until the aircraft was already below.
+- **"You appear to be off course" while on course:** on the way from the airport to the route's first fix, center took the
+  miles still to go for miles off the route. That leg counts as the route now, and so does the line of a direct ATC gave
+  you. "We're following the route" is taken as the answer, where it could get "say again".
+- Approach's first descent stays above the mountains between the aircraft and the airport, and a higher altitude given for
+  the terrain isn't called a climb to an aircraft still above it.
+- **Vectors to the nearest five degrees** ("turn left heading 080", not 079): the downwind, the base, the turn onto
+  the final, headings round weather and to a diversion, and those given to other traffic.
+- **The mountains around the destination remembered:** ATC keeps the terrain around the departure and destination airports
+  for the whole flight. On flights of about an hour or more it was forgotten on the way, and an arrival among mountains
+  was brought down as over flat ground.
+- **Brought down on vectors, then told to climb again:** a descent on vectors stops at an altitude good for the
+  headings still to come (the downwind, the base and the turn onto the final), not only the one being flown: no more
+  "climb and maintain 6,000" on the downwind after a descent to 4,000.
+- **"You're past your descent point" on an arrival flown to its altitudes:** ATC goes by the arrival's own published
+  altitudes now, and says something only when you're too high to make one of them, not by a straight line from the flight
+  plan's top of descent.
+- **Cleared for the approach too far out:** on an arrival that leads onto the approach, the clearance comes within about
+  10 miles of where the approach starts. It was 25.
+- **The copilot makes the requests you ask it to:** "request direct OLM", "request the ILS", "request vectors", "request
+  runway 35" or "request to divert to KTIW" goes out on the radio. It answered you on the intercom, and ATC never heard it.
+- **"Request RNAV 35"** gets runway 35 without the word "runway" in it. It got the approach to the runway in use.
+- **A callsign's digits aren't an altitude:** "N900SB, 16,900 descending 8,000" was read as 900 feet.
+- **"No descent clearance yet"** isn't said once ATC has cleared you down, and after a diversion the top of descent is worked
+  out for the new airport, not taken from the plan to the old one.
+- "Flight level 17,000" isn't said for 17,000 feet.
+- **The copilot asks for another level:** "request a climb to FL240", "requesting climb", "get us lower" or "make a radio
+  call to request FL240" is asked on the radio. It said "climb requested" and ATC never heard it; it doesn't say it has
+  called them any more when it hasn't.
+- **Tower keeps you until you're across its runways:** landed with a parallel or another runway in use between you and the
+  gate (Seattle's 16C from 16R), tower has you hold short of it, crosses you, and only then gives you ground. Ground and
+  tower sent you to each other. "Holding short of 16C" on the way in gets you across, or held for traffic, from either
+  of them, never a takeoff clearance.
+- **The pushback faces you the way you'll taxi,** from where the push ends; where the lane behind the gate is joined from
+  the other side it was the wrong way round. "Request tail right" gets you tail right, and if the side was lost ground asks
+  "tail left or tail right?" where it said "unable".
+- **"Direct" to a fix you don't have:** a fix name heard wrong is matched to your own route first, and never to another
+  departure's. "Unable", or "we don't have that point", takes the direct back; it was asked for again.
+- **No "roger" to your readback:** ATC's own words said back where no readback was needed get no answer, and "copy that"
+  isn't said to a readback ATC still wants.
+- **RNAV is said "R-NAV"** by every voice, not spelled out letter by letter, and heard better when you say it ("RNAB" and
+  "RNAG" are RNAV).
 - **Thunderstorms, hail and ice pellets in the ATIS** (with thanks to Plane14, as the five below): a real report's "TS",
   "GR", "GS" or "PL" was read as no weather at all, and so was any group with two kinds ("TSRAGR", "-RASN").
 - **After "cancel IFR", or flight following ended,** ATC kept the altitude, heading and speed it had given, and said them

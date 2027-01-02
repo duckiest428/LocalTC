@@ -459,6 +459,7 @@ def check_reworded(raw: str, scripted: str, callsigns: tuple[str, ...]) -> str:
         text = without_thanks(text)
     if not WHEN_ABLE.search(scripted):
         text = without_when_able(text)
+    text = re.sub(r"\b(?:flight level|FL)\s*(?=\d{1,2},?\d{3}\b)", "", text, flags=re.I)  # "flight level 17,000" is 17,000
     said, got = _plain(scripted), _plain(text)
     if said.startswith("negative") and "negative" not in got and not (NEGATIONS - {"negative"}) & set(got.split()):
         # A correction whose word for it was left out ("switch to 125.1"): the model's words, opening with what they are.

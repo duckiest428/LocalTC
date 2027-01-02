@@ -5,7 +5,8 @@
 "speed two fifty", "vertical speed minus one thousand five hundred", "squawk four five five three",
 "tune one two one point niner", "standby one one eight seven", "swap", "altimeter two niner niner two",
 "QNH one zero one three", "standard", "parking brake set", "autobrake max". Several in one breath ("gear down, flaps
-three") are read in order. "Request pushback" / "get us taxi" asks the copilot to make that call on the radio; "go
+three") are read in order. "Request pushback" / "get us taxi" / "request a climb to FL240" asks the copilot to make that
+call on the radio; "go
 around" and "declare an emergency" are the captain's calls (the copilot confirms the emergency before saying it). "Confirm" / "negative" answer the copilot's question, and "how do you hear me" checks the intercom.
 "Before takeoff checklist" (or "run the checklist": the one that's due) reads a checklist, "brief" / "approach
 briefing" a briefing, "status" how the flight's going; "quiet please" / "keep me posted" / "normal callouts" set how
@@ -24,7 +25,7 @@ class Command:
     action: str  # gear, flaps, light, spoilers, autopilot, ap_mode, autothrottle, heading, altitude, speed, vs,
     #              squawk, com_active, com_standby, com_swap, altimeter, parking_brake, autobrake, yes, no, check,
     #              seatbelt (the sign), checklist, brief, status, verbosity, say_again, radio (a call to make: pushback, taxi,
-    #              clearance, departure), go_around, emergency (mayday, pan), knob (an FCU knob pushed or pulled:
+    #              clearance, departure, climb or descent: target the level in feet, "" for none said), go_around, emergency (mayday, pan), knob (an FCU knob pushed or pulled:
     #              value "push" / "pull", target "speed", "altitude", "heading")
     value: str = ""  # "down", "2", "on", "270", "10000", "-1500", "4553", "121.9", "29.92"
     target: str = ""  # which light, which autopilot mode; "hpa" for an altimeter setting in hectopascals
@@ -59,7 +60,7 @@ RADIO_ASK = r"(?:request|get us|get|ask for|call for|call (?:them )?for|ask (?:g
 RADIO_REQUESTS = (
     (re.compile(rf"\b{RADIO_ASK} (?:a |the |our )?(?:push ?back|push and start|push|start ?up|startup)\b"), "pushback"),
     (re.compile(rf"\b{RADIO_ASK} (?:a |the |our )?taxi\b|\bcall (?:for )?taxi\b"), "taxi"),
-    (re.compile(rf"\b{RADIO_ASK} (?:a |the |our )?(?:ifr |)clearance\b|\bget (?:us )?cleared\b"), "clearance"),
+    (re.compile(rf"\b{RADIO_ASK} (?:a |the |our )?(?:ifr |flight |)clearance\b|\bget (?:us )?cleared\b"), "clearance"),
     (re.compile(rf"\b{RADIO_ASK} (?:a |the |our )?(?:takeoff|take off|departure)(?: clearance)?\b|\btell tower (?:we're|we are) ready\b"),
      "departure"),
 )
@@ -75,6 +76,25 @@ RADIO_ANY = re.compile(r"\b(?:do|make|give|handle|take) (?:the |a |them a |groun
 RADIO_WHICH = ((re.compile(r"\bpush"), "pushback"), (re.compile(r"\btaxi"), "taxi"),
                (re.compile(r"\bclearance\b|\bifr\b|\bcleared\b"), "clearance"),
                (re.compile(r"\btake ?off\b|\bdeparture\b|\bready\b"), "departure"))
+# "Request a climb to FL240", "requesting climb", "get us higher", "make a radio call to request FL240", "can we get lower":
+# another level, asked for on the radio. Not "did you request the climb?" or "should we ask for higher?": talk about it.
+LEVEL_ASK = re.compile(r"\b(?:request(?:ing)?|get(?: us)?|ask(?:ing)?(?: (?:atc|them|cent(?:er|re)|departure|approach|control))? (?:for|to)|"
+                       r"call (?:them )?for)\b(?P<what>.*)")
+LEVEL_ASK_NOT = re.compile(r"^(?:(?:so|and|ok|okay|well|hey)[,\s]+)*(?:should|shall|did|didn't|do|does|don't|have|has|had|when|why|"
+                           r"what|how|is|are|was|were|if|who|never|not)\b|\b(?:don't|do not|already|check ?list|brief(?:ing)?)\b|"
+                           r"\b(?:climb|descent|higher|lower) (?:speed|rate|gradient|power|thrust|mode|flaps?)\b")
+LEVEL_UP, LEVEL_DOWN = {"climb", "higher"}, {"descent", "descend", "lower"}
+# What may come between asking and the level ("request a further climb to FL240").
+LEVEL_FILLER = {"a", "an", "the", "to", "for", "our", "us", "step", "further", "at", "of", "and", "maintain", "altitude", "cleared",
+                "clearance", "initial", "with", "feet", "please"}
+LEVEL_UNITS_NOT = {"pounds", "pound", "lbs", "kilos", "kilograms", "kg", "gallons", "liters", "litres", "fuel", "miles", "knots"}
+# "Request direct OLM", "request the ILS", "get us vectors", "can you request runway 35": asked on the radio as it's said.
+# (Not "request the altimeter": the copilot has the ATIS for it. Nor "request the ILS frequency".)
+ATC_ASK = re.compile(r"\b(?:request(?:ing)?|ask(?:ing)? (?:(?:atc|them) )?for|(?P<get>get us)) (?P<what>(?:(?:the|a|an|our) )?(?:"
+                     r"direct(?: to)? \w.*|(?:radar )?vectors\b.*|(?:to )?divert\b.*|(?:weather )?deviations?\b.*|"
+                     r"runway \d.*|(?:(?:ils|rnav|r-nav|rnp|gps|visual|localizer|vor|ndb)\b(?: approach| runway| zulu| yankee| x-?ray| whiskey|"
+                     r" into| for| to|[ ,]+\d|[ .]*$).*|(?:ils|rnav|visual)[ .]*$)))", re.I)
+ATC_ASK_NOT = re.compile(r"\b(?:frequency|chart|charts|plate|minimums|minima|tuned|already)\b", re.I)
 AUTOBRAKE_LEVELS = {"off": "off", "disarm": "off", "low": "low", "lo": "low", "medium": "medium", "med": "medium",
                     "high": "max", "hi": "max", "max": "max", "maximum": "max", "rto": "max", "on": "", "arm": "",
                     "armed": "", "set": "", "one": "1", "two": "2", "three": "3", "four": "4"}
@@ -145,6 +165,40 @@ def _on_off(tokens: list[Token], start: int, end: int) -> str:
     return ""
 
 
+def _level_asked(lowered: str) -> Command | None:
+    """A climb, a descent or a level to ask ATC for (``LEVEL_ASK``); None when the words ask for something else."""
+    asked = LEVEL_ASK.search(lowered)
+    if asked is None or LEVEL_ASK_NOT.search(lowered):
+        return None
+    up = down = flight_level = False
+    feet, way = 0, ""
+    said = normalize(asked.group("what"))
+    for token in said:
+        if token.kind == "number":
+            n = int(float(token.text))
+            if next((x.text for x in said[said.index(token) + 1:]), "") in LEVEL_UNITS_NOT:
+                return None  # "ask for 2,000 pounds of fuel"
+            if 1000 <= n <= 60000:
+                feet = n
+            elif flight_level and 10 <= n <= 600 or (up or down) and 100 <= n <= 600:
+                feet = n * 100
+            break
+        if token.text in LEVEL_UP:
+            up = True
+        elif token.text in LEVEL_DOWN:
+            down = True
+        elif token.text in ("flight", "level", "fl"):
+            flight_level = True
+        elif token.text in ("up", "down"):
+            way = token.text  # (with a level only: "get us down to 8,000", not "get the flaps down")
+        elif token.text not in LEVEL_FILLER:
+            break  # something else is asked for ("request direct KREME", "get us taxi")
+    if not (up or down or feet):
+        return None
+    up, down = up or way == "up" and not down, down or way == "down" and not up
+    return Command("radio", "climb" if up else "descent" if down else "level", str(feet) if feet else "")
+
+
 def parse(text: str) -> list[Command]:
     """Every command in ``text``, in order; [] when it isn't one (a question, chat, a radio call)."""
     # "Q and H", "Q N H", "auto brake": speech-to-text's spellings, one word each.
@@ -159,6 +213,11 @@ def parse(text: str) -> list[Command]:
     for pattern, plainly in LOOSELY:
         text = pattern.sub(plainly, text)
     lowered = " ".join(text.lower().replace("/", " ").split())
+    if (level := _level_asked(lowered)) is not None:
+        return [level]
+    if (asks := ATC_ASK.search(re.sub(r"[\s,]*\bplease\b", "", " ".join(text.split()), flags=re.I))) is not None and not LEVEL_ASK_NOT.search(lowered) \
+            and not ATC_ASK_NOT.search(asks["what"]):
+        return [Command("radio", "ask", asks["what"].strip(" ?.!,"))]
     if (asked := ASK_ATC.search(lowered)) is not None and asked.group("what").strip(" ?.!,"):
         # "Can you ask clearance for a radio check?": the copilot asks on the radio (not an intercom check). One of
         # the calls it knows ("ask ground for pushback and start, we're at gate M10") is made in its own words.

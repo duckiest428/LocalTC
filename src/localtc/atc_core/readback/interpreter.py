@@ -179,6 +179,13 @@ class GrammarInterpreter:
             # call is ours in a readback too.
             callsign_heard = judge(tokens, context.callsign) == "ours"
         chosen, ambiguous = requested(tokens, context.station_role, context.phase)
+        if chosen is not None and {"altitude", "runway"} & set(chosen.values) and len(bare := without_callsign(tokens, context.callsign)) < len(tokens) \
+                and (again := requested(bare, context.station_role, context.phase)[0]) is not None and again.intent == chosen.intent:
+            # "N900SB, 16,900 descending 8,000" was 900 feet, cleared to 16,900: the callsign's digits are no altitude (nor
+            # runway 02 in "request the ILS, 2LT").
+            own = ("altitude", "assigned", "runway")
+            chosen = IntentMatch(chosen.intent, {**{k: v for k, v in chosen.values.items() if k not in own},
+                                                 **{k: v for k, v in again.values.items() if k in own}})
         if chosen is not None and chosen.intent == "request_ifr_clearance" and asks(text) \
                 and not _has_any(tokens, *CLEARANCE_ASKED) and not _has_any(plainly(tokens), *CLEARANCE_ASKED):
             # "Cleveland Clearance, Frontier 3916, any bad weather en route?", "San Francisco Clearance, is there any

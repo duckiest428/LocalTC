@@ -180,6 +180,12 @@ class FlowMixin:
         cruise = st.assignments.cruise_ft or st.flight.cruise_ft
         return min(climb, cruise) if cruise and cruise > assigned else climb
 
+    @staticmethod
+    def _altitude_verb(own: OwnshipState, altitude: int) -> str:
+        """A new altitude said as what it is for the aircraft: never a "climb" to one below it."""
+        return "common.climb" if altitude > own.alt_indicated_ft + 200 else \
+            "common.descend" if altitude < own.alt_indicated_ft - 200 else "common.maintain"
+
     def _terrain_climb(self: Any, own: OwnshipState, facility: "Facility", minimum: int | None) -> bool:
         """Kept under the mountains' minimum by ATC's own altitude: a climb above it, said with the warning. Denver's
         departure warned "the minimum altitude in your area is 10,100" to a flight it had at 9,000, and left it there."""
@@ -190,8 +196,7 @@ class FlowMixin:
             return False
         # Said as what it is for the aircraft: never a "climb" to below it. Told "descend via the LUCKI1", a flight
         # still at FL360 heard "climb and maintain 6,000", then 7,000; above the minimum, the descent stops there.
-        verb = "common.climb" if climb > own.alt_indicated_ft + 200 else \
-            "common.descend" if climb < own.alt_indicated_ft - 200 else "common.maintain"
+        verb = self._altitude_verb(own, climb)
         self._schedule(own.t, verb, {"altitude": climb}, facility, delay=False,
                        on_issue=lambda: self._assign(altitude_ft=climb))
         return True
@@ -231,8 +236,7 @@ class FlowMixin:
         if heading_true is None or not self.validate(own, heading_true=heading_true,
                                                      altitude_ft=int(own.alt_indicated_ft)).ok:
             return False
-        magvar = ((own.hdg_true - own.hdg_mag + 180) % 360) - 180
-        heading = int(round((heading_true - magvar) % 360)) % 360 or 360
+        heading = self._vector_to(own, heading_true)
         turn = "right" if ((heading - own.hdg_mag) % 360) < 180 else "left"
         self.amendments.append(Amendment("vectors_descent", t, fix=fix, heading=heading, side=turn, reason=f"{above:,.0f} ft above the profile"))
         self._ops_changed = True

@@ -369,6 +369,7 @@ text = [
 backtrack_lead = "back-taxi on runway {runway}"
 cross_note = "cross runway {runway}"
 no_delay_note = "no delay"
+tail_which = "say again, tail left or tail right?"
 cross_tower = "contact {station} {frequency} to cross"
 cross_back = "contact {station} {frequency} when across"
 hold_fix = "hold at {fix}"
@@ -588,6 +589,15 @@ text = [
 ]
 readback = { required = ["fix"] }
 pilot_readback = "Direct {fix}, deviating as needed, {callsign_short}."
+
+# A direct the pilot can't take ("unable", "we don't have that point"): taken back.
+[[template]]
+id = "common.direct_withdrawn"
+controller = "any"
+text = [
+    "{callsign}, roger, disregard direct {fix}, continue as filed.",
+    "{callsign}, roger, cancel direct {fix}, resume the filed route.",
+]
 
 # A direct asked for through airspace it can't go through (a TFR, restricted or prohibited): said why.
 [[template]]

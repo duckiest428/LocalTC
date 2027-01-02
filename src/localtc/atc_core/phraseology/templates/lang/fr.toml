@@ -722,6 +722,10 @@ text = ["{callsign}, autorisé direct {fix}, déviations à gauche et à droite 
 pilot_readback = "Direct {fix}, déviations selon besoin, {callsign_short}."
 
 [[template]]
+id = "common.direct_withdrawn"
+text = ["{callsign}, reçu, annulez direct {fix}, poursuivez votre route."]
+
+[[template]]
 id = "common.unable_direct_airspace"
 text = ["{callsign}, impossible direct {fix}, espace aérien réglementé sur cette ligne, poursuivez votre route."]
 
@@ -1087,6 +1091,11 @@ text = [
 pilot_readback = "Dégageons à {side} par {exit}, {station} {frequency}, {callsign_short}."
 
 [[template]]
+id = "tower.exit_hold_short"
+text = ["{callsign}, dégagez à {side} par {exit}, maintenez avant la piste {hold_short}."]
+pilot_readback = "Dégageons à {side} par {exit}, maintenons avant la piste {hold_short}, {callsign_short}."
+
+[[template]]
 id = "tower.exit_vacate_welcome"
 text = ["{callsign}, bienvenue à {city}, dégagez à {side} par {exit}, contactez {station} {frequency}."]
 pilot_readback = "Dégageons à {side} par {exit}, {station} {frequency}, {callsign_short}."
@@ -1275,6 +1284,7 @@ pilot_readback = "Transit approuvé, à ou en dessous de {altitude}, on rappelle
 backtrack_lead = "remontez la piste {runway}"
 cross_note = "traversez la piste {runway}"
 no_delay_note = "sans délai"
+tail_which = "répétez, queue à gauche ou à droite ?"
 cross_tower = "pour traverser contactez {station} sur {frequency}"
 cross_back = "ensuite contactez {station} sur {frequency}"
 hold_fix = "attente à {fix}"

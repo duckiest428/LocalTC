@@ -360,6 +360,23 @@ def _option(tokens: list[Token]) -> str | None:
     return next((kind for phrase, kind in OPTION_WORDS.items() if _has_any(tokens, phrase)), None)
 
 
+def _runway_asked(tokens: list[Token]) -> str | None:
+    """The runway a request names, with or without the word: "request RNAV 35" was the RNAV to 17, the one in use."""
+    if named := runways(tokens):
+        return named[0]
+    for i, token in enumerate(tokens):
+        if token.text not in APPROACH_WORDS:
+            continue
+        j = i + 1
+        while j < len(tokens) and tokens[j].text in ("w", "x", "y", "z", "approach", "to", "for", "the"):
+            j += 1  # ("the RNAV zulu 35")
+        after = tokens[j + 1].text if j + 1 < len(tokens) else ""
+        if j < len(tokens) and tokens[j].kind == "number" and after not in ("miles", "mile", "minutes", "degrees", "knots", "feet") \
+                and (hit := _runway_at(tokens, j)) is not None:
+            return hit[0]
+    return None
+
+
 def match_intents(tokens: list[Token]) -> list[IntentMatch]:
     """All intents present, most specific first."""
     matches: list[IntentMatch] = []
@@ -582,13 +599,13 @@ def match_intents(tokens: list[Token]) -> list[IntentMatch]:
     if diverting:
         add("request_diversion", fix=place)
     elif _has_any(tokens, ("vectors",), ("vector",)) and not wants_star:
-        add("request_vectors", runway=next(iter(runways(tokens)), None), approach=approach)
+        add("request_vectors", runway=_runway_asked(tokens), approach=approach)
     if asking and returning and not diverting:
         add("request_return")
     # (Not "20 left for weather": no runway 20L.)
     if asking and (approach or runways(tokens)) and not _has_any(tokens, ("taxi",), ("final",)) \
             and not (weather and not approach):
-        add("request_runway", runway=next(iter(runways(tokens)), None), approach=approach)
+        add("request_runway", runway=_runway_asked(tokens), approach=approach)
     if any(t.text in CONDITION_WORDS for t in tokens) and not asking:
         add("report_conditions", conditions=" ".join(t.text for t in tokens if t.kind == "word" and t.text in (
             *CONDITION_WORDS, "light", "moderate", "severe", "occasional", "continuous")))

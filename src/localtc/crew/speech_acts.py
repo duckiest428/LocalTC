@@ -178,6 +178,8 @@ def _reported(lowered: str, actions: list[Command]) -> bool:
     if re.search(r"\b(?:go ahead and|please|let's|lets|can you|could you|would you|set|put|give me|select)\b", lowered) \
             and not re.match(r"^(?:\w+[,\s]+)?(?:i|i'll|i'm|i've|we've|we're)\b", lowered):
         return False
+    if all(c.action == "radio" for c in actions) and re.search(r"\b(?:want|like|need) (?:you )?to\b", lowered):
+        return False  # "I'd like to request a climb": asked for, not said done
     if re.match(r"^(?:(?:ok|okay|alright|right|so|and|well|yeah|yep)[,\s]+)*(?:i|i'll|i've|i'm|we've|we're|we'll)\b", lowered):
         return True
     last = re.findall(r"[a-z']+", lowered)[-1:] or [""]

@@ -123,7 +123,7 @@ from localtc.atc_core.conditions import BEHIND_LANDING_NM, CROSS_HOLD_NM, EXPEDI
 from localtc.atc_core.holding import HoldsMixin
 from localtc.atc_core.gate_requests import GateRequestsMixin
 from localtc.atc_core.ground_priority import Arbiter, Decision, Mover, Pilot
-from localtc.atc_core.routing import OFF_COURSE_MAX, OFFER_HOLD_S, Amendment, RoutingMixin, _along_leg, _leg_nm, hazards_from
+from localtc.atc_core.routing import OFF_COURSE_MAX, OFFER_HOLD_S, WEATHER_DIRECT, Amendment, RoutingMixin, _along_leg, _leg_nm, hazards_from
 from localtc.atc_core.terrain import TerrainModel
 from localtc.atc_core.weather import (
     AtisBoard,
@@ -396,6 +396,7 @@ TAIL_LEFT_HEARD = {"lift", "laughed", "loft", "let", "laugh", "lef"}
 TAIL_QUERY_S = 60.0  # "tail left or tail right?": a side on its own is the answer for this long
 DIRECTS = ("common.direct", "common.direct_deviations", "common.direct_now")
 HOLDING_SHORT = re.compile(r"\bhold(?:ing)? short\b", re.I)
+WAY_IN_ASKED = re.compile(r"\b(?:taxi|gate|stand|parking|ramp|terminal)\b", re.I)
 GOING_FLYING = re.compile(r"\b(?:ready|take ?-?off|departure|depart)\b", re.I)
 PARALLEL_DEG = 15.0  # a runway this near the landing runway's heading is its parallel
 CANCEL_WORDS = {"disregard", "cancel", "scratch", "abort", "withdraw", "belay"}  # "disregard the request for the descent"
@@ -2727,6 +2728,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
             # put ground back at O'Hare.) The taxi-out's runway crossings are behind: the destination's runway of the
             # same name ("13/31") was "crossed" again just off it after landing, with no taxi-in given yet.
             self._crossings, self._crossed, self._crossed_over = (), set(), set()
+            self._crossing, self._tower_crosses = None, ""  # (nor cleared across it, or tower's to cross, before it has landed)
             self._crossing_seen.clear()
             self._deice_pin, self._deice_stage = None, ""  # (de-iced, or not, it's flying now)
         if change.previous is not None and P(change.previous) is P.PARKED and st.assignments.departure_gate is None:
@@ -6104,6 +6106,12 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         given = str(pending.expected.get("fix", ""))
         st.pending = None
         self._scheduled = [s for s in self._scheduled if s.instruction_id != pending.instruction_id]
+        for a in self.amendments:
+            if a.state == "active" and a.fix.upper() == given.upper() and (a.kind == "shortcut" or a.reason == WEATHER_DIRECT):
+                a.state = "cancelled"
+                self._ops_changed = True
+                if a.reached is not None:
+                    self._route_reached = a.reached  # (the fixes it would have passed by are to be flown after all)
         if (named := re.search(r"\bdirect\b[\s.,]*(?:to\b)?(.+)", text, re.I)) is not None:
             other = self._fix_asked(" ".join(tok.text for tok in without_callsign(normalize(named[1]), self._callsign())),
                                     self._own_fixes(), own)
@@ -6117,16 +6125,21 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         a flight ready to go (it was sent from ground to tower for it, and then cleared for takeoff)."""
         st, ctx = self.state, self.tracker.context
         if own is None or not own.on_ground or st.phase is None or P(st.phase) is not P.TAXI_IN or ctx.airport is None \
-                or ctx.on_runway or interp.kind == "readback" or GOING_FLYING.search(text):
+                or ctx.on_runway or interp.kind == "readback" or GOING_FLYING.search(text) or is_question(text):
             return None
-        named = interp.values.get("runway")
+        if st.comms.tuned is not None and st.comms.tuned.controller == "ground" and WAY_IN_ASKED.search(text):
+            return None  # "holding short of 16C, request taxi to the gate": ground's taxi in, with the crossing in it
+        short_of = HOLDING_SHORT.search(text)
+        # (The one named after the words: "off 16R, holding short of 16C" is 16C)
+        named = next(iter(runways(normalize(text[short_of.end():]))), None) if short_of is not None else None
+        named = named or interp.values.get("runway")
         if named is None:
             found = match_intents(normalize(f"holding short {text}"))
             named = next((m.values["runway"] for m in found if m.values.get("runway")), None)
         end = ctx.airport.end(str(named)) if named else None
-        if HOLDING_SHORT.search(text):
+        if short_of is not None:
             if end is None and ctx.hold_short is not None:
-                end = ctx.hold_short.end
+                return self._landed_side(ctx.airport, ctx.hold_short.runway.name)
             return end.ident if end is not None else None
         # (Not the words, but the runway whose line it's stopped at: "holding cell of 16 Center")
         at_line = end is not None and ctx.hold_short is not None and ctx.hold_short.runway.name == end.runway.name \
@@ -6874,7 +6887,7 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
                 self._ops_changed = True
         if weather and own is not None:
             # The deviations round the weather are part of it: no "you're off your route" while flying them.
-            self.amendments.append(Amendment("deviation", t, fix=str(fix), reason="weather on the direct",
+            self.amendments.append(Amendment("deviation", t, fix=str(fix), reason=WEATHER_DIRECT,
                                              line=[(own.lat, own.lon)] + [(p[1], p[2]) for p in self._route_points()
                                                                           if p[0] == str(fix)]))
             self._ops_changed = True
@@ -6899,9 +6912,11 @@ class AtcEngine(VfrMixin, DiversionMixin, ConditionsMixin, HoldsMixin, RoutingMi
         return _known_fix(said, mine - passed, by_sound=True) or _known_fix(said, known - passed - (self._departure_fixes() - mine))
 
     def _own_fixes(self) -> set[str]:
-        """The fixes on this flight's own way: the plan's, and its arrival's."""
+        """The fixes on this flight's own way: the plan's, and its own departure's and arrival's (a plan can leave those out)."""
         own = {f.ident.upper() for f in (*self.cfg.route, *self.route.fixes) if f.ident and f.ident.upper() not in ("TOC", "TOD")}
-        return own
+        if (sid := self._sid_procedure()) is not None:
+            own |= {fix.upper() for fix in sid.fixes}
+        return own | {leg.fix.upper() for leg in self._star_legs.get((self.cfg.star or "").upper(), ()) if leg.fix}
 
     def _departure_fixes(self) -> set[str]:
         return {fix.upper() for procedures in self._departures.values() for procedure in procedures for fix in procedure.fixes}

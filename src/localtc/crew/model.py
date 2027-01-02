@@ -426,7 +426,7 @@ def is_report(heard: str) -> bool:
 
 NOT_CALLED = "claims a radio call it didn't make"
 CALLED_ATC = re.compile(r"\b(?:climb|descent|higher|lower|level|fl ?\d+|altitude|clearance|pushback|push|taxi|direct|vectors|deviation|"
-                        r"it)\b[^.?!]*\brequested\b|^(?:okay, |ok, |copy, )?(?:i'm |i'll be )?(?:requesting|asking (?:atc|them|for)|"
+                        r"it)\b(?:(?!\b(?:as|you|we|they|captain|that)(?:'(?:ve|d))?\b)[^.?!])*\brequested\b|^(?:okay, |ok, |copy, )?(?:i'm |i'll be )?(?:requesting|asking (?:atc|them|for)|"
                         r"calling (?:atc|them))\b|^radio call\b|\bi(?:'ve|'ll| have| will)? (?:just )?(?:asked?|requested?|called?) "
                         r"(?:atc|them|for)\b")
 

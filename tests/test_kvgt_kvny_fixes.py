@@ -13,7 +13,7 @@ from localtc.atc_core.engine import AtcEngine, EngineConfig
 from localtc.atc_core.route import Route, RouteFix
 from localtc.crew import speech_acts
 from localtc.crew.commands import Command
-from localtc.crew.model import CrewModel
+from localtc.crew.model import CALLED_ATC, CrewModel
 from localtc.crew.pm import LEVEL_CALLS
 from localtc.sim_api import ArrivalData, IntercomHeard, OwnshipState, Transcript
 from localtc.sim_api.events import ArrivalLeg
@@ -78,7 +78,8 @@ def test_a_climb_asked_for(words, command):
 
 @pytest.mark.parametrize("words", ["should we request a climb?", "did you request the climb?", "don't request a climb",
                                    "request direct KREME", "get the climb checklist", "request higher speed", "Get up.",
-                                   "I already requested a climb", "set altitude 24000", "get the gear down"])
+                                   "I already requested a climb", "get the lower ECAM", "ask for the lower minimums", "get altitude 10,000",
+                                   "set altitude 24000", "get the gear down"])
 def test_not_a_climb_to_ask_for(words):
     reading = speech_acts.read(words, 0.9)
     assert reading.act == "negation" or not any(c.action == "radio" and c.value in LEVEL_CALLS for c in reading.commands)
@@ -123,3 +124,9 @@ def test_a_call_it_did_make_may_be_said():
     pm.model = CrewModel(Backend([json.dumps({"kind": "reply", "reply": "Climb requested."})]), mode="llm")
     pm.observe(Transcript(t=1.0, text="Las Vegas Departure, N149B, request climb FL240", source="copilot"))
     assert "Climb requested." in said(pm.observe(IntercomHeard(t=9.0, text="Any word from them.", confidence=0.9)))
+
+
+@pytest.mark.parametrize("words, claim", [("climb requested.", True), ("altitude 5,000 set as requested.", False),
+                                          ("that's the level you requested.", False)])
+def test_what_was_asked_of_the_copilot_is_no_radio_call(words, claim):
+    assert bool(CALLED_ATC.search(words)) is claim

@@ -109,6 +109,8 @@ def echoes_prompt(text: str, hints: VocabularyHints) -> bool:
     if said[:1] in (["taxiways"], ["runways"]):
         said = said[1:]
     n = len(said)
+    if n >= 6 and any(said == _words(line)[-n:] or said == _words(line)[:n] for line in hints.extra):
+        return True  # a line of what's likely said next, word for word: "approved, tail left. Request tail right."
     for names in (hints.taxiways, hints.runways):
         given = _words(" ".join(dict.fromkeys(names)))
         if n >= 3 and any(given[i:i + n] == said for i in range(len(given) - n + 1)):

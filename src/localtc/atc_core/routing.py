@@ -121,6 +121,9 @@ class Hazard:
                 "prohibited": "prohibited airspace", "danger": "a danger area"}.get(self.kind, "an airspace restriction")
 
 
+WEATHER_DIRECT = "weather on the direct"  # the reason of the deviations that come with a direct through weather
+
+
 @dataclass
 class Amendment:
     kind: str  # shortcut, deviation, reroute, crossing
@@ -134,6 +137,7 @@ class Amendment:
     line: list[tuple[float, float]] = field(default_factory=list)  # for the maps: from where, to the fix
     reminded: bool = False
     hazard: str = ""
+    reached: int | None = None  # a shortcut's: the route's progress before it, for one the pilot can't take
 
     def to_json(self) -> dict:
         return {"kind": self.kind, "issued_t": self.issued_t, "fix": self.fix, "heading": self.heading, "side": self.side,
@@ -362,9 +366,10 @@ class RoutingMixin:
     def _give_shortcut(self, offer: "Offer", facility: "Facility", t: float, own: OwnshipState) -> None:
         # The fixes before it are passed by: the route's progress goes on from it (its next fix stayed the one before,
         # and SOTIV saved as many miles again a sector later)
-        self._route_reached = max(getattr(self, "_route_reached", 0), offer.index - 1)
+        before = getattr(self, "_route_reached", 0)
+        self._route_reached = max(before, offer.index - 1)
         self.amendments.append(Amendment("shortcut", t, fix=offer.fix, reason=f"saves {offer.saves:.0f} nm",
-                                         line=[(own.lat, own.lon), (offer.lat, offer.lon)]))
+                                         line=[(own.lat, own.lon), (offer.lat, offer.lon)], reached=before))
         self._ops_changed = True
         self._schedule(t, "common.direct", {"fix": offer.fix}, facility, delay=False)
 

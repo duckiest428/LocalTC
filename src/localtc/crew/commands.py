@@ -87,6 +87,9 @@ LEVEL_UP, LEVEL_DOWN = {"climb", "higher"}, {"descent", "descend", "lower"}
 # What may come between asking and the level ("request a further climb to FL240").
 LEVEL_FILLER = {"a", "an", "the", "to", "for", "our", "us", "step", "further", "at", "of", "and", "maintain", "altitude", "cleared",
                 "clearance", "initial", "with", "feet", "please"}
+# ... and after "higher" or "lower" itself: any other word is what's higher or lower ("the lower ECAM", "the climb checks").
+LEVEL_AFTER = {"due", "because", "if", "when", "now", "asap", "as", "from", "until", "over", "above", "below", "on", "in", "so", "again",
+               "then", "than", "we", "we're", "it's", "there's", "flight", "level", "fl", "up", "down"} | LEVEL_UP | LEVEL_DOWN | LEVEL_FILLER
 LEVEL_UNITS_NOT = {"pounds", "pound", "lbs", "kilos", "kilograms", "kg", "gallons", "liters", "litres", "fuel", "miles", "knots"}
 # "Request direct OLM", "request the ILS", "get us vectors", "can you request runway 35": asked on the radio as it's said.
 # (Not "request the altimeter": the copilot has the ATIS for it. Nor "request the ILS frequency".)
@@ -173,7 +176,11 @@ def _level_asked(lowered: str) -> Command | None:
     up = down = flight_level = False
     feet, way = 0, ""
     said = normalize(asked.group("what"))
+    after = ""
     for token in said:
+        if after in LEVEL_UP | LEVEL_DOWN and token.kind == "word" and token.text not in LEVEL_AFTER:
+            return None
+        after = token.text
         if token.kind == "number":
             n = int(float(token.text))
             if next((x.text for x in said[said.index(token) + 1:]), "") in LEVEL_UNITS_NOT:
@@ -195,6 +202,8 @@ def _level_asked(lowered: str) -> Command | None:
             break  # something else is asked for ("request direct KREME", "get us taxi")
     if not (up or down or feet):
         return None
+    if re.match(r"get (?:the )?altitude\b", asked.group(0)):
+        return None  # "set altitude 10,000", misheard: the autopilot's
     up, down = up or way == "up" and not down, down or way == "down" and not up
     return Command("radio", "climb" if up else "descent" if down else "level", str(feet) if feet else "")
 

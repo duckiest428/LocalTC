@@ -5,6 +5,7 @@ for takeoff on it."""
 import math
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import msgspec
 import pytest
@@ -15,10 +16,11 @@ from localtc.atc_core.facilities import Facility
 from localtc.atc_core.readback import GrammarInterpreter, InterpretContext, PendingReadback
 from localtc.atc_core.readback.interpreter import Interpretation
 from localtc.atc_core.route import RouteFix
+from localtc.atc_core.routing import Offer
 from localtc.atc_core.session import Exchange
 from localtc.replay import Recording
 from localtc.sim_api import AirportData, OwnshipState, TrafficTarget
-from localtc.stt.vocabulary import VocabularyHints, build_prompt, fixup
+from localtc.stt.vocabulary import VocabularyHints, build_prompt, echoes_prompt, fixup
 from localtc.tts.aviation import speakable
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -114,6 +116,27 @@ def test_a_direct_the_pilot_cant_take_is_taken_back(flying, words, answer):
     assert flying.state.pending is None and [(i, s["fix"]) for i, s in flying.sent] == [answer]
 
 
+def test_a_shortcut_the_pilot_cant_take_leaves_the_route_as_it_was(flying):
+    """Given, the fixes before it are passed by; refused, they're to be flown after all, and nothing explains being off them."""
+    flying._route_reached = 1
+    flying._give_shortcut(Offer("SHIMR", 3, 30.0, 35.6, -119.2, 1.0, DEPARTURE.station), DEPARTURE, 2.0, flying.state.aircraft)
+    assert flying._route_reached == 2 and flying.amendments[-1].state == "active"
+    owed_direct(flying, "SHIMR")
+    flying._direct_refused("unable, United 149", flying.state.pending, DEPARTURE, 5.0, flying.state.aircraft)
+    assert flying._route_reached == 1 and flying.amendments[-1].state == "cancelled"
+
+
+def test_the_fixes_of_its_own_departure_are_its_own(flying):
+    """A plan can leave the SID's fixes out: misheard, they're still found, and another SID's still aren't."""
+    own, other = SimpleNamespace(name="SUMMR2", fixes=("FABRA", "ROSIN")), SimpleNamespace(name="OTHER1", fixes=("DTAIL",))
+    flying._departures = {"KLAX": (own, other)}
+    del flying._departure_fixes
+    flying.cfg.sid, flying.state.flight.origin = "SUMMR2", "KLAX"
+    known = flying._known_fixes()
+    assert flying._fix_asked("Fabre", known, flying.state.aircraft) == "FABRA"
+    assert flying._fix_asked("Detale", known, flying.state.aircraft) is None
+
+
 # --- ATC's own words said back ------------------------------------------------------------------------------------------
 
 
@@ -151,6 +174,13 @@ def test_rnav_is_said_r_nav(spoken):
 ])
 def test_what_speech_to_text_made_of_it(heard, meant):
     assert fixup(heard) == meant
+
+
+def test_the_push_line_read_back_by_whisper_is_no_call():
+    """A press with no speech in it can come out as the prompt: it would have been a tail asked for."""
+    line = "Push and start approved, tail left. Request tail right."
+    hints = VocabularyHints(callsign="UAL149", callsign_spoken="United 149", extra=(line,))
+    assert echoes_prompt(line, hints) and not echoes_prompt("Request tail right.", hints)
 
 
 def test_whisper_is_primed_for_rnav():
@@ -221,6 +251,19 @@ def test_holding_short_on_the_way_in_is_crossed_by_whoever_hears_it(landed, faci
 def test_ready_for_departure_is_still_a_departure(landed):
     own, words = at(landed, "16C", 1500.0, 100.0), "holding short 16C, ready for departure"
     assert landed._holding_on_the_way_in(read(landed, words), words, own) is None
+
+
+def test_the_taxi_in_asked_for_while_holding_short_is_grounds_taxi(landed):
+    words = "off 16R, holding short of 16C, request taxi to the gate"
+    own = at(landed, "16C", 1500.0, 100.0, GROUND)
+    assert landed._holding_on_the_way_in(read(landed, words), words, own) is None
+    own = at(landed, "16C", 1500.0, 100.0, TOWER)  # tower has no taxi to give: across first
+    assert landed._holding_on_the_way_in(read(landed, words), words, own) == "16C"
+
+
+def test_asking_whether_to_hold_short_is_no_call_to_cross(landed):
+    words = "are we holding short of 16C?"
+    assert landed._holding_on_the_way_in(read(landed, words), words, at(landed, "16C", 1500.0, 100.0)) is None
 
 
 def test_held_for_landing_traffic_first_then_crossed(landed):

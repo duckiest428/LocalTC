@@ -74,12 +74,12 @@ def _fixes_in_play(engine: AtcEngine) -> tuple[str, ...]:
 
 
 def _owed(engine) -> tuple[str, ...]:
-    """What's likely said next, for Whisper to expect it. At the gate, both ways the tail can go ("request tail right" was "Request
+    """What's likely said next, for Whisper to expect it. Cleared to push, both ways the tail can go ("request tail right" was "Request
     tail. Roger"). The words a readback owed is made of, for Whisper to expect them: "Clear photograph runway 10R", "Clear the line", "Climate
     17,000". Only the words: its values stay what the pilot says."""
     pending = engine.state.pending
     gate = ("Push and start approved, tail left. Request tail right.",) if engine.state.phase in ("PARKED", "PUSHBACK") \
-        and "taxi" not in engine.state.clearances and not engine._landed else ()
+        and "pushback" in engine.state.clearances and "taxi" not in engine.state.clearances and not engine._landed else ()
     if pending is None:
         return gate
     words = {"cleared_for_takeoff": "Cleared for takeoff.", "cleared_to_land": "Cleared to land.", "line_up_and_wait": "Line up and wait.",
